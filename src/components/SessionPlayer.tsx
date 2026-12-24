@@ -99,7 +99,12 @@ export function SessionPlayer({
 }) {
   const [queue, setQueue] = useState<ExerciseItem[]>(initialExercises);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [showGrammarIntro, setShowGrammarIntro] = useState(Boolean(grammarNote && (stageNumber ?? 1) === 1));
+  // Skip the wall-of-text primer on the very first beginner skill so you learn phrase #1 in 3 seconds!
+  const isIntroStage = (stageNumber ?? 2) <= 1;
+  const isFirstUnitIntro = Boolean(skillId?.endsWith("-u01-s1") && (stageNumber ?? 1) === 1);
+  const [showGrammarIntro, setShowGrammarIntro] = useState(
+    Boolean(grammarNote && (stageNumber ?? 1) === 1 && !isFirstUnitIntro)
+  );
   const [showGrammarDrawer, setShowGrammarDrawer] = useState(false);
 
   const [inkEnabled, setInkEnabled] = useState(prefs.invisibleInkDefault);
@@ -174,11 +179,53 @@ export function SessionPlayer({
     );
   }, [current, typedInput, dialectId, prefs.arabiziSettings]);
 
+  const quizTotalCount = useMemo(
+    () => initialExercises.filter((e) => e.kind !== "teach_card").length,
+    [initialExercises]
+  );
+
+  const finishSession = useCallback(async () => {
+    setFinished(true);
+    const avgMs = responseTimes.length
+      ? Math.round(responseTimes.reduce((a, b) => a + b, 0) / responseTimes.length)
+      : 0;
+    const totalChars = reviewLog
+      .filter((r) => r.wasCorrect)
+      .reduce((acc, r) => acc + r.exercise.expectedPlain.length, 0);
+    const mins = Math.max(0.15, (Date.now() - startTime) / 60000);
+    const wpm = totalChars > 0 ? Math.round(totalChars / 5 / mins) : null;
+    const denominator = Math.max(1, quizTotalCount);
+
+    const res = await fetch("/api/session/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sessionId,
+        dialectId,
+        mode,
+        skillId: skillId ?? null,
+        unitId: unitId ?? null,
+        stageNumber,
+        cardsSeen: denominator,
+        cardsCorrect: Math.min(denominator, correctCount),
+        avgResponseMs: avgMs,
+        wpm,
+      }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setSkillUnlocked(Boolean(data.skillUnlocked));
+      setPassedGate({ passed: Boolean(data.passed), required: Number(data.requiredAccuracyPct ?? 75) });
+      onCompleted();
+    }
+  }, [responseTimes, reviewLog, startTime, sessionId, dialectId, mode, skillId, unitId, stageNumber, quizTotalCount, correctCount, onCompleted]);
+
   const submitAnswer = useCallback(
     async (override?: {
       userInput?: string;
       option?: ExerciseOption;
       allowAiJudge?: boolean;
+      alreadyKnown?: boolean;
     }) => {
       if (!current || submitting) return;
       const allowAiJudge = Boolean(override?.allowAiJudge);
@@ -188,7 +235,10 @@ export function SessionPlayer({
       let selectedOptionCorrect: boolean | undefined;
       let selectedTrapReason: string | undefined;
 
-      if (override?.option) {
+      if (current.kind === "teach_card") {
+        userInput = override?.alreadyKnown ? "already_known" : "learned";
+        selectedOptionCorrect = true;
+      } else if (override?.option) {
         userInput = override.option.arabic ?? override.option.label;
         selectedOptionCorrect = override.option.isCorrect;
         selectedTrapReason = override.option.trapReason;
@@ -236,6 +286,8 @@ export function SessionPlayer({
             expectedEn: current.expectedEn,
             expectedTileOrder: current.expectedTileOrder,
             errorTagTarget: current.morphMeta?.errorTagTarget ?? null,
+            stageNumber,
+            alreadyKnown: override?.alreadyKnown,
             usedHint: hintShown,
             responseMs,
             allowAiJudge,
@@ -243,6 +295,13 @@ export function SessionPlayer({
         });
         const data = await res.json();
         if (!res.ok) return;
+
+        // Teach cards smoothly advance without counting as a quiz mistake/hit
+        if (current.kind === "teach_card") {
+          if (currentIndex + 1 >= queue.length) void finishSession();
+          else setCurrentIndex((i) => i + 1);
+          return;
+        }
 
         setInkRevealed(true);
         setFeedback({
@@ -295,43 +354,8 @@ export function SessionPlayer({
         setAiChecking(false);
       }
     },
-    [current, submitting, feedback, pickedTileIds, typedInput, cardStartTime, dialectId, hintShown, queue.length, initialExercises.length]
+    [current, submitting, feedback, pickedTileIds, typedInput, cardStartTime, dialectId, stageNumber, hintShown, currentIndex, queue.length, initialExercises.length, finishSession]
   );
-
-  const finishSession = useCallback(async () => {
-    setFinished(true);
-    const avgMs = responseTimes.length
-      ? Math.round(responseTimes.reduce((a, b) => a + b, 0) / responseTimes.length)
-      : 0;
-    const totalChars = reviewLog
-      .filter((r) => r.wasCorrect)
-      .reduce((acc, r) => acc + r.exercise.expectedPlain.length, 0);
-    const mins = Math.max(0.15, (Date.now() - startTime) / 60000);
-    const wpm = totalChars > 0 ? Math.round(totalChars / 5 / mins) : null;
-
-    const res = await fetch("/api/session/complete", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        sessionId,
-        dialectId,
-        mode,
-        skillId: skillId ?? null,
-        unitId: unitId ?? null,
-        stageNumber,
-        cardsSeen: initialExercises.length,
-        cardsCorrect: Math.min(initialExercises.length, correctCount),
-        avgResponseMs: avgMs,
-        wpm,
-      }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setSkillUnlocked(Boolean(data.skillUnlocked));
-      setPassedGate({ passed: Boolean(data.passed), required: Number(data.requiredAccuracyPct ?? 75) });
-      onCompleted();
-    }
-  }, [responseTimes, reviewLog, startTime, sessionId, dialectId, mode, skillId, unitId, stageNumber, initialExercises.length, correctCount, onCompleted]);
 
   const goNext = useCallback(() => {
     if (currentIndex + 1 >= queue.length) {
@@ -359,6 +383,31 @@ export function SessionPlayer({
         setShowGrammarDrawer((v) => !v);
         return;
       }
+      if (current?.kind === "teach_card") {
+        if (e.repeat || submitting) return;
+        const targetTag = (e.target as HTMLElement | null)?.tagName;
+        const inField = targetTag === "INPUT" || targetTag === "TEXTAREA";
+        if (
+          (e.key === "Enter" || e.key === " ") &&
+          !inField &&
+          targetTag !== "BUTTON"
+        ) {
+          e.preventDefault();
+          void submitAnswer({ alreadyKnown: false });
+          return;
+        }
+        if (
+          !e.metaKey &&
+          !e.ctrlKey &&
+          !e.altKey &&
+          e.key.toLowerCase() === "k" &&
+          !inField
+        ) {
+          e.preventDefault();
+          void submitAnswer({ alreadyKnown: true });
+          return;
+        }
+      }
       if (feedback && (e.key === "Enter" || (e.key === " " && document.activeElement?.tagName !== "INPUT"))) {
         e.preventDefault();
         goNext();
@@ -375,12 +424,30 @@ export function SessionPlayer({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [finished, showGrammarIntro, feedback, current, grammarNote, onExit, goNext, submitAnswer]);
+  }, [finished, showGrammarIntro, feedback, current, grammarNote, submitting, onExit, goNext, submitAnswer]);
 
   const accuracyPct = reviewLog.length
     ? Math.round((correctCount / reviewLog.length) * 100)
     : 100;
-  const progressPct = queue.length ? Math.round(((currentIndex + (feedback ? 1 : 0)) / queue.length) * 100) : 0;
+  const progressPct = queue.length
+    ? Math.round(((currentIndex + (feedback ? 1 : 0)) / queue.length) * 100)
+    : 0;
+  const teachTotal = useMemo(
+    () => queue.filter((e) => e.kind === "teach_card").length,
+    [queue]
+  );
+  const quizQueueTotal = queue.length - teachTotal;
+  const teachPosition =
+    current?.kind === "teach_card"
+      ? queue.slice(0, currentIndex + 1).filter((e) => e.kind === "teach_card").length
+      : 0;
+  const quizPosition =
+    current && current.kind !== "teach_card"
+      ? queue.slice(0, currentIndex + 1).filter((e) => e.kind !== "teach_card").length
+      : 0;
+  const completedQuizCount = queue
+    .slice(0, currentIndex)
+    .filter((e) => e.kind !== "teach_card").length;
 
   const displayedArabic = showFullHarakatPeek
     ? current?.promptArabicFull ?? current?.promptArabic
@@ -636,7 +703,7 @@ export function SessionPlayer({
         <div className="flex items-center gap-5 sm:gap-7">
           <div className="flex flex-col">
             <span className="font-mono text-[1rem] font-medium tabular-nums text-[var(--accent)]">
-              {accuracyPct}%
+              {reviewLog.length > 0 ? `${accuracyPct}%` : "—"}
             </span>
             <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
               acc
@@ -660,9 +727,26 @@ export function SessionPlayer({
           </div>
         </div>
         <div className="flex items-center gap-2 font-mono text-[0.72rem] tabular-nums text-[var(--muted)]">
-          <span>
-            {currentIndex + 1} / {queue.length}
-          </span>
+          {current.kind === "teach_card" ? (
+            <>
+              <span className="rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--accent-strong)]">
+                Learn {teachPosition}/{teachTotal}
+              </span>
+              {quizQueueTotal > 0 && (
+                <span>
+                  {completedQuizCount} / {quizQueueTotal} quiz
+                </span>
+              )}
+            </>
+          ) : teachTotal > 0 ? (
+            <span>
+              {quizPosition} / {quizQueueTotal} quiz
+            </span>
+          ) : (
+            <span>
+              {currentIndex + 1} / {queue.length}
+            </span>
+          )}
         </div>
         <div className="progress-track absolute right-0 bottom-0 left-0 h-[2.5px] rounded-none bg-white/[0.04]">
           <div className="progress-fill" style={{ width: `${progressPct}%` }} />
@@ -720,16 +804,18 @@ export function SessionPlayer({
                 {showFullHarakatPeek ? "hide vowels" : "peek vowels"}
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => {
-                setHintShown(true);
-                setInkRevealed(true);
-              }}
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] px-2.5 py-1 text-[10px] uppercase tracking-wider text-[var(--muted)] hover:border-[var(--border-hover)] hover:text-white"
-            >
-              <HelpCircle className="h-3 w-3" /> hint <kbd className="hidden sm:inline">?</kbd>
-            </button>
+            {current.kind !== "teach_card" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setHintShown(true);
+                  setInkRevealed(true);
+                }}
+                className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] px-2.5 py-1 text-[10px] uppercase tracking-wider text-[var(--muted)] hover:border-[var(--border-hover)] hover:text-white"
+              >
+                <HelpCircle className="h-3 w-3" /> hint <kbd className="hidden sm:inline">?</kbd>
+              </button>
+            )}
           </div>
         </div>
 
@@ -737,8 +823,94 @@ export function SessionPlayer({
           {current.promptQuestion}
         </p>
 
+        {/* Zero-friendly TEACH CARD — introduces new words BEFORE any test! */}
+        {current.kind === "teach_card" && (
+          <div className="my-2 flex w-full max-w-[36rem] flex-col items-center gap-4 text-center animate-fade-up">
+            <div className="arabic-display font-semibold text-[var(--text)]" lang="ar" dir="rtl">
+              {current.promptArabic}
+            </div>
+
+            {current.promptTranslit && (
+              <div className="rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-4 py-1 font-mono text-[0.95rem] tracking-[0.04em] text-[var(--accent-strong)]">
+                {current.promptTranslit}
+              </div>
+            )}
+
+            <div>
+              <div className="text-[1.4rem] font-semibold tracking-tight text-[var(--text)] sm:text-[1.65rem]">
+                {current.promptEn}
+              </div>
+              {prefs.showGermanHints && current.promptDe && (
+                <div className="mt-1 text-[0.88rem] text-[var(--muted)]">
+                  DE: {current.promptDe}
+                </div>
+              )}
+            </div>
+
+            {(current.grammarNote || current.regionNote) && (
+              <div className="nateq-card w-full p-3.5 text-left text-[0.8rem] leading-relaxed text-[var(--text-soft)]">
+                {current.grammarNote && <div>{current.grammarNote}</div>}
+                {current.regionNote && (
+                  <div className="mt-1 font-mono text-[11px] text-[var(--muted)]">
+                    Region: {current.regionNote}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {current.exampleAr && (
+              <div className="nateq-card w-full border-[var(--border-strong)] bg-black/50 p-4 text-center">
+                <div className="mb-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--muted)]">
+                  In real speech (tap any word to inspect)
+                </div>
+                <div className="text-[1.35rem] font-medium leading-[1.85]" dir="rtl">
+                  {onInspectWord ? (
+                    <ClickableArabic text={current.exampleAr} onInspect={onInspectWord} />
+                  ) : (
+                    <span className="arabic-inline" lang="ar">{current.exampleAr}</span>
+                  )}
+                </div>
+                {current.exampleTr && (
+                  <div className="mt-0.5 font-mono text-[11px] text-[var(--accent-strong)]">
+                    {current.exampleTr}
+                  </div>
+                )}
+                {current.exampleEn && (
+                  <div className="mt-0.5 text-[0.8rem] text-[var(--text-soft)]">
+                    {current.exampleEn}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="mt-1 flex w-full flex-col gap-2 sm:flex-row sm:justify-center">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void submitAnswer({ alreadyKnown: false })}
+                className="button button--primary min-h-[2.85rem] flex-1 sm:flex-initial sm:min-w-[14rem]"
+              >
+                {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Got it — quiz me"}
+                <kbd className="hidden border-black/20 bg-black/15 text-[10px] leading-none text-black/80 sm:inline">
+                  enter
+                </kbd>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void submitAnswer({ alreadyKnown: true })}
+                className="button button--ghost min-h-[2.85rem]"
+              >
+                Already know this
+                <kbd className="hidden text-[10px] leading-none sm:inline">k</kbd>
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Arabic display prompt with Invisible Ink */}
-        {current.promptArabic && current.kind !== "cloze" && (
+        {current.promptArabic && current.kind !== "cloze" && current.kind !== "teach_card" && (
           <div className="my-2 w-full max-w-[40rem]">
             <InvisibleInk
               text={displayedArabic ?? ""}
@@ -942,19 +1114,37 @@ export function SessionPlayer({
           </form>
         )}
 
+        {/* Friendly "Not sure yet" button during Stage 1 checks so beginners never guess blindly */}
+        {!feedback && current.kind !== "teach_card" && isIntroStage && (
+          <button
+            type="button"
+            onClick={() => {
+              setHintShown(true);
+              setInkRevealed(true);
+            }}
+            className="mt-4 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1 text-[0.74rem] text-[var(--muted)] hover:border-[var(--accent-line)] hover:text-[var(--text)]"
+          >
+            Not sure yet — show sound &amp; hint
+          </button>
+        )}
+
         {/* Instant diagnostic feedback panel */}
         {feedback && (
           <div
             className={`mt-6 w-full max-w-[42rem] rounded-[14px] border p-4 animate-fade-up ${
               feedback.wasCorrect
                 ? "border-[rgba(16,185,129,0.4)] bg-[rgba(16,185,129,0.09)]"
-                : "border-[var(--error-line)] bg-[var(--error-soft)]"
+                : isIntroStage
+                  ? "border-amber-500/35 bg-amber-500/10"
+                  : "border-[var(--error-line)] bg-[var(--error-soft)]"
             }`}
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-2.5">
                 {feedback.wasCorrect ? (
                   <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--correct)]" />
+                ) : isIntroStage ? (
+                  <HelpCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
                 ) : (
                   <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--error-strong)]" />
                 )}
@@ -964,7 +1154,9 @@ export function SessionPlayer({
                       ? feedback.aiJudged
                         ? "Accepted by Gemini Decision-2!"
                         : "Clean!"
-                      : feedback.diagnosis?.title ?? "Review this one"}
+                      : isIntroStage
+                        ? "First time seeing this one — no penalty yet!"
+                        : feedback.diagnosis?.title ?? "Review this one"}
                   </div>
                   <div className="mt-1 flex flex-wrap items-baseline gap-2 text-[0.84rem]">
                     <span className="arabic-inline text-[1.2rem] font-semibold text-[var(--text)]" lang="ar">
@@ -1005,7 +1197,11 @@ export function SessionPlayer({
                 </div>
               </div>
               <span className="shrink-0 rounded-full border border-white/10 bg-black/40 px-2 py-0.5 font-mono text-[10px] text-[var(--muted)]">
-                {feedback.nextDueDays > 0 ? `+${feedback.nextDueDays}d` : "soon"}
+                {feedback.nextDueDays > 0
+                  ? `+${feedback.nextDueDays}d`
+                  : !feedback.wasCorrect && isIntroStage
+                    ? "try again"
+                    : "soon"}
               </span>
             </div>
 

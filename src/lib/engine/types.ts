@@ -1,6 +1,7 @@
 import type { DialectId } from "@/db/schema";
 
 export type ExerciseKind =
+  | "teach_card"        // Zero-to-hero introduction: show Arabic + Arabizi + EN/DE + example BEFORE quizzing!
   | "meaning_choice"    // Arabic (adaptive harakat) -> pick English meaning
   | "arabic_choice"     // English (+ DE hint) -> pick Arabic dialect form
   | "type_arabizi"      // Arabic -> type Arabizi transliteration (Nateq engine)

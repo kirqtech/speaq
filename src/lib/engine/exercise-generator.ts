@@ -533,3 +533,111 @@ export function buildFreeTranslateExercise(params: {
     exampleEn: item.exampleEn,
   };
 }
+
+/**
+ * Calm, zero-friendly introduction card shown BEFORE any brand-new word is quizzed.
+ * Pairs harakat script <-> Arabizi sound <-> EN/DE meaning <-> real example sentence.
+ */
+export function buildTeachCard(params: {
+  item: LexemeRow;
+  dialectId: DialectId;
+  index: number;
+}): ExerciseItem {
+  const { item, dialectId, index } = params;
+  return {
+    id: `teach:${item.id}:${index}`,
+    kind: "teach_card",
+    skill: "recognition",
+    dialectId,
+    lexemeId: item.id,
+    promptBadge: "New Phrase · Learn First",
+    promptQuestion: "Read it once, connect sound & meaning — no test yet:",
+    promptArabic: item.arabicVoweled,
+    promptArabicPlain: item.arabicPlain,
+    promptArabicFull: item.arabicVoweled,
+    promptTranslit: item.translit[0],
+    promptEn: item.translationEn,
+    promptDe: item.translationDe ?? undefined,
+    grammarNote: item.notes ?? undefined,
+    harakatStage: 0,
+    expectedArabic: item.arabicVoweled,
+    expectedPlain: item.arabicPlain,
+    expectedTranslit: item.translit,
+    expectedEn: item.translationEn,
+    invisibleInkEligible: false,
+    source: (item.source as ExerciseItem["source"]) ?? "speaq",
+    reinforcementSource: "current",
+    regionNote: item.regionNote,
+    exampleAr: item.exampleAr,
+    exampleTr: item.exampleTr,
+    exampleEn: item.exampleEn,
+  };
+}
+
+/**
+ * True beginner-friendly Stage 1 sequence (Teach -> Check -> Recall).
+ * Never cold-quizzes an unseen word! Teaches in bite-sized pairs, checks recognition
+ * immediately, then gently upgrades to recall & Arabizi typing.
+ */
+export function buildGuidedZeroStage1Sequence(params: {
+  items: LexemeRow[];
+  pool: LexemeRow[];
+  dialectId: DialectId;
+  alreadySeenIds: Set<string>;
+  harakatMode: "adaptive" | "full" | "plain";
+}): ExerciseItem[] {
+  const { items, pool, dialectId, alreadySeenIds, harakatMode } = params;
+  const focus = items.slice(0, 6);
+  const out: ExerciseItem[] = [];
+  let seqIdx = 0;
+
+  // Teach in calm groups of 2 words -> warm check -> gentle recall
+  for (let i = 0; i < focus.length; i += 2) {
+    const pair = focus.slice(i, i + 2);
+
+    for (const item of pair) {
+      if (!alreadySeenIds.has(item.id)) {
+        out.push(buildTeachCard({ item, dialectId, index: seqIdx++ }));
+      }
+    }
+
+    // Immediate warm recognition check on each item just learned
+    for (const item of pair) {
+      out.push({
+        ...buildLexemeExercise({
+          item,
+          pool,
+          dialectId,
+          stageNumber: 1,
+          harakatStage: 0,
+          harakatMode: harakatMode === "plain" ? "plain" : "full",
+          forceKind: "meaning_choice",
+          index: seqIdx++,
+        }),
+        promptBadge: "Quick Check · Meaning",
+        reinforcementSource: "current",
+      });
+    }
+
+    // Gentle active recall on the first item of the pair
+    const anchor = pair[0];
+    if (anchor) {
+      out.push({
+        ...buildLexemeExercise({
+          item: anchor,
+          pool,
+          dialectId,
+          stageNumber: 1,
+          harakatStage: 0,
+          harakatMode: harakatMode === "plain" ? "plain" : "full",
+          forceKind: i === 0 ? "arabic_choice" : "type_arabizi",
+          index: seqIdx++,
+        }),
+        promptBadge: i === 0 ? "Recall · Pick Arabic" : "Recall · Type Arabizi",
+        reinforcementSource: "current",
+      });
+    }
+  }
+
+  return out;
+}

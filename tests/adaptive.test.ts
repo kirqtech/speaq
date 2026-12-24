@@ -5,6 +5,8 @@ import {
   getStagePassThreshold,
   isTrueMastered,
 } from "@/lib/engine/adaptive-policy";
+import { buildGuidedZeroStage1Sequence } from "@/lib/engine/exercise-generator";
+import type { LexemeRow } from "@/lib/engine/types";
 
 describe("Adaptive reinforcement & spiral mastery policy", () => {
   it("enforces strict mastery gates instead of 60% guessing", () => {
@@ -70,5 +72,56 @@ describe("Adaptive reinforcement & spiral mastery policy", () => {
     ]);
     expect(map2.get("u2")).toBe(true);
     expect(map2.get("u3")).toBe(true);
+  });
+
+  it("never cold-quizzes an unseen word in Stage 1 (teaches before checking)", () => {
+    const mkLex = (i: number): LexemeRow => ({
+      id: `l${i}`,
+      dialectId: "shami",
+      unitId: "shami-u01",
+      skillId: "shami-u01-s1",
+      kind: "word",
+      arabicVoweled: `كَلِمَة${i}`,
+      arabicPlain: `كلمة${i}`,
+      translit: [`kalime${i}`],
+      translationEn: `word ${i}`,
+      translationDe: `Wort ${i}`,
+      pos: "word",
+      root: null,
+      gender: null,
+      register: "spoken",
+      regionNote: null,
+      grammarTag: null,
+      exampleAr: null,
+      examplePlain: null,
+      exampleTr: null,
+      exampleEn: null,
+      notes: null,
+      frequencyRank: i,
+      a1Tier: 1,
+      source: "speaq",
+      nateqKey: null,
+    });
+    const items = [1, 2, 3, 4, 5, 6].map(mkLex);
+    const seq = buildGuidedZeroStage1Sequence({
+      items,
+      pool: items,
+      dialectId: "shami",
+      alreadySeenIds: new Set(["l1"]), // l1 already seen -> skipped from teach!
+      harakatMode: "adaptive",
+    });
+
+    const firstIndex = (id: string, fn: (k: string) => boolean) =>
+      seq.findIndex((e) => e.lexemeId === id && fn(e.kind));
+
+    // Unseen l2..l6 MUST appear as teach_card strictly before any quiz check
+    for (const id of ["l2", "l3", "l4", "l5", "l6"]) {
+      const tIdx = firstIndex(id, (k) => k === "teach_card");
+      const qIdx = firstIndex(id, (k) => k !== "teach_card");
+      expect(tIdx).toBeGreaterThanOrEqual(0);
+      expect(qIdx).toBeGreaterThan(tIdx);
+    }
+    // Already-seen l1 skips redundant teach_card
+    expect(firstIndex("l1", (k) => k === "teach_card")).toBe(-1);
   });
 });

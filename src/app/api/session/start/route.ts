@@ -5,6 +5,7 @@ import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
 import {
   buildFreeTranslateExercise,
+  buildGuidedZeroStage1Sequence,
   buildLexemeExercise,
   buildMorphologyExercise,
   buildVerbDrillExercise,
@@ -267,19 +268,16 @@ export async function POST(req: Request) {
         skillLexemes.length >= 4 ? [...skillLexemes, ...distractorPool.slice(0, 80)] : distractorPool;
 
       if (stage === 1) {
-        // Stage 1 — Learn & Decode: adaptive ordering of current skill + grammar primer
-        exercises = skillLexemes.slice(0, Math.min(targetCount, 10)).map((item, idx) => ({
-          ...buildLexemeExercise({
-            item,
-            pool,
-            dialectId,
-            stageNumber: 1,
-            harakatStage: 0,
-            harakatMode: harakatMode === "plain" ? "plain" : "full",
-            index: idx,
-          }),
-          reinforcementSource: "current" as const,
-        }));
+        // Stage 1 — Zero-friendly Teach -> Check -> Recall!
+        // Never cold-quiz unseen words: introduce each pair with Arabizi + EN/DE + example first!
+        const alreadySeenIds = new Set(cardsByLex.keys());
+        exercises = buildGuidedZeroStage1Sequence({
+          items: skillLexemes,
+          pool,
+          dialectId,
+          alreadySeenIds,
+          harakatMode,
+        });
       } else if (stage === 2) {
         // Stage 2 — Active Morphology & Build (ZERO easy multiple choice!)
         const morphRows = (await db

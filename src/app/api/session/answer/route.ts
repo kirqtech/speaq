@@ -19,6 +19,7 @@ const answerSchema = z.object({
   dialectId: z.enum(["shami", "algerian"]),
   lexemeId: z.string(),
   exerciseKind: z.enum([
+    "teach_card",
     "meaning_choice",
     "arabic_choice",
     "type_arabizi",
@@ -43,6 +44,8 @@ const answerSchema = z.object({
   responseMs: z.number().int().min(0).max(300000).default(4000),
   allowAiJudge: z.boolean().default(false),
   errorTagTarget: z.string().nullable().optional(),
+  stageNumber: z.number().int().min(1).max(6).optional(),
+  alreadyKnown: z.boolean().optional(),
 });
 
 export async function POST(req: Request) {
@@ -66,7 +69,11 @@ export async function POST(req: Request) {
     let aiGermanTip: string | null = null;
     let scriptMode: "arabic" | "latin" | "tiles" = "latin";
 
-    if (
+    if (p.exerciseKind === "teach_card") {
+      // Zero-friendly teach card: marks word as introduced (or Easy if user already knows it!)
+      wasCorrect = true;
+      verdict = "correct";
+    } else if (
       p.exerciseKind === "meaning_choice" ||
       p.exerciseKind === "arabic_choice" ||
       p.exerciseKind === "cloze" ||
@@ -199,8 +206,9 @@ export async function POST(req: Request) {
 
     const db = getDb();
 
-    // RL Error Mastery Tracking: update recovery streak or relapse!
-    if (!wasCorrect && diagnosis) {
+    // RL Error Mastery Tracking: skip harsh penalty on Stage 1 first exposure!
+    const isIntroStage = p.exerciseKind === "teach_card" || (p.stageNumber ?? 2) <= 1;
+    if (!wasCorrect && diagnosis && !isIntroStage) {
       await db
         .insert(schema.userErrorMastery)
         .values({
@@ -242,9 +250,9 @@ export async function POST(req: Request) {
         );
     }
 
-    // LIVE REMEDIAL RULE-REPAIR BURST: pull a DIFFERENT morphology drill targeting the exact rule!
+    // LIVE REMEDIAL RULE-REPAIR BURST: only fire from Stage 2+ so Day-1 beginners aren't slammed!
     let remedialDrill = null;
-    if (!wasCorrect && diagnosis && diagnosis.tag !== "other") {
+    if (!wasCorrect && diagnosis && !isIntroStage && diagnosis.tag !== "other") {
       const repairRows = (await db
         .select()
         .from(schema.morphologyDrills)
@@ -281,13 +289,17 @@ export async function POST(req: Request) {
     let isNewCard = false;
 
     const grade =
-      verdict === "almost"
-        ? Rating.Hard
-        : ratingFromOutcome({
-            wasCorrect,
-            usedHint: p.usedHint,
-            responseMs: p.responseMs,
-          });
+      p.exerciseKind === "teach_card"
+        ? p.alreadyKnown
+          ? Rating.Easy
+          : Rating.Hard
+        : verdict === "almost"
+          ? Rating.Hard
+          : ratingFromOutcome({
+              wasCorrect,
+              usedHint: p.usedHint,
+              responseMs: p.responseMs,
+            });
 
     if (lexExists[0]) {
       const [existing] = await db

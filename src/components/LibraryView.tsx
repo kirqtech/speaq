@@ -291,8 +291,9 @@ export function LibraryView({
                 setActivePassage(p);
                 setAnswers({});
                 setSubmittedQuiz(false);
-                setShowTr(false);
-                setShowEn(false);
+                // Show Arabizi + English by default on A0+ starter passages so zero-vocab learners aren't stranded!
+                setShowTr(p.difficulty <= 1);
+                setShowEn(p.difficulty <= 1);
               }}
               className="nateq-card nateq-card-hover flex flex-col justify-between gap-3 p-4 text-left"
             >

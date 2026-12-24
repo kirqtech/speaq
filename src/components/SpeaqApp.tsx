@@ -38,6 +38,7 @@ import {
 import { AuthGate } from "./AuthGate";
 import { ChatView } from "./ChatView";
 import { LibraryView } from "./LibraryView";
+import { NateqTypingTrainer } from "./NateqTypingTrainer";
 import { WordInspector } from "./WordInspector";
 import { splitBidiSegments } from "@/lib/bidi";
 
@@ -500,21 +501,35 @@ export function SpeaqApp() {
       {/* Main Content */}
       <main className="main-content main-pb-mobile flex-1">
         {activeSession ? (
-          <SessionPlayer
-            sessionId={activeSession.sessionId}
-            title={activeSession.title}
-            dialectId={activeSession.dialectId}
-            mode={activeSession.mode}
-            skillId={activeSession.skillId}
-            unitId={activeSession.unitId}
-            stageNumber={activeSession.stageNumber}
-            exercises={activeSession.exercises}
-            grammarNote={activeSession.grammarNote}
-            prefs={prefs}
-            onExit={() => setActiveSession(null)}
-            onCompleted={() => void loadCurriculum(prefs.activeDialect)}
-            onInspectWord={(w) => setInspectWord(w)}
-          />
+          activeSession.mode === "nateq_drill" || activeSession.mode === "reading_plain" ? (
+            <NateqTypingTrainer
+              sessionId={activeSession.sessionId}
+              title={activeSession.title}
+              dialectId={activeSession.dialectId}
+              mode={activeSession.mode}
+              exercises={activeSession.exercises}
+              prefs={prefs}
+              onExit={() => setActiveSession(null)}
+              onCompleted={() => void loadCurriculum(prefs.activeDialect)}
+              onInspectWord={(w) => setInspectWord(w)}
+            />
+          ) : (
+            <SessionPlayer
+              sessionId={activeSession.sessionId}
+              title={activeSession.title}
+              dialectId={activeSession.dialectId}
+              mode={activeSession.mode}
+              skillId={activeSession.skillId}
+              unitId={activeSession.unitId}
+              stageNumber={activeSession.stageNumber}
+              exercises={activeSession.exercises}
+              grammarNote={activeSession.grammarNote}
+              prefs={prefs}
+              onExit={() => setActiveSession(null)}
+              onCompleted={() => void loadCurriculum(prefs.activeDialect)}
+              onInspectWord={(w) => setInspectWord(w)}
+            />
+          )
         ) : activeScenarioId ? (
           <ScenarioPlayer
             scenarioId={activeScenarioId}
@@ -572,6 +587,96 @@ export function SpeaqApp() {
                   </div>
                 </div>
               </div>
+            )}
+
+            {/* Zero-to-First-Conversation Hero (shown until learner has seen 25 phrases) */}
+            {summary && summary.seenCount < 25 && curriculum?.units[0]?.skills[0] && (
+              <section className="nateq-stage border-[var(--accent-line)] p-5 sm:p-6">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="max-w-[36rem]">
+                    <div className="mb-1.5 flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--accent)]">
+                      <span>Start here · Zero to first conversation</span>
+                    </div>
+                    <h1 className="m-0 text-balance text-[1.35rem] font-semibold tracking-tight text-[var(--text)] sm:text-[1.55rem]">
+                      Learn your first {prefs.activeDialect === "shami" ? "Shami" : "Algerian Darja"} phrases — zero cold quizzing
+                    </h1>
+                    <p className="m-0 mt-1.5 text-[0.83rem] leading-relaxed text-[var(--muted)]">
+                      You already read harakat, so there are zero alphabet drills. Every new phrase is <strong className="text-[var(--text-soft)]">shown first</strong> with pronunciation, German/English meaning, and a real example — then gently tested.
+                    </p>
+                    <div
+                      className="mt-3 flex flex-wrap items-center gap-1.5 font-mono text-[10.5px]"
+                      aria-label="Learning roadmap"
+                    >
+                      <span className="rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-2.5 py-0.5 text-[var(--accent-strong)]">
+                        1. Teach first
+                      </span>
+                      <span className="text-[var(--muted)]" aria-hidden="true">→</span>
+                      <span className="rounded-full border border-white/10 bg-black/40 px-2.5 py-0.5 text-[var(--text-soft)]">
+                        2. Active recall
+                      </span>
+                      <span className="text-[var(--muted)]" aria-hidden="true">→</span>
+                      <span className="rounded-full border border-white/10 bg-black/40 px-2.5 py-0.5 text-[var(--muted)]">
+                        3. No harakat + AI
+                      </span>
+                    </div>
+                    <div className="mt-3 flex items-center gap-3">
+                      <div className="progress-track max-w-[14rem] flex-1">
+                        <div
+                          className="progress-fill"
+                          style={{ width: `${Math.min(100, Math.round((summary.seenCount / 10) * 100))}%` }}
+                        />
+                      </div>
+                      <span className="font-mono text-[11px] text-[var(--accent-strong)]">
+                        {Math.min(summary.seenCount, 10)} / 10 survival phrases
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-stretch gap-2 sm:items-end">
+                    <button
+                      type="button"
+                      disabled={Boolean(startingMode)}
+                      onClick={() =>
+                        void startSession({
+                          mode: "lesson",
+                          skillId: curriculum.units[0]!.skills[0]!.id,
+                          stageNumber: 1,
+                          count: 10,
+                        })
+                      }
+                      className="button button--primary min-h-[2.9rem] px-6"
+                    >
+                      {startingMode === curriculum.units[0]!.skills[0]!.id ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <>
+                          <Play className="h-4 w-4 fill-current" />
+                          Start Lesson 1 (~3 min)
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={Boolean(startingMode)}
+                      onClick={() =>
+                        void startSession({
+                          mode: "placement",
+                          unitId: curriculum.units[0]!.id,
+                          count: 14,
+                        })
+                      }
+                      title="Jump straight to Unit 1 Test out"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 font-mono text-[11px] text-[var(--muted)] transition-colors hover:border-[var(--accent-line)] hover:text-[var(--text-soft)] disabled:opacity-50"
+                    >
+                      {startingMode === curriculum.units[0]!.id ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Target className="h-3 w-3 text-[var(--accent)]" />
+                      )}
+                      Skip intros (I know basics)
+                    </button>
+                  </div>
+                </div>
+              </section>
             )}
 
             {/* Active unrecovered error banner */}
