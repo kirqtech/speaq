@@ -23,6 +23,7 @@ import type { ExerciseItem, ExerciseOption } from "@/lib/engine/types";
 import type { UserPrefsDTO } from "@/lib/types-client";
 import { InvisibleInk } from "./InvisibleInk";
 import { ClickableArabic } from "./ClickableArabic";
+import { SpeakButton } from "./SpeakButton";
 
 interface DeepCoachState {
   ruleTitle: string;
@@ -830,6 +831,21 @@ export function SessionPlayer({
               {current.promptArabic}
             </div>
 
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <SpeakButton
+                text={current.expectedArabic}
+                dialectId={dialectId}
+                hotkey="s"
+                label="Listen"
+              />
+              <SpeakButton
+                text={current.expectedArabic}
+                dialectId={dialectId}
+                slow
+                label="Slow"
+              />
+            </div>
+
             {current.promptTranslit && (
               <div className="rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-4 py-1 font-mono text-[0.95rem] tracking-[0.04em] text-[var(--accent-strong)]">
                 {current.promptTranslit}
@@ -860,8 +876,9 @@ export function SessionPlayer({
 
             {current.exampleAr && (
               <div className="nateq-card w-full border-[var(--border-strong)] bg-black/50 p-4 text-center">
-                <div className="mb-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--muted)]">
-                  In real speech (tap any word to inspect)
+                <div className="mb-1 flex items-center justify-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--muted)]">
+                  <span>In real speech (tap any word to inspect)</span>
+                  <SpeakButton text={current.exampleAr} dialectId={dialectId} variant="icon" />
                 </div>
                 <div className="text-[1.35rem] font-medium leading-[1.85]" dir="rtl">
                   {onInspectWord ? (
@@ -911,7 +928,7 @@ export function SessionPlayer({
 
         {/* Arabic display prompt with Invisible Ink */}
         {current.promptArabic && current.kind !== "cloze" && current.kind !== "teach_card" && (
-          <div className="my-2 w-full max-w-[40rem]">
+          <div className="my-2 flex w-full max-w-[40rem] flex-col items-center gap-2.5">
             <InvisibleInk
               text={displayedArabic ?? ""}
               enabled={current.invisibleInkEligible && inkEnabled}
@@ -920,6 +937,20 @@ export function SessionPlayer({
             >
               {displayedArabic}
             </InvisibleInk>
+            <div className="flex items-center gap-1.5">
+              <SpeakButton
+                text={current.expectedArabic}
+                dialectId={dialectId}
+                hotkey="s"
+                label="Listen"
+              />
+              <SpeakButton
+                text={current.expectedArabic}
+                dialectId={dialectId}
+                slow
+                variant="icon"
+              />
+            </div>
           </div>
         )}
 
@@ -1158,10 +1189,11 @@ export function SessionPlayer({
                         ? "First time seeing this one — no penalty yet!"
                         : feedback.diagnosis?.title ?? "Review this one"}
                   </div>
-                  <div className="mt-1 flex flex-wrap items-baseline gap-2 text-[0.84rem]">
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-[0.84rem]">
                     <span className="arabic-inline text-[1.2rem] font-semibold text-[var(--text)]" lang="ar">
                       {current.expectedArabic}
                     </span>
+                    <SpeakButton text={current.expectedArabic} dialectId={dialectId} variant="icon" />
                     <span className="font-mono text-[12px] text-[var(--accent-strong)]">
                       {current.expectedTranslit[0]}
                     </span>
@@ -1179,12 +1211,15 @@ export function SessionPlayer({
                   )}
                   {current.exampleAr && (
                     <div className="mt-2 rounded-lg bg-black/35 px-3 py-1.5 text-[0.76rem]">
-                      <div className="text-[1.05rem] text-[var(--text)]">
-                        {onInspectWord ? (
-                          <ClickableArabic text={current.exampleAr} onInspect={onInspectWord} />
-                        ) : (
-                          <span className="arabic-inline" lang="ar">{current.exampleAr}</span>
-                        )}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="text-[1.05rem] text-[var(--text)]">
+                          {onInspectWord ? (
+                            <ClickableArabic text={current.exampleAr} onInspect={onInspectWord} />
+                          ) : (
+                            <span className="arabic-inline" lang="ar">{current.exampleAr}</span>
+                          )}
+                        </div>
+                        <SpeakButton text={current.exampleAr} dialectId={dialectId} variant="icon" />
                       </div>
                       <div className="text-[var(--muted)]">{current.exampleEn}</div>
                     </div>

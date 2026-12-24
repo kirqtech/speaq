@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, MessageSquare, XCircle } from "lucide-react";
-import type { ScenarioTurn, ScenarioTurnChoice } from "@/db/schema";
+import type { DialectId, ScenarioTurn, ScenarioTurnChoice } from "@/db/schema";
 import { ClickableArabic } from "./ClickableArabic";
+import { SpeakButton } from "./SpeakButton";
 
 interface ScenarioData {
   id: string;
@@ -15,10 +16,12 @@ interface ScenarioData {
 
 export function ScenarioPlayer({
   scenarioId,
+  dialectId,
   onExit,
   onInspectWord,
 }: {
   scenarioId: string;
+  dialectId: DialectId;
   onExit: () => void;
   onInspectWord?: (word: string) => void;
 }) {
@@ -123,8 +126,11 @@ export function ScenarioPlayer({
                   : "mr-auto border-[var(--border-glass)] bg-white/[0.03]"
               }`}
             >
-              <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
-                {msg.speaker}
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                  {msg.speaker}
+                </span>
+                <SpeakButton text={msg.ar} dialectId={dialectId} variant="icon" />
               </div>
               <div className="text-[1.35rem] font-semibold text-[var(--text)]">
                 {onInspectWord ? (

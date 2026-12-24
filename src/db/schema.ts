@@ -689,6 +689,29 @@ export const userPassageProgress = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Permanent TTS Audio Cache (gemini-3.8-flash-lite-tts + flash fallback)
+// ---------------------------------------------------------------------------
+
+export const ttsAudioCache = pgTable(
+  "tts_audio_cache",
+  {
+    cacheKey: text("cache_key").primaryKey(), // SHA-256 of dialect|voice|normalizedArabic
+    dialectId: text("dialect_id")
+      .notNull()
+      .references(() => dialects.id, { onDelete: "cascade" }),
+    textArabic: text("text_arabic").notNull(),
+    voiceName: text("voice_name").notNull(),
+    modelUsed: text("model_used").notNull(),
+    mimeType: text("mime_type").notNull().default("audio/wav"),
+    audioBase64: text("audio_base64").notNull(),
+    byteLength: integer("byte_length").notNull(),
+    hits: integer("hits").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("tts_cache_dialect_idx").on(t.dialectId)]
+);
+
+// ---------------------------------------------------------------------------
 // Nateq Sync Bridge Log
 // ---------------------------------------------------------------------------
 

@@ -1,0 +1,58 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
+import { synthesizeArabicSpeech } from "@/lib/ai/tts";
+
+const ttsSchema = z.object({
+  textArabic: z.string().min(1).max(320),
+  dialectId: z.enum(["shami", "algerian"]).optional(),
+  voiceName: z.string().max(24).optional(),
+});
+
+export async function POST(req: Request) {
+  try {
+    const user = await getSessionUser();
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const body = await req.json();
+    const parsed = ttsSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: "Invalid TTS request." }, { status: 400 });
+    }
+
+    const prefs = await ensureUserPreferences(user.id);
+    const dialectId =
+      parsed.data.dialectId ?? (prefs.activeDialect === "algerian" ? "algerian" : "shami");
+
+    const result = await synthesizeArabicSpeech({
+      userId: user.id,
+      dialectId,
+      textArabic: parsed.data.textArabic,
+      voiceName: parsed.data.voiceName,
+    });
+
+    if (!result.ok) {
+      return NextResponse.json(
+        { error: result.error, quotaBlocked: result.quotaBlocked },
+        { status: result.status }
+      );
+    }
+
+    return new NextResponse(new Uint8Array(result.audioBuffer), {
+      status: 200,
+      headers: {
+        "Content-Type": result.mimeType,
+        "Content-Length": String(result.audioBuffer.byteLength),
+        "Cache-Control": "private, max-age=31536000, immutable",
+        "X-Speaq-TTS-Model": result.modelUsed,
+        "X-Speaq-TTS-Voice": result.voiceName,
+        "X-Speaq-TTS-Cache": result.cached ? "HIT" : "MISS",
+      },
+    });
+  } catch (err) {
+    console.error("ai/tts error:", err);
+    return NextResponse.json({ error: "TTS synthesis failed." }, { status: 500 });
+  }
+}

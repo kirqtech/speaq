@@ -13,6 +13,7 @@ import {
 import type { ChatFeedback, DialectId } from "@/db/schema";
 import { ClickableArabic } from "./ClickableArabic";
 import { LiveVoicePanel } from "./LiveVoicePanel";
+import { SpeakButton } from "./SpeakButton";
 
 interface ChatMessage {
   id?: string;
@@ -31,6 +32,7 @@ interface QuotaState {
     flashCalls: number;
     decisionCalls: number;
     liveSessions: number;
+    ttsCalls: number;
     totalTokens: number;
   };
   usage: {
@@ -39,6 +41,9 @@ interface QuotaState {
     decisionCalls: number;
     decisionCached: number;
     liveSessions: number;
+    ttsCalls: number;
+    ttsCached: number;
+    ttsFlashFallbacks: number;
     totalTokens: number;
   };
 }
@@ -188,8 +193,11 @@ export function ChatView({
             <span className="rounded-full border border-white/10 bg-black/50 px-2.5 py-0.5">
               live <strong className="text-[var(--accent-strong)]">{quota.usage.liveSessions}</strong>/{quota.limits.liveSessions}
             </span>
+            <span className="rounded-full border border-white/10 bg-black/50 px-2.5 py-0.5">
+              tts <strong className="text-[var(--accent-strong)]">{quota.usage.ttsCalls}</strong>/{quota.limits.ttsCalls}
+            </span>
             <span className="rounded-full border border-white/10 bg-black/50 px-2.5 py-0.5 text-[var(--muted)]">
-              hits {quota.usage.flashCached + quota.usage.decisionCached}
+              hits {quota.usage.flashCached + quota.usage.decisionCached + quota.usage.ttsCached}
             </span>
           </div>
         )}
@@ -285,8 +293,13 @@ export function ChatView({
                 >
                   {m.role === "assistant" ? (
                     <>
-                      <div className="text-[1.35rem] font-semibold text-[var(--text)]">
-                        <ClickableArabic text={m.arabic ?? ""} onInspect={onInspectWord} />
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="text-[1.35rem] font-semibold text-[var(--text)]">
+                          <ClickableArabic text={m.arabic ?? ""} onInspect={onInspectWord} />
+                        </div>
+                        {m.arabic && (
+                          <SpeakButton text={m.arabic} dialectId={dialectId} variant="icon" />
+                        )}
                       </div>
                       <div className="font-mono text-[11px] text-[var(--accent-strong)]">{m.translit}</div>
                       <div className="text-[0.78rem] text-[var(--text-soft)]">{m.english}</div>
@@ -402,8 +415,11 @@ export function ChatView({
               </div>
               {story.lines.map((line, i) => (
                 <div key={i} className="rounded-lg bg-black/35 px-3.5 py-2.5">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)]">
-                    {line.speaker}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)]">
+                      {line.speaker}
+                    </div>
+                    <SpeakButton text={line.ar} dialectId={dialectId} variant="icon" />
                   </div>
                   <div className="mt-0.5 text-[1.25rem] font-semibold text-[var(--text)]">
                     <ClickableArabic text={showPlainStory ? line.plain : line.ar} onInspect={onInspectWord} />

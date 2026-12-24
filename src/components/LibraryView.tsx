@@ -5,6 +5,7 @@ import { ArrowLeft, BookOpen, CheckCircle2, GitCompare, Loader2, Network, Swords
 import type { DialectId, PassageLine, PassageQuestion } from "@/db/schema";
 import { applyHarakatStage } from "@/lib/arabic/translit";
 import { ClickableArabic } from "./ClickableArabic";
+import { SpeakButton } from "./SpeakButton";
 
 interface PassageDTO {
   id: string;
@@ -176,10 +177,18 @@ export function LibraryView({
                     {line.speaker}
                   </div>
                 )}
-                <div className="text-[1.45rem] font-medium leading-[1.85] text-[var(--text)]" dir="rtl">
-                  <ClickableArabic
-                    text={applyHarakatStage(line.ar, line.plain, harakatStage, "adaptive")}
-                    onInspect={onInspectWord}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="text-[1.45rem] font-medium leading-[1.85] text-[var(--text)]" dir="rtl">
+                    <ClickableArabic
+                      text={applyHarakatStage(line.ar, line.plain, harakatStage, "adaptive")}
+                      onInspect={onInspectWord}
+                    />
+                  </div>
+                  <SpeakButton
+                    text={line.ar}
+                    dialectId={dialectId}
+                    variant="icon"
+                    className="mt-1.5"
                   />
                 </div>
                 {showTr && <div className="mt-1 font-mono text-[11px] text-[var(--accent-strong)]">{line.tr}</div>}

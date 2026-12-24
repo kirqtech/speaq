@@ -533,6 +533,7 @@ export function SpeaqApp() {
         ) : activeScenarioId ? (
           <ScenarioPlayer
             scenarioId={activeScenarioId}
+            dialectId={prefs.activeDialect}
             onExit={() => setActiveScenarioId(null)}
             onInspectWord={(w) => setInspectWord(w)}
           />

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { BookmarkPlus, Check, Loader2, Network, X } from "lucide-react";
 import type { DialectId } from "@/db/schema";
+import { SpeakButton } from "./SpeakButton";
 
 interface InspectData {
   query: string;
@@ -149,9 +150,16 @@ export function WordInspector({
                       {data.primary.translit.join(" · ")}
                     </div>
                   </div>
-                  <span className="rounded-full border border-white/10 bg-black/50 px-2 py-0.5 font-mono text-[10px] uppercase text-[var(--muted)]">
-                    {data.primary.pos}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <SpeakButton
+                      text={data.primary.arabicVoweled}
+                      dialectId={dialectId}
+                      variant="icon"
+                    />
+                    <span className="rounded-full border border-white/10 bg-black/50 px-2 py-0.5 font-mono text-[10px] uppercase text-[var(--muted)]">
+                      {data.primary.pos}
+                    </span>
+                  </div>
                 </div>
                 <div className="mt-2 text-[1rem] font-medium text-[var(--text)]">
                   {data.primary.translationEn}
@@ -168,8 +176,15 @@ export function WordInspector({
                 )}
                 {data.primary.exampleAr && (
                   <div className="mt-2.5 border-t border-white/5 pt-2.5">
-                    <div className="arabic-inline text-[1.15rem] text-[var(--text)]" lang="ar">
-                      {data.primary.exampleAr}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="arabic-inline text-[1.15rem] text-[var(--text)]" lang="ar">
+                        {data.primary.exampleAr}
+                      </div>
+                      <SpeakButton
+                        text={data.primary.exampleAr}
+                        dialectId={dialectId}
+                        variant="icon"
+                      />
                     </div>
                     <div className="text-[0.74rem] text-[var(--muted)]">{data.primary.exampleEn}</div>
                   </div>

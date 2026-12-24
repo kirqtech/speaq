@@ -23,6 +23,7 @@ import type { ExerciseItem } from "@/lib/engine/types";
 import type { UserPrefsDTO } from "@/lib/types-client";
 import { InvisibleInk } from "./InvisibleInk";
 import { ClickableArabic } from "./ClickableArabic";
+import { SpeakButton } from "./SpeakButton";
 
 export interface NateqTypingTrainerProps {
   sessionId: string | null;
@@ -1273,6 +1274,13 @@ export function NateqTypingTrainer({
             {index + 1} / {roundExercises.length} · {dialectId === "algerian" ? "darja" : "shami"}
           </span>
           <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+            <SpeakButton
+              text={current.expectedArabic}
+              dialectId={dialectId}
+              variant="icon"
+              hotkey="alt+s"
+              stopPropagation
+            />
             <button
               type="button"
               onClick={() => {

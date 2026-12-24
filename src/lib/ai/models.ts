@@ -3,16 +3,22 @@ import { and, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 
 /**
- * STRICT MODEL ALLOWLIST — user explicitly restricted AI Studio calls to these 3 models only.
+ * STRICT MODEL ALLOWLIST — user-approved AI Studio models only.
  */
 export const ALLOWED_GEMINI_MODELS = {
   FLASH_LITE: "gemini-3.5-flash-lite",
   LIVE: "gemini-4-live",
   DECISION: "gemini-decision-2",
+  TTS_LITE: "gemini-3.8-flash-lite-tts",
+  TTS_FLASH: "gemini-3.8-flash-tts",
 } as const;
 
 export type AllowedGeminiModel =
   (typeof ALLOWED_GEMINI_MODELS)[keyof typeof ALLOWED_GEMINI_MODELS];
+
+export function isTtsModel(model: AllowedGeminiModel): boolean {
+  return model === ALLOWED_GEMINI_MODELS.TTS_LITE || model === ALLOWED_GEMINI_MODELS.TTS_FLASH;
+}
 
 export function assertAllowedModel(model: string): asserts model is AllowedGeminiModel {
   const valid = Object.values(ALLOWED_GEMINI_MODELS) as string[];
@@ -30,6 +36,7 @@ export function getQuotaLimits() {
     flashCalls: Math.max(1, Number(process.env.AI_DAILY_FLASH_CALL_LIMIT ?? 40)),
     decisionCalls: Math.max(1, Number(process.env.AI_DAILY_DECISION_CALL_LIMIT ?? 80)),
     liveSessions: Math.max(1, Number(process.env.AI_DAILY_LIVE_SESSION_LIMIT ?? 4)),
+    ttsCalls: Math.max(1, Number(process.env.AI_DAILY_TTS_LIMIT ?? 120)),
     totalTokens: Math.max(1000, Number(process.env.AI_DAILY_TOKEN_LIMIT ?? 60000)),
   };
 }
@@ -65,6 +72,14 @@ export async function getQuotaStatus(date = todayIsoDate()) {
     totalTokens += r.tokens;
   }
 
+  const ttsCalls =
+    (byModel[ALLOWED_GEMINI_MODELS.TTS_LITE]?.calls ?? 0) +
+    (byModel[ALLOWED_GEMINI_MODELS.TTS_FLASH]?.calls ?? 0);
+  const ttsCached =
+    (byModel[ALLOWED_GEMINI_MODELS.TTS_LITE]?.cachedHits ?? 0) +
+    (byModel[ALLOWED_GEMINI_MODELS.TTS_FLASH]?.cachedHits ?? 0);
+  const ttsFlashFallbacks = byModel[ALLOWED_GEMINI_MODELS.TTS_FLASH]?.calls ?? 0;
+
   return {
     date,
     limits,
@@ -74,6 +89,9 @@ export async function getQuotaStatus(date = todayIsoDate()) {
       decisionCalls: byModel[ALLOWED_GEMINI_MODELS.DECISION]?.calls ?? 0,
       decisionCached: byModel[ALLOWED_GEMINI_MODELS.DECISION]?.cachedHits ?? 0,
       liveSessions: byModel[ALLOWED_GEMINI_MODELS.LIVE]?.calls ?? 0,
+      ttsCalls,
+      ttsCached,
+      ttsFlashFallbacks,
       totalTokens,
     },
     configured: Boolean(process.env.GEMINI_API_KEY),
@@ -100,6 +118,9 @@ export async function checkQuotaAvailable(model: AllowedGeminiModel): Promise<{
   }
   if (model === ALLOWED_GEMINI_MODELS.LIVE && status.usage.liveSessions >= status.limits.liveSessions) {
     return { allowed: false, reason: `Daily Live Voice session limit (${status.limits.liveSessions}) reached.` };
+  }
+  if (isTtsModel(model) && status.usage.ttsCalls >= status.limits.ttsCalls) {
+    return { allowed: false, reason: `Daily TTS limit (${status.limits.ttsCalls}) reached. Cached clips still play free.` };
   }
   return { allowed: true };
 }
