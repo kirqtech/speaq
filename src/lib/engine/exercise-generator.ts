@@ -15,17 +15,31 @@ function pickDistractors<T extends { id: string }>(
   pool: T[],
   excludeId: string,
   count: number,
-  filterFn?: (item: T) => boolean
+  filterFn?: (item: T) => boolean,
+  dedupeKeyFn?: (item: T) => string,
+  excludeKeys?: Set<string>
 ): T[] {
-  const candidates = pool.filter(
-    (item) => item.id !== excludeId && (!filterFn || filterFn(item))
+  const seenIds = new Set<string>([excludeId]);
+  const seenKeys = new Set<string>(excludeKeys ?? []);
+  const pickFrom = (items: T[], target: T[]) => {
+    for (const item of shuffle(items)) {
+      if (target.length >= count) break;
+      if (seenIds.has(item.id)) continue;
+      const key = dedupeKeyFn ? dedupeKeyFn(item).trim().toLowerCase() : "";
+      if (key && seenKeys.has(key)) continue;
+      seenIds.add(item.id);
+      if (key) seenKeys.add(key);
+      target.push(item);
+    }
+  };
+
+  const picked: T[] = [];
+  pickFrom(
+    pool.filter((item) => !filterFn || filterFn(item)),
+    picked
   );
-  const picked = shuffle(candidates).slice(0, count);
   if (picked.length < count) {
-    const fallback = shuffle(
-      pool.filter((item) => item.id !== excludeId && !picked.some((p) => p.id === item.id))
-    );
-    picked.push(...fallback.slice(0, count - picked.length));
+    pickFrom(pool, picked);
   }
   return picked;
 }
@@ -114,9 +128,16 @@ export function buildLexemeExercise(params: {
   const baseId = `${item.id}:${kind}:${index}:${Date.now().toString(36).slice(-4)}`;
 
   if (kind === "meaning_choice") {
-    const distractors = pickDistractors(pool, item.id, 3, (c) => c.pos === item.pos);
-    const options: ExerciseOption[] = shuffle([item, ...distractors]).map((c) => ({
-      id: c.id,
+    const distractors = pickDistractors(
+      pool,
+      item.id,
+      3,
+      (c) => c.pos === item.pos,
+      (c) => c.translationEn,
+      new Set([item.translationEn.trim().toLowerCase()])
+    );
+    const options: ExerciseOption[] = shuffle([item, ...distractors]).map((c, optIdx) => ({
+      id: `${baseId}:opt:${optIdx}:${c.id}`,
       label: c.translationEn,
       sublabel: c.pos !== "word" ? c.pos : undefined,
       isCorrect: c.id === item.id,
@@ -151,9 +172,16 @@ export function buildLexemeExercise(params: {
   }
 
   if (kind === "arabic_choice") {
-    const distractors = pickDistractors(pool, item.id, 3, (c) => c.kind === item.kind);
-    const options: ExerciseOption[] = shuffle([item, ...distractors]).map((c) => ({
-      id: c.id,
+    const distractors = pickDistractors(
+      pool,
+      item.id,
+      3,
+      (c) => c.kind === item.kind,
+      (c) => stripArabicDiacritics(c.arabicPlain),
+      new Set([stripArabicDiacritics(item.arabicPlain).trim().toLowerCase()])
+    );
+    const options: ExerciseOption[] = shuffle([item, ...distractors]).map((c, optIdx) => ({
+      id: `${baseId}:opt:${optIdx}:${c.id}`,
       label: c.translationEn,
       arabic: makeDisplayArabic(c, effectiveStage, harakatMode),
       arabicPlain: c.arabicPlain,
@@ -253,8 +281,16 @@ export function buildLexemeExercise(params: {
       .map((w) => applyHarakatStage(w, stripArabicDiacritics(w), effectiveStage, harakatMode))
       .join(" ");
 
-    const distractors = pickDistractors(pool, item.id, 3, (c) => c.kind === "word").map((c) => ({
-      id: c.id,
+    const blankPlain = stripArabicDiacritics(blankWordFull);
+    const distractors = pickDistractors(
+      pool,
+      item.id,
+      3,
+      (c) => c.kind === "word",
+      (c) => stripArabicDiacritics(c.arabicPlain),
+      new Set([blankPlain.trim().toLowerCase(), stripArabicDiacritics(item.arabicPlain).trim().toLowerCase()])
+    ).map((c, optIdx) => ({
+      id: `${baseId}:opt:d:${optIdx}:${c.id}`,
       label: c.translationEn,
       arabic: makeDisplayArabic(c, effectiveStage, harakatMode),
       arabicPlain: c.arabicPlain,
@@ -263,10 +299,10 @@ export function buildLexemeExercise(params: {
 
     const options: ExerciseOption[] = shuffle([
       {
-        id: item.id,
+        id: `${baseId}:opt:correct:${item.id}`,
         label: item.translationEn,
         arabic: blankDisplay,
-        arabicPlain: stripArabicDiacritics(blankWordFull),
+        arabicPlain: blankPlain,
         isCorrect: true,
       },
       ...distractors,
@@ -395,20 +431,24 @@ export function buildVerbDrillExercise(params: {
   const distractors = shuffle(sameVerbDistractors).slice(0, 3);
   if (distractors.length < 2) return null;
 
+  const baseVerbId = `verb:${verb.id}:${tense}:${pronoun}:${index}`;
   const targetDisplay = applyHarakatStage(target.ar, target.plain, 0, harakatMode);
   const options: ExerciseOption[] = shuffle([
     {
-      id: `${verb.id}-${tense}-${pronoun}`,
+      id: `${baseVerbId}:opt:correct`,
       label: `${PRONOUN_LABELS[pronoun] ?? pronoun} · ${TENSE_LABELS[tense] ?? tense}`,
       arabic: targetDisplay,
       arabicPlain: target.plain,
       isCorrect: true,
     },
-    ...distractors,
+    ...distractors.map((d, optIdx) => ({
+      ...d,
+      id: `${baseVerbId}:opt:d:${optIdx}:${d.id}`,
+    })),
   ]);
 
   return {
-    id: `verb:${verb.id}:${tense}:${pronoun}:${index}`,
+    id: baseVerbId,
     kind: "verb_drill",
     skill: "production",
     dialectId,

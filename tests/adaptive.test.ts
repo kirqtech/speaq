@@ -5,7 +5,7 @@ import {
   getStagePassThreshold,
   isTrueMastered,
 } from "@/lib/engine/adaptive-policy";
-import { buildGuidedZeroStage1Sequence } from "@/lib/engine/exercise-generator";
+import { buildGuidedZeroStage1Sequence, buildLexemeExercise } from "@/lib/engine/exercise-generator";
 import type { LexemeRow } from "@/lib/engine/types";
 
 describe("Adaptive reinforcement & spiral mastery policy", () => {
@@ -123,5 +123,85 @@ describe("Adaptive reinforcement & spiral mastery policy", () => {
     }
     // Already-seen l1 skips redundant teach_card
     expect(firstIndex("l1", (k) => k === "teach_card")).toBe(-1);
+  });
+
+  it("scopes option IDs per exercise and deduplicates distractors across meaning/arabic/cloze", () => {
+    const mkLex = (i: number, ar: string, en: string): LexemeRow => ({
+      id: `dup-${i}`,
+      dialectId: "algerian",
+      unitId: "algerian-u01",
+      skillId: "algerian-u01-s1",
+      kind: "word",
+      arabicVoweled: ar,
+      arabicPlain: ar,
+      translit: [`tr${i}`],
+      translationEn: en,
+      translationDe: null,
+      pos: "adj",
+      root: null,
+      gender: null,
+      register: "spoken",
+      regionNote: null,
+      grammarTag: null,
+      exampleAr: "صافي راني رايح تبقى على خير",
+      examplePlain: "صافي راني رايح تبقى على خير",
+      exampleTr: "safi rani raye7 teb9a 3la khir",
+      exampleEn: "Alright I'm heading out, take care!",
+      notes: null,
+      frequencyRank: i,
+      a1Tier: 1,
+      source: "speaq",
+      nateqKey: null,
+    });
+    const pool = [
+      mkLex(1, "تبقى", "stay / take care"),
+      mkLex(2, "عافاك", "please"),
+      mkLex(3, "عافاك", "please"), // intentional duplicate Arabic & EN
+      mkLex(4, "كلا", "no"),
+      mkLex(5, "بلا", "without"),
+    ];
+    const m = buildLexemeExercise({
+      item: pool[0]!,
+      pool,
+      dialectId: "algerian",
+      stageNumber: 4,
+      harakatStage: 2,
+      harakatMode: "adaptive",
+      forceKind: "meaning_choice",
+      index: 0,
+    });
+    const c = buildLexemeExercise({
+      item: pool[0]!,
+      pool,
+      dialectId: "algerian",
+      stageNumber: 4,
+      harakatStage: 2,
+      harakatMode: "adaptive",
+      forceKind: "cloze",
+      index: 1,
+    });
+    const a = buildLexemeExercise({
+      item: pool[0]!,
+      pool,
+      dialectId: "algerian",
+      stageNumber: 4,
+      harakatStage: 2,
+      harakatMode: "adaptive",
+      forceKind: "arabic_choice",
+      index: 2,
+    });
+
+    const mIds = new Set((m.options ?? []).map((o) => o.id));
+    const cIds = new Set((c.options ?? []).map((o) => o.id));
+    const aIds = new Set((a.options ?? []).map((o) => o.id));
+    expect(mIds.size).toBe((m.options ?? []).length);
+    expect(cIds.size).toBe((c.options ?? []).length);
+    expect(aIds.size).toBe((a.options ?? []).length);
+    for (const id of mIds) {
+      expect(cIds.has(id)).toBe(false);
+      expect(aIds.has(id)).toBe(false);
+    }
+    const clozeArs = (c.options ?? []).map((o) => o.arabicPlain);
+    expect(new Set(clozeArs).size).toBe(clozeArs.length);
   });
 });

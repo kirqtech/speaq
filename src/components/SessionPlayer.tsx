@@ -359,6 +359,15 @@ export function SessionPlayer({
   );
 
   const goNext = useCallback(() => {
+    setFeedback(null);
+    setSelectedOptionId(null);
+    setTypedInput("");
+    setPickedTileIds([]);
+    setHintShown(false);
+    setInkRevealed(false);
+    setShowFullHarakatPeek(false);
+    setDeepCoach(null);
+    setRemedialAdded(false);
     if (currentIndex + 1 >= queue.length) {
       void finishSession();
     } else {
@@ -766,7 +775,10 @@ export function SessionPlayer({
       )}
 
       {/* Main Nateq Stage */}
-      <div className="nateq-stage flex min-h-[22rem] flex-col items-center justify-center px-5 py-8 sm:min-h-[25rem] sm:px-9 sm:py-10">
+      <div
+        key={current.id}
+        className="nateq-stage flex min-h-[22rem] flex-col items-center justify-center px-5 py-8 sm:min-h-[25rem] sm:px-9 sm:py-10"
+      >
         {/* Prompt meta head */}
         <div className="mb-5 flex w-full max-w-[44rem] items-center justify-between gap-2 font-mono text-[0.68rem] text-[var(--muted)]">
           <div className="flex items-center gap-2">
@@ -1001,7 +1013,10 @@ export function SessionPlayer({
 
         {/* Interactive answer area */}
         {current.options && (
-          <div className="mt-5 grid w-full max-w-[42rem] grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div
+            key={`opts:${current.id}`}
+            className="mt-5 grid w-full max-w-[42rem] grid-cols-1 gap-2.5 sm:grid-cols-2"
+          >
             {current.options.map((opt, idx) => {
               const chosen = selectedOptionId === opt.id;
               let stateCls = "nateq-card-hover";
@@ -1016,7 +1031,7 @@ export function SessionPlayer({
               }
               return (
                 <button
-                  key={opt.id}
+                  key={`${current.id}:${opt.id}:${idx}`}
                   type="button"
                   disabled={Boolean(feedback) || submitting}
                   onClick={() => void submitAnswer({ option: opt })}
