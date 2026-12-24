@@ -1,0 +1,951 @@
+import type {
+  ConjForm,
+  DialectId,
+  GrammarRule,
+  ScenarioTurn,
+  VerbConjugations,
+} from "../src/db/schema";
+import {
+  hasHarakat,
+  normalizeArabicForComparison,
+  stripArabicDiacritics,
+} from "../src/lib/arabic/translit";
+
+import {
+  SHAMI_GRAMMAR_NOTES,
+  SHAMI_SKILLS,
+  SHAMI_UNITS,
+} from "../src/data/shami/structure";
+import { SHAMI_LEXEMES } from "../src/data/shami/lexemes";
+import { SHAMI_VERBS } from "../src/data/shami/verbs";
+import { SHAMI_SCENARIOS } from "../src/data/shami/scenarios";
+
+import {
+  ALGERIAN_GRAMMAR_NOTES,
+  ALGERIAN_SKILLS,
+  ALGERIAN_UNITS,
+} from "../src/data/algerian/structure";
+import { ALGERIAN_LEXEMES } from "../src/data/algerian/lexemes";
+import { ALGERIAN_VERBS } from "../src/data/algerian/verbs";
+import { ALGERIAN_SCENARIOS } from "../src/data/algerian/scenarios";
+
+import { CONTRAST_PAIRS } from "../src/data/contrast-pairs";
+
+// ---------------------------------------------------------------------------
+// Structural types (decoupled from local seed type names in data modules)
+// ---------------------------------------------------------------------------
+
+interface UnitLike {
+  id: string;
+  dialectId: string;
+  unitNumber: number;
+  slug: string;
+  title: string;
+}
+
+interface GrammarNoteLike {
+  id: string;
+  dialectId: string;
+  unitId?: string | null;
+  slug: string;
+  title: string;
+  rules?: GrammarRule[];
+}
+
+interface SkillLike {
+  id: string;
+  unitId: string;
+  dialectId: string;
+  slug: string;
+  title: string;
+  grammarNoteId?: string | null;
+}
+
+interface LexemeLike {
+  id: string;
+  dialectId: string;
+  unitId?: string | null;
+  skillId?: string | null;
+  kind?: string;
+  arabicVoweled: string;
+  arabicPlain: string;
+  translit?: string[];
+  translationEn: string;
+  pos?: string;
+  register?: string;
+  exampleAr?: string | null;
+  examplePlain?: string | null;
+  exampleTr?: string | null;
+  exampleEn?: string | null;
+  notes?: string | null;
+  a1Tier?: number;
+}
+
+interface VerbLike {
+  id: string;
+  dialectId: string;
+  unitId?: string | null;
+  lexemeId?: string | null;
+  lemmaAr: string;
+  lemmaPlain: string;
+  meaningEn: string;
+  conjugations: Partial<VerbConjugations> & Record<string, Record<string, ConjForm> | undefined>;
+}
+
+interface ScenarioLike {
+  id: string;
+  dialectId: string;
+  unitId?: string | null;
+  slug: string;
+  title: string;
+  turns?: ScenarioTurn[];
+}
+
+interface ContrastPairLike {
+  id: string;
+  concept: string;
+  category: string;
+  shamiAr: string;
+  shamiPlain: string;
+  shamiTr: string;
+  algerianAr: string;
+  algerianPlain: string;
+  algerianTr: string;
+  english: string;
+  trapNote: string;
+}
+
+interface DialectBundle {
+  dialectId: DialectId;
+  units: UnitLike[];
+  grammarNotes: GrammarNoteLike[];
+  skills: SkillLike[];
+  lexemes: LexemeLike[];
+  verbs: VerbLike[];
+  scenarios: ScenarioLike[];
+}
+
+interface Issue {
+  scope: string;
+  rule: string;
+  itemId: string;
+  message: string;
+}
+
+// ---------------------------------------------------------------------------
+// Rules & constants
+// ---------------------------------------------------------------------------
+
+const FUSHA_ONLY_MARKERS = new Set(["هل", "ماذا", "لماذا", "سوف", "ليس", "اريد", "اين"]);
+
+const SHAMI_EXCLUSIVE = new Set([
+  "بدي",
+  "بدك",
+  "هلق",
+  "هلا",
+  "شو",
+  "ليش",
+  "منيح",
+  "كتير",
+  "عم",
+  "مش",
+  "اديش",
+  "ايمتى",
+]);
+
+const ALGERIAN_EXCLUSIVE = new Set([
+  "راني",
+  "راك",
+  "راهو",
+  "راها",
+  "بزاف",
+  "واش",
+  "علاش",
+  "شحال",
+  "وقتاش",
+  "ماشي",
+  "تاع",
+  "ديال",
+  "دروك",
+  "درك",
+  "دركا",
+  "كاين",
+  "كاينش",
+  "ماكاينش",
+]);
+
+const ALLOWED_TENSE_KEYS = new Set([
+  "present",
+  "past",
+  "negatedPresent",
+  "negatedPast",
+  "imperative",
+  "participle",
+]);
+
+const STANDARD_PRONOUN_KEYS = new Set([
+  "ana",
+  "enta",
+  "enti",
+  "huwwe",
+  "hiyye",
+  "ehna",
+  "entu",
+  "hunne",
+]);
+
+const IMPERATIVE_KEYS = new Set(["enta", "enti", "entu", "m", "f", "pl", "ms", "fs", "mp"]);
+const PARTICIPLE_KEYS = new Set([
+  ...STANDARD_PRONOUN_KEYS,
+  "m",
+  "f",
+  "pl",
+  "ms",
+  "fs",
+  "mp",
+  "fp",
+  "masc",
+  "fem",
+  "masculine",
+  "feminine",
+  "plural",
+]);
+
+const NUMBER_ONLY_RE =
+  /^(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|\d+)([-\s]+(one|two|three|four|five|six|seven|eight|nine))?(\s*\/\s*.*)?$/i;
+
+const NUMBER_DRILL_SLUG_RE = /(^|[-_\s])(numbers?|counting)([-_\s]|$)/i;
+const IDIOM_NOTE_RE = /\b(idiom|fixed phrase|fixed expression|fusha|msa|literary|proverb)\b/i;
+const ARABIC_WORD_RE = /[\u0621-\u064A\u064B-\u0652\u0670]+/g;
+const ARABIC_LETTERS_ONLY_RE = /[\u0621-\u064A]/g;
+
+// ---------------------------------------------------------------------------
+// Collector
+// ---------------------------------------------------------------------------
+
+const errors: Issue[] = [];
+const warnings: Issue[] = [];
+
+function addError(scope: string, rule: string, itemId: string, message: string): void {
+  errors.push({ scope, rule, itemId, message });
+}
+
+function addWarning(scope: string, rule: string, itemId: string, message: string): void {
+  warnings.push({ scope, rule, itemId, message });
+}
+
+function isNonEmpty(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function checkVoweledPair(params: {
+  scope: string;
+  itemId: string;
+  fieldLabel: string;
+  voweled: string;
+  plain: string;
+}): void {
+  const { scope, itemId, fieldLabel, voweled, plain } = params;
+
+  if (!isNonEmpty(voweled)) {
+    addError(scope, "harakat", itemId, `${fieldLabel} is empty`);
+    return;
+  }
+
+  if (!hasHarakat(voweled)) {
+    addError(scope, "harakat", itemId, `${fieldLabel} has no harakat: "${voweled}"`);
+  } else {
+    const words = voweled.match(ARABIC_WORD_RE) ?? [];
+    for (const w of words) {
+      const letterCount = (w.match(ARABIC_LETTERS_ONLY_RE) ?? []).length;
+      if (letterCount >= 2 && !hasHarakat(w)) {
+        addWarning(
+          scope,
+          "harakat_partial",
+          itemId,
+          `${fieldLabel} contains unvoweled word "${w}" in "${voweled}"`
+        );
+      }
+    }
+  }
+
+  const expectedPlain = stripArabicDiacritics(voweled);
+  if (plain !== expectedPlain) {
+    addError(
+      scope,
+      "plain_mismatch",
+      itemId,
+      `${fieldLabel} plain mismatch: got "${plain}", expected "${expectedPlain}"`
+    );
+  }
+}
+
+function checkFushaLeaks(params: {
+  scope: string;
+  itemId: string;
+  fieldLabel: string;
+  text: string;
+  allowIdiom?: boolean;
+}): void {
+  const { scope, itemId, fieldLabel, text, allowIdiom = false } = params;
+  const tokens = normalizeArabicForComparison(text).split(/\s+/).filter(Boolean);
+  for (const tok of tokens) {
+    if (!FUSHA_ONLY_MARKERS.has(tok)) continue;
+    if (allowIdiom) {
+      addWarning(
+        scope,
+        "fusha_idiom",
+        itemId,
+        `${fieldLabel} contains Fusha marker "${tok}" (allowed by idiom/register note): "${text}"`
+      );
+    } else {
+      addError(
+        scope,
+        "fusha_leak",
+        itemId,
+        `${fieldLabel} contains Fusha-only marker "${tok}": "${text}"`
+      );
+    }
+  }
+}
+
+function checkCrossDialectLeaks(params: {
+  dialectId: DialectId;
+  scope: string;
+  itemId: string;
+  fieldLabel: string;
+  text: string;
+  contextText?: string;
+  strict: boolean;
+}): void {
+  const { dialectId, scope, itemId, fieldLabel, text, contextText = "", strict } = params;
+  const tokens = normalizeArabicForComparison(text).split(/\s+/).filter(Boolean);
+  const ctx = contextText.toLowerCase();
+  const forbidden = dialectId === "shami" ? ALGERIAN_EXCLUSIVE : SHAMI_EXCLUSIVE;
+  const otherLabel = dialectId === "shami" ? "Algerian" : "Shami";
+
+  for (const tok of tokens) {
+    if (!forbidden.has(tok)) continue;
+
+    // Disambiguate genuine homographs shared with different meanings
+    if (
+      dialectId === "shami" &&
+      tok === "ماشي" &&
+      /\b(okay|ok|alright|walk|walking|deal|going|fine)\b/.test(ctx)
+    ) {
+      continue;
+    }
+    if (dialectId === "algerian" && tok === "عم" && /\buncle\b/.test(ctx)) {
+      continue;
+    }
+
+    const msg = `${fieldLabel} contains ${otherLabel}-exclusive marker "${tok}": "${text}"`;
+    if (strict) {
+      addError(scope, "cross_dialect_leak", itemId, msg);
+    } else {
+      addWarning(scope, "cross_dialect_leak", itemId, msg);
+    }
+  }
+}
+
+function checkUniqueIds(scope: string, label: string, items: Array<{ id: string }>): Set<string> {
+  const seen = new Set<string>();
+  for (const item of items) {
+    if (!isNonEmpty(item.id)) {
+      addError(scope, "missing_id", "(empty)", `${label} entry has empty id`);
+      continue;
+    }
+    if (seen.has(item.id)) {
+      addError(scope, "duplicate_id", item.id, `Duplicate ${label} id "${item.id}"`);
+    }
+    seen.add(item.id);
+  }
+  return seen;
+}
+
+// ---------------------------------------------------------------------------
+// Dialect validator
+// ---------------------------------------------------------------------------
+
+function validateDialect(bundle: DialectBundle): void {
+  const { dialectId, units, grammarNotes, skills, lexemes, verbs, scenarios } = bundle;
+  const scope = dialectId;
+
+  const unitIds = checkUniqueIds(scope, "unit", units);
+  const grammarIds = checkUniqueIds(scope, "grammarNote", grammarNotes);
+  const skillIds = checkUniqueIds(scope, "skill", skills);
+  const lexemeIds = checkUniqueIds(scope, "lexeme", lexemes);
+  checkUniqueIds(scope, "verb", verbs);
+  checkUniqueIds(scope, "scenario", scenarios);
+
+  const skillToUnit = new Map<string, string>();
+  for (const skill of skills) {
+    skillToUnit.set(skill.id, skill.unitId);
+  }
+
+  // Units
+  for (const unit of units) {
+    if (unit.dialectId !== dialectId) {
+      addError(scope, "dialect_mismatch", unit.id, `Unit dialectId "${unit.dialectId}" != "${dialectId}"`);
+    }
+    if (NUMBER_DRILL_SLUG_RE.test(unit.slug) || NUMBER_DRILL_SLUG_RE.test(unit.title)) {
+      addWarning(scope, "number_drill", unit.id, `Unit "${unit.title}" looks like a number drill`);
+    }
+  }
+
+  // Grammar notes
+  for (const note of grammarNotes) {
+    if (note.dialectId !== dialectId) {
+      addError(
+        scope,
+        "dialect_mismatch",
+        note.id,
+        `GrammarNote dialectId "${note.dialectId}" != "${dialectId}"`
+      );
+    }
+    if (note.unitId && !unitIds.has(note.unitId)) {
+      addError(scope, "fk_unit", note.id, `GrammarNote references missing unitId "${note.unitId}"`);
+    }
+    for (const [idx, rule] of (note.rules ?? []).entries()) {
+      const label = `rules[${idx}].exampleAr`;
+      checkVoweledPair({
+        scope,
+        itemId: note.id,
+        fieldLabel: label,
+        voweled: rule.exampleAr,
+        plain: rule.examplePlain,
+      });
+      if (!isNonEmpty(rule.exampleTr)) {
+        addError(scope, "empty_translit", note.id, `rules[${idx}].exampleTr is empty`);
+      }
+      if (!isNonEmpty(rule.exampleEn)) {
+        addError(scope, "empty_translation", note.id, `rules[${idx}].exampleEn is empty`);
+      }
+      const allowIdiom = IDIOM_NOTE_RE.test(rule.note ?? "");
+      checkFushaLeaks({
+        scope,
+        itemId: note.id,
+        fieldLabel: label,
+        text: rule.exampleAr,
+        allowIdiom,
+      });
+      checkCrossDialectLeaks({
+        dialectId,
+        scope,
+        itemId: note.id,
+        fieldLabel: label,
+        text: rule.exampleAr,
+        contextText: `${rule.exampleEn} ${rule.note ?? ""}`,
+        strict: false,
+      });
+    }
+  }
+
+  // Skills
+  for (const skill of skills) {
+    if (skill.dialectId !== dialectId) {
+      addError(scope, "dialect_mismatch", skill.id, `Skill dialectId "${skill.dialectId}" != "${dialectId}"`);
+    }
+    if (!unitIds.has(skill.unitId)) {
+      addError(scope, "fk_unit", skill.id, `Skill references missing unitId "${skill.unitId}"`);
+    }
+    if (skill.grammarNoteId && !grammarIds.has(skill.grammarNoteId)) {
+      addError(
+        scope,
+        "fk_grammar",
+        skill.id,
+        `Skill references missing grammarNoteId "${skill.grammarNoteId}"`
+      );
+    }
+    if (NUMBER_DRILL_SLUG_RE.test(skill.slug) || NUMBER_DRILL_SLUG_RE.test(skill.title)) {
+      addError(scope, "number_drill", skill.id, `Skill "${skill.title}" looks like a pure number drill`);
+    }
+  }
+
+  // Lexemes
+  const seenPlain = new Map<string, string>();
+  for (const lex of lexemes) {
+    if (lex.dialectId !== dialectId) {
+      addError(scope, "dialect_mismatch", lex.id, `Lexeme dialectId "${lex.dialectId}" != "${dialectId}"`);
+    }
+    if (lex.unitId && !unitIds.has(lex.unitId)) {
+      addError(scope, "fk_unit", lex.id, `Lexeme references missing unitId "${lex.unitId}"`);
+    }
+    if (lex.skillId && !skillIds.has(lex.skillId)) {
+      addError(scope, "fk_skill", lex.id, `Lexeme references missing skillId "${lex.skillId}"`);
+    }
+    if (lex.unitId && lex.skillId) {
+      const expectedUnit = skillToUnit.get(lex.skillId);
+      if (expectedUnit && expectedUnit !== lex.unitId) {
+        addError(
+          scope,
+          "fk_mismatch",
+          lex.id,
+          `Lexeme unitId "${lex.unitId}" does not match skill "${lex.skillId}" unitId "${expectedUnit}"`
+        );
+      }
+    }
+
+    // Harakat + exact stripped plain check
+    checkVoweledPair({
+      scope,
+      itemId: lex.id,
+      fieldLabel: "arabicVoweled",
+      voweled: lex.arabicVoweled,
+      plain: lex.arabicPlain,
+    });
+
+    if (isNonEmpty(lex.exampleAr)) {
+      checkVoweledPair({
+        scope,
+        itemId: lex.id,
+        fieldLabel: "exampleAr",
+        voweled: lex.exampleAr,
+        plain: lex.examplePlain ?? "",
+      });
+      if (!isNonEmpty(lex.exampleTr)) {
+        addWarning(scope, "empty_translit", lex.id, "exampleTr is empty when exampleAr is present");
+      }
+      if (!isNonEmpty(lex.exampleEn)) {
+        addWarning(scope, "empty_translation", lex.id, "exampleEn is empty when exampleAr is present");
+      }
+    }
+
+    // Duplicate arabicPlain within dialect
+    const plainKey = lex.arabicPlain.trim();
+    if (plainKey) {
+      const prev = seenPlain.get(plainKey);
+      if (prev) {
+        addError(
+          scope,
+          "duplicate_plain",
+          lex.id,
+          `Duplicate arabicPlain "${plainKey}" (already used by "${prev}")`
+        );
+      } else {
+        seenPlain.set(plainKey, lex.id);
+      }
+    }
+
+    // Non-empty translit[] and translationEn
+    if (
+      !Array.isArray(lex.translit) ||
+      lex.translit.length === 0 ||
+      !lex.translit.every((t) => isNonEmpty(t))
+    ) {
+      addError(scope, "empty_translit", lex.id, "translit[] must be a non-empty array of strings");
+    }
+    if (!isNonEmpty(lex.translationEn)) {
+      addError(scope, "empty_translation", lex.id, "translationEn is empty");
+    }
+
+    // Zero pure number-word drills
+    if (isNonEmpty(lex.translationEn) && NUMBER_ONLY_RE.test(lex.translationEn.trim())) {
+      addError(
+        scope,
+        "number_drill",
+        lex.id,
+        `Pure number-word lexeme disallowed: "${lex.translationEn}" (${lex.arabicVoweled})`
+      );
+    }
+
+    // Fusha & cross-dialect leaks
+    const allowIdiom =
+      lex.register === "idiom" ||
+      lex.register === "fusha_idiom" ||
+      IDIOM_NOTE_RE.test(lex.notes ?? "");
+
+    checkFushaLeaks({
+      scope,
+      itemId: lex.id,
+      fieldLabel: "arabicVoweled",
+      text: lex.arabicVoweled,
+      allowIdiom,
+    });
+    if (isNonEmpty(lex.exampleAr)) {
+      checkFushaLeaks({
+        scope,
+        itemId: lex.id,
+        fieldLabel: "exampleAr",
+        text: lex.exampleAr,
+        allowIdiom,
+      });
+    }
+
+    const ctx = `${lex.translationEn} ${lex.notes ?? ""} ${lex.exampleEn ?? ""}`;
+    checkCrossDialectLeaks({
+      dialectId,
+      scope,
+      itemId: lex.id,
+      fieldLabel: "arabicVoweled",
+      text: lex.arabicVoweled,
+      contextText: ctx,
+      strict: (lex.a1Tier ?? 1) === 1,
+    });
+    if (isNonEmpty(lex.exampleAr)) {
+      checkCrossDialectLeaks({
+        dialectId,
+        scope,
+        itemId: lex.id,
+        fieldLabel: "exampleAr",
+        text: lex.exampleAr,
+        contextText: ctx,
+        strict: false,
+      });
+    }
+  }
+
+  // Verbs
+  for (const verb of verbs) {
+    if (verb.dialectId !== dialectId) {
+      addError(scope, "dialect_mismatch", verb.id, `Verb dialectId "${verb.dialectId}" != "${dialectId}"`);
+    }
+    if (verb.unitId && !unitIds.has(verb.unitId)) {
+      addError(scope, "fk_unit", verb.id, `Verb references missing unitId "${verb.unitId}"`);
+    }
+    if (verb.lexemeId && !lexemeIds.has(verb.lexemeId)) {
+      addError(scope, "fk_lexeme", verb.id, `Verb references missing lexemeId "${verb.lexemeId}"`);
+    }
+    if (!isNonEmpty(verb.meaningEn)) {
+      addError(scope, "empty_translation", verb.id, "Verb meaningEn is empty");
+    }
+
+    checkVoweledPair({
+      scope,
+      itemId: verb.id,
+      fieldLabel: "lemmaAr",
+      voweled: verb.lemmaAr,
+      plain: verb.lemmaPlain,
+    });
+    checkFushaLeaks({
+      scope,
+      itemId: verb.id,
+      fieldLabel: "lemmaAr",
+      text: verb.lemmaAr,
+    });
+    checkCrossDialectLeaks({
+      dialectId,
+      scope,
+      itemId: verb.id,
+      fieldLabel: "lemmaAr",
+      text: verb.lemmaAr,
+      contextText: verb.meaningEn,
+      strict: true,
+    });
+
+    const conjugations = verb.conjugations;
+    if (!conjugations || typeof conjugations !== "object") {
+      addError(scope, "verb_conjugation", verb.id, "Verb conjugations object is missing");
+      continue;
+    }
+
+    for (const requiredTense of ["present", "past"] as const) {
+      const table = conjugations[requiredTense];
+      if (!table || Object.keys(table).length === 0) {
+        addError(
+          scope,
+          "verb_conjugation",
+          verb.id,
+          `Missing or empty required conjugation tense "${requiredTense}"`
+        );
+      } else if (Object.keys(table).length < 8) {
+        addWarning(
+          scope,
+          "verb_conjugation_incomplete",
+          verb.id,
+          `Tense "${requiredTense}" has ${Object.keys(table).length}/8 pronoun forms`
+        );
+      }
+    }
+
+    for (const [tense, table] of Object.entries(conjugations)) {
+      if (!ALLOWED_TENSE_KEYS.has(tense)) {
+        addError(scope, "verb_tense_key", verb.id, `Invalid conjugation tense key "${tense}"`);
+        continue;
+      }
+      if (!table || Object.keys(table).length === 0) {
+        addError(scope, "verb_conjugation", verb.id, `Tense "${tense}" is present but empty`);
+        continue;
+      }
+      const allowedPronouns =
+        tense === "imperative"
+          ? IMPERATIVE_KEYS
+          : tense === "participle"
+            ? PARTICIPLE_KEYS
+            : STANDARD_PRONOUN_KEYS;
+
+      for (const [pronoun, form] of Object.entries(table)) {
+        if (!allowedPronouns.has(pronoun)) {
+          addError(
+            scope,
+            "verb_pronoun_key",
+            verb.id,
+            `Invalid pronoun key "${pronoun}" in tense "${tense}"`
+          );
+        }
+        if (!form || !isNonEmpty(form.ar) || !isNonEmpty(form.plain) || !isNonEmpty(form.tr)) {
+          addError(
+            scope,
+            "verb_form_empty",
+            verb.id,
+            `Empty ar/plain/tr in "${tense}.${pronoun}"`
+          );
+          continue;
+        }
+        checkVoweledPair({
+          scope,
+          itemId: verb.id,
+          fieldLabel: `${tense}.${pronoun}.ar`,
+          voweled: form.ar,
+          plain: form.plain,
+        });
+        checkFushaLeaks({
+          scope,
+          itemId: verb.id,
+          fieldLabel: `${tense}.${pronoun}.ar`,
+          text: form.ar,
+        });
+        checkCrossDialectLeaks({
+          dialectId,
+          scope,
+          itemId: verb.id,
+          fieldLabel: `${tense}.${pronoun}.ar`,
+          text: form.ar,
+          contextText: verb.meaningEn,
+          strict: false,
+        });
+      }
+    }
+  }
+
+  // Scenarios
+  for (const sc of scenarios) {
+    if (sc.dialectId !== dialectId) {
+      addError(scope, "dialect_mismatch", sc.id, `Scenario dialectId "${sc.dialectId}" != "${dialectId}"`);
+    }
+    if (sc.unitId && !unitIds.has(sc.unitId)) {
+      addError(scope, "fk_unit", sc.id, `Scenario references missing unitId "${sc.unitId}"`);
+    }
+    const turns = sc.turns ?? [];
+    if (turns.length === 0) {
+      addError(scope, "empty_scenario", sc.id, "Scenario has no turns");
+      continue;
+    }
+    const turnIds = new Set(turns.map((t) => t.id));
+    for (const [tIdx, turn] of turns.entries()) {
+      const label = `turns[${tIdx}]`;
+      checkVoweledPair({
+        scope,
+        itemId: sc.id,
+        fieldLabel: `${label}.ar`,
+        voweled: turn.ar,
+        plain: turn.plain,
+      });
+      if (!isNonEmpty(turn.tr)) {
+        addError(scope, "empty_translit", sc.id, `${label}.tr is empty`);
+      }
+      if (!isNonEmpty(turn.en)) {
+        addError(scope, "empty_translation", sc.id, `${label}.en is empty`);
+      }
+      checkFushaLeaks({ scope, itemId: sc.id, fieldLabel: `${label}.ar`, text: turn.ar });
+      checkCrossDialectLeaks({
+        dialectId,
+        scope,
+        itemId: sc.id,
+        fieldLabel: `${label}.ar`,
+        text: turn.ar,
+        contextText: turn.en,
+        strict: false,
+      });
+      for (const [cIdx, choice] of (turn.choices ?? []).entries()) {
+        const cLabel = `${label}.choices[${cIdx}]`;
+        checkVoweledPair({
+          scope,
+          itemId: sc.id,
+          fieldLabel: `${cLabel}.ar`,
+          voweled: choice.ar,
+          plain: choice.plain,
+        });
+        if (!isNonEmpty(choice.tr)) {
+          addError(scope, "empty_translit", sc.id, `${cLabel}.tr is empty`);
+        }
+        if (!isNonEmpty(choice.en)) {
+          addError(scope, "empty_translation", sc.id, `${cLabel}.en is empty`);
+        }
+        if (choice.nextTurnId && !turnIds.has(choice.nextTurnId)) {
+          addError(
+            scope,
+            "fk_turn",
+            sc.id,
+            `${cLabel}.nextTurnId "${choice.nextTurnId}" does not exist in scenario`
+          );
+        }
+        checkFushaLeaks({ scope, itemId: sc.id, fieldLabel: `${cLabel}.ar`, text: choice.ar });
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Contrast pairs validator
+// ---------------------------------------------------------------------------
+
+const ALLOWED_CONTRAST_CATEGORIES = new Set([
+  "question",
+  "negation",
+  "grammar",
+  "vocab",
+  "false_friend",
+]);
+
+function validateContrastPairs(pairs: ContrastPairLike[]): Record<string, number> {
+  const scope = "contrast";
+  checkUniqueIds(scope, "contrastPair", pairs);
+  const categoryCounts: Record<string, number> = {};
+
+  for (const pair of pairs) {
+    categoryCounts[pair.category] = (categoryCounts[pair.category] ?? 0) + 1;
+    if (!ALLOWED_CONTRAST_CATEGORIES.has(pair.category)) {
+      addError(scope, "contrast_category", pair.id, `Invalid category "${pair.category}"`);
+    }
+
+    checkVoweledPair({
+      scope,
+      itemId: pair.id,
+      fieldLabel: "shamiAr",
+      voweled: pair.shamiAr,
+      plain: pair.shamiPlain,
+    });
+    checkVoweledPair({
+      scope,
+      itemId: pair.id,
+      fieldLabel: "algerianAr",
+      voweled: pair.algerianAr,
+      plain: pair.algerianPlain,
+    });
+
+    if (!isNonEmpty(pair.shamiTr)) {
+      addError(scope, "empty_translit", pair.id, "shamiTr is empty");
+    }
+    if (!isNonEmpty(pair.algerianTr)) {
+      addError(scope, "empty_translit", pair.id, "algerianTr is empty");
+    }
+    if (!isNonEmpty(pair.english)) {
+      addError(scope, "empty_translation", pair.id, "english is empty");
+    }
+    if (!isNonEmpty(pair.trapNote)) {
+      addError(scope, "empty_trap_note", pair.id, "trapNote is empty");
+    }
+
+    checkFushaLeaks({ scope, itemId: pair.id, fieldLabel: "shamiAr", text: pair.shamiAr });
+    checkFushaLeaks({ scope, itemId: pair.id, fieldLabel: "algerianAr", text: pair.algerianAr });
+
+    checkCrossDialectLeaks({
+      dialectId: "shami",
+      scope,
+      itemId: pair.id,
+      fieldLabel: "shamiAr",
+      text: pair.shamiAr,
+      contextText: `${pair.english} ${pair.concept}`,
+      strict: pair.category !== "false_friend",
+    });
+    checkCrossDialectLeaks({
+      dialectId: "algerian",
+      scope,
+      itemId: pair.id,
+      fieldLabel: "algerianAr",
+      text: pair.algerianAr,
+      contextText: `${pair.english} ${pair.concept}`,
+      strict: pair.category !== "false_friend",
+    });
+  }
+
+  return categoryCounts;
+}
+
+// ---------------------------------------------------------------------------
+// Reporting & entry point
+// ---------------------------------------------------------------------------
+
+function formatIssueList(title: string, items: Issue[], limit = 60): void {
+  if (items.length === 0) return;
+  console.log(`\n${title} (${items.length}):`);
+  const byRule = new Map<string, number>();
+  for (const it of items) {
+    const k = `${it.scope}:${it.rule}`;
+    byRule.set(k, (byRule.get(k) ?? 0) + 1);
+  }
+  const breakdown = [...byRule.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([k, n]) => `${k}=${n}`)
+    .join(", ");
+  console.log(`  Breakdown: ${breakdown}`);
+
+  for (const it of items.slice(0, limit)) {
+    console.log(`  - [${it.scope}/${it.rule}] ${it.itemId}: ${it.message}`);
+  }
+  if (items.length > limit) {
+    console.log(`  ... and ${items.length - limit} more.`);
+  }
+}
+
+function main(): void {
+  const shami: DialectBundle = {
+    dialectId: "shami",
+    units: SHAMI_UNITS,
+    grammarNotes: SHAMI_GRAMMAR_NOTES,
+    skills: SHAMI_SKILLS,
+    lexemes: SHAMI_LEXEMES,
+    verbs: SHAMI_VERBS,
+    scenarios: SHAMI_SCENARIOS,
+  };
+
+  const algerian: DialectBundle = {
+    dialectId: "algerian",
+    units: ALGERIAN_UNITS,
+    grammarNotes: ALGERIAN_GRAMMAR_NOTES,
+    skills: ALGERIAN_SKILLS,
+    lexemes: ALGERIAN_LEXEMES,
+    verbs: ALGERIAN_VERBS,
+    scenarios: ALGERIAN_SCENARIOS,
+  };
+
+  validateDialect(shami);
+  validateDialect(algerian);
+  const contrastCats = validateContrastPairs(CONTRAST_PAIRS);
+
+  const countTiers = (items: LexemeLike[]) => {
+    const tiers = new Map<number, number>();
+    for (const l of items) {
+      const t = l.a1Tier ?? 0;
+      tiers.set(t, (tiers.get(t) ?? 0) + 1);
+    }
+    return [...tiers.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([t, n]) => `T${t}:${n}`)
+      .join(" ");
+  };
+
+  console.log("=== Speaq Curriculum Validation Report ===");
+  for (const d of [shami, algerian]) {
+    console.log(
+      `${d.dialectId.toUpperCase().padEnd(9)} | units=${d.units.length} grammar=${d.grammarNotes.length} skills=${d.skills.length} lexemes=${d.lexemes.length} (${countTiers(d.lexemes)}) verbs=${d.verbs.length} scenarios=${d.scenarios.length}`
+    );
+  }
+  const catSummary = Object.entries(contrastCats)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, n]) => `${k}:${n}`)
+    .join(" ");
+  console.log(`CONTRAST  | pairs=${CONTRAST_PAIRS.length} (${catSummary})`);
+
+  formatIssueList("WARNINGS", warnings, 40);
+  formatIssueList("ERRORS", errors, 80);
+
+  if (errors.length > 0) {
+    console.error(`\nFAIL: ${errors.length} error(s), ${warnings.length} warning(s).`);
+    process.exit(1);
+  }
+  console.log(`\nPASS: 0 errors, ${warnings.length} warning(s).`);
+}
+
+main();

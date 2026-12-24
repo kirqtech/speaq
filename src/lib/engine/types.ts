@@ -1,0 +1,132 @@
+import type { DialectId } from "@/db/schema";
+
+export type ExerciseKind =
+  | "meaning_choice"    // Arabic (adaptive harakat) -> pick English meaning
+  | "arabic_choice"     // English (+ DE hint) -> pick Arabic dialect form
+  | "type_arabizi"      // Arabic -> type Arabizi transliteration (Nateq engine)
+  | "type_arabic"       // English/Arabizi -> type Arabic letters (harakat optional)
+  | "tile_build"        // English prompt -> build Arabic sentence with RTL word tiles
+  | "cloze"             // Arabic sentence with blank -> pick/type missing word
+  | "verb_drill"        // Pronoun + tense + verb -> pick/type conjugated dialect form
+  | "contrast_pick";    // Target dialect vs distractor (other dialect / Fusha / gender trap)
+
+export type FSRSCardSkill = "recognition" | "production" | "reading_plain";
+
+export interface ExerciseOption {
+  id: string;
+  label: string;
+  arabic?: string;
+  arabicPlain?: string;
+  sublabel?: string;
+  isCorrect: boolean;
+  trapReason?: string;
+}
+
+export interface ExerciseItem {
+  id: string;
+  kind: ExerciseKind;
+  skill: FSRSCardSkill;
+  dialectId: DialectId;
+  lexemeId: string;
+  /** Prompt metadata */
+  promptBadge: string;
+  promptQuestion: string;
+  promptArabic?: string;
+  promptArabicPlain?: string;
+  promptArabicFull?: string;
+  promptTranslit?: string;
+  promptEn?: string;
+  promptDe?: string;
+  grammarNote?: string;
+  harakatStage: number;
+  /** Expected answers */
+  expectedArabic: string;
+  expectedPlain: string;
+  expectedTranslit: string[];
+  expectedEn: string;
+  /** Kind-specific payload */
+  options?: ExerciseOption[];
+  tiles?: Array<{ id: string; text: string; isDistractor?: boolean }>;
+  expectedTileOrder?: string[];
+  sentenceParts?: { before: string; blank: string; after: string };
+  verbMeta?: {
+    lemmaAr: string;
+    meaningEn: string;
+    pronounLabel: string;
+    tenseLabel: string;
+  };
+  /** Visual flags */
+  invisibleInkEligible: boolean;
+  source: "speaq" | "nateq" | "ai_saved";
+  regionNote?: string | null;
+  exampleAr?: string | null;
+  exampleTr?: string | null;
+  exampleEn?: string | null;
+}
+
+export interface SessionConfig {
+  mode:
+    | "lesson"
+    | "review"
+    | "practice"
+    | "verbs"
+    | "contrast"
+    | "nateq_drill"
+    | "reading_plain"
+    | "placement"
+    | "mistakes";
+  dialectId: DialectId;
+  skillId?: string;
+  stageNumber?: number;
+  count?: number;
+  harakatMode?: "adaptive" | "full" | "plain";
+}
+
+export interface LexemeRow {
+  id: string;
+  dialectId: string;
+  unitId: string | null;
+  skillId: string | null;
+  kind: string;
+  arabicVoweled: string;
+  arabicPlain: string;
+  translit: string[];
+  translationEn: string;
+  translationDe: string | null;
+  pos: string;
+  root: string | null;
+  gender: string | null;
+  register: string;
+  regionNote: string | null;
+  grammarTag: string | null;
+  exampleAr: string | null;
+  examplePlain: string | null;
+  exampleTr: string | null;
+  exampleEn: string | null;
+  notes: string | null;
+  frequencyRank: number;
+  a1Tier: number;
+  source: string;
+  nateqKey: string | null;
+}
+
+export interface VerbRow {
+  id: string;
+  dialectId: string;
+  lexemeId: string | null;
+  lemmaAr: string;
+  lemmaPlain: string;
+  root: string | null;
+  meaningEn: string;
+  meaningDe: string | null;
+  verbClass: string;
+  conjugations: {
+    present: Record<string, { ar: string; plain: string; tr: string }>;
+    past: Record<string, { ar: string; plain: string; tr: string }>;
+    negatedPresent?: Record<string, { ar: string; plain: string; tr: string }>;
+    negatedPast?: Record<string, { ar: string; plain: string; tr: string }>;
+    imperative?: Record<string, { ar: string; plain: string; tr: string }>;
+    participle?: Record<string, { ar: string; plain: string; tr: string }>;
+  };
+  notes: string | null;
+}

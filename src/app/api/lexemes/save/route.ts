@@ -1,0 +1,76 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { getDb, schema } from "@/db";
+import { getSessionUser } from "@/lib/auth";
+import { stripArabicDiacritics } from "@/lib/arabic/translit";
+import { scheduleFsrsReview, Rating } from "@/lib/fsrs/scheduler";
+
+const saveSchema = z.object({
+  dialectId: z.enum(["shami", "algerian"]),
+  arabic: z.string().trim().min(1).max(160),
+  plain: z.string().trim().optional(),
+  translit: z.string().trim().min(1).max(160),
+  en: z.string().trim().min(1).max(200),
+});
+
+export async function POST(req: Request) {
+  try {
+    const user = await getSessionUser();
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    const body = await req.json();
+    const parsed = saveSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: "Invalid vocab item." }, { status: 400 });
+    }
+
+    const plain = parsed.data.plain || stripArabicDiacritics(parsed.data.arabic);
+    const hash = Buffer.from(plain, "utf8").toString("base64url").slice(0, 18);
+    const lexemeId = `saved:${parsed.data.dialectId}:${hash}`;
+
+    const db = getDb();
+    await db
+      .insert(schema.lexemes)
+      .values({
+        id: lexemeId,
+        dialectId: parsed.data.dialectId,
+        kind: plain.includes(" ") ? "chunk" : "word",
+        arabicVoweled: parsed.data.arabic,
+        arabicPlain: plain,
+        translit: [parsed.data.translit],
+        translationEn: parsed.data.en,
+        pos: plain.includes(" ") ? "phrase" : "word",
+        a1Tier: 2,
+        frequencyRank: 900,
+        source: "ai_saved",
+      })
+      .onConflictDoNothing();
+
+    const fsrs = await scheduleFsrsReview({ grade: Rating.Again });
+    await db
+      .insert(schema.userFsrsCards)
+      .values({
+        userId: user.id,
+        dialectId: parsed.data.dialectId,
+        lexemeId,
+        skill: "recognition",
+        state: fsrs.state,
+        dueAt: new Date(),
+        stability: fsrs.stability,
+        difficulty: fsrs.difficulty,
+        elapsedDays: 0,
+        scheduledDays: 0,
+        learningSteps: 0,
+        reps: 0,
+        lapses: 0,
+        harakatStage: 0,
+        rawCard: fsrs.rawCard,
+      })
+      .onConflictDoNothing();
+
+    return NextResponse.json({ ok: true, lexemeId });
+  } catch (err) {
+    console.error("lexemes/save error:", err);
+    return NextResponse.json({ error: "Failed to save vocab." }, { status: 500 });
+  }
+}

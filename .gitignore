@@ -1,0 +1,52 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# Next.js / build outputs
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment & secrets (NEVER commit!)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Logs & caches
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.cache/
+.turbo/
+.eslintcache
+tmp/
+.tmp/
+
+# Test & coverage artifacts
+coverage/
+playwright-report/
+test-results/
+.vitest/
+
+# Generated local media caches
+public/audio-cache/
+
+# OS / IDE junk
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Drizzle local artifacts
+.drizzle/

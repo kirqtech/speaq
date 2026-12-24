@@ -1,0 +1,21 @@
+{
+  "id": "/",
+  "name": "speaq — Shami & Algerian Arabic",
+  "short_name": "speaq",
+  "description": "Long-horizon spoken Arabic trainer for Levantine (Shami) and Algerian Darja.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "categories": ["education", "books"],
+  "icons": [
+    {
+      "src": "/icons/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

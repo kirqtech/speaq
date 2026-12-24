@@ -1,0 +1,706 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   Speaq — 1:1 Design System Port from kirqtech/nateq
+   OLED #000000 canvas, specular glass rims, spring sliding pills,
+   three-tier spatial depth, and dialect-isolated accents.
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  --bg: #000000;
+  --bg-elevated: #0a0a0b;
+  --panel: #101012;
+  --panel-raised: #161618;
+  --panel-soft: rgba(255, 255, 255, 0.035);
+
+  --text: #f5f5f7;
+  --text-soft: #d1d1d6;
+  --muted: #8e8e93;
+  --faint: #8e8e93;
+
+  /* Shami default (exact Nateq emerald) */
+  --accent: #10b981;
+  --accent-strong: #34d399;
+  --accent-soft: rgba(16, 185, 129, 0.11);
+  --accent-line: rgba(16, 185, 129, 0.32);
+  --accent-glow: rgba(16, 185, 129, 0.35);
+  --accent-rgb: 16, 185, 129;
+
+  --correct: #10b981;
+  --correct-strong: #34d399;
+  --error: #f43f5e;
+  --error-strong: #fb7185;
+  --error-soft: rgba(244, 63, 94, 0.09);
+  --error-line: rgba(244, 63, 94, 0.28);
+  --error-glow: rgba(244, 63, 94, 0.35);
+  --warn: #f59e0b;
+  --warn-soft: rgba(245, 158, 11, 0.11);
+  --warn-line: rgba(245, 158, 11, 0.32);
+
+  --next: rgba(255, 255, 255, 0.22);
+
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --border-glass: rgba(255, 255, 255, 0.07);
+  --border-hover: rgba(255, 255, 255, 0.16);
+
+  --surface-top: rgba(255, 255, 255, 0.04);
+  --surface-bottom: rgba(255, 255, 255, 0.01);
+  --surface-gradient: linear-gradient(180deg, var(--surface-top) 0%, var(--surface-bottom) 100%);
+  --surface-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.12), 0 2px 8px -2px rgba(0, 0, 0, 0.8);
+  --raised-surface: linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.07) 100%);
+  --raised-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+
+  --mid-surface: rgba(255, 255, 255, 0.02);
+  --mid-border: rgba(255, 255, 255, 0.06);
+  --mid-shadow: 0 8px 32px -8px rgba(0, 0, 0, 0.8), inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+  --top-surface: rgba(14, 14, 16, 0.86);
+  --top-border: rgba(255, 255, 255, 0.11);
+  --top-shadow: 0 24px 64px -12px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  --typed-gradient: linear-gradient(180deg, #ffffff 0%, #d4d4d8 100%);
+  --mode-spring: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --specular-border: rgba(255, 255, 255, 0.08);
+  --specular-rim:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.6),
+    0 4px 16px rgba(0, 0, 0, 0.5);
+  --specular-rim-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.6),
+    0 4px 16px rgba(0, 0, 0, 0.5);
+
+  --font-ui: var(--font-ui-loaded), "Space Grotesk", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-arabic-modern: var(--font-arabic-modern-loaded), "IBM Plex Sans Arabic", "Noto Sans Arabic", "SF Arabic", "Segoe UI", sans-serif;
+  --font-arabic-classical: var(--font-arabic-classical-loaded), "Amiri", "Noto Naskh Arabic", "Traditional Arabic", serif;
+  --font-arabic-display: var(--font-arabic-display-loaded), "Readex Pro", -apple-system, sans-serif;
+  --font-arabic: var(--font-arabic-modern);
+  --font-mono: var(--font-mono-loaded), "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+
+  --arabic-sample-size: clamp(2.1rem, 1.45rem + 2.8vw, 3.6rem);
+  --radius-sm: 0.45rem;
+  --radius-md: 0.8rem;
+  --radius-lg: 1.15rem;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --shadow-soft: 0 30px 80px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --content-width: 1120px;
+}
+
+/* Algerian Darja track gets crisp OLED sky accent so switching dialects resets mental mode */
+html[data-dialect="algerian"] {
+  --accent: #38bdf8;
+  --accent-strong: #7dd3fc;
+  --accent-soft: rgba(56, 189, 248, 0.12);
+  --accent-line: rgba(56, 189, 248, 0.36);
+  --accent-glow: rgba(56, 189, 248, 0.38);
+  --accent-rgb: 56, 189, 248;
+}
+
+html.font-modern {
+  --font-arabic: var(--font-arabic-modern);
+}
+html.font-classical {
+  --font-arabic: var(--font-arabic-classical);
+}
+html.font-display {
+  --font-arabic: var(--font-arabic-display);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  background: var(--bg);
+  scroll-behavior: smooth;
+}
+
+body {
+  min-height: 100dvh;
+  margin: 0;
+  overflow-x: hidden;
+  background:
+    radial-gradient(circle at 50% -15%, rgba(var(--accent-rgb), 0.065) 0%, transparent 55%),
+    radial-gradient(circle at 80% 120%, rgba(244, 63, 94, 0.025) 0%, transparent 45%),
+    var(--bg);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  color: inherit;
+  cursor: pointer;
+}
+
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: rgba(var(--accent-rgb), 0.32);
+  color: var(--text);
+}
+
+[lang="ar"] {
+  font-family: var(--font-arabic);
+  unicode-bidi: isolate;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.25rem;
+  padding: 2px 5px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #8e8e93;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  line-height: 1.3;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   Shell & Nateq Header
+   -------------------------------------------------------------------------- */
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  padding: 0 clamp(1rem, 3.6vw, 2.75rem);
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.site-header,
+.main-content {
+  width: min(100%, var(--content-width));
+  margin-inline: auto;
+}
+
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding: 1.25rem 0 0.9rem;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.72rem;
+  text-decoration: none;
+  user-select: none;
+}
+
+.brand-arabic {
+  color: var(--accent);
+  font-family: var(--font-arabic);
+  font-size: 1.85rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1;
+  transform: translateY(-1px);
+  text-shadow: 0 0 24px rgba(var(--accent-rgb), 0.35);
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.05rem;
+  padding-left: 0.72rem;
+  border-left: 1px solid var(--border-strong);
+}
+
+.brand-name {
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 1.1;
+}
+
+.brand-subtitle {
+  color: var(--faint);
+  font-size: 0.6rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+}
+
+/* Glass pills matching Nateq */
+.glass-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.46rem;
+  min-height: 2.15rem;
+  padding: 0.32rem 0.65rem;
+  border: 1px solid var(--specular-border);
+  border-radius: 999px;
+  background: var(--mid-surface);
+  box-shadow: var(--specular-rim);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: var(--text-soft);
+  font-size: 0.78rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    color 150ms ease,
+    border-color 150ms ease,
+    background-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 120ms var(--ease-out-expo);
+}
+
+.glass-pill:hover {
+  color: var(--text);
+  border-color: var(--border-hover);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.02) 100%);
+  box-shadow: var(--specular-rim-hover);
+  transform: translateY(-1px);
+}
+
+.glass-pill:active {
+  transform: scale(0.975);
+}
+
+.icon-button {
+  display: inline-grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  place-items: center;
+  border: 1px solid var(--mid-border);
+  border-radius: 999px;
+  background: var(--mid-surface);
+  color: var(--muted);
+  box-shadow: var(--mid-shadow);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transition:
+    color 150ms ease,
+    border-color 150ms ease,
+    background-color 150ms ease,
+    transform 120ms var(--ease-out-expo);
+}
+
+.icon-button:hover {
+  border-color: var(--border-hover);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.02) 100%);
+  color: var(--text);
+  transform: translateY(-1px);
+}
+
+.icon-button:active {
+  transform: scale(0.94);
+}
+
+/* Nateq Segmented Track */
+.mode-tabs {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.16rem;
+  padding: 3px;
+  overflow-x: auto;
+  border: 1px solid var(--specular-border);
+  border-radius: 9999px;
+  background: var(--mid-surface);
+  box-shadow: var(--specular-rim);
+  isolation: isolate;
+  scrollbar-width: none;
+}
+
+.mode-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.mode-tab {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: 0 0 auto;
+  padding: 0.42rem 0.85rem;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    color 130ms ease,
+    background-color 160ms var(--ease-out-expo),
+    border-color 160ms var(--ease-out-expo);
+}
+
+.mode-tab:hover {
+  color: var(--text-soft);
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.mode-tab.is-active {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+/* Nateq Stage Card */
+.nateq-stage {
+  position: relative;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 24px;
+  background:
+    radial-gradient(circle 300px at 50% 35%, rgba(var(--accent-rgb), 0.045) 0%, transparent 80%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.024) 0%, rgba(255, 255, 255, 0.006) 100%);
+  box-shadow:
+    0 30px 80px -20px rgba(0, 0, 0, 0.9),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.nateq-card {
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-md);
+  background: var(--surface-gradient);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    transform 120ms var(--ease-out-expo);
+}
+
+.nateq-card-hover:hover {
+  border-color: var(--border-hover);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.02) 100%);
+  transform: translateY(-1px);
+}
+
+.nateq-card-active {
+  border-color: var(--accent-line);
+  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.11) 0%, rgba(var(--accent-rgb), 0.025) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 12px 30px -20px var(--accent-glow);
+}
+
+/* Nateq Stats Bar */
+.stats-pill-bar {
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.25);
+  box-shadow:
+    inset 0 2px 10px rgba(0, 0, 0, 0.6),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04),
+    0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+/* Nateq Buttons */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.55rem;
+  padding: 0.56rem 1.05rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-size: 0.84rem;
+  font-weight: 500;
+  line-height: 1.2;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 160ms ease,
+    transform 120ms var(--ease-out-expo);
+}
+
+.button:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.button:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.button:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.button--primary {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: linear-gradient(180deg, var(--accent-strong) 0%, var(--accent) 100%);
+  color: #000000;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 4px 16px -6px var(--accent-glow);
+}
+
+.button--primary:hover:not(:disabled) {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 6px 22px -6px var(--accent-glow);
+}
+
+.button--ghost {
+  border-color: var(--border-glass);
+  background: var(--surface-gradient);
+  color: var(--text-soft);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.button--ghost:hover:not(:disabled) {
+  border-color: var(--border-hover);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.075) 0%, rgba(255, 255, 255, 0.025) 100%);
+  color: #ffffff;
+}
+
+.button--accent {
+  border-color: var(--accent-line);
+  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.16) 0%, rgba(var(--accent-rgb), 0.08) 100%);
+  color: var(--accent-strong);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 24px -10px var(--accent-glow);
+}
+
+.button--danger {
+  border-color: var(--error-line);
+  background: var(--error-soft);
+  color: var(--error-strong);
+}
+
+.button--small {
+  min-height: 2.05rem;
+  padding: 0.4rem 0.78rem;
+  font-size: 0.76rem;
+}
+
+/* Progress track */
+.progress-track {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+
+.progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent) 0%, var(--accent-strong) 100%);
+  box-shadow: 0 0 12px var(--accent-glow);
+  transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Arabic typography display helper */
+.arabic-display {
+  font-family: var(--font-arabic);
+  font-size: var(--arabic-sample-size);
+  line-height: 1.65;
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+  direction: rtl;
+  unicode-bidi: isolate;
+  text-shadow: 0 0 42px rgba(245, 245, 247, 0.08);
+  transition: opacity 0.18s ease-out, filter 0.18s ease-out;
+}
+
+.arabic-display.is-ink-hidden {
+  opacity: 0.04;
+  filter: blur(8px);
+}
+
+.arabic-inline {
+  font-family: var(--font-arabic);
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+  direction: rtl;
+  unicode-bidi: isolate;
+}
+
+/* Daily activity ring */
+.daily-ring-svg {
+  transform: rotate(-90deg);
+  overflow: visible;
+}
+.daily-ring-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.1);
+  stroke-width: 2.5;
+}
+.daily-ring-progress {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 280ms var(--ease-out-expo);
+}
+.is-goal-reached .daily-ring-svg {
+  filter: drop-shadow(0 0 6px var(--accent-glow));
+}
+
+/* Invisible ink canvas */
+.invisible-ink-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  display: block;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+  will-change: opacity;
+}
+.invisible-ink-canvas.is-visible {
+  opacity: 1;
+}
+.invisible-ink-canvas.is-revealing {
+  transition-duration: 120ms;
+}
+
+/* Modal / sheet overlay */
+.overlay-backdrop {
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(10px) saturate(120%);
+  -webkit-backdrop-filter: blur(10px) saturate(120%);
+}
+
+.overlay-surface {
+  border: 1px solid var(--top-border);
+  background: var(--top-surface);
+  box-shadow: var(--top-shadow);
+  backdrop-filter: blur(24px) saturate(190%);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+}
+
+/* Mobile bottom nav */
+.mobile-tab-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  padding: 0.45rem 0.65rem max(0.55rem, env(safe-area-inset-bottom, 0px));
+  background: rgba(10, 10, 12, 0.88);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+}
+
+.main-pb-mobile {
+  padding-bottom: 5.5rem;
+}
+
+@media (min-width: 769px) {
+  .mobile-tab-bar {
+    display: none;
+  }
+  .main-pb-mobile {
+    padding-bottom: 2.5rem;
+  }
+}
+
+@keyframes word-focus {
+  from {
+    opacity: 0.65;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes word-nudge {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-5px);
+  }
+  75% {
+    transform: translateX(5px);
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 200ms var(--ease-out-expo) both;
+}
+
+.animate-word-nudge {
+  animation: word-nudge 180ms ease both;
+}
+
+/* Custom thin dark scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

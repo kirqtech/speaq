@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Speaq">
+  <rect width="128" height="128" rx="28" fill="#000000" />
+  <rect x="3" y="3" width="122" height="122" rx="25" fill="none" stroke="rgba(16,185,129,0.4)" stroke-width="2" />
+  <circle cx="64" cy="48" r="30" fill="rgba(16,185,129,0.12)" />
+  <text
+    x="64"
+    y="78"
+    text-anchor="middle"
+    fill="#10B981"
+    font-family="'IBM Plex Sans Arabic', 'Noto Sans Arabic', sans-serif"
+    font-size="60"
+    font-weight="700"
+  >س</text>
+</svg>
