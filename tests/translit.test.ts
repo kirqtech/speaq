@@ -34,6 +34,7 @@ describe("Nateq transliteration & matching port", () => {
     expect(matchArabiziInput("رُوح", ["rou7", "ro7"], "rou7", "algerian").complete).toBe(true);
     expect(matchArabiziInput("قَهْوَة", ["9ahwa", "qahwa"], "9ahwa", "algerian").complete).toBe(true);
     expect(matchArabiziInput("قَال", ["gal", "9al", "qal"], "gal", "algerian").complete).toBe(true);
+    expect(matchArabiziInput("بْخِير", ["bkhir", "b5ir", "bkhayr"], "bkhir", "algerian", undefined, true).complete).toBe(true);
   });
 
   it("matches Arabic script forgiving alif/hamza/ta-marbuta variants", () => {

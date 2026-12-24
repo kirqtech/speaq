@@ -162,9 +162,14 @@ export function SessionPlayer({
     }
   }, [currentIndex, current?.id]);
 
-  // Live Nateq-style prefix match check for typing drills
+  // Live Nateq-style prefix match check for typing drills (neutral while typing synonyms in free_translate)
   const liveMatch = useMemo(() => {
-    if (!current || (current.kind !== "type_arabizi" && current.kind !== "type_arabic")) {
+    if (
+      !current ||
+      (current.kind !== "type_arabizi" &&
+        current.kind !== "type_arabic" &&
+        current.kind !== "free_translate")
+    ) {
       return null;
     }
     if (current.kind === "type_arabic" || /[\u0600-\u06FF]/.test(typedInput)) {
@@ -1147,7 +1152,7 @@ export function SessionPlayer({
                   ? "border-[var(--border-strong)] text-[var(--text)] focus:border-[var(--accent)]"
                   : liveMatch?.complete
                     ? "border-[var(--correct)] text-[var(--accent-strong)]"
-                    : liveMatch?.validPrefix
+                    : !liveMatch || liveMatch.validPrefix || current.kind === "free_translate"
                       ? "border-[var(--accent-line)] text-[var(--text)]"
                       : "border-[var(--error-line)] text-[var(--error-strong)]"
               }`}
