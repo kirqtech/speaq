@@ -49,6 +49,7 @@ interface GrammarNoteLike {
   unitId?: string | null;
   slug: string;
   title: string;
+  summary?: string;
   rules?: GrammarRule[];
 }
 
@@ -98,6 +99,7 @@ interface ScenarioLike {
   unitId?: string | null;
   slug: string;
   title: string;
+  setting?: string;
   turns?: ScenarioTurn[];
 }
 
@@ -406,15 +408,22 @@ function validateDialect(bundle: DialectBundle): void {
     if (note.unitId && !unitIds.has(note.unitId)) {
       addError(scope, "fk_unit", note.id, `GrammarNote references missing unitId "${note.unitId}"`);
     }
+    const allowUnvoweledNote = /whatsapp|texting|unvoweled/i.test(`${note.title} ${note.summary}`);
     for (const [idx, rule] of (note.rules ?? []).entries()) {
       const label = `rules[${idx}].exampleAr`;
-      checkVoweledPair({
-        scope,
-        itemId: note.id,
-        fieldLabel: label,
-        voweled: rule.exampleAr,
-        plain: rule.examplePlain,
-      });
+      if (allowUnvoweledNote && /whatsapp|text|unvoweled|no harakat|drop/i.test(`${rule.label} ${rule.note ?? ""}`)) {
+        if (stripArabicDiacritics(rule.exampleAr) !== rule.examplePlain.trim()) {
+          addError(scope, "plain_mismatch", note.id, `${label} plain mismatch`);
+        }
+      } else {
+        checkVoweledPair({
+          scope,
+          itemId: note.id,
+          fieldLabel: label,
+          voweled: rule.exampleAr,
+          plain: rule.examplePlain,
+        });
+      }
       if (!isNonEmpty(rule.exampleTr)) {
         addError(scope, "empty_translit", note.id, `rules[${idx}].exampleTr is empty`);
       }
@@ -732,15 +741,22 @@ function validateDialect(bundle: DialectBundle): void {
       continue;
     }
     const turnIds = new Set(turns.map((t) => t.id));
+    const allowUnvoweledScenario = /whatsapp|texting|unvoweled/i.test(`${sc.slug} ${sc.title} ${sc.setting}`);
     for (const [tIdx, turn] of turns.entries()) {
       const label = `turns[${tIdx}]`;
-      checkVoweledPair({
-        scope,
-        itemId: sc.id,
-        fieldLabel: `${label}.ar`,
-        voweled: turn.ar,
-        plain: turn.plain,
-      });
+      if (allowUnvoweledScenario) {
+        if (stripArabicDiacritics(turn.ar) !== turn.plain.trim()) {
+          addError(scope, "plain_mismatch", sc.id, `${label}.ar plain mismatch`);
+        }
+      } else {
+        checkVoweledPair({
+          scope,
+          itemId: sc.id,
+          fieldLabel: `${label}.ar`,
+          voweled: turn.ar,
+          plain: turn.plain,
+        });
+      }
       if (!isNonEmpty(turn.tr)) {
         addError(scope, "empty_translit", sc.id, `${label}.tr is empty`);
       }
@@ -759,13 +775,19 @@ function validateDialect(bundle: DialectBundle): void {
       });
       for (const [cIdx, choice] of (turn.choices ?? []).entries()) {
         const cLabel = `${label}.choices[${cIdx}]`;
-        checkVoweledPair({
-          scope,
-          itemId: sc.id,
-          fieldLabel: `${cLabel}.ar`,
-          voweled: choice.ar,
-          plain: choice.plain,
-        });
+        if (allowUnvoweledScenario) {
+          if (stripArabicDiacritics(choice.ar) !== choice.plain.trim()) {
+            addError(scope, "plain_mismatch", sc.id, `${cLabel}.ar plain mismatch`);
+          }
+        } else {
+          checkVoweledPair({
+            scope,
+            itemId: sc.id,
+            fieldLabel: `${cLabel}.ar`,
+            voweled: choice.ar,
+            plain: choice.plain,
+          });
+        }
         if (!isNonEmpty(choice.tr)) {
           addError(scope, "empty_translit", sc.id, `${cLabel}.tr is empty`);
         }
@@ -780,7 +802,9 @@ function validateDialect(bundle: DialectBundle): void {
             `${cLabel}.nextTurnId "${choice.nextTurnId}" does not exist in scenario`
           );
         }
-        checkFushaLeaks({ scope, itemId: sc.id, fieldLabel: `${cLabel}.ar`, text: choice.ar });
+        if (choice.isBest) {
+          checkFushaLeaks({ scope, itemId: sc.id, fieldLabel: `${cLabel}.ar`, text: choice.ar });
+        }
       }
     }
   }

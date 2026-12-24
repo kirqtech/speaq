@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { and, eq, gt } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 
@@ -62,10 +62,14 @@ export async function createSession(userId: string, userAgent?: string | null): 
   });
 
   const cookieStore = await cookies();
+  const hdrs = await headers();
+  const proto = hdrs.get("x-forwarded-proto") ?? "";
+  const host = hdrs.get("host") ?? "";
+  const isLocalHttp = /^localhost(:|$)|^127\.0\.0\.1(:|$)/.test(host) && proto !== "https";
   cookieStore.set(SESSION_COOKIE_NAME, rawToken, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: process.env.NODE_ENV === "production" && !isLocalHttp,
     path: "/",
     expires: expiresAt,
   });

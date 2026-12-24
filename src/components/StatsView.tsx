@@ -166,12 +166,12 @@ export function StatsView({
               Complete your first lesson to populate the review curve.
             </p>
           ) : (
-            <div className="flex h-36 items-end gap-1.5">
+            <div className="flex h-36 items-end gap-2">
               {stats.forecast.slice(0, 14).map((f) => (
-                <div key={f.day} className="flex flex-1 flex-col items-center gap-1">
+                <div key={f.day} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
                   <div
-                    className="w-full rounded-t bg-[var(--accent)]/80"
-                    style={{ height: `${Math.max(8, (f.count / maxForecast) * 100)}%` }}
+                    className="w-full max-w-[2.2rem] rounded-t-md bg-[var(--accent)]/85 shadow-[0_0_12px_var(--accent-glow)]"
+                    style={{ height: `${Math.max(12, Math.round((f.count / maxForecast) * 84))}%` }}
                     title={`${f.day}: ${f.count} due`}
                   />
                   <span className="font-mono text-[9px] text-[var(--muted)]">

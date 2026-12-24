@@ -21,7 +21,7 @@ import { ALGERIAN_SCENARIOS } from "../src/data/algerian/scenarios";
 import { CONTRAST_PAIRS } from "../src/data/contrast-pairs";
 import { stripArabicDiacritics } from "../src/lib/arabic/translit";
 
-async function batchUpsert<T extends Record<string, unknown>>(
+async function batchUpsert<T>(
   label: string,
   rows: T[],
   batchSize: number,

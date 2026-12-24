@@ -34,6 +34,23 @@ import {
 } from "@/lib/types-client";
 import { AuthGate } from "./AuthGate";
 import { ChatView } from "./ChatView";
+import { splitBidiSegments } from "@/lib/bidi";
+
+function BidiText({ text }: { text: string }) {
+  return (
+    <span dir="ltr">
+      {splitBidiSegments(text).map((seg, idx) =>
+        seg.isArabic ? (
+          <bdi key={idx} dir="rtl" lang="ar" className="arabic-inline font-semibold">
+            {seg.text}
+          </bdi>
+        ) : (
+          <span key={idx}>{seg.text}</span>
+        )
+      )}
+    </span>
+  );
+}
 import { DailyRing } from "./DailyRing";
 import { DialectModal, FontModal, ReferenceSheet } from "./Modals";
 import { ScenarioPlayer } from "./ScenarioPlayer";
@@ -548,10 +565,10 @@ export function SpeaqApp() {
                             )}
                           </div>
                           <h2 className="m-0 mt-1 text-[1.1rem] font-semibold tracking-tight text-[var(--text)]">
-                            {unit.title}
+                            <BidiText text={unit.title} />
                           </h2>
                           <p className="m-0 mt-0.5 text-[0.78rem] text-[var(--muted)]">
-                            {unit.subtitle}
+                            <BidiText text={unit.subtitle} />
                           </p>
                         </div>
 
@@ -637,7 +654,7 @@ export function SpeaqApp() {
                                       {skill.title}
                                     </h3>
                                     <p className="m-0 mt-0.5 text-[0.76rem] leading-relaxed text-[var(--muted)]">
-                                      {skill.description}
+                                      <BidiText text={skill.description} />
                                     </p>
                                   </div>
 
@@ -807,7 +824,7 @@ export function SpeaqApp() {
                       </span>
                     </div>
                     <div className="text-[0.95rem] font-semibold text-[var(--text)]">{sc.title}</div>
-                    <div className="text-[0.76rem] text-[var(--muted)]">{sc.objective}</div>
+                    <div className="text-[0.76rem] text-[var(--muted)]"><BidiText text={sc.objective} /></div>
                   </button>
                 ))}
               </div>

@@ -1,16 +1,19 @@
-import { DefaultScheduler, Rating, type Card, type ReviewLog } from "ts-fsrs";
+import { DefaultScheduler, Rating, type Grade } from "ts-fsrs";
 
 export { Rating };
 export type FSRSCardSkill = "recognition" | "production" | "reading_plain";
 
-let schedulerPromise: ReturnType<typeof DefaultScheduler> | null = null;
+let schedulerPromise: ReturnType<typeof DefaultScheduler<"FSRS-6">> | null = null;
 
 export async function getFsrsScheduler() {
   if (!schedulerPromise) {
-    schedulerPromise = DefaultScheduler();
+    schedulerPromise = DefaultScheduler({ version: "FSRS-6" });
   }
   return schedulerPromise;
 }
+
+type SchedulerInstance = Awaited<ReturnType<typeof getFsrsScheduler>>;
+type SchedulerCardInput = Parameters<SchedulerInstance["review"]>[0]["card"];
 
 export type SerializedFsrsResult = {
   state: number;
@@ -28,7 +31,7 @@ export type SerializedFsrsResult = {
   fsrsLog: Record<string, unknown>;
 };
 
-export function reviveDateFields(raw: Record<string, unknown> | null | undefined): Card | null {
+export function reviveDateFields(raw: Record<string, unknown> | null | undefined): SchedulerCardInput | null {
   if (!raw || typeof raw !== "object") return null;
   const copy: Record<string, unknown> = { ...raw };
   for (const key of ["dueAt", "lastReviewAt", "due", "last_review"]) {
@@ -37,7 +40,7 @@ export function reviveDateFields(raw: Record<string, unknown> | null | undefined
       copy[key] = new Date(val);
     }
   }
-  return copy as unknown as Card;
+  return copy as unknown as SchedulerCardInput;
 }
 
 function toJsonSafe(value: unknown): Record<string, unknown> {
@@ -68,7 +71,7 @@ export function ratingFromOutcome(params: {
   wasCorrect: boolean;
   usedHint: boolean;
   responseMs: number;
-}): Rating {
+}): Grade {
   if (!params.wasCorrect) return Rating.Again;
   if (params.usedHint) return Rating.Hard;
   if (params.responseMs > 0 && params.responseMs <= 3800) return Rating.Easy;
@@ -78,18 +81,24 @@ export function ratingFromOutcome(params: {
 export async function scheduleFsrsReview(params: {
   existingRawCard?: Record<string, unknown> | null;
   previousHarakatStage?: number;
-  grade: Rating;
+  grade: Grade;
   now?: Date;
 }): Promise<SerializedFsrsResult> {
   const now = params.now ?? new Date();
   const scheduler = await getFsrsScheduler();
 
-  const currentCard = reviveDateFields(params.existingRawCard) ?? scheduler.newCard({ now });
-  const result = scheduler.review({
-    card: currentCard,
-    grade: params.grade as Exclude<Rating, Rating.Manual>,
-    now,
-  });
+  const existing = reviveDateFields(params.existingRawCard);
+  const result = existing
+    ? scheduler.review({
+        card: existing,
+        grade: params.grade,
+        now,
+      })
+    : scheduler.review({
+        card: scheduler.newCard({ now }) as SchedulerCardInput,
+        grade: params.grade,
+        now,
+      });
 
   const c = result.card as unknown as Record<string, unknown>;
   const log = result.revlog as unknown as Record<string, unknown>;
@@ -104,7 +113,7 @@ export async function scheduleFsrsReview(params: {
   const reps = Number(c.reps ?? 0);
   const lapses = Number(c.lapses ?? 0);
   const state = Number(c.state ?? 0);
-  const learningSteps = Number(c.learningSteps ?? c.learning_steps ?? 0);
+  const learningSteps = Number(c.learningStep ?? c.learningSteps ?? c.learning_steps ?? 0);
   const scheduledDays = Math.max(
     0,
     Math.round(
@@ -138,7 +147,7 @@ export async function scheduleFsrsReview(params: {
     lastReviewAt,
     harakatStage,
     rawCard: toJsonSafe(result.card),
-    fsrsLog: toJsonSafe(log as ReviewLog),
+    fsrsLog: toJsonSafe(log),
   };
 }
 

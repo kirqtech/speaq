@@ -33,6 +33,7 @@ Long-horizon, mobile-first PWA built on **Nateq's** OLED design system to take a
 
 ## Docs
 
+- [Curriculum Overview & Verified Counts](docs/curriculum.md)
 - [Architecture & Database](docs/architecture.md)
 - [AI Quota Guard & Allowed Models](docs/ai-quota.md)
 - [Nateq Integration & Mastery Bridge](docs/nateq-bridge.md)
