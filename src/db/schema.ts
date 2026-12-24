@@ -126,7 +126,7 @@ export const userPreferences = pgTable("user_preferences", {
   arabicFont: text("arabic_font").notNull().default("modern"),
   arabicSize: text("arabic_size").notNull().default("M"),
   harakatMode: text("harakat_mode").notNull().default("adaptive"),
-  showGermanHints: boolean("show_german_hints").notNull().default(true),
+  showGermanHints: boolean("show_german_hints").notNull().default(false),
   showArabiziHint: boolean("show_arabizi_hint").notNull().default(false),
   dailyGoalCards: integer("daily_goal_cards").notNull().default(40),
   invisibleInkDefault: boolean("invisible_ink_default").notNull().default(false),

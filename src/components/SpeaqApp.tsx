@@ -602,7 +602,7 @@ export function SpeaqApp() {
                       Learn your first {prefs.activeDialect === "shami" ? "Shami" : "Algerian Darja"} phrases — zero cold quizzing
                     </h1>
                     <p className="m-0 mt-1.5 text-[0.83rem] leading-relaxed text-[var(--muted)]">
-                      You already read harakat, so there are zero alphabet drills. Every new phrase is <strong className="text-[var(--text-soft)]">shown first</strong> with pronunciation, German/English meaning, and a real example — then gently tested.
+                      You already read harakat, so there are zero alphabet drills. Every new phrase is <strong className="text-[var(--text-soft)]">shown first</strong> with audio, pronunciation, meaning, and a real example — then gently tested.
                     </p>
                     <div
                       className="mt-3 flex flex-wrap items-center gap-1.5 font-mono text-[10.5px]"
@@ -1118,14 +1118,6 @@ export function SpeaqApp() {
             <p className="text-[0.84rem] leading-relaxed text-[var(--text-soft)]">
               {grammarPreview.summary}
             </p>
-            {prefs.showGermanHints && (
-              <div className="mt-3 rounded-[10px] border border-[var(--accent-line)] bg-[var(--accent-soft)] p-3 text-[0.8rem]">
-                <strong className="mr-1.5 font-mono text-[10px] uppercase tracking-wider text-[var(--accent-strong)]">
-                  DE Hook
-                </strong>
-                {grammarPreview.germanHook}
-              </div>
-            )}
             <div className="mt-4 flex flex-col gap-2">
               {grammarPreview.rules.map((r, i) => (
                 <div key={i} className="nateq-card p-3">

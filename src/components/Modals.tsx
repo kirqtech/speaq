@@ -488,19 +488,6 @@ export function ReferenceSheet({
               <section className="flex flex-col gap-2">
                 <label className="nateq-card flex cursor-pointer items-center justify-between px-3.5 py-2.5">
                   <div>
-                    <div className="text-[0.82rem] font-medium">German L1 grammar hooks</div>
-                    <div className="text-[0.7rem] text-[var(--muted)]">Show concise DE analogies when helpful</div>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={prefs.showGermanHints}
-                    onChange={(e) => onUpdatePrefs({ showGermanHints: e.target.checked })}
-                    className="h-4 w-4 accent-[var(--accent)]"
-                  />
-                </label>
-
-                <label className="nateq-card flex cursor-pointer items-center justify-between px-3.5 py-2.5">
-                  <div>
                     <div className="text-[0.82rem] font-medium">Invisible Ink default</div>
                     <div className="text-[0.7rem] text-[var(--muted)]">Start eligible prompts veiled with particles</div>
                   </div>

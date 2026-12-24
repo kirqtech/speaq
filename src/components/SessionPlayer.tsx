@@ -836,11 +836,6 @@ export function SessionPlayer({
               <div className="text-[1.4rem] font-semibold tracking-tight text-[var(--text)] sm:text-[1.65rem]">
                 {current.promptEn}
               </div>
-              {prefs.showGermanHints && current.promptDe && (
-                <div className="mt-1 text-[0.88rem] text-[var(--muted)]">
-                  DE: {current.promptDe}
-                </div>
-              )}
             </div>
 
             {(current.grammarNote || current.regionNote) && (
@@ -982,9 +977,6 @@ export function SessionPlayer({
                 Root: <span className="arabic-inline text-[1.05rem]" lang="ar">{current.morphMeta.root}</span>
               </div>
             )}
-            {prefs.showGermanHints && current.promptDe && (
-              <div className="mt-1 text-[0.8rem] text-[var(--muted)]">DE: {current.promptDe}</div>
-            )}
           </div>
         )}
 
@@ -992,7 +984,6 @@ export function SessionPlayer({
         {hintShown && (
           <div className="mb-3 rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-3.5 py-1 font-mono text-[0.78rem] text-[var(--accent-strong)] animate-fade-up">
             {current.expectedTranslit[0]}
-            {current.promptDe && prefs.showGermanHints ? ` · ${current.promptDe}` : ""}
           </div>
         )}
 
@@ -1204,11 +1195,6 @@ export function SessionPlayer({
                       {feedback.diagnosis.explanation}
                     </p>
                   )}
-                  {prefs.showGermanHints && feedback.diagnosis?.germanTip && (
-                    <p className="m-0 mt-1 text-[0.76rem] text-[var(--muted)]">
-                      DE: {feedback.diagnosis.germanTip}
-                    </p>
-                  )}
                   {current.exampleAr && (
                     <div className="mt-2 rounded-lg bg-black/35 px-3 py-1.5 text-[0.76rem]">
                       <div className="flex items-start justify-between gap-2">
@@ -1244,9 +1230,6 @@ export function SessionPlayer({
               <div className="mt-3 rounded-[10px] border border-[var(--accent-line)] bg-black/45 p-3 text-[0.78rem] animate-fade-up">
                 <div className="font-semibold text-[var(--accent-strong)]">{deepCoach.ruleTitle}</div>
                 <p className="m-0 mt-1 text-[var(--text-soft)]">{deepCoach.whyWrong}</p>
-                {deepCoach.germanAnalogy && (
-                  <p className="m-0 mt-1 text-[var(--muted)]">DE: {deepCoach.germanAnalogy}</p>
-                )}
                 {deepCoach.memoryHook && (
                   <p className="m-0 mt-1 font-mono text-[11px] text-[var(--accent-strong)]">Hook: {deepCoach.memoryHook}</p>
                 )}
@@ -1284,7 +1267,7 @@ export function SessionPlayer({
                     className="button button--accent button--small"
                   >
                     {coachLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BookOpen className="h-3.5 w-3.5" />}
-                    Explain deeply (DE/EN)
+                    Explain deeply
                   </button>
                 )}
                 {!feedback.aiJudged &&

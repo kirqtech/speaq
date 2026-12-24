@@ -164,11 +164,6 @@ export function WordInspector({
                 <div className="mt-2 text-[1rem] font-medium text-[var(--text)]">
                   {data.primary.translationEn}
                 </div>
-                {data.primary.translationDe && (
-                  <div className="mt-0.5 text-[0.78rem] text-[var(--muted)]">
-                    DE: {data.primary.translationDe}
-                  </div>
-                )}
                 {data.primary.regionNote && (
                   <div className="mt-2 rounded-lg bg-black/40 px-2.5 py-1.5 text-[0.74rem] text-[var(--text-soft)]">
                     {data.primary.regionNote}

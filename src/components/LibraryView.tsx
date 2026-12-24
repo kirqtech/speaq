@@ -162,11 +162,6 @@ export function LibraryView({
             </div>
             <h2 className="m-0 mt-1 text-[1.4rem] font-semibold">{activePassage.title}</h2>
             <p className="m-0 mt-1 text-[0.78rem] text-[var(--muted)]">{activePassage.culturalNote}</p>
-            {activePassage.germanNote && (
-              <p className="m-0 mt-1 text-[0.75rem] text-[var(--accent-strong)]/90">
-                DE: {activePassage.germanNote}
-              </p>
-            )}
           </div>
 
           <div className="mb-6 flex flex-col gap-3">
@@ -362,7 +357,6 @@ export function LibraryView({
                   {activeVerb.lemmaAr}
                 </div>
                 <div className="text-[0.95rem] font-medium">{activeVerb.meaningEn}</div>
-                {activeVerb.meaningDe && <div className="text-[0.75rem] text-[var(--muted)]">DE: {activeVerb.meaningDe}</div>}
               </div>
               {activeVerb.root && (
                 <span className="rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-3 py-1 font-mono text-[12px]">

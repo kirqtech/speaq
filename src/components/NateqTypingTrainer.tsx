@@ -1440,11 +1440,6 @@ export function NateqTypingTrainer({
                 <span className="text-[13px] font-medium text-[var(--text)]">
                   {feedbackPill.en}
                 </span>
-                {feedbackPill.de && prefs.showGermanHints && (
-                  <span className="text-[12px] text-[var(--muted)]">
-                    · {feedbackPill.de}
-                  </span>
-                )}
               </>
             )}
           </div>
@@ -1664,9 +1659,6 @@ export function NateqTypingTrainer({
                         </div>
                         <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-soft)]">
                           <span>{entry.exercise.expectedEn}</span>
-                          {entry.exercise.promptDe && prefs.showGermanHints && (
-                            <span className="text-[var(--muted)]">· {entry.exercise.promptDe}</span>
-                          )}
                         </div>
                       </li>
                     );

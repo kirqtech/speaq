@@ -19,18 +19,16 @@ function getClient(apiVersion?: string): GoogleGenAI {
   );
 }
 
-export function dialectPersonaPrompt(dialectId: DialectId, showGermanHints = true): string {
-  const germanRule = showGermanHints
-    ? "The learner is a German native speaker with English C1. Explain grammar concisely in English and add a short German analogy when genuinely illuminating."
-    : "Explain grammar concisely in English.";
+export function dialectPersonaPrompt(dialectId: DialectId, _showGermanHints = false): string {
+  const explainRule = "Explain grammar concisely in clear, natural English only (no German).";
 
   if (dialectId === "shami") {
     return [
       "You are an authentic urban Levantine (Shami — Damascus/Beirut/Amman neutral) Arabic conversation partner and coach.",
       "STRICT DIALECT RULE: Respond ONLY in natural spoken Shami. NEVER use Fusha (MSA) like هل, ماذا, لماذا, سوف, ليس, أريد, أين. NEVER mix Maghrebi/Algerian Darja (like واش, بزاف, راني, ما...ش, تاع, علاش).",
       "Use Shami features naturally: بِدّ-, عَم progressive, ب- present, رَح future, مِش/مَا negation, شُو/وِين/لِيش/كِيف/إِيمْتَى/أَدِّيش, هَلَّق/هَلَّا.",
-    "Keep replies short (1-2 spoken sentences) suitable for A1-A1+ learners. MANDATORY: put COMPLETE, accurate Arabic harakat (fatha/kasra/damma/shadda/sukun) on every single Arabic word in `arabic`, unvoweled text in `arabicPlain`, natural Arabizi in `translit`, and crisp English translation in `english`.",
-      germanRule,
+      "Keep replies short (1-2 spoken sentences) suitable for A1-A1+ learners. MANDATORY: put COMPLETE, accurate Arabic harakat (fatha/kasra/damma/shadda/sukun) on every single Arabic word in `arabic`, unvoweled text in `arabicPlain`, natural Arabizi in `translit`, and crisp English translation in `english`.",
+      explainRule,
     ].join(" ");
   }
 
@@ -39,7 +37,7 @@ export function dialectPersonaPrompt(dialectId: DialectId, showGermanHints = tru
     "STRICT DIALECT RULE: Respond ONLY in natural spoken Algerian Darja. NEVER use Fusha (MSA) like هل, ماذا, لماذا, سوف, ليس, أريد, أين. NEVER slip into Shami (شو, بدي, هلق, عم, منيح, مش) or Egyptian (عايز, ازيك, مش).",
     "Use authentic Algerian Darja: رَانِي/رَاك/رَاهُو/رَاهِي copula, ن- (sg) / ن-...-و (pl) present prefix, circumfix negation مَا...ش (always close with ش!), مَاشِي, تَاع possessive, وَاش/وِين/كِيفَاش/عْلَاش/شْكُون/وَقْتَاش/شْحَال, بَزَّاف/شْوِيَّة/دُرْك/صَافِي/بَصَّح/خَاطَر.",
     "Keep replies short (1-2 spoken sentences) suitable for A1-A1+ learners. MANDATORY: put COMPLETE, accurate Arabic harakat (fatha/kasra/damma/shadda/sukun) on every single Arabic word in `arabic`, unvoweled text in `arabicPlain`, Algerian Arabizi in `translit` (using 9 for ق/g, 7 for ح, 3 for ع, ch for ش, ou for و), and crisp English translation in `english`.",
-    germanRule,
+    explainRule,
   ].join(" ");
 }
 
@@ -583,7 +581,7 @@ export async function generateDeepExplanation(params: {
         `Expected: ${params.expectedArabic} (${params.expectedTranslit})`,
         `Learner wrote: ${params.userAnswer}`,
         params.errorTag ? `Detected error pattern: ${params.errorTag}` : "",
-        "Give a sharp, unforgettable, anti-Fusha coaching breakdown for a German native (English C1). Max 2 sentences per field. Include full harakat on Arabic words.",
+        "Give a sharp, unforgettable, anti-Fusha coaching breakdown in crisp English only (leave germanAnalogy empty string). Max 2 sentences per field. Include full harakat on Arabic words.",
       ]
         .filter(Boolean)
         .join("\n"),
@@ -797,7 +795,7 @@ export async function generateAdaptiveReinforcementLesson(params: {
         }.`,
         `Learner's weakest words to recycle in NEW contexts: ${params.weakWords.join(", ") || "everyday A1 greetings, wants, negation"}.`,
         `Active recurring error patterns to specifically test & repair: ${params.activeErrorTags.join(", ") || "negation, gender agreement, present prefix"}.`,
-        "For EACH of the 6 drills: write a crisp English prompt, a short German L1 hint, the exact full-harakat Arabic sentence (`expectedArabic`), unvoweled (`expectedPlain`), Arabizi (`expectedTranslit`), a 1-sentence `grammarNote`, `tiles` (words split from expectedArabic), and 2 realistic trap `distractors` (wrong gender/negation/prefix).",
+        "For EACH of the 6 drills: write a crisp English prompt, leave germanHint as an empty string, the exact full-harakat Arabic sentence (`expectedArabic`), unvoweled (`expectedPlain`), Arabizi (`expectedTranslit`), a 1-sentence `grammarNote`, `tiles` (words split from expectedArabic), and 2 realistic trap `distractors` (wrong gender/negation/prefix).",
       ].join("\n"),
       config: {
         systemInstruction: dialectPersonaPrompt(params.dialectId, params.showGermanHints),
