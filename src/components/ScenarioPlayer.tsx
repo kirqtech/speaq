@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, MessageSquare, XCircle } from "lucide-react";
 import type { ScenarioTurn, ScenarioTurnChoice } from "@/db/schema";
+import { ClickableArabic } from "./ClickableArabic";
 
 interface ScenarioData {
   id: string;
@@ -15,9 +16,11 @@ interface ScenarioData {
 export function ScenarioPlayer({
   scenarioId,
   onExit,
+  onInspectWord,
 }: {
   scenarioId: string;
   onExit: () => void;
+  onInspectWord?: (word: string) => void;
 }) {
   const [scenario, setScenario] = useState<ScenarioData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -123,8 +126,12 @@ export function ScenarioPlayer({
               <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
                 {msg.speaker}
               </div>
-              <div className="arabic-inline text-[1.3rem] font-semibold text-[var(--text)]" lang="ar">
-                {msg.ar}
+              <div className="text-[1.35rem] font-semibold text-[var(--text)]">
+                {onInspectWord ? (
+                  <ClickableArabic text={msg.ar} onInspect={onInspectWord} />
+                ) : (
+                  <span className="arabic-inline" lang="ar">{msg.ar}</span>
+                )}
               </div>
               <div className="mt-0.5 font-mono text-[11px] text-[var(--accent-strong)]">{msg.tr}</div>
               <div className="mt-0.5 text-[0.76rem] text-[var(--text-soft)]/85">{msg.en}</div>

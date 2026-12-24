@@ -1,16 +1,20 @@
-# Curriculum Overview (Verified & Seeded)
+# Curriculum Overview (V2 — Verified & Seeded)
 
 Validated by `npm run curriculum:validate` (**0 errors**, 11 minor interjection warnings like `آه`) and seeded into Neon Postgres via `npm run curriculum:seed`.
 
-| Dataset | Units | Grammar Notes | Skills | Curated Lexemes | Nateq Corpus | Verbs | Branching Dialogues |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Shami (Levantine)** | 12 | 12 | 48 (202 stages) | 404 Tier-1 | 2,207 deduped (2,517 imported) | 20 | 10 (7 turns each) |
-| **Algerian Darja (Algiers)** | 12 | 12 | 48 (204 stages) | 480 (416 T1, 64 T2) | — | 20 | 10 (6–8 turns each) |
-| **Contrast Pairs (Shami ↔ Darja)** | — | — | — | 74 pairs | — | — | — |
+| Dataset | Units | Grammar Notes | Skills (5 stages each) | Curated Lexemes | Nateq Corpus | Morphology Drills | Reading Passages | Verbs | Dialogues |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Shami (Levantine)** | 12 | 12 | 48 (**240 stages**) | 404 Tier-1 | 2,207 deduped | **68** | **12** (36 Qs) | 20 | 10 |
+| **Algerian Darja (Algiers)** | 12 | 12 | 48 (**240 stages**) | **880** (416 T1, 464 T2) | — | **68** | **12** (36 Qs) | 20 | 10 |
+| **Contrast Pairs (Shami ↔ Darja)** | — | — | — | 74 pairs | — | — | — | — | — |
 
-## Pedagogical Notes
+**Total in Neon Postgres:** **3,491 lexemes/phrases · 480 mastery-gated stages · 136 morphology drills · 24 graded reading passages (72 comprehension questions) · 40 verb paradigms · 20 branching dialogues · 74 contrast pairs · 24 German-hooked grammar cheat cards.**
 
-- **Target learner:** German native / English C1 who already reads Arabic with harakat (~20 WPM) and knows numbers. Zero letter-tracing or number drills.
-- **Strict dialect isolation:** Automated validator rejects Fusha-only markers (`هل`, `ماذا`, `لماذا`, `سوف`, `ليس`, `أريد`, `أين`) and cross-dialect leaks across primary content, grammar examples, and best dialogue replies. Intentional Fusha/dialect traps exist only inside `isBest: false` dialogue distractors.
-- **Unvoweled WhatsApp capstones:** `shami-sc09`, `algerian-sc04`, and `algerian-g12` intentionally drop harakat to mirror real native texting.
-- **Adaptive harakat fading:** Each FSRS card progresses automatically from Stage 0 (full harakat) → Stage 1 (partial) → Stage 2 (unvoweled plain Arabic) as memory stability grows.
+## 5-Stage Mastery Ladder (Per Skill)
+1. **Decode (75% gate):** New items ordered by adaptive priority + 15-sec German-hooked grammar primer.
+2. **Build (80% gate):** Zero multiple choice — `morphology_snap`, `verb_drill`, `tile_build`, and `type_arabizi`.
+3. **Spiral (80% gate):** 50% current skill + 30% highest-priority weak/due items from prior units + 20% unseen Tier-2 / Nateq pool.
+4. **Plain (85% gate):** 100% unvoweled street Arabic + cloze sentences + speed recall.
+5. **Synth (80% gate):** Free full-sentence translation graded live by `gemini-decision-2` + coached by `gemini-3.5-flash-lite`.
+
+Units unlock sequentially once the prior unit reaches `>= 70%` completion (or pass a strict **85% unvoweled Test-Out** exam).

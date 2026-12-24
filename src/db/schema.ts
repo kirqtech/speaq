@@ -575,6 +575,120 @@ export const aiChatMessages = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Morphology Drills, Graded Reading Passages & Adaptive Error Mastery
+// ---------------------------------------------------------------------------
+
+export type PassageLine = {
+  speaker?: string;
+  ar: string;
+  plain: string;
+  tr: string;
+  en: string;
+};
+
+export type PassageQuestion = {
+  id: string;
+  promptEn: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+};
+
+export const morphologyDrills = pgTable(
+  "morphology_drills",
+  {
+    id: text("id").primaryKey(),
+    dialectId: text("dialect_id")
+      .notNull()
+      .references(() => dialects.id, { onDelete: "cascade" }),
+    unitId: text("unit_id").references(() => units.id, { onDelete: "set null" }),
+    skillId: text("skill_id").references(() => skills.id, { onDelete: "set null" }),
+    drillKind: text("drill_kind").notNull(), // suffix_snap | negation_wrap | root_family | prefix_conjugate
+    root: text("root"),
+    promptEn: text("prompt_en").notNull(),
+    germanTip: text("german_tip"),
+    stemAr: text("stem_ar").notNull(),
+    morphemes: jsonb("morphemes").$type<string[]>().notNull(), // ordered parts to snap together e.g. ["مَا", "عَنْد-", "-ي", "ش"]
+    distractors: jsonb("distractors").$type<string[]>().notNull().default([]),
+    resultAr: text("result_ar").notNull(),
+    resultPlain: text("result_plain").notNull(),
+    resultTr: text("result_tr").notNull(),
+    explanation: text("explanation").notNull(),
+    errorTagTarget: text("error_tag_target"), // links drill directly to remedial bursts!
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (t) => [
+    index("morph_dialect_idx").on(t.dialectId),
+    index("morph_error_tag_idx").on(t.dialectId, t.errorTagTarget),
+  ]
+);
+
+export const readingPassages = pgTable(
+  "reading_passages",
+  {
+    id: text("id").primaryKey(),
+    dialectId: text("dialect_id")
+      .notNull()
+      .references(() => dialects.id, { onDelete: "cascade" }),
+    unitId: text("unit_id").references(() => units.id, { onDelete: "set null" }),
+    slug: text("slug").notNull(),
+    title: text("title").notNull(),
+    format: text("format").notNull(), // dialogue | whatsapp | story | voice_note | menu_street
+    cefrBand: text("cefr_band").notNull(),
+    difficulty: integer("difficulty").notNull().default(1),
+    culturalNote: text("cultural_note").notNull(),
+    germanNote: text("german_note"),
+    lines: jsonb("lines").$type<PassageLine[]>().notNull(),
+    questions: jsonb("questions").$type<PassageQuestion[]>().notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (t) => [index("passages_dialect_idx").on(t.dialectId, t.difficulty)]
+);
+
+export const userErrorMastery = pgTable(
+  "user_error_mastery",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    dialectId: text("dialect_id")
+      .notNull()
+      .references(() => dialects.id, { onDelete: "cascade" }),
+    errorTag: text("error_tag").notNull(),
+    totalMisses: integer("total_misses").notNull().default(0),
+    recoveryStreak: integer("recovery_streak").notNull().default(0),
+    cured: boolean("cured").notNull().default(false),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("error_mastery_uidx").on(t.userId, t.dialectId, t.errorTag),
+    index("error_mastery_user_dialect_idx").on(t.userId, t.dialectId),
+  ]
+);
+
+export const userPassageProgress = pgTable(
+  "user_passage_progress",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    passageId: text("passage_id")
+      .notNull()
+      .references(() => readingPassages.id, { onDelete: "cascade" }),
+    dialectId: text("dialect_id")
+      .notNull()
+      .references(() => dialects.id, { onDelete: "cascade" }),
+    bestScorePct: real("best_score_pct").notNull().default(0),
+    completedPlain: boolean("completed_plain").notNull().default(false),
+    readsCount: integer("reads_count").notNull().default(0),
+    lastReadAt: timestamp("last_read_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("passage_prog_uidx").on(t.userId, t.passageId)]
+);
+
+// ---------------------------------------------------------------------------
 // Nateq Sync Bridge Log
 // ---------------------------------------------------------------------------
 

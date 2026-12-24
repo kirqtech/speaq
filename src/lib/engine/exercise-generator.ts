@@ -1,6 +1,6 @@
 import type { DialectId } from "@/db/schema";
 import { applyHarakatStage, stripArabicDiacritics, tokenizeArabicSentence } from "@/lib/arabic/translit";
-import type { ExerciseItem, ExerciseKind, ExerciseOption, LexemeRow, VerbRow } from "./types";
+import type { ExerciseItem, ExerciseKind, ExerciseOption, LexemeRow, MorphologyRow, VerbRow } from "./types";
 
 function shuffle<T>(arr: T[]): T[] {
   const out = [...arr];
@@ -435,5 +435,101 @@ export function buildVerbDrillExercise(params: {
     },
     invisibleInkEligible: false,
     source: "speaq",
+  };
+}
+
+/**
+ * Builds an interactive Suffix Surgery / Negation Wrap / Root-Family drill.
+ * Learner snaps Arabic morphemes together in exact RTL order.
+ */
+export function buildMorphologyExercise(params: {
+  drill: MorphologyRow;
+  dialectId: DialectId;
+  index: number;
+  reinforcementSource?: ExerciseItem["reinforcementSource"];
+}): ExerciseItem {
+  const { drill, dialectId, index, reinforcementSource = "current" } = params;
+  const tiles = shuffle([
+    ...drill.morphemes.map((text, idx) => ({ id: `m-${idx}`, text, isDistractor: false })),
+    ...drill.distractors.slice(0, 3).map((text, idx) => ({ id: `md-${idx}`, text, isDistractor: true })),
+  ]);
+
+  const kindLabel =
+    drill.drillKind === "negation_wrap"
+      ? "Negation Wrap"
+      : drill.drillKind === "prefix_conjugate"
+        ? "Prefix Surgery"
+        : drill.drillKind === "root_family"
+          ? "Root Family"
+          : "Suffix Surgery";
+
+  return {
+    id: `morph:${drill.id}:${index}:${Date.now().toString(36).slice(-4)}`,
+    kind: "morphology_snap",
+    skill: "production",
+    dialectId,
+    lexemeId: drill.id,
+    promptBadge: reinforcementSource === "remedial_burst" ? `Repair · ${kindLabel}` : kindLabel,
+    promptQuestion: drill.promptEn,
+    promptEn: drill.promptEn,
+    promptDe: drill.germanTip ?? undefined,
+    grammarNote: drill.explanation,
+    harakatStage: 0,
+    expectedArabic: drill.resultAr,
+    expectedPlain: drill.resultPlain,
+    expectedTranslit: [drill.resultTr],
+    expectedEn: drill.promptEn,
+    tiles,
+    expectedTileOrder: drill.morphemes,
+    morphMeta: {
+      drillKind: drill.drillKind,
+      stemAr: drill.stemAr,
+      root: drill.root,
+      explanation: drill.explanation,
+      errorTagTarget: drill.errorTagTarget,
+    },
+    reinforcementSource,
+    invisibleInkEligible: false,
+    source: "speaq",
+  };
+}
+
+/**
+ * Builds a Stage-5 real full-sentence free translation prompt (graded by Decision-2 + Flash-Lite!).
+ */
+export function buildFreeTranslateExercise(params: {
+  item: LexemeRow;
+  dialectId: DialectId;
+  index: number;
+}): ExerciseItem {
+  const { item, dialectId, index } = params;
+  const useExample = Boolean(item.exampleAr && item.exampleEn);
+  const expAr = useExample ? item.exampleAr! : item.arabicVoweled;
+  const expPlain = useExample ? (item.examplePlain ?? stripArabicDiacritics(expAr)) : item.arabicPlain;
+  const expTr = useExample && item.exampleTr ? [item.exampleTr] : item.translit;
+  const expEn = useExample ? item.exampleEn! : item.translationEn;
+
+  return {
+    id: `free:${item.id}:${index}`,
+    kind: "free_translate",
+    skill: "production",
+    dialectId,
+    lexemeId: item.id,
+    promptBadge: "Real Production · AI Coach",
+    promptQuestion: `Translate freely into natural spoken ${dialectId === "shami" ? "Shami" : "Algerian Darja"} (Arabic or Arabizi):`,
+    promptEn: expEn,
+    promptDe: item.translationDe ?? undefined,
+    grammarNote: item.notes ?? undefined,
+    harakatStage: 2,
+    expectedArabic: expAr,
+    expectedPlain: expPlain,
+    expectedTranslit: expTr,
+    expectedEn: expEn,
+    invisibleInkEligible: false,
+    source: (item.source as ExerciseItem["source"]) ?? "speaq",
+    reinforcementSource: "current",
+    exampleAr: item.exampleAr,
+    exampleTr: item.exampleTr,
+    exampleEn: item.exampleEn,
   };
 }

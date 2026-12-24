@@ -14,8 +14,10 @@ import {
   Globe,
   HelpCircle,
   Loader2,
+  Lock,
   MessageSquare,
   Play,
+  Puzzle,
   RefreshCw,
   SlidersHorizontal,
   Sparkles,
@@ -25,6 +27,7 @@ import {
 } from "lucide-react";
 import type { DialectId } from "@/db/schema";
 import type { ExerciseItem } from "@/lib/engine/types";
+import { STAGE_LABELS } from "@/lib/engine/adaptive-policy";
 import {
   ARABIC_SIZE_MAP,
   DEFAULT_PREFS,
@@ -34,6 +37,8 @@ import {
 } from "@/lib/types-client";
 import { AuthGate } from "./AuthGate";
 import { ChatView } from "./ChatView";
+import { LibraryView } from "./LibraryView";
+import { WordInspector } from "./WordInspector";
 import { splitBidiSegments } from "@/lib/bidi";
 
 function BidiText({ text }: { text: string }) {
@@ -57,7 +62,7 @@ import { ScenarioPlayer } from "./ScenarioPlayer";
 import { SessionPlayer } from "./SessionPlayer";
 import { StatsView } from "./StatsView";
 
-type TabId = "path" | "practice" | "chat" | "stats";
+type TabId = "path" | "practice" | "library" | "chat" | "stats";
 
 interface GrammarNoteDTO {
   id: string;
@@ -101,6 +106,7 @@ interface UnitDTO {
   cefrBand: string;
   goalSummary: string;
   progressPct: number;
+  unlocked: boolean;
   grammarNote: GrammarNoteDTO | null;
   skills: SkillDTO[];
 }
@@ -129,9 +135,12 @@ interface CurriculumPayload {
     totalLexemes: number;
     nateqPoolTotal: number;
     verbCount: number;
+    morphCount?: number;
+    passageCount?: number;
     contrastCount: number;
     dueCount: number;
     recentMistakesCount: number;
+    activeErrorTagsCount?: number;
     seenCount: number;
     masteredCount: number;
     plainReadyCount: number;
@@ -139,6 +148,7 @@ interface CurriculumPayload {
     todayCards: number;
     todayGoal: number;
   };
+  activeErrors?: Array<{ errorTag: string; totalMisses: number; recoveryStreak: number }>;
 }
 
 interface ActiveSession {
@@ -166,6 +176,7 @@ export function SpeaqApp() {
   const [activeScenarioId, setActiveScenarioId] = useState<string | null>(null);
   const [startingMode, setStartingMode] = useState<string | null>(null);
   const [grammarPreview, setGrammarPreview] = useState<GrammarNoteDTO | null>(null);
+  const [inspectWord, setInspectWord] = useState<string | null>(null);
 
   const [dialectModalOpen, setDialectModalOpen] = useState(false);
   const [fontModalOpen, setFontModalOpen] = useState(false);
@@ -273,7 +284,8 @@ export function SpeaqApp() {
       | "nateq_drill"
       | "reading_plain"
       | "placement"
-      | "mistakes";
+      | "mistakes"
+      | "morphology";
     skillId?: string;
     unitId?: string;
     stageNumber?: number;
@@ -301,6 +313,26 @@ export function SpeaqApp() {
         unitId: params.unitId ?? null,
         stageNumber: params.stageNumber ?? 1,
       });
+    } finally {
+      setStartingMode(null);
+    }
+  };
+
+  const startAiAdaptiveLesson = async () => {
+    setStartingMode("ai_custom");
+    try {
+      const res = await fetch("/api/ai/adaptive-lesson", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dialectId: prefs.activeDialect }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error ?? "Could not synthesize AI lesson.");
+        return;
+      }
+      if (data.coachNote) showToast(data.coachNote);
+      setActiveSession(data);
     } finally {
       setStartingMode(null);
     }
@@ -416,6 +448,7 @@ export function SpeaqApp() {
               [
                 ["path", "Path", Compass],
                 ["practice", "Practice", Zap],
+                ["library", "Library", BookOpen],
                 ["chat", "AI Tutor", MessageSquare],
                 ["stats", "Progress", BarChart3],
               ] as Array<[TabId, string, typeof Compass]>
@@ -425,7 +458,10 @@ export function SpeaqApp() {
                 type="button"
                 role="tab"
                 aria-selected={activeTab === id}
-                onClick={() => setActiveTab(id)}
+                onClick={() => {
+              setInspectWord(null);
+              setActiveTab(id);
+            }}
                 className={`mode-tab ${activeTab === id ? "is-active" : ""}`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -477,9 +513,14 @@ export function SpeaqApp() {
             prefs={prefs}
             onExit={() => setActiveSession(null)}
             onCompleted={() => void loadCurriculum(prefs.activeDialect)}
+            onInspectWord={(w) => setInspectWord(w)}
           />
         ) : activeScenarioId ? (
-          <ScenarioPlayer scenarioId={activeScenarioId} onExit={() => setActiveScenarioId(null)} />
+          <ScenarioPlayer
+            scenarioId={activeScenarioId}
+            onExit={() => setActiveScenarioId(null)}
+            onInspectWord={(w) => setInspectWord(w)}
+          />
         ) : loadingCurriculum && !curriculum ? (
           <div className="flex min-h-[20rem] items-center justify-center">
             <Loader2 className="h-6 w-6 animate-spin text-[var(--accent)]" />
@@ -524,12 +565,43 @@ export function SpeaqApp() {
                 <div className="col-span-2 flex flex-col gap-1 sm:col-span-1">
                   <div className="flex justify-between font-mono text-[10px] text-[var(--muted)]">
                     <span>{summary.totalLexemes} total pool</span>
-                    <span>{summary.verbCount} verbs</span>
+                    <span>{summary.passageCount ?? 0} stories</span>
                   </div>
                   <div className="progress-track">
                     <div className="progress-fill" style={{ width: `${summary.a1ReadinessPct}%` }} />
                   </div>
                 </div>
+              </div>
+            )}
+
+            {/* Active unrecovered error banner */}
+            {curriculum?.activeErrors && curriculum.activeErrors.length > 0 && (
+              <div className="nateq-card flex flex-wrap items-center justify-between gap-3 border-[var(--error-line)] bg-[var(--error-soft)] px-4 py-3 text-[0.78rem]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Flame className="h-4 w-4 text-[var(--error-strong)]" />
+                  <span className="font-medium text-[var(--text)]">Active rule gaps:</span>
+                  {curriculum.activeErrors.slice(0, 3).map((e) => (
+                    <span
+                      key={e.errorTag}
+                      className="rounded-full border border-[var(--error-line)] bg-black/40 px-2 py-0.5 font-mono text-[10px] text-[var(--error-strong)]"
+                    >
+                      {e.errorTag} · {e.totalMisses}x ({e.recoveryStreak}/3 cured)
+                    </span>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  disabled={Boolean(startingMode)}
+                  onClick={() => void startAiAdaptiveLesson()}
+                  className="button button--accent button--small"
+                >
+                  {startingMode === "ai_custom" ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5" />
+                  )}
+                  Repair with AI lesson
+                </button>
               </div>
             )}
 
@@ -545,8 +617,9 @@ export function SpeaqApp() {
               <div className="flex flex-col gap-3">
                 {curriculum?.units.map((unit) => {
                   const open = expandedUnitId === unit.id;
+                  const locked = !unit.unlocked;
                   return (
-                    <section key={unit.id} className="nateq-stage overflow-hidden p-0">
+                    <section key={unit.id} className={`nateq-stage overflow-hidden p-0 ${locked ? "opacity-75" : ""}`}>
                       <button
                         type="button"
                         onClick={() => setExpandedUnitId(open ? null : unit.id)}
@@ -560,6 +633,11 @@ export function SpeaqApp() {
                             <span className="rounded-full border border-white/10 bg-black/50 px-2 py-0.5 font-mono text-[10px] text-[var(--muted)]">
                               {unit.cefrBand}
                             </span>
+                            {locked && (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-black/50 px-2 py-0.5 font-mono text-[10px] text-[var(--muted)]">
+                                <Lock className="h-2.5 w-2.5" /> Locked
+                              </span>
+                            )}
                             {unit.progressPct === 100 && (
                               <CheckCircle2 className="h-3.5 w-3.5 text-[var(--correct)]" />
                             )}
@@ -658,32 +736,37 @@ export function SpeaqApp() {
                                     </p>
                                   </div>
 
-                                  <div className="flex items-center justify-between gap-2">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
                                     <span className="font-mono text-[10.5px] text-[var(--muted)]">
-                                      {skill.stageCompleted}/{skill.stageCount} stages
+                                      {STAGE_LABELS[nextStage]?.short ?? `Stage ${nextStage}`} · {skill.stageCompleted}/{skill.stageCount}
                                       {skill.bestAccuracy > 0 ? ` · ${Math.round(skill.bestAccuracy)}%` : ""}
                                     </span>
                                     <button
                                       type="button"
-                                      disabled={Boolean(startingMode)}
+                                      disabled={Boolean(startingMode) || locked}
                                       onClick={() =>
                                         void startSession({
                                           mode: "lesson",
                                           skillId: skill.id,
                                           stageNumber: nextStage,
-                                          count: 10,
+                                          count: nextStage === 5 ? 6 : 10,
                                         })
                                       }
                                       className={`button button--small ${
-                                        done ? "button--ghost" : "button--primary"
+                                        locked ? "button--ghost opacity-50" : done ? "button--ghost" : "button--primary"
                                       }`}
+                                      title={STAGE_LABELS[nextStage]?.focus}
                                     >
                                       {isLoading ? (
                                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                      ) : locked ? (
+                                        <>
+                                          <Lock className="h-3 w-3" /> Test out
+                                        </>
                                       ) : (
                                         <>
                                           <Play className="h-3 w-3 fill-current" />
-                                          {done ? "Review" : `Stage ${nextStage}`}
+                                          {done ? "Review" : `${STAGE_LABELS[nextStage]?.short ?? `S${nextStage}`}`}
                                         </>
                                       )}
                                     </button>
@@ -705,9 +788,28 @@ export function SpeaqApp() {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {[
                 {
+                  key: "ai_custom",
+                  title: "AI Targeted Repair",
+                  desc: "Synthesizes a brand-new 6-sentence lesson attacking your exact weak words & active error tags.",
+                  badge: "gemini 3.5",
+                  icon: Sparkles,
+                  action: () => startAiAdaptiveLesson(),
+                },
+                {
+                  key: "morphology",
+                  title: "Suffix & Root Surgery",
+                  desc:
+                    prefs.activeDialect === "shami"
+                      ? "Snap بِدّ-/عِنْد- suffixes, مَا vs مِش negation, ب-/عَم/رَح prefixes, and root families."
+                      : "Snap مَا...ش circumfix, رَانِي copula, ن-...-و prefixes, تَاع suffixes, and root families.",
+                  badge: `${summary?.morphCount ?? 0} drills`,
+                  icon: Puzzle,
+                  action: () => startSession({ mode: "morphology", count: 12 }),
+                },
+                {
                   key: "review",
                   title: "FSRS Due Queue",
-                  desc: "Review items scheduled right before your memory curve drops.",
+                  desc: "Adaptive bandit-weighted queue of your most fragile memories.",
                   badge: `${summary?.dueCount ?? 0} due`,
                   icon: RefreshCw,
                   action: () => startSession({ mode: "review", count: 16 }),
@@ -715,8 +817,8 @@ export function SpeaqApp() {
                 {
                   key: "mistakes",
                   title: "Weak Spots Lab",
-                  desc: "Drills the exact words and grammar traps you missed recently.",
-                  badge: `${summary?.recentMistakesCount ?? 0} logged`,
+                  desc: "Drills missed words PLUS morphology repair bursts for unrecovered rule gaps.",
+                  badge: `${summary?.activeErrorTagsCount ?? 0} active tags`,
                   icon: Flame,
                   action: () => startSession({ mode: "mistakes", count: 12 }),
                 },
@@ -830,8 +932,17 @@ export function SpeaqApp() {
               </div>
             </section>
           </div>
+        ) : activeTab === "library" ? (
+          <LibraryView
+            dialectId={prefs.activeDialect}
+            onInspectWord={(w) => setInspectWord(w)}
+          />
         ) : activeTab === "chat" ? (
-          <ChatView dialectId={prefs.activeDialect} scenarios={curriculum?.scenarios ?? []} />
+          <ChatView
+            dialectId={prefs.activeDialect}
+            scenarios={curriculum?.scenarios ?? []}
+            onInspectWord={(w) => setInspectWord(w)}
+          />
         ) : (
           <StatsView
             dialectId={prefs.activeDialect}
@@ -843,11 +954,12 @@ export function SpeaqApp() {
       {/* Mobile Bottom Tab Bar */}
       {!activeSession && !activeScenarioId && (
         <nav className="mobile-tab-bar" aria-label="Main navigation">
-          <div className="grid grid-cols-4 gap-1">
+          <div className="grid grid-cols-5 gap-1">
             {(
               [
                 ["path", "Path", Compass],
                 ["practice", "Practice", Zap],
+                ["library", "Library", BookOpen],
                 ["chat", "Tutor", Sparkles],
                 ["stats", "Stats", BarChart3],
               ] as Array<[TabId, string, typeof Compass]>
@@ -857,7 +969,10 @@ export function SpeaqApp() {
                 <button
                   key={id}
                   type="button"
-                  onClick={() => setActiveTab(id)}
+                  onClick={() => {
+              setInspectWord(null);
+              setActiveTab(id);
+            }}
                   className={`flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-[12px] text-[10px] font-medium transition-colors ${
                     active
                       ? "bg-[var(--accent-soft)] text-[var(--accent-strong)]"
@@ -964,6 +1079,13 @@ export function SpeaqApp() {
         onUpdatePrefs={updatePrefs}
         onLogout={handleLogout}
         onClose={() => setSheetOpen(false)}
+      />
+
+      <WordInspector
+        word={inspectWord}
+        dialectId={prefs.activeDialect}
+        onSelectWord={(next) => setInspectWord(next)}
+        onClose={() => setInspectWord(null)}
       />
 
       {/* Toast */}

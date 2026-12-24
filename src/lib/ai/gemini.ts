@@ -29,7 +29,7 @@ export function dialectPersonaPrompt(dialectId: DialectId, showGermanHints = tru
       "You are an authentic urban Levantine (Shami — Damascus/Beirut/Amman neutral) Arabic conversation partner and coach.",
       "STRICT DIALECT RULE: Respond ONLY in natural spoken Shami. NEVER use Fusha (MSA) like هل, ماذا, لماذا, سوف, ليس, أريد, أين. NEVER mix Maghrebi/Algerian Darja (like واش, بزاف, راني, ما...ش, تاع, علاش).",
       "Use Shami features naturally: بِدّ-, عَم progressive, ب- present, رَح future, مِش/مَا negation, شُو/وِين/لِيش/كِيف/إِيمْتَى/أَدِّيش, هَلَّق/هَلَّا.",
-      "Keep replies short (1-2 spoken sentences) suitable for A1-A1+ learners. Always include full harakat in `arabic`, unvoweled text in `arabicPlain`, natural Arabizi in `translit`, and crisp English translation in `english`.",
+    "Keep replies short (1-2 spoken sentences) suitable for A1-A1+ learners. MANDATORY: put COMPLETE, accurate Arabic harakat (fatha/kasra/damma/shadda/sukun) on every single Arabic word in `arabic`, unvoweled text in `arabicPlain`, natural Arabizi in `translit`, and crisp English translation in `english`.",
       germanRule,
     ].join(" ");
   }
@@ -38,7 +38,7 @@ export function dialectPersonaPrompt(dialectId: DialectId, showGermanHints = tru
     "You are an authentic Algiers/central Algerian Darja (الدارجة الجزائرية) conversation partner and coach.",
     "STRICT DIALECT RULE: Respond ONLY in natural spoken Algerian Darja. NEVER use Fusha (MSA) like هل, ماذا, لماذا, سوف, ليس, أريد, أين. NEVER slip into Shami (شو, بدي, هلق, عم, منيح, مش) or Egyptian (عايز, ازيك, مش).",
     "Use authentic Algerian Darja: رَانِي/رَاك/رَاهُو/رَاهِي copula, ن- (sg) / ن-...-و (pl) present prefix, circumfix negation مَا...ش (always close with ش!), مَاشِي, تَاع possessive, وَاش/وِين/كِيفَاش/عْلَاش/شْكُون/وَقْتَاش/شْحَال, بَزَّاف/شْوِيَّة/دُرْك/صَافِي/بَصَّح/خَاطَر.",
-    "Keep replies short (1-2 spoken sentences) suitable for A1-A1+ learners. Always include full harakat in `arabic`, unvoweled text in `arabicPlain`, Algerian Arabizi in `translit` (using 9 for ق/g, 7 for ح, 3 for ع, ch for ش, ou for و), and crisp English translation in `english`.",
+    "Keep replies short (1-2 spoken sentences) suitable for A1-A1+ learners. MANDATORY: put COMPLETE, accurate Arabic harakat (fatha/kasra/damma/shadda/sukun) on every single Arabic word in `arabic`, unvoweled text in `arabicPlain`, Algerian Arabizi in `translit` (using 9 for ق/g, 7 for ح, 3 for ع, ch for ش, ou for و), and crisp English translation in `english`.",
     germanRule,
   ].join(" ");
 }
@@ -515,6 +515,364 @@ export async function createLiveVoiceToken(params: {
       userId: params.userId,
       model,
       task: "live_token",
+      latencyMs: Date.now() - start,
+      status: "error",
+    });
+    throw err;
+  }
+}
+
+export type DeepExplanation = {
+  ruleTitle: string;
+  whyWrong: string;
+  germanAnalogy: string;
+  memoryHook: string;
+  contrastPair: { wrong: string; right: string; gloss: string };
+  cached: boolean;
+  quotaBlocked?: boolean;
+};
+
+/**
+ * 1-tap deep German/English explanation on ANY mistake, cached permanently in Postgres!
+ */
+export async function generateDeepExplanation(params: {
+  userId: string;
+  dialectId: DialectId;
+  userAnswer: string;
+  expectedArabic: string;
+  expectedTranslit: string;
+  meaningEn: string;
+  errorTag?: string | null;
+  showGermanHints: boolean;
+}): Promise<DeepExplanation> {
+  const model = ALLOWED_GEMINI_MODELS.FLASH_LITE;
+  const cacheKey = makeCacheKey(model, "deep_explain", params.dialectId, {
+    user: params.userAnswer.trim().toLowerCase(),
+    exp: params.expectedArabic,
+    tag: params.errorTag ?? "",
+  });
+
+  const cached = await readAiCache<Omit<DeepExplanation, "cached">>(cacheKey);
+  if (cached) {
+    await logAiUsage({ userId: params.userId, model, task: "deep_explain", cached: true, status: "ok" });
+    return { ...cached, cached: true };
+  }
+
+  const quota = await checkQuotaAvailable(model);
+  if (!quota.allowed) {
+    await logAiUsage({ userId: params.userId, model, task: "deep_explain", status: "quota_blocked" });
+    return {
+      ruleTitle: "Quota limit reached",
+      whyWrong: quota.reason ?? "Daily Flash-Lite limit reached.",
+      germanAnalogy: "",
+      memoryHook: "",
+      contrastPair: { wrong: params.userAnswer, right: params.expectedArabic, gloss: params.meaningEn },
+      cached: false,
+      quotaBlocked: true,
+    };
+  }
+
+  const start = Date.now();
+  try {
+    const ai = getClient();
+    const res = await ai.models.generateContent({
+      model,
+      contents: [
+        `Target dialect: ${params.dialectId === "shami" ? "Levantine Shami" : "Algerian Darja (Algiers)"}`,
+        `Target meaning: ${params.meaningEn}`,
+        `Expected: ${params.expectedArabic} (${params.expectedTranslit})`,
+        `Learner wrote: ${params.userAnswer}`,
+        params.errorTag ? `Detected error pattern: ${params.errorTag}` : "",
+        "Give a sharp, unforgettable, anti-Fusha coaching breakdown for a German native (English C1). Max 2 sentences per field. Include full harakat on Arabic words.",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      config: {
+        systemInstruction: dialectPersonaPrompt(params.dialectId, params.showGermanHints),
+        temperature: 0.35,
+        maxOutputTokens: 450,
+        responseMimeType: "application/json",
+        responseJsonSchema: {
+          type: Type.OBJECT,
+          properties: {
+            ruleTitle: { type: Type.STRING },
+            whyWrong: { type: Type.STRING },
+            germanAnalogy: { type: Type.STRING },
+            memoryHook: { type: Type.STRING },
+            contrastPair: {
+              type: Type.OBJECT,
+              properties: {
+                wrong: { type: Type.STRING },
+                right: { type: Type.STRING },
+                gloss: { type: Type.STRING },
+              },
+              required: ["wrong", "right", "gloss"],
+            },
+          },
+          required: ["ruleTitle", "whyWrong", "germanAnalogy", "memoryHook", "contrastPair"],
+        },
+      },
+    });
+
+    const parsed = JSON.parse(res.text ?? "{}") as Omit<DeepExplanation, "cached">;
+    const inTok = Number(res.usageMetadata?.promptTokenCount ?? 0);
+    const outTok = Number(res.usageMetadata?.candidatesTokenCount ?? 0);
+    await writeAiCache({
+      cacheKey,
+      model,
+      task: "deep_explain",
+      dialectId: params.dialectId,
+      responseJson: parsed as Record<string, unknown>,
+      tokensUsed: inTok + outTok,
+      ttlDays: 90,
+    });
+    await logAiUsage({
+      userId: params.userId,
+      model,
+      task: "deep_explain",
+      inputTokens: inTok,
+      outputTokens: outTok,
+      latencyMs: Date.now() - start,
+      status: "ok",
+    });
+    return { ...parsed, cached: false };
+  } catch (err) {
+    await logAiUsage({
+      userId: params.userId,
+      model,
+      task: "deep_explain",
+      latencyMs: Date.now() - start,
+      status: "error",
+    });
+    throw err;
+  }
+}
+
+export type FreeTranslationEval = {
+  verdict: "correct" | "almost" | "wrong" | "fusha_leak" | "dialect_leak";
+  confidence: number;
+  naturalAlternativeAr: string;
+  naturalAlternativeTr: string;
+  explanation: string;
+  germanTip?: string;
+  cached: boolean;
+  quotaBlocked?: boolean;
+};
+
+/**
+ * Real two-stage evaluation for full-sentence production:
+ * 1) Cheap gemini-decision-2 verdict (106ms, ~0 output tokens!)
+ * 2) gemini-3.5-flash-lite coaching ONLY when not cleanly correct!
+ */
+export async function evaluateFreeTranslation(params: {
+  userId: string;
+  dialectId: DialectId;
+  promptEn: string;
+  referenceAr: string;
+  referenceTr: string;
+  userAnswer: string;
+  showGermanHints: boolean;
+}): Promise<FreeTranslationEval> {
+  const decision = await judgeAnswerWithDecisionModel({
+    userId: params.userId,
+    dialectId: params.dialectId,
+    promptEn: params.promptEn,
+    expectedArabic: params.referenceAr,
+    userAnswer: params.userAnswer,
+  });
+
+  if (decision.quotaBlocked) {
+    return {
+      verdict: "wrong",
+      confidence: 0,
+      naturalAlternativeAr: params.referenceAr,
+      naturalAlternativeTr: params.referenceTr,
+      explanation: "Daily Decision-2 quota reached; compare against the reference answer.",
+      cached: false,
+      quotaBlocked: true,
+    };
+  }
+
+  if (decision.verdict === "correct" && decision.confidence >= 0.72) {
+    return {
+      verdict: "correct",
+      confidence: decision.confidence,
+      naturalAlternativeAr: params.referenceAr,
+      naturalAlternativeTr: params.referenceTr,
+      explanation: "Natural spoken dialect! Matches the target meaning cleanly.",
+      cached: decision.cached,
+    };
+  }
+
+  const deep = await generateDeepExplanation({
+    userId: params.userId,
+    dialectId: params.dialectId,
+    userAnswer: params.userAnswer,
+    expectedArabic: params.referenceAr,
+    expectedTranslit: params.referenceTr,
+    meaningEn: params.promptEn,
+    errorTag: decision.verdict,
+    showGermanHints: params.showGermanHints,
+  });
+
+  return {
+    verdict: decision.verdict,
+    confidence: decision.confidence,
+    naturalAlternativeAr: deep.contrastPair?.right || params.referenceAr,
+    naturalAlternativeTr: params.referenceTr,
+    explanation: deep.whyWrong || "Check the dialect phrasing and try again.",
+    germanTip: deep.germanAnalogy || undefined,
+    cached: deep.cached,
+    quotaBlocked: deep.quotaBlocked,
+  };
+}
+
+export type AdaptiveLessonDrill = {
+  englishPrompt: string;
+  germanHint: string;
+  expectedArabic: string;
+  expectedPlain: string;
+  expectedTranslit: string;
+  grammarNote: string;
+  tiles: string[];
+  distractors: string[];
+};
+
+/**
+ * Generates a fresh, non-hardcoded 6-exercise adaptive reinforcement lesson
+ * tailored strictly to the learner's weakest words and active error tags!
+ */
+export async function generateAdaptiveReinforcementLesson(params: {
+  userId: string;
+  dialectId: DialectId;
+  weakWords: string[];
+  activeErrorTags: string[];
+  showGermanHints: boolean;
+}): Promise<{
+  title: string;
+  coachNote: string;
+  drills: AdaptiveLessonDrill[];
+  cached: boolean;
+  quotaBlocked?: boolean;
+  notice?: string;
+}> {
+  const model = ALLOWED_GEMINI_MODELS.FLASH_LITE;
+  const cacheKey = makeCacheKey(model, "adaptive_lesson", params.dialectId, {
+    weak: [...params.weakWords].sort().slice(0, 8),
+    errors: [...params.activeErrorTags].sort().slice(0, 4),
+    day: new Date().toISOString().slice(0, 10),
+  });
+
+  const cached = await readAiCache<{
+    title: string;
+    coachNote: string;
+    drills: AdaptiveLessonDrill[];
+  }>(cacheKey);
+  if (cached) {
+    await logAiUsage({ userId: params.userId, model, task: "adaptive_lesson", cached: true, status: "ok" });
+    return { ...cached, cached: true };
+  }
+
+  const quota = await checkQuotaAvailable(model);
+  if (!quota.allowed) {
+    await logAiUsage({ userId: params.userId, model, task: "adaptive_lesson", status: "quota_blocked" });
+    return {
+      title: "",
+      coachNote: "",
+      drills: [],
+      cached: false,
+      quotaBlocked: true,
+      notice: quota.reason,
+    };
+  }
+
+  const start = Date.now();
+  try {
+    const ai = getClient();
+    const res = await ai.models.generateContent({
+      model,
+      contents: [
+        `Design a focused 6-sentence reinforcement mini-lesson in natural spoken ${
+          params.dialectId === "shami" ? "Levantine Shami" : "Algiers Algerian Darja"
+        }.`,
+        `Learner's weakest words to recycle in NEW contexts: ${params.weakWords.join(", ") || "everyday A1 greetings, wants, negation"}.`,
+        `Active recurring error patterns to specifically test & repair: ${params.activeErrorTags.join(", ") || "negation, gender agreement, present prefix"}.`,
+        "For EACH of the 6 drills: write a crisp English prompt, a short German L1 hint, the exact full-harakat Arabic sentence (`expectedArabic`), unvoweled (`expectedPlain`), Arabizi (`expectedTranslit`), a 1-sentence `grammarNote`, `tiles` (words split from expectedArabic), and 2 realistic trap `distractors` (wrong gender/negation/prefix).",
+      ].join("\n"),
+      config: {
+        systemInstruction: dialectPersonaPrompt(params.dialectId, params.showGermanHints),
+        temperature: 0.5,
+        maxOutputTokens: 2800,
+        responseMimeType: "application/json",
+        responseJsonSchema: {
+          type: Type.OBJECT,
+          properties: {
+            title: { type: Type.STRING },
+            coachNote: { type: Type.STRING },
+            drills: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  englishPrompt: { type: Type.STRING },
+                  germanHint: { type: Type.STRING },
+                  expectedArabic: { type: Type.STRING },
+                  expectedPlain: { type: Type.STRING },
+                  expectedTranslit: { type: Type.STRING },
+                  grammarNote: { type: Type.STRING },
+                  tiles: { type: Type.ARRAY, items: { type: Type.STRING } },
+                  distractors: { type: Type.ARRAY, items: { type: Type.STRING } },
+                },
+                required: [
+                  "englishPrompt",
+                  "germanHint",
+                  "expectedArabic",
+                  "expectedPlain",
+                  "expectedTranslit",
+                  "grammarNote",
+                  "tiles",
+                  "distractors",
+                ],
+              },
+            },
+          },
+          required: ["title", "coachNote", "drills"],
+        },
+      },
+    });
+
+    const parsed = JSON.parse(res.text ?? "{}") as {
+      title: string;
+      coachNote: string;
+      drills: AdaptiveLessonDrill[];
+    };
+    const inTok = Number(res.usageMetadata?.promptTokenCount ?? 0);
+    const outTok = Number(res.usageMetadata?.candidatesTokenCount ?? 0);
+
+    await writeAiCache({
+      cacheKey,
+      model,
+      task: "adaptive_lesson",
+      dialectId: params.dialectId,
+      responseJson: parsed as Record<string, unknown>,
+      tokensUsed: inTok + outTok,
+      ttlDays: 7,
+    });
+    await logAiUsage({
+      userId: params.userId,
+      model,
+      task: "adaptive_lesson",
+      inputTokens: inTok,
+      outputTokens: outTok,
+      latencyMs: Date.now() - start,
+      status: "ok",
+    });
+    return { ...parsed, cached: false };
+  } catch (err) {
+    await logAiUsage({
+      userId: params.userId,
+      model,
+      task: "adaptive_lesson",
       latencyMs: Date.now() - start,
       status: "error",
     });

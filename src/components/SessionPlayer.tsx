@@ -22,6 +22,15 @@ import {
 import type { ExerciseItem, ExerciseOption } from "@/lib/engine/types";
 import type { UserPrefsDTO } from "@/lib/types-client";
 import { InvisibleInk } from "./InvisibleInk";
+import { ClickableArabic } from "./ClickableArabic";
+
+interface DeepCoachState {
+  ruleTitle: string;
+  whyWrong: string;
+  germanAnalogy: string;
+  memoryHook: string;
+  contrastPair: { wrong: string; right: string; gloss: string };
+}
 
 interface AnswerFeedbackState {
   wasCorrect: boolean;
@@ -58,6 +67,7 @@ export function SessionPlayer({
   prefs,
   onExit,
   onCompleted,
+  onInspectWord,
 }: {
   sessionId: string | null;
   title: string;
@@ -85,6 +95,7 @@ export function SessionPlayer({
   prefs: UserPrefsDTO;
   onExit: () => void;
   onCompleted: () => void;
+  onInspectWord?: (word: string) => void;
 }) {
   const [queue, setQueue] = useState<ExerciseItem[]>(initialExercises);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -102,6 +113,10 @@ export function SessionPlayer({
   const [submitting, setSubmitting] = useState(false);
   const [aiChecking, setAiChecking] = useState(false);
   const [feedback, setFeedback] = useState<AnswerFeedbackState | null>(null);
+  const [deepCoach, setDeepCoach] = useState<DeepCoachState | null>(null);
+  const [coachLoading, setCoachLoading] = useState(false);
+  const [remedialAdded, setRemedialAdded] = useState(false);
+  const [passedGate, setPassedGate] = useState<{ passed: boolean; required: number } | null>(null);
 
   const [correctCount, setCorrectCount] = useState(0);
   const [streak, setStreak] = useState(0);
@@ -134,7 +149,9 @@ export function SessionPlayer({
     setInkRevealed(false);
     setShowFullHarakatPeek(false);
     setFeedback(null);
-    if (current && (current.kind === "type_arabizi" || current.kind === "type_arabic")) {
+    setDeepCoach(null);
+    setRemedialAdded(false);
+    if (current && (current.kind === "type_arabizi" || current.kind === "type_arabic" || current.kind === "free_translate")) {
       setTimeout(() => inputRef.current?.focus(), 60);
     }
   }, [currentIndex, current?.id]);
@@ -182,7 +199,17 @@ export function SessionPlayer({
           .filter((t): t is string => Boolean(t));
         userInput = chosen.join(" ");
         if (!userInput) return;
-      } else if (current.kind === "type_arabizi" || current.kind === "type_arabic") {
+      } else if (current.kind === "morphology_snap") {
+        const chosen = pickedTileIds
+          .map((id) => current.tiles?.find((t) => t.id === id)?.text)
+          .filter((t): t is string => Boolean(t));
+        userInput = chosen.join("|");
+        if (!chosen.length) return;
+      } else if (
+        current.kind === "type_arabizi" ||
+        current.kind === "type_arabic" ||
+        current.kind === "free_translate"
+      ) {
         userInput = typedInput.trim();
         if (!userInput) return;
       }
@@ -207,6 +234,8 @@ export function SessionPlayer({
             expectedPlain: current.expectedPlain,
             expectedTranslit: current.expectedTranslit,
             expectedEn: current.expectedEn,
+            expectedTileOrder: current.expectedTileOrder,
+            errorTagTarget: current.morphMeta?.errorTagTarget ?? null,
             usedHint: hintShown,
             responseMs,
             allowAiJudge,
@@ -246,13 +275,19 @@ export function SessionPlayer({
             });
           } else {
             setStreak(0);
-            // Re-queue missed item later inside the same session (no punishing hearts wall!)
-            if (queue.length < initialExercises.length + 6) {
+            // Live Remedial Rule-Repair Burst: inject a DIFFERENT morphology drill testing the exact rule!
+            if (data.remedialDrill && queue.length < initialExercises.length + 8) {
+              setQueue((prev) => {
+                const copy = [...prev];
+                copy.splice(currentIndex + 1, 0, data.remedialDrill as ExerciseItem);
+                return copy;
+              });
+              setRemedialAdded(true);
+            } else if (queue.length < initialExercises.length + 6) {
               setQueue((prev) => [...prev, { ...current, id: `${current.id}:retry` }]);
             }
           }
         } else if (data.wasCorrect) {
-          // Decision-2 rescued a valid synonym!
           setCorrectCount((c) => c + 1);
         }
       } finally {
@@ -293,6 +328,7 @@ export function SessionPlayer({
     if (res.ok) {
       const data = await res.json();
       setSkillUnlocked(Boolean(data.skillUnlocked));
+      setPassedGate({ passed: Boolean(data.passed), required: Number(data.requiredAccuracyPct ?? 75) });
       onCompleted();
     }
   }, [responseTimes, reviewLog, startTime, sessionId, dialectId, mode, skillId, unitId, stageNumber, initialExercises.length, correctCount, onCompleted]);
@@ -428,7 +464,11 @@ export function SessionPlayer({
       <div className="mx-auto w-full max-w-[44rem] py-4 animate-fade-up">
         <div className="nateq-stage p-6 text-center sm:p-9">
           <p className="m-0 mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-[var(--accent)]">
-            {skillUnlocked ? "stage unlocked" : "round complete"}
+            {skillUnlocked
+              ? "mastery gate passed — stage unlocked"
+              : passedGate && !passedGate.passed
+                ? `need ${passedGate.required}% to unlock next stage`
+                : "round complete"}
           </p>
           <div className="mb-3 flex items-baseline justify-center gap-2.5">
             <span
@@ -653,6 +693,17 @@ export function SessionPlayer({
                 nateq
               </span>
             )}
+            {current.reinforcementSource && current.reinforcementSource !== "current" && (
+              <span className="rounded-full border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[10px] uppercase tracking-wider text-amber-300">
+                {current.reinforcementSource === "remedial_burst"
+                  ? "rule repair"
+                  : current.reinforcementSource === "spiral_weak"
+                    ? "spiral review"
+                    : current.reinforcementSource === "ai_custom"
+                      ? "ai targeted"
+                      : "tier-2"}
+              </span>
+            )}
             {current.harakatStage >= 2 && (
               <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] uppercase tracking-wider text-amber-300">
                 no harakat
@@ -718,12 +769,19 @@ export function SessionPlayer({
         {/* English prompt for production modes */}
         {(current.kind === "arabic_choice" ||
           current.kind === "tile_build" ||
+          current.kind === "morphology_snap" ||
+          current.kind === "free_translate" ||
           current.kind === "type_arabic" ||
           current.kind === "contrast_pick") && (
           <div className="my-2 text-center">
             <div className="text-[1.45rem] font-semibold tracking-tight text-[var(--text)] sm:text-[1.85rem]">
               {current.promptEn}
             </div>
+            {current.morphMeta?.root && (
+              <div className="mt-1 font-mono text-[11px] text-[var(--accent-strong)]">
+                Root: <span className="arabic-inline text-[1.05rem]" lang="ar">{current.morphMeta.root}</span>
+              </div>
+            )}
             {prefs.showGermanHints && current.promptDe && (
               <div className="mt-1 text-[0.8rem] text-[var(--muted)]">DE: {current.promptDe}</div>
             )}
@@ -789,8 +847,8 @@ export function SessionPlayer({
           </div>
         )}
 
-        {/* RTL Word-Tile Builder */}
-        {current.kind === "tile_build" && current.tiles && (
+        {/* RTL Word-Tile Builder & Morphology Suffix Surgery */}
+        {(current.kind === "tile_build" || current.kind === "morphology_snap") && current.tiles && (
           <div className="mt-5 flex w-full max-w-[42rem] flex-col gap-4">
             <div
               dir="rtl"
@@ -836,8 +894,8 @@ export function SessionPlayer({
           </div>
         )}
 
-        {/* Free Typing (Nateq signature Arabizi / Arabic live prefix check!) */}
-        {(current.kind === "type_arabizi" || current.kind === "type_arabic") && (
+        {/* Free Typing (Nateq Arabizi / Arabic / Stage-5 Full-Sentence Synthesis!) */}
+        {(current.kind === "type_arabizi" || current.kind === "type_arabic" || current.kind === "free_translate") && (
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -929,10 +987,19 @@ export function SessionPlayer({
                   )}
                   {current.exampleAr && (
                     <div className="mt-2 rounded-lg bg-black/35 px-3 py-1.5 text-[0.76rem]">
-                      <div className="arabic-inline text-[1.05rem] text-[var(--text)]" lang="ar">
-                        {current.exampleAr}
+                      <div className="text-[1.05rem] text-[var(--text)]">
+                        {onInspectWord ? (
+                          <ClickableArabic text={current.exampleAr} onInspect={onInspectWord} />
+                        ) : (
+                          <span className="arabic-inline" lang="ar">{current.exampleAr}</span>
+                        )}
                       </div>
                       <div className="text-[var(--muted)]">{current.exampleEn}</div>
+                    </div>
+                  )}
+                  {remedialAdded && (
+                    <div className="mt-2 font-mono text-[11px] text-amber-300">
+                      ↳ Queued a targeted rule-repair drill next!
                     </div>
                   )}
                 </div>
@@ -942,28 +1009,73 @@ export function SessionPlayer({
               </span>
             </div>
 
-            {/* Quota-guarded Gemini Decision-2 second opinion on free-text misses */}
-            {!feedback.wasCorrect &&
-              !feedback.aiJudged &&
-              (current.kind === "type_arabizi" || current.kind === "type_arabic" || current.kind === "tile_build") && (
-                <div className="mt-3 flex justify-end">
+            {deepCoach && (
+              <div className="mt-3 rounded-[10px] border border-[var(--accent-line)] bg-black/45 p-3 text-[0.78rem] animate-fade-up">
+                <div className="font-semibold text-[var(--accent-strong)]">{deepCoach.ruleTitle}</div>
+                <p className="m-0 mt-1 text-[var(--text-soft)]">{deepCoach.whyWrong}</p>
+                {deepCoach.germanAnalogy && (
+                  <p className="m-0 mt-1 text-[var(--muted)]">DE: {deepCoach.germanAnalogy}</p>
+                )}
+                {deepCoach.memoryHook && (
+                  <p className="m-0 mt-1 font-mono text-[11px] text-[var(--accent-strong)]">Hook: {deepCoach.memoryHook}</p>
+                )}
+              </div>
+            )}
+
+            {/* Quota-guarded AI actions on misses */}
+            {!feedback.wasCorrect && (
+              <div className="mt-3 flex flex-wrap justify-end gap-2">
+                {!deepCoach && (
                   <button
                     type="button"
-                    disabled={aiChecking}
-                    onClick={() =>
-                      void submitAnswer({ userInput: feedback.userAnswer, allowAiJudge: true })
-                    }
-                    className="button button--ghost button--small"
+                    disabled={coachLoading}
+                    onClick={async () => {
+                      setCoachLoading(true);
+                      try {
+                        const res = await fetch("/api/ai/coach", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            dialectId,
+                            userAnswer: feedback.userAnswer || "(blank)",
+                            expectedArabic: current.expectedArabic,
+                            expectedTranslit: current.expectedTranslit[0] ?? "",
+                            meaningEn: current.expectedEn,
+                            errorTag: feedback.diagnosis?.tag ?? null,
+                          }),
+                        });
+                        const data = await res.json();
+                        if (res.ok && data.explanation) setDeepCoach(data.explanation);
+                      } finally {
+                        setCoachLoading(false);
+                      }
+                    }}
+                    className="button button--accent button--small"
                   >
-                    {aiChecking ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />
-                    )}
-                    My answer also works? (AI check)
+                    {coachLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BookOpen className="h-3.5 w-3.5" />}
+                    Explain deeply (DE/EN)
                   </button>
-                </div>
-              )}
+                )}
+                {!feedback.aiJudged &&
+                  (current.kind === "type_arabizi" || current.kind === "type_arabic" || current.kind === "tile_build") && (
+                    <button
+                      type="button"
+                      disabled={aiChecking}
+                      onClick={() =>
+                        void submitAnswer({ userInput: feedback.userAnswer, allowAiJudge: true })
+                      }
+                      className="button button--ghost button--small"
+                    >
+                      {aiChecking ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />
+                      )}
+                      My answer also works?
+                    </button>
+                  )}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -978,13 +1090,17 @@ export function SessionPlayer({
             </button>
           ) : (
             (current.kind === "tile_build" ||
+              current.kind === "morphology_snap" ||
               current.kind === "type_arabizi" ||
-              current.kind === "type_arabic") && (
+              current.kind === "type_arabic" ||
+              current.kind === "free_translate") && (
               <button
                 type="button"
                 disabled={
                   submitting ||
-                  (current.kind === "tile_build" ? pickedTileIds.length === 0 : !typedInput.trim())
+                  (current.kind === "tile_build" || current.kind === "morphology_snap"
+                    ? pickedTileIds.length === 0
+                    : !typedInput.trim())
                 }
                 onClick={() => void submitAnswer()}
                 className="button button--primary w-full min-h-[2.8rem] sm:w-auto sm:min-w-[10rem]"

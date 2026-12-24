@@ -1,10 +1,19 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { and, asc, desc, eq, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lte, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
-import { buildLexemeExercise, buildVerbDrillExercise } from "@/lib/engine/exercise-generator";
-import type { ExerciseItem, LexemeRow, VerbRow } from "@/lib/engine/types";
+import {
+  buildFreeTranslateExercise,
+  buildLexemeExercise,
+  buildMorphologyExercise,
+  buildVerbDrillExercise,
+} from "@/lib/engine/exercise-generator";
+import {
+  computeAdaptivePriority,
+  type FsrsSnapshot,
+} from "@/lib/engine/adaptive-policy";
+import type { ExerciseItem, LexemeRow, MorphologyRow, VerbRow } from "@/lib/engine/types";
 
 const startSchema = z.object({
   mode: z.enum([
@@ -17,11 +26,12 @@ const startSchema = z.object({
     "reading_plain",
     "placement",
     "mistakes",
+    "morphology",
   ]),
   dialectId: z.enum(["shami", "algerian"]).optional(),
   skillId: z.string().optional(),
   unitId: z.string().optional(),
-  stageNumber: z.number().int().min(1).max(6).optional(),
+  stageNumber: z.number().int().min(1).max(5).optional(),
   count: z.number().int().min(4).max(40).optional(),
   harakatMode: z.enum(["adaptive", "full", "plain"]).optional(),
 });
@@ -54,7 +64,6 @@ export async function POST(req: Request) {
 
     const db = getDb();
 
-    // Create a session row in Neon for tracking
     const [sessionRow] = await db
       .insert(schema.learningSessions)
       .values({
@@ -66,42 +75,94 @@ export async function POST(req: Request) {
       })
       .returning({ id: schema.learningSessions.id });
 
-    // Load user's existing FSRS harakat stages for adaptive fading
-    const fsrsRows = await db
-      .select({
-        lexemeId: schema.userFsrsCards.lexemeId,
-        harakatStage: schema.userFsrsCards.harakatStage,
-        dueAt: schema.userFsrsCards.dueAt,
-        lapses: schema.userFsrsCards.lapses,
-        stability: schema.userFsrsCards.stability,
-      })
-      .from(schema.userFsrsCards)
-      .where(
-        and(
-          eq(schema.userFsrsCards.userId, user.id),
-          eq(schema.userFsrsCards.dialectId, dialectId)
-        )
-      );
+    // Load user FSRS history & active error tags for REAL bandit/weakness prioritization!
+    const [fsrsRows, activeErrorRows, distractorPoolRaw] = await Promise.all([
+      db
+        .select({
+          lexemeId: schema.userFsrsCards.lexemeId,
+          skill: schema.userFsrsCards.skill,
+          stability: schema.userFsrsCards.stability,
+          lapses: schema.userFsrsCards.lapses,
+          reps: schema.userFsrsCards.reps,
+          lastReviewAt: schema.userFsrsCards.lastReviewAt,
+          harakatStage: schema.userFsrsCards.harakatStage,
+          totalCorrect: schema.userFsrsCards.totalCorrect,
+          totalWrong: schema.userFsrsCards.totalWrong,
+        })
+        .from(schema.userFsrsCards)
+        .where(
+          and(
+            eq(schema.userFsrsCards.userId, user.id),
+            eq(schema.userFsrsCards.dialectId, dialectId)
+          )
+        ),
+      db
+        .select({ errorTag: schema.userErrorMastery.errorTag })
+        .from(schema.userErrorMastery)
+        .where(
+          and(
+            eq(schema.userErrorMastery.userId, user.id),
+            eq(schema.userErrorMastery.dialectId, dialectId),
+            eq(schema.userErrorMastery.cured, false)
+          )
+        ),
+      db
+        .select()
+        .from(schema.lexemes)
+        .where(and(eq(schema.lexemes.dialectId, dialectId), eq(schema.lexemes.a1Tier, 1)))
+        .orderBy(asc(schema.lexemes.frequencyRank))
+        .limit(280),
+    ]);
 
+    const distractorPool = distractorPoolRaw as LexemeRow[];
+    const activeErrorTags = new Set(activeErrorRows.map((e) => e.errorTag));
+    const cardsByLex = new Map<string, FsrsSnapshot[]>();
     const harakatMap = new Map<string, number>();
     for (const r of fsrsRows) {
-      const prev = harakatMap.get(r.lexemeId) ?? 0;
-      harakatMap.set(r.lexemeId, Math.max(prev, r.harakatStage));
+      const list = cardsByLex.get(r.lexemeId) ?? [];
+      list.push(r);
+      cardsByLex.set(r.lexemeId, list);
+      harakatMap.set(r.lexemeId, Math.max(harakatMap.get(r.lexemeId) ?? 0, r.harakatStage));
     }
 
-    // Load a general dialect distractor pool so choices are always plausible
-    const distractorPool = (await db
-      .select()
-      .from(schema.lexemes)
-      .where(and(eq(schema.lexemes.dialectId, dialectId), eq(schema.lexemes.a1Tier, 1)))
-      .orderBy(asc(schema.lexemes.frequencyRank))
-      .limit(220)) as LexemeRow[];
+    const rankByAdaptivePriority = (items: LexemeRow[]) =>
+      [...items].sort(
+        (a, b) =>
+          computeAdaptivePriority({
+            item: b,
+            cards: cardsByLex.get(b.id) ?? [],
+            activeErrorTags,
+          }) -
+          computeAdaptivePriority({
+            item: a,
+            cards: cardsByLex.get(a.id) ?? [],
+            activeErrorTags,
+          })
+      );
 
     let exercises: ExerciseItem[] = [];
     let sessionTitle = "";
     let grammarNote: unknown = null;
 
-    if (mode === "verbs") {
+    if (mode === "morphology") {
+      const drills = (await db
+        .select()
+        .from(schema.morphologyDrills)
+        .where(eq(schema.morphologyDrills.dialectId, dialectId))
+        .orderBy(asc(schema.morphologyDrills.sortOrder))) as MorphologyRow[];
+
+      // Bias toward drills repairing active unrecovered error tags!
+      const sorted = [...drills].sort((a, b) => {
+        const aBoost = a.errorTagTarget && activeErrorTags.has(a.errorTagTarget) ? 10 : 0;
+        const bBoost = b.errorTagTarget && activeErrorTags.has(b.errorTagTarget) ? 10 : 0;
+        return bBoost + Math.random() * 4 - (aBoost + Math.random() * 4);
+      });
+
+      exercises = sorted.slice(0, targetCount).map((d, i) =>
+        buildMorphologyExercise({ drill: d, dialectId, index: i, reinforcementSource: "current" })
+      );
+      sessionTitle = `${dialectId === "shami" ? "Shami" : "Darja"} Morphology & Suffix Lab`;
+    } else if (mode === "verbs") {
       const verbs = (await db
         .select()
         .from(schema.verbParadigms)
@@ -179,6 +240,7 @@ export async function POST(req: Request) {
       });
       sessionTitle = "Shami ↔ Darja Contrast Trainer";
     } else if (mode === "lesson" && parsed.data.skillId) {
+      const stage = parsed.data.stageNumber ?? 1;
       const [skill] = await db
         .select()
         .from(schema.skills)
@@ -194,38 +256,173 @@ export async function POST(req: Request) {
         grammarNote = gn ?? null;
       }
 
-      const skillLexemes = (await db
-        .select()
-        .from(schema.lexemes)
-        .where(eq(schema.lexemes.skillId, parsed.data.skillId))
-        .orderBy(asc(schema.lexemes.frequencyRank))) as LexemeRow[];
-
-      const pool = skillLexemes.length >= 4 ? [...skillLexemes, ...distractorPool.slice(0, 60)] : distractorPool;
-      const stage = parsed.data.stageNumber ?? 1;
-      const selected = skillLexemes.length
-        ? shuffle(skillLexemes).concat(
-            skillLexemes.length < targetCount
-              ? shuffle(skillLexemes).slice(0, Math.min(targetCount - skillLexemes.length, skillLexemes.length))
-              : []
-          ).slice(0, targetCount)
-        : distractorPool.slice(0, targetCount);
-
-      exercises = selected.map((item, idx) =>
-        buildLexemeExercise({
-          item,
-          pool,
-          dialectId,
-          stageNumber: stage,
-          harakatStage: harakatMap.get(item.id) ?? 0,
-          harakatMode,
-          index: idx,
-        })
+      const skillLexemes = rankByAdaptivePriority(
+        (await db
+          .select()
+          .from(schema.lexemes)
+          .where(eq(schema.lexemes.skillId, parsed.data.skillId))) as LexemeRow[]
       );
-      sessionTitle = skill ? `${skill.title} · Stage ${stage}` : "Lesson";
+
+      const pool =
+        skillLexemes.length >= 4 ? [...skillLexemes, ...distractorPool.slice(0, 80)] : distractorPool;
+
+      if (stage === 1) {
+        // Stage 1 — Learn & Decode: adaptive ordering of current skill + grammar primer
+        exercises = skillLexemes.slice(0, Math.min(targetCount, 10)).map((item, idx) => ({
+          ...buildLexemeExercise({
+            item,
+            pool,
+            dialectId,
+            stageNumber: 1,
+            harakatStage: 0,
+            harakatMode: harakatMode === "plain" ? "plain" : "full",
+            index: idx,
+          }),
+          reinforcementSource: "current" as const,
+        }));
+      } else if (stage === 2) {
+        // Stage 2 — Active Morphology & Build (ZERO easy multiple choice!)
+        const morphRows = (await db
+          .select()
+          .from(schema.morphologyDrills)
+          .where(
+            and(
+              eq(schema.morphologyDrills.dialectId, dialectId),
+              skill?.unitId ? eq(schema.morphologyDrills.unitId, skill.unitId) : undefined
+            )
+          )
+          .limit(6)) as MorphologyRow[];
+
+        const verbs = (await db
+          .select()
+          .from(schema.verbParadigms)
+          .where(eq(schema.verbParadigms.dialectId, dialectId))
+          .orderBy(sql`random()`)
+          .limit(4)) as VerbRow[];
+
+        const morphExercises = morphRows
+          .slice(0, 3)
+          .map((d, i) => buildMorphologyExercise({ drill: d, dialectId, index: i }));
+
+        const verbExercises = verbs
+          .slice(0, 2)
+          .map((v, i) => buildVerbDrillExercise({ verb: v, allVerbs: verbs, dialectId, index: i, harakatMode }))
+          .filter((x): x is ExerciseItem => Boolean(x));
+
+        const activeBuildLex = skillLexemes.slice(0, Math.max(4, targetCount - morphExercises.length - verbExercises.length)).map((item, idx) => {
+          const words = item.arabicVoweled.split(/\s+/).length;
+          return {
+            ...buildLexemeExercise({
+              item,
+              pool,
+              dialectId,
+              stageNumber: 2,
+              harakatStage: harakatMap.get(item.id) ?? 0,
+              harakatMode,
+              forceKind: words >= 2 && idx % 2 === 0 ? "tile_build" : "type_arabizi",
+              index: idx,
+            }),
+            reinforcementSource: "current" as const,
+          };
+        });
+
+        exercises = shuffle([...activeBuildLex, ...morphExercises, ...verbExercises]).slice(0, targetCount);
+      } else if (stage === 3) {
+        // Stage 3 — TRUE SPIRAL REINFORCEMENT:
+        // 50% current skill + 30% highest-priority weak/due items from OTHER units + 20% unseen Tier-2/Nateq!
+        const currentCount = Math.max(4, Math.round(targetCount * 0.5));
+        const weakCount = Math.max(2, Math.round(targetCount * 0.3));
+        const exploreCount = Math.max(1, targetCount - currentCount - weakCount);
+
+        const currentSlice = skillLexemes.slice(0, currentCount);
+        const otherUnitLex = rankByAdaptivePriority(
+          (await db
+            .select()
+            .from(schema.lexemes)
+            .where(
+              and(
+                eq(schema.lexemes.dialectId, dialectId),
+                eq(schema.lexemes.a1Tier, 1),
+                parsed.data.skillId ? ne(schema.lexemes.skillId, parsed.data.skillId) : undefined
+              )
+            )
+            .limit(180)) as LexemeRow[]
+        ).slice(0, weakCount);
+
+        const tier2Explore = (await db
+          .select()
+          .from(schema.lexemes)
+          .where(and(eq(schema.lexemes.dialectId, dialectId), sql`${schema.lexemes.a1Tier} >= 2`))
+          .orderBy(sql`random()`)
+          .limit(exploreCount)) as LexemeRow[];
+
+        exercises = shuffle([
+          ...currentSlice.map((item, idx) => ({
+            ...buildLexemeExercise({
+              item,
+              pool,
+              dialectId,
+              stageNumber: 3,
+              harakatStage: harakatMap.get(item.id) ?? 1,
+              harakatMode,
+              index: idx,
+            }),
+            reinforcementSource: "current" as const,
+          })),
+          ...otherUnitLex.map((item, idx) => ({
+            ...buildLexemeExercise({
+              item,
+              pool: distractorPool,
+              dialectId,
+              stageNumber: 3,
+              harakatStage: harakatMap.get(item.id) ?? 1,
+              harakatMode,
+              index: idx + 10,
+            }),
+            reinforcementSource: "spiral_weak" as const,
+          })),
+          ...tier2Explore.map((item, idx) => ({
+            ...buildLexemeExercise({
+              item,
+              pool: distractorPool,
+              dialectId,
+              stageNumber: 3,
+              harakatStage: 0,
+              harakatMode: "full",
+              forceKind: idx % 2 === 0 ? "type_arabizi" : "meaning_choice",
+              index: idx + 20,
+            }),
+            reinforcementSource: "tier2_explore" as const,
+          })),
+        ]);
+      } else if (stage === 4) {
+        // Stage 4 — Street Unvoweled (100% no harakat + cloze + active recall, 85% gate!)
+        const pick = skillLexemes.length >= 6 ? skillLexemes : [...skillLexemes, ...distractorPool.slice(0, 6)];
+        exercises = pick.slice(0, Math.min(targetCount, 10)).map((item, idx) => ({
+          ...buildLexemeExercise({
+            item,
+            pool,
+            dialectId,
+            stageNumber: 4,
+            harakatStage: 2,
+            harakatMode: "plain",
+            forceKind: item.exampleAr && idx % 3 === 0 ? "cloze" : idx % 2 === 0 ? "type_arabizi" : "meaning_choice",
+            index: idx,
+          }),
+          reinforcementSource: "current" as const,
+        }));
+      } else {
+        // Stage 5 — REAL SYNTHESIS (Free full-sentence production graded by Decision-2 + Flash-Lite!)
+        const pick = skillLexemes.filter((l) => l.exampleAr && l.exampleEn);
+        const src = (pick.length >= 4 ? pick : distractorPool.filter((l) => l.exampleAr)).slice(0, 6);
+        exercises = src.map((item, idx) => buildFreeTranslateExercise({ item, dialectId, index: idx }));
+      }
+
+      sessionTitle = skill ? `${skill.title} · Stage ${stage}` : `Lesson · Stage ${stage}`;
     } else if (mode === "review") {
       const now = new Date();
       const dueCards = await db
-        .select({ lexemeId: schema.userFsrsCards.lexemeId, skill: schema.userFsrsCards.skill })
+        .select({ lexemeId: schema.userFsrsCards.lexemeId })
         .from(schema.userFsrsCards)
         .where(
           and(
@@ -235,20 +432,24 @@ export async function POST(req: Request) {
           )
         )
         .orderBy(asc(schema.userFsrsCards.dueAt))
-        .limit(targetCount);
+        .limit(targetCount * 2);
 
-      const ids = Array.from(new Set(dueCards.map((c) => c.lexemeId)));
+      const ids = Array.from(new Set(dueCards.map((c) => c.lexemeId))).slice(0, targetCount);
       let targetItems: LexemeRow[] = [];
       if (ids.length) {
-        targetItems = (await db
-          .select()
-          .from(schema.lexemes)
-          .where(inArray(schema.lexemes.id, ids))) as LexemeRow[];
+        targetItems = rankByAdaptivePriority(
+          (await db
+            .select()
+            .from(schema.lexemes)
+            .where(inArray(schema.lexemes.id, ids))) as LexemeRow[]
+        );
       }
       if (targetItems.length < Math.min(8, targetCount)) {
-        // Fill remaining slots with fresh Tier-1 items ordered by frequency so user can always review productively
-        const existingSet = new Set(targetItems.map((i) => i.id));
-        const fill = distractorPool.filter((d) => !existingSet.has(d.id)).slice(0, targetCount - targetItems.length);
+        const seen = new Set(targetItems.map((i) => i.id));
+        const fill = rankByAdaptivePriority(distractorPool.filter((d) => !seen.has(d.id))).slice(
+          0,
+          targetCount - targetItems.length
+        );
         targetItems = [...targetItems, ...fill];
       }
       exercises = targetItems.map((item, idx) =>
@@ -256,13 +457,13 @@ export async function POST(req: Request) {
           item,
           pool: distractorPool,
           dialectId,
-          stageNumber: 2,
+          stageNumber: 3,
           harakatStage: harakatMap.get(item.id) ?? 0,
           harakatMode,
           index: idx,
         })
       );
-      sessionTitle = "FSRS Due Review";
+      sessionTitle = "Adaptive FSRS Review";
     } else if (mode === "mistakes") {
       const recentErrors = await db
         .select({ lexemeId: schema.errorEvents.lexemeId })
@@ -275,39 +476,60 @@ export async function POST(req: Request) {
           )
         )
         .orderBy(desc(schema.errorEvents.createdAt))
-        .limit(50);
+        .limit(40);
 
       const ids = Array.from(
         new Set(recentErrors.map((e) => e.lexemeId).filter((v): v is string => Boolean(v)))
-      ).slice(0, targetCount);
+      ).slice(0, Math.max(4, targetCount - 3));
 
-      let items: LexemeRow[] = [];
-      if (ids.length) {
-        items = (await db
-          .select()
-          .from(schema.lexemes)
-          .where(inArray(schema.lexemes.id, ids))) as LexemeRow[];
-      }
-      if (!items.length) {
-        items = shuffle(distractorPool).slice(0, Math.min(10, targetCount));
-      }
-      exercises = items.map((item, idx) =>
-        buildLexemeExercise({
-          item,
-          pool: distractorPool,
-          dialectId,
-          stageNumber: 2,
-          harakatStage: 0, // Re-show harakat when fixing mistakes!
-          harakatMode: "full",
-          index: idx,
-        })
-      );
-      sessionTitle = "Weak Spots & Mistakes Lab";
+      const morphRepair =
+        activeErrorTags.size > 0
+          ? ((await db
+              .select()
+              .from(schema.morphologyDrills)
+              .where(
+                and(
+                  eq(schema.morphologyDrills.dialectId, dialectId),
+                  inArray(schema.morphologyDrills.errorTagTarget, Array.from(activeErrorTags))
+                )
+              )
+              .limit(4)) as MorphologyRow[])
+          : [];
+
+      const items = ids.length
+        ? ((await db.select().from(schema.lexemes).where(inArray(schema.lexemes.id, ids))) as LexemeRow[])
+        : rankByAdaptivePriority(distractorPool).slice(0, Math.min(8, targetCount));
+
+      exercises = shuffle([
+        ...items.map((item, idx) => ({
+          ...buildLexemeExercise({
+            item,
+            pool: distractorPool,
+            dialectId,
+            stageNumber: 2,
+            harakatStage: 0,
+            harakatMode: "full",
+            index: idx,
+          }),
+          reinforcementSource: "remedial_burst" as const,
+        })),
+        ...morphRepair.map((d, i) =>
+          buildMorphologyExercise({ drill: d, dialectId, index: i, reinforcementSource: "remedial_burst" })
+        ),
+      ]);
+      sessionTitle = "Weak Spots & Rule Repair Lab";
     } else if (mode === "nateq_drill") {
       const nateqItems = (await db
         .select()
         .from(schema.lexemes)
-        .where(and(eq(schema.lexemes.dialectId, dialectId), eq(schema.lexemes.source, "nateq")))
+        .where(
+          and(
+            eq(schema.lexemes.dialectId, dialectId),
+            dialectId === "shami"
+              ? eq(schema.lexemes.source, "nateq")
+              : eq(schema.lexemes.a1Tier, 2)
+          )
+        )
         .orderBy(sql`random()`)
         .limit(targetCount)) as LexemeRow[];
 
@@ -327,8 +549,8 @@ export async function POST(req: Request) {
       );
       sessionTitle =
         dialectId === "shami"
-          ? "Nateq Immersion Pool (2,500+ entries)"
-          : "Rapid Darja Typing Sprint";
+          ? "Nateq Immersion Pool (2,200+ entries)"
+          : "Algiers Tier-2 Immersion Sprint";
     } else if (mode === "reading_plain") {
       const pool = (await db
         .select()
@@ -363,34 +585,35 @@ export async function POST(req: Request) {
           item,
           pool: distractorPool,
           dialectId,
-          stageNumber: 3,
-          harakatStage: 1,
-          harakatMode: "adaptive",
+          stageNumber: 4,
+          harakatStage: 2,
+          harakatMode: "plain", // Brutal real test-out: unvoweled!
           index: idx,
         })
       );
-      sessionTitle = "Unit Test-Out Check";
+      sessionTitle = "Unit Test-Out Exam (85% Plain Arabic Gate)";
     } else {
-      // General mixed practice
-      const mixedPool = (await db
-        .select()
-        .from(schema.lexemes)
-        .where(eq(schema.lexemes.dialectId, dialectId))
-        .orderBy(sql`random()`)
-        .limit(targetCount * 2)) as LexemeRow[];
+      const mixedPool = rankByAdaptivePriority(
+        (await db
+          .select()
+          .from(schema.lexemes)
+          .where(eq(schema.lexemes.dialectId, dialectId))
+          .orderBy(sql`random()`)
+          .limit(targetCount * 3)) as LexemeRow[]
+      ).slice(0, targetCount);
 
-      exercises = mixedPool.slice(0, targetCount).map((item, idx) =>
+      exercises = mixedPool.map((item, idx) =>
         buildLexemeExercise({
           item,
-          pool: mixedPool.length >= 4 ? mixedPool : distractorPool,
+          pool: distractorPool,
           dialectId,
-          stageNumber: 2,
+          stageNumber: 3,
           harakatStage: harakatMap.get(item.id) ?? 0,
           harakatMode,
           index: idx,
         })
       );
-      sessionTitle = `Mixed ${dialectId === "shami" ? "Shami" : "Darja"} Drill`;
+      sessionTitle = `Adaptive Mixed ${dialectId === "shami" ? "Shami" : "Darja"}`;
     }
 
     return NextResponse.json({

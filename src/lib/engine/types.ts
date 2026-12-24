@@ -8,7 +8,9 @@ export type ExerciseKind =
   | "tile_build"        // English prompt -> build Arabic sentence with RTL word tiles
   | "cloze"             // Arabic sentence with blank -> pick/type missing word
   | "verb_drill"        // Pronoun + tense + verb -> pick/type conjugated dialect form
-  | "contrast_pick";    // Target dialect vs distractor (other dialect / Fusha / gender trap)
+  | "contrast_pick"     // Target dialect vs distractor (other dialect / Fusha / gender trap)
+  | "morphology_snap"   // Snap stem + suffix/prefix/circumfix morphemes in order!
+  | "free_translate";   // Real full-sentence translation graded by Decision-2 + Flash-Lite coach!
 
 export type FSRSCardSkill = "recognition" | "production" | "reading_plain";
 
@@ -28,7 +30,6 @@ export interface ExerciseItem {
   skill: FSRSCardSkill;
   dialectId: DialectId;
   lexemeId: string;
-  /** Prompt metadata */
   promptBadge: string;
   promptQuestion: string;
   promptArabic?: string;
@@ -39,12 +40,10 @@ export interface ExerciseItem {
   promptDe?: string;
   grammarNote?: string;
   harakatStage: number;
-  /** Expected answers */
   expectedArabic: string;
   expectedPlain: string;
   expectedTranslit: string[];
   expectedEn: string;
-  /** Kind-specific payload */
   options?: ExerciseOption[];
   tiles?: Array<{ id: string; text: string; isDistractor?: boolean }>;
   expectedTileOrder?: string[];
@@ -55,7 +54,15 @@ export interface ExerciseItem {
     pronounLabel: string;
     tenseLabel: string;
   };
-  /** Visual flags */
+  morphMeta?: {
+    drillKind: string;
+    stemAr: string;
+    root?: string | null;
+    explanation: string;
+    errorTagTarget?: string | null;
+  };
+  /** Flags whether this card was injected by spiral review or a remedial rule burst */
+  reinforcementSource?: "current" | "spiral_weak" | "tier2_explore" | "remedial_burst" | "ai_custom";
   invisibleInkEligible: boolean;
   source: "speaq" | "nateq" | "ai_saved";
   regionNote?: string | null;
@@ -74,9 +81,12 @@ export interface SessionConfig {
     | "nateq_drill"
     | "reading_plain"
     | "placement"
-    | "mistakes";
+    | "mistakes"
+    | "morphology"
+    | "ai_custom";
   dialectId: DialectId;
   skillId?: string;
+  unitId?: string;
   stageNumber?: number;
   count?: number;
   harakatMode?: "adaptive" | "full" | "plain";
@@ -129,4 +139,23 @@ export interface VerbRow {
     participle?: Record<string, { ar: string; plain: string; tr: string }>;
   };
   notes: string | null;
+}
+
+export interface MorphologyRow {
+  id: string;
+  dialectId: string;
+  unitId: string | null;
+  skillId: string | null;
+  drillKind: string;
+  root: string | null;
+  promptEn: string;
+  germanTip: string | null;
+  stemAr: string;
+  morphemes: string[];
+  distractors: string[];
+  resultAr: string;
+  resultPlain: string;
+  resultTr: string;
+  explanation: string;
+  errorTagTarget: string | null;
 }

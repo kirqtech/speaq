@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { and, asc, eq, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, lte, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
 import { todayIsoDate } from "@/lib/ai/models";
+import { computeUnitUnlockMap, isTrueMastered, type FsrsSnapshot } from "@/lib/engine/adaptive-policy";
 
 export async function GET(req: Request) {
   try {
@@ -31,10 +32,12 @@ export async function GET(req: Request) {
       scenarioRows,
       lexCounts,
       verbCountRows,
+      morphCountRows,
+      passageCountRows,
       dueCountRows,
-      masteredRows,
+      allUserCards,
       dailyRows,
-      mistakeCountRows,
+      activeErrorRows,
       contrastCountRows,
     ] = await Promise.all([
       db
@@ -91,6 +94,14 @@ export async function GET(req: Request) {
         .where(eq(schema.verbParadigms.dialectId, dialectId)),
       db
         .select({ count: sql<number>`count(*)::int` })
+        .from(schema.morphologyDrills)
+        .where(eq(schema.morphologyDrills.dialectId, dialectId)),
+      db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(schema.readingPassages)
+        .where(eq(schema.readingPassages.dialectId, dialectId)),
+      db
+        .select({ count: sql<number>`count(*)::int` })
         .from(schema.userFsrsCards)
         .where(
           and(
@@ -101,9 +112,15 @@ export async function GET(req: Request) {
         ),
       db
         .select({
-          seen: sql<number>`count(distinct ${schema.userFsrsCards.lexemeId})::int`,
-          mastered: sql<number>`count(distinct ${schema.userFsrsCards.lexemeId}) filter (where ${schema.userFsrsCards.stability} >= 7 and ${schema.userFsrsCards.reps} >= 3)::int`,
-          plainReady: sql<number>`count(*) filter (where ${schema.userFsrsCards.harakatStage} >= 2)::int`,
+          lexemeId: schema.userFsrsCards.lexemeId,
+          skill: schema.userFsrsCards.skill,
+          stability: schema.userFsrsCards.stability,
+          lapses: schema.userFsrsCards.lapses,
+          reps: schema.userFsrsCards.reps,
+          lastReviewAt: schema.userFsrsCards.lastReviewAt,
+          harakatStage: schema.userFsrsCards.harakatStage,
+          totalCorrect: schema.userFsrsCards.totalCorrect,
+          totalWrong: schema.userFsrsCards.totalWrong,
         })
         .from(schema.userFsrsCards)
         .where(
@@ -124,43 +141,63 @@ export async function GET(req: Request) {
         )
         .limit(1),
       db
-        .select({ count: sql<number>`count(*)::int` })
-        .from(schema.errorEvents)
+        .select()
+        .from(schema.userErrorMastery)
         .where(
           and(
-            eq(schema.errorEvents.userId, user.id),
-            eq(schema.errorEvents.dialectId, dialectId),
-            sql`${schema.errorEvents.createdAt} > now() - interval '14 days'`
+            eq(schema.userErrorMastery.userId, user.id),
+            eq(schema.userErrorMastery.dialectId, dialectId),
+            eq(schema.userErrorMastery.cured, false)
           )
-        ),
+        )
+        .orderBy(desc(schema.userErrorMastery.totalMisses)),
       db.select({ count: sql<number>`count(*)::int` }).from(schema.contrastPairs),
     ]);
+
+    // Group user cards by lexemeId for TRUE 3-track mastery!
+    const cardsByLex = new Map<string, FsrsSnapshot[]>();
+    let plainReadyCount = 0;
+    for (const c of allUserCards) {
+      const list = cardsByLex.get(c.lexemeId) ?? [];
+      list.push(c);
+      cardsByLex.set(c.lexemeId, list);
+      if (c.harakatStage >= 2) plainReadyCount += 1;
+    }
+    let trueMasteredCount = 0;
+    for (const list of cardsByLex.values()) {
+      if (isTrueMastered(list)) trueMasteredCount += 1;
+    }
 
     const progressMap = new Map(progressRows.map((p) => [p.skillId, p]));
     const grammarMap = new Map(grammarRows.map((g) => [g.id, g]));
 
     let tier1Total = 0;
+    let tier2Total = 0;
     let nateqPoolTotal = 0;
     let totalLexemes = 0;
     for (const row of lexCounts) {
       totalLexemes += row.count;
       if (row.tier === 1) tier1Total += row.count;
+      if (row.tier === 2) tier2Total += row.count;
       if (row.source === "nateq") nateqPoolTotal += row.count;
     }
 
-    const totalStages = skillRows.reduce((acc, s) => acc + s.stageCount, 0);
+    // Every skill now carries a full 5-stage mastery ladder (Decode -> Build -> Spiral -> Plain -> Synth)!
+    const totalStages = skillRows.reduce((acc, s) => acc + Math.max(5, s.stageCount), 0);
     const completedStages = skillRows.reduce(
-      (acc, s) => acc + Math.min(s.stageCount, progressMap.get(s.id)?.stageCompleted ?? 0),
+      (acc, s) => acc + Math.min(Math.max(5, s.stageCount), progressMap.get(s.id)?.stageCompleted ?? 0),
       0
     );
 
-    const units = unitRows.map((u) => {
+    const rawUnits = unitRows.map((u) => {
       const unitSkills = skillRows
         .filter((s) => s.unitId === u.id)
         .map((s) => {
           const p = progressMap.get(s.id);
+          const effectiveStageCount = Math.max(5, s.stageCount);
           return {
             ...s,
+            stageCount: effectiveStageCount,
             stageCompleted: p?.stageCompleted ?? 0,
             bestAccuracy: p?.bestAccuracy ?? 0,
             crownLevel: p?.crownLevel ?? 0,
@@ -171,6 +208,7 @@ export async function GET(req: Request) {
         });
       const uTotal = unitSkills.reduce((a, b) => a + b.stageCount, 0);
       const uDone = unitSkills.reduce((a, b) => a + Math.min(b.stageCount, b.stageCompleted), 0);
+      const testedOutCount = unitSkills.filter((s) => s.testedOut).length;
       const grammarNote = grammarRows.find((g) => g.unitId === u.id) ?? null;
 
       return {
@@ -178,18 +216,25 @@ export async function GET(req: Request) {
         grammarNote,
         skills: unitSkills,
         progressPct: uTotal > 0 ? Math.round((uDone / uTotal) * 100) : 0,
+        testedOutCount,
+        skillCount: unitSkills.length,
       };
     });
 
+    const unlockMap = computeUnitUnlockMap(rawUnits);
+    const units = rawUnits.map((u) => ({
+      ...u,
+      unlocked: unlockMap.get(u.id) ?? false,
+    }));
+
     const todayStats = dailyRows[0];
-    const masteredStats = masteredRows[0];
     const a1Readiness =
       totalStages > 0 && tier1Total > 0
         ? Math.min(
             100,
             Math.round(
-              (completedStages / totalStages) * 55 +
-                (Math.min(masteredStats?.mastered ?? 0, tier1Total) / tier1Total) * 45
+              (completedStages / totalStages) * 50 +
+                (Math.min(trueMasteredCount, tier1Total) / tier1Total) * 50
             )
           )
         : 0;
@@ -200,21 +245,26 @@ export async function GET(req: Request) {
       units,
       grammarNotes: grammarRows,
       scenarios: scenarioRows,
+      activeErrors: activeErrorRows,
       summary: {
         totalUnits: unitRows.length,
         totalSkills: skillRows.length,
         totalStages,
         completedStages,
         tier1Lexemes: tier1Total,
+        tier2Lexemes: tier2Total,
         totalLexemes,
         nateqPoolTotal,
         verbCount: verbCountRows[0]?.count ?? 0,
+        morphCount: morphCountRows[0]?.count ?? 0,
+        passageCount: passageCountRows[0]?.count ?? 0,
         contrastCount: contrastCountRows[0]?.count ?? 0,
         dueCount: dueCountRows[0]?.count ?? 0,
-        recentMistakesCount: mistakeCountRows[0]?.count ?? 0,
-        seenCount: masteredStats?.seen ?? 0,
-        masteredCount: masteredStats?.mastered ?? 0,
-        plainReadyCount: masteredStats?.plainReady ?? 0,
+        recentMistakesCount: activeErrorRows.reduce((acc, e) => acc + e.totalMisses, 0),
+        activeErrorTagsCount: activeErrorRows.length,
+        seenCount: cardsByLex.size,
+        masteredCount: trueMasteredCount,
+        plainReadyCount,
         a1ReadinessPct: a1Readiness,
         todayCards: (todayStats?.cardsReviewed ?? 0) + (todayStats?.newCardsLearned ?? 0),
         todayGoal: prefs.dailyGoalCards,

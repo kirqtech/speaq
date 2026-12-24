@@ -4,6 +4,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getSessionUser } from "@/lib/auth";
 import { todayIsoDate } from "@/lib/ai/models";
+import { getStagePassThreshold } from "@/lib/engine/adaptive-policy";
 
 const completeSchema = z.object({
   sessionId: z.string().uuid().nullable().optional(),
@@ -31,6 +32,8 @@ export async function POST(req: Request) {
 
     const p = parsed.data;
     const accuracyPct = p.cardsSeen > 0 ? Math.round((p.cardsCorrect / p.cardsSeen) * 100) : 0;
+    const requiredAccuracyPct = getStagePassThreshold(p.stageNumber ?? 1, p.mode);
+    const passed = accuracyPct >= requiredAccuracyPct;
     const db = getDb();
 
     if (p.sessionId) {
@@ -53,7 +56,7 @@ export async function POST(req: Request) {
     }
 
     let skillUnlocked = false;
-    if (p.mode === "lesson" && p.skillId && accuracyPct >= 60) {
+    if (p.mode === "lesson" && p.skillId && passed) {
       const [skill] = await db
         .select()
         .from(schema.skills)
@@ -61,6 +64,7 @@ export async function POST(req: Request) {
         .limit(1);
 
       if (skill) {
+        const effectiveStageCount = Math.max(5, skill.stageCount);
         const [existing] = await db
           .select()
           .from(schema.userSkillProgress)
@@ -74,11 +78,15 @@ export async function POST(req: Request) {
 
         const completedStage = p.stageNumber ?? 1;
         const nextStageCompleted = Math.min(
-          skill.stageCount,
+          effectiveStageCount,
           Math.max(existing?.stageCompleted ?? 0, completedStage)
         );
         const crownLevel =
-          nextStageCompleted >= skill.stageCount ? 3 : nextStageCompleted >= 2 ? 2 : 1;
+          nextStageCompleted >= effectiveStageCount
+            ? 3
+            : nextStageCompleted >= 3
+              ? 2
+              : 1;
         const bestAccuracy = Math.max(existing?.bestAccuracy ?? 0, accuracyPct);
 
         if (existing) {
@@ -106,21 +114,22 @@ export async function POST(req: Request) {
       }
     }
 
-    // Placement test-out unlocks all skills in a unit if >= 80% accuracy
-    if (p.mode === "placement" && p.unitId && accuracyPct >= 80) {
+    // Strict 85% unvoweled Test-Out gate!
+    if (p.mode === "placement" && p.unitId && passed) {
       const unitSkills = await db
         .select()
         .from(schema.skills)
         .where(eq(schema.skills.unitId, p.unitId));
 
       for (const s of unitSkills) {
+        const effectiveStageCount = Math.max(5, s.stageCount);
         await db
           .insert(schema.userSkillProgress)
           .values({
             userId: user.id,
             skillId: s.id,
             dialectId: p.dialectId,
-            stageCompleted: s.stageCount,
+            stageCompleted: effectiveStageCount,
             bestAccuracy: accuracyPct,
             crownLevel: 3,
             testedOut: true,
@@ -129,7 +138,7 @@ export async function POST(req: Request) {
           .onConflictDoUpdate({
             target: [schema.userSkillProgress.userId, schema.userSkillProgress.skillId],
             set: {
-              stageCompleted: s.stageCount,
+              stageCompleted: effectiveStageCount,
               bestAccuracy: sql`greatest(${schema.userSkillProgress.bestAccuracy}, ${accuracyPct})`,
               crownLevel: 3,
               testedOut: true,
@@ -146,7 +155,7 @@ export async function POST(req: Request) {
         userId: user.id,
         dialectId: p.dialectId,
         date: todayIsoDate(),
-        lessonsCompleted: accuracyPct >= 60 ? 1 : 0,
+        lessonsCompleted: passed ? 1 : 0,
       })
       .onConflictDoUpdate({
         target: [
@@ -155,13 +164,15 @@ export async function POST(req: Request) {
           schema.dailyActivity.date,
         ],
         set: {
-          lessonsCompleted: sql`${schema.dailyActivity.lessonsCompleted} + ${accuracyPct >= 60 ? 1 : 0}`,
+          lessonsCompleted: sql`${schema.dailyActivity.lessonsCompleted} + ${passed ? 1 : 0}`,
         },
       });
 
     return NextResponse.json({
       ok: true,
       accuracyPct,
+      requiredAccuracyPct,
+      passed,
       skillUnlocked,
     });
   } catch (err) {

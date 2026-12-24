@@ -11,6 +11,8 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import type { ChatFeedback, DialectId } from "@/db/schema";
+import { ClickableArabic } from "./ClickableArabic";
+import { LiveVoicePanel } from "./LiveVoicePanel";
 
 interface ChatMessage {
   id?: string;
@@ -52,9 +54,11 @@ interface StoryState {
 export function ChatView({
   dialectId,
   scenarios,
+  onInspectWord,
 }: {
   dialectId: DialectId;
   scenarios: Array<{ id: string; title: string; setting: string }>;
+  onInspectWord: (word: string) => void;
 }) {
   const [subTab, setSubTab] = useState<"roleplay" | "story" | "live">("roleplay");
   const [quota, setQuota] = useState<QuotaState | null>(null);
@@ -71,9 +75,6 @@ export function ChatView({
   const [storyLoading, setStoryLoading] = useState(false);
   const [showPlainStory, setShowPlainStory] = useState(false);
   const [showStoryAnswer, setShowStoryAnswer] = useState(false);
-
-  const [liveStatus, setLiveStatus] = useState<string | null>(null);
-  const [liveLoading, setLiveLoading] = useState(false);
 
   const loadQuota = () => {
     fetch("/api/ai/quota")
@@ -162,30 +163,6 @@ export function ChatView({
       loadQuota();
     } finally {
       setStoryLoading(false);
-    }
-  };
-
-  const requestLiveToken = async () => {
-    setError(null);
-    setLiveLoading(true);
-    setLiveStatus(null);
-    try {
-      const res = await fetch("/api/ai/live-token", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ dialectId }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.notice ?? data.error ?? "Quota reached or live unavailable.");
-        return;
-      }
-      setLiveStatus(
-        `Single-use ephemeral token minted for ${data.model} (expires ${new Date(data.expiresAt).toLocaleTimeString()}). Ready for mic WebSocket binding.`
-      );
-      loadQuota();
-    } finally {
-      setLiveLoading(false);
     }
   };
 
@@ -308,8 +285,8 @@ export function ChatView({
                 >
                   {m.role === "assistant" ? (
                     <>
-                      <div className="arabic-inline text-[1.3rem] font-semibold text-[var(--text)]" lang="ar">
-                        {m.arabic}
+                      <div className="text-[1.35rem] font-semibold text-[var(--text)]">
+                        <ClickableArabic text={m.arabic ?? ""} onInspect={onInspectWord} />
                       </div>
                       <div className="font-mono text-[11px] text-[var(--accent-strong)]">{m.translit}</div>
                       <div className="text-[0.78rem] text-[var(--text-soft)]">{m.english}</div>
@@ -428,8 +405,8 @@ export function ChatView({
                   <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)]">
                     {line.speaker}
                   </div>
-                  <div className="arabic-inline mt-0.5 text-[1.25rem] font-semibold text-[var(--text)]" lang="ar">
-                    {showPlainStory ? line.plain : line.ar}
+                  <div className="mt-0.5 text-[1.25rem] font-semibold text-[var(--text)]">
+                    <ClickableArabic text={showPlainStory ? line.plain : line.ar} onInspect={onInspectWord} />
                   </div>
                   <div className="font-mono text-[11px] text-[var(--muted)]">{line.tr}</div>
                   <div className="text-[0.78rem] text-[var(--text-soft)]/85">{line.en}</div>
@@ -453,35 +430,12 @@ export function ChatView({
       )}
 
       {subTab === "live" && (
-        <div className="nateq-stage flex flex-col items-center gap-4 p-7 text-center">
-          <div className="grid h-14 w-14 place-items-center rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent)]">
-            <Mic className="h-6 w-6" />
-          </div>
-          <div>
-            <h2 className="m-0 text-[1.2rem] font-semibold">
-              Live Voice Partner (<code className="font-mono text-[0.95rem]">gemini-4-live</code>)
-            </h2>
-            <p className="mx-auto mt-1.5 max-w-[30rem] text-[0.82rem] leading-relaxed text-[var(--muted)]">
-              Uses single-use ephemeral tokens (<code className="font-mono">v1alpha</code>) locked to{" "}
-              <code className="font-mono">gemini-4-live</code> and capped at{" "}
-              {quota?.limits.liveSessions ?? 4} sessions/day so your AI Studio key stays safe and never leaks to the browser.
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={liveLoading}
-            onClick={() => void requestLiveToken()}
-            className="button button--primary"
-          >
-            {liveLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic className="h-4 w-4" />}
-            Mint ephemeral Live token
-          </button>
-          {liveStatus && (
-            <p className="m-0 max-w-[34rem] rounded-[12px] border border-[var(--accent-line)] bg-[var(--accent-soft)] px-4 py-2.5 font-mono text-[11px] text-[var(--accent-strong)]">
-              {liveStatus}
-            </p>
-          )}
-        </div>
+        <LiveVoicePanel
+          dialectId={dialectId}
+          liveLimit={quota?.limits.liveSessions ?? 4}
+          liveUsed={quota?.usage.liveSessions ?? 0}
+          onSessionStarted={loadQuota}
+        />
       )}
     </div>
   );

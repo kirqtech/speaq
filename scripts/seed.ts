@@ -16,10 +16,14 @@ import {
   ALGERIAN_SKILLS,
 } from "../src/data/algerian/structure";
 import { ALGERIAN_LEXEMES } from "../src/data/algerian/lexemes";
+import { ALGERIAN_EXPANSION } from "../src/data/algerian/expansion";
 import { ALGERIAN_VERBS } from "../src/data/algerian/verbs";
 import { ALGERIAN_SCENARIOS } from "../src/data/algerian/scenarios";
 import { CONTRAST_PAIRS } from "../src/data/contrast-pairs";
+import { MORPHOLOGY_DRILLS } from "../src/data/morphology";
+import { READING_PASSAGES } from "../src/data/passages";
 import { stripArabicDiacritics } from "../src/lib/arabic/translit";
+import { and, eq, sql } from "drizzle-orm";
 
 async function batchUpsert<T>(
   label: string,
@@ -94,13 +98,14 @@ async function main() {
       .values(chunk as Array<typeof schema.skills.$inferInsert>)
       .onConflictDoNothing()
   );
+  await db.update(schema.skills).set({ stageCount: 5 }).where(sql`${schema.skills.stageCount} < 5`);
 
   // 5. Curated Tier-1 / Tier-2 Lexemes
   const shamiPlainSet = new Set(
     SHAMI_LEXEMES.map((l) => l.arabicPlain || stripArabicDiacritics(l.arabicVoweled))
   );
 
-  const curatedLexemes = [...SHAMI_LEXEMES, ...ALGERIAN_LEXEMES].map((l) => ({
+  const curatedLexemes = [...SHAMI_LEXEMES, ...ALGERIAN_LEXEMES, ...ALGERIAN_EXPANSION].map((l) => ({
     ...l,
     arabicPlain: l.arabicPlain || stripArabicDiacritics(l.arabicVoweled),
   }));
@@ -184,6 +189,47 @@ async function main() {
       .values(chunk as Array<typeof schema.contrastPairs.$inferInsert>)
       .onConflictDoNothing()
   );
+
+  // 10. Morphology Drills (Suffix Surgery, Negation Wrap, Prefix Conjugation, Root Families)
+  await batchUpsert("morphology_drills", MORPHOLOGY_DRILLS, 40, (chunk) =>
+    db
+      .insert(schema.morphologyDrills)
+      .values(chunk as Array<typeof schema.morphologyDrills.$inferInsert>)
+      .onConflictDoNothing()
+  );
+
+  // 11. Graded Reading Passages (12 Shami + 12 Algerian Darja)
+  await batchUpsert("reading_passages", READING_PASSAGES, 15, (chunk) =>
+    db
+      .insert(schema.readingPassages)
+      .values(chunk as Array<typeof schema.readingPassages.$inferInsert>)
+      .onConflictDoNothing()
+  );
+
+  // 12. Backfill roots on lexemes linked to verb paradigms so Root Explorer is richly connected!
+  let rootsLinked = 0;
+  for (const v of allVerbs) {
+    if (!v.root) continue;
+    const targetId = v.lexemeId ?? null;
+    if (targetId) {
+      await db
+        .update(schema.lexemes)
+        .set({ root: v.root })
+        .where(and(eq(schema.lexemes.id, targetId), sql`${schema.lexemes.root} is null`));
+      rootsLinked += 1;
+    }
+    await db
+      .update(schema.lexemes)
+      .set({ root: v.root })
+      .where(
+        and(
+          eq(schema.lexemes.dialectId, v.dialectId),
+          eq(schema.lexemes.arabicPlain, v.lemmaPlain),
+          sql`${schema.lexemes.root} is null`
+        )
+      );
+  }
+  console.log(`  ✓ verb roots backfilled: ${rootsLinked}`);
 
   console.log("Done seeding Speaq.");
 }
