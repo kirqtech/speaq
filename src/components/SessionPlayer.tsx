@@ -100,12 +100,7 @@ export function SessionPlayer({
 }) {
   const [queue, setQueue] = useState<ExerciseItem[]>(initialExercises);
   const [currentIndex, setCurrentIndex] = useState(0);
-  // Skip the wall-of-text primer on the very first beginner skill so you learn phrase #1 in 3 seconds!
   const isIntroStage = (stageNumber ?? 2) <= 1;
-  const isFirstUnitIntro = Boolean(skillId?.endsWith("-u01-s1") && (stageNumber ?? 1) === 1);
-  const [showGrammarIntro, setShowGrammarIntro] = useState(
-    Boolean(grammarNote && (stageNumber ?? 1) === 1 && !isFirstUnitIntro)
-  );
   const [showGrammarDrawer, setShowGrammarDrawer] = useState(false);
 
   const [inkEnabled, setInkEnabled] = useState(prefs.invisibleInkDefault);
@@ -383,7 +378,7 @@ export function SessionPlayer({
   // Keyboard shortcuts matching Nateq!
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (finished || showGrammarIntro) return;
+      if (finished) return;
       if (e.key === "Escape") {
         onExit();
         return;
@@ -439,7 +434,7 @@ export function SessionPlayer({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [finished, showGrammarIntro, feedback, current, grammarNote, submitting, onExit, goNext, submitAnswer]);
+  }, [finished, feedback, current, grammarNote, submitting, onExit, goNext, submitAnswer]);
 
   const accuracyPct = reviewLog.length
     ? Math.round((correctCount / reviewLog.length) * 100)
@@ -468,69 +463,19 @@ export function SessionPlayer({
     ? current?.promptArabicFull ?? current?.promptArabic
     : current?.promptArabic;
 
-  // Grammar pre-lesson intro card
-  if (showGrammarIntro && grammarNote) {
+  // Match one relevant grammar rule inline on teach_card instead of dumping a wall of text up front
+  const matchedInlineRule = useMemo(() => {
+    if (!grammarNote || !current || current.kind !== "teach_card") return null;
+    const plain = current.expectedPlain.replace(/[\u064B-\u065F\u0670\u0640]/g, "").trim();
+    if (!plain || plain.length < 2) return null;
+    const firstWord = plain.split(/\s+/)[0] ?? plain;
     return (
-      <div className="mx-auto flex w-full max-w-[44rem] flex-col gap-5 py-4 animate-fade-up">
-        <div className="flex items-center justify-between">
-          <button type="button" onClick={onExit} className="button button--ghost button--small">
-            <ArrowLeft className="h-3.5 w-3.5" /> Back
-          </button>
-          <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--accent)]">
-            15-sec Grammar Primer
-          </span>
-        </div>
-
-        <div className="nateq-stage p-6 sm:p-8">
-          <h1 className="m-0 text-[1.5rem] font-semibold tracking-tight text-[var(--text)]">
-            {grammarNote.title}
-          </h1>
-          <p className="mt-2 text-[0.9rem] leading-relaxed text-[var(--text-soft)]">
-            {grammarNote.summary}
-          </p>
-
-          {prefs.showGermanHints && (
-            <div className="mt-4 rounded-[12px] border border-[var(--accent-line)] bg-[var(--accent-soft)] p-3.5 text-[0.83rem] leading-relaxed text-[var(--text-soft)]">
-              <strong className="mr-1.5 font-mono text-[10px] uppercase tracking-wider text-[var(--accent-strong)]">
-                DE Hook
-              </strong>
-              {grammarNote.germanHook}
-            </div>
-          )}
-
-          <div className="mt-5 flex flex-col gap-2.5">
-            {grammarNote.rules.slice(0, 5).map((r, i) => (
-              <div key={i} className="nateq-card flex flex-col gap-1 p-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[0.82rem] font-semibold text-[var(--text)]">{r.label}</span>
-                  <code className="rounded bg-black/50 px-2 py-0.5 font-mono text-[11px] text-[var(--accent-strong)]">
-                    {r.pattern}
-                  </code>
-                </div>
-                <div className="mt-1 flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="arabic-inline text-[1.35rem] font-semibold text-[var(--text)]" lang="ar">
-                    {r.exampleAr}
-                  </span>
-                  <span className="font-mono text-[12px] text-[var(--muted)]">{r.exampleTr}</span>
-                </div>
-                <div className="text-[0.78rem] text-[var(--text-soft)]/85">{r.exampleEn}</div>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-6 flex justify-end">
-            <button
-              type="button"
-              onClick={() => setShowGrammarIntro(false)}
-              className="button button--primary w-full sm:w-auto"
-            >
-              Got it — start drilling <ArrowRight className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      </div>
+      grammarNote.rules.find((r) => {
+        const ex = r.exampleAr.replace(/[\u064B-\u065F\u0670\u0640]/g, "");
+        return ex.includes(plain) || (firstWord.length >= 3 && ex.includes(firstWord));
+      }) ?? null
     );
-  }
+  }, [grammarNote, current]);
 
   // Nateq-style Results Dialog view
   if (finished) {
@@ -768,13 +713,31 @@ export function SessionPlayer({
         </div>
       </div>
 
-      {/* Collapsible grammar card */}
+      {/* Collapsible grammar reference drawer (on-demand, never blocking) */}
       {showGrammarDrawer && grammarNote && (
         <div className="nateq-card border-[var(--accent-line)] p-4 text-[0.8rem] animate-fade-up">
           <div className="mb-1 font-semibold text-[var(--accent-strong)]">{grammarNote.title}</div>
           <p className="m-0 text-[var(--text-soft)]">{grammarNote.summary}</p>
-          {prefs.showGermanHints && (
-            <p className="m-0 mt-1.5 text-[0.75rem] text-[var(--muted)]">DE: {grammarNote.germanHook}</p>
+          {grammarNote.englishHook && (
+            <p className="m-0 mt-1.5 text-[0.75rem] text-[var(--muted)]">{grammarNote.englishHook}</p>
+          )}
+          {grammarNote.rules.length > 0 && (
+            <div className="mt-3 flex flex-col gap-2 border-t border-[var(--border)] pt-3">
+              {grammarNote.rules.slice(0, 4).map((r, i) => (
+                <div key={i} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-black/35 px-3 py-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[0.76rem] font-semibold text-[var(--text)]">{r.label}</div>
+                    <div className="font-mono text-[10.5px] text-[var(--accent-strong)]">{r.pattern} · {r.exampleTr}</div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="arabic-inline text-[1.15rem] font-semibold text-[var(--text)]" lang="ar">
+                      {r.exampleAr}
+                    </span>
+                    <SpeakButton text={r.exampleAr} dialectId={dialectId} variant="icon" />
+                  </div>
+                </div>
+              ))}
+            </div>
           )}
         </div>
       )}
@@ -888,6 +851,23 @@ export function SessionPlayer({
                     Region: {current.regionNote}
                   </div>
                 )}
+              </div>
+            )}
+
+            {matchedInlineRule && (
+              <div className="nateq-card flex w-full items-center justify-between gap-3 border-[var(--accent-line)] bg-[var(--accent-soft)] px-3.5 py-2.5 text-left text-[0.78rem]">
+                <div className="min-w-0">
+                  <div className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-strong)]">
+                    Pattern · {matchedInlineRule.label}
+                  </div>
+                  <div className="mt-0.5 text-[var(--text-soft)]">
+                    <code className="rounded bg-black/40 px-1.5 py-0.5 font-mono text-[11px] text-[var(--accent-strong)]">
+                      {matchedInlineRule.pattern}
+                    </code>
+                    <span className="ml-2 text-[var(--muted)]">{matchedInlineRule.exampleEn}</span>
+                  </div>
+                </div>
+                <SpeakButton text={matchedInlineRule.exampleAr} dialectId={dialectId} variant="icon" />
               </div>
             )}
 
