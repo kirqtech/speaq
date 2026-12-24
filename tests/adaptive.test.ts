@@ -5,7 +5,7 @@ import {
   getStagePassThreshold,
   isTrueMastered,
 } from "@/lib/engine/adaptive-policy";
-import { buildGuidedZeroStage1Sequence, buildLexemeExercise } from "@/lib/engine/exercise-generator";
+import { buildFreeTranslateExercise, buildGuidedZeroStage1Sequence, buildLexemeExercise } from "@/lib/engine/exercise-generator";
 import type { LexemeRow } from "@/lib/engine/types";
 
 describe("Adaptive reinforcement & spiral mastery policy", () => {
@@ -203,5 +203,45 @@ describe("Adaptive reinforcement & spiral mastery policy", () => {
     }
     const clozeArs = (c.options ?? []).map((o) => o.arabicPlain);
     expect(new Set(clozeArs).size).toBe(clozeArs.length);
+  });
+
+  it("keeps Stage 5 grounded in Unit 1–3 and never leaks single-word DE hints onto sentences", () => {
+    const item: LexemeRow = {
+      id: "alg-labas",
+      dialectId: "algerian",
+      unitId: "algerian-u01",
+      skillId: "algerian-u01-s1",
+      kind: "word",
+      arabicVoweled: "لَابَاس",
+      arabicPlain: "لاباس",
+      translit: ["labas"],
+      translationEn: "well / in good shape",
+      translationDe: "gut / wohlauf",
+      pos: "adj",
+      root: null,
+      gender: null,
+      register: "spoken",
+      regionNote: null,
+      grammarTag: null,
+      exampleAr: "كُلّ وَاحَد فِي الدَّار رَاهُو لَابَاس اليُوم",
+      examplePlain: "كل واحد في الدار راهو لاباس اليوم",
+      exampleTr: "kull wa7ed fi d-dar rahu labas l-youm",
+      exampleEn: "Everyone at home is well today.",
+      notes: null,
+      frequencyRank: 1,
+      a1Tier: 1,
+      source: "speaq",
+      nateqKey: null,
+    };
+
+    const early = buildFreeTranslateExercise({ item, dialectId: "algerian", index: 0, unitNumber: 1 });
+    expect(early.promptEn).toBe("well / in good shape");
+    expect(early.promptDe).toBe("gut / wohlauf");
+    expect(early.harakatStage).toBe(0);
+
+    const later = buildFreeTranslateExercise({ item, dialectId: "algerian", index: 0, unitNumber: 5 });
+    expect(later.promptEn).toBe("Everyone at home is well today.");
+    expect(later.promptDe).toBeUndefined();
+    expect(later.grammarNote).toContain("well / in good shape");
   });
 });

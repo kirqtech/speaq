@@ -535,19 +535,28 @@ export function buildMorphologyExercise(params: {
 }
 
 /**
- * Builds a Stage-5 real full-sentence free translation prompt (graded by Decision-2 + Flash-Lite!).
+ * Builds a Stage-5 real production prompt (graded by Decision-2 + Flash-Lite!).
+ * Early units (1–3) stay grounded in learned target phrases or <=3-word examples
+ * so beginners never hit unlearned 6-word sentences cold, and never pair a full
+ * sentence with a mismatched single-word German gloss.
  */
 export function buildFreeTranslateExercise(params: {
   item: LexemeRow;
   dialectId: DialectId;
   index: number;
+  unitNumber?: number;
 }): ExerciseItem {
-  const { item, dialectId, index } = params;
-  const useExample = Boolean(item.exampleAr && item.exampleEn);
+  const { item, dialectId, index, unitNumber = 4 } = params;
+  const exampleWordCount = item.exampleAr ? tokenizeArabicSentence(item.exampleAr).length : 0;
+  const allowExample =
+    Boolean(item.exampleAr && item.exampleEn) &&
+    (unitNumber >= 4 || (exampleWordCount > 0 && exampleWordCount <= 3));
+  const useExample = allowExample;
   const expAr = useExample ? item.exampleAr! : item.arabicVoweled;
   const expPlain = useExample ? (item.examplePlain ?? stripArabicDiacritics(expAr)) : item.arabicPlain;
   const expTr = useExample && item.exampleTr ? [item.exampleTr] : item.translit;
   const expEn = useExample ? item.exampleEn! : item.translationEn;
+  const dialectLabel = dialectId === "shami" ? "Shami" : "Algerian Darja";
 
   return {
     id: `free:${item.id}:${index}`,
@@ -555,12 +564,17 @@ export function buildFreeTranslateExercise(params: {
     skill: "production",
     dialectId,
     lexemeId: item.id,
-    promptBadge: "Real Production · AI Coach",
-    promptQuestion: `Translate freely into natural spoken ${dialectId === "shami" ? "Shami" : "Algerian Darja"} (Arabic or Arabizi):`,
+    promptBadge: unitNumber <= 2 ? "Active Recall · AI Coach" : "Real Production · AI Coach",
+    promptQuestion: useExample
+      ? `Translate freely into natural spoken ${dialectLabel} (Arabic or Arabizi):`
+      : `Recall & type this in ${dialectLabel} (Arabic or Arabizi):`,
     promptEn: expEn,
-    promptDe: item.translationDe ?? undefined,
-    grammarNote: item.notes ?? undefined,
-    harakatStage: 2,
+    // Never show a single-word German gloss underneath a multi-word sentence!
+    promptDe: useExample ? undefined : (item.translationDe ?? undefined),
+    grammarNote: useExample
+      ? `Key word: ${item.translationEn}${item.translationDe ? ` (${item.translationDe})` : ""}`
+      : (item.notes ?? undefined),
+    harakatStage: unitNumber <= 2 ? 0 : unitNumber === 3 ? 1 : 2,
     expectedArabic: expAr,
     expectedPlain: expPlain,
     expectedTranslit: expTr,

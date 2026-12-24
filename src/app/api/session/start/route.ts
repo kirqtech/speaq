@@ -410,10 +410,20 @@ export async function POST(req: Request) {
           reinforcementSource: "current" as const,
         }));
       } else {
-        // Stage 5 — REAL SYNTHESIS (Free full-sentence production graded by Decision-2 + Flash-Lite!)
-        const pick = skillLexemes.filter((l) => l.exampleAr && l.exampleEn);
-        const src = (pick.length >= 4 ? pick : distractorPool.filter((l) => l.exampleAr)).slice(0, 6);
-        exercises = src.map((item, idx) => buildFreeTranslateExercise({ item, dialectId, index: idx }));
+        // Stage 5 — REAL SYNTHESIS (graded by Decision-2 + Flash-Lite!)
+        // Early units (1–3) stay grounded in learned phrases or short <=3-word examples.
+        const unitMatch = skill?.unitId?.match(/-u(\d+)$/);
+        const unitNumber = unitMatch ? Number(unitMatch[1]) : 4;
+        const src =
+          unitNumber <= 3
+            ? (skillLexemes.length >= 4 ? skillLexemes : [...skillLexemes, ...distractorPool]).slice(0, 6)
+            : (() => {
+                const withEx = skillLexemes.filter((l) => l.exampleAr && l.exampleEn);
+                return (withEx.length >= 4 ? withEx : distractorPool.filter((l) => l.exampleAr)).slice(0, 6);
+              })();
+        exercises = src.map((item, idx) =>
+          buildFreeTranslateExercise({ item, dialectId, index: idx, unitNumber })
+        );
       }
 
       sessionTitle = skill ? `${skill.title} · Stage ${stage}` : `Lesson · Stage ${stage}`;

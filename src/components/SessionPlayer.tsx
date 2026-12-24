@@ -1132,9 +1132,9 @@ export function SessionPlayer({
               placeholder={
                 current.kind === "type_arabic"
                   ? "اكتب هنا..."
-                  : dialectId === "algerian"
-                    ? "e.g. rani, bezaf, ma na3rafch..."
-                    : "e.g. baddi, halla2, shu..."
+                  : current.kind === "free_translate"
+                    ? "Arabic or Arabizi (press ? for a hint)..."
+                    : "Type Arabizi (press ? for a hint)..."
               }
               autoComplete="off"
               autoCorrect="off"
