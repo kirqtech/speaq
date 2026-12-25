@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import dotenv from "dotenv";
@@ -69,10 +70,10 @@ export function loadNateqLevantineCorpus(): NormalizedNateqEntry[] {
 
       // Early items in Nateq's curated list are higher everyday utility (Tier 2), later ones Tier 3 immersion
       const isShortEveryday = kind === "word" ? idx < 280 : idx < 240;
-      const hash = Buffer.from(plain, "utf8").toString("base64url").slice(0, 18);
+      const hash = crypto.createHash("sha256").update(plain).digest("base64url").slice(0, 16);
 
       out.push({
-        id: `nateq:shami:${kind === "word" ? "w" : "p"}:${hash}`,
+        id: `nateq-lev-${hash}`,
         dialectId: "shami",
         kind,
         arabicVoweled: ar,

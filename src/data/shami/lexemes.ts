@@ -1,5 +1,6 @@
 import type { lexemes } from "@/db/schema";
 import { stripArabicDiacritics } from "@/lib/arabic/translit";
+import { SHAMI_EXTRA_LEXEMES } from "./extra-lexemes";
 
 type LexemeInsert = typeof lexemes.$inferInsert;
 
@@ -12,6 +13,7 @@ interface LexSeed {
   tr: string[];
   en: string;
   de: string;
+  lit?: string;
   pos: string;
   root?: string;
   gender?: string;
@@ -42,6 +44,7 @@ const L = (s: LexSeed): LexemeInsert => ({
   register: s.register ?? "spoken",
   ...(s.regionNote ? { regionNote: s.regionNote } : {}),
   ...(s.grammarTag ? { grammarTag: s.grammarTag } : {}),
+  ...(s.lit ? { literalGloss: s.lit } : {}),
   exampleAr: s.exAr,
   examplePlain: stripArabicDiacritics(s.exAr),
   exampleTr: s.exTr,
@@ -52,7 +55,7 @@ const L = (s: LexSeed): LexemeInsert => ({
   source: "speaq",
 });
 
-export const SHAMI_LEXEMES: LexemeInsert[] = [
+const CORE_SHAMI_LEXEMES: LexemeInsert[] = [
   // =========================================================================
   // UNIT 1: First Contact & Survival (34 items)
   // =========================================================================
@@ -61,46 +64,46 @@ export const SHAMI_LEXEMES: LexemeInsert[] = [
     id: "shami-l001", unitId: "shami-u01", skillId: "shami-u01-s1", kind: "word",
     ar: "مَرْحَبَا", tr: ["mar7aba", "marhaba", "mar7ba"], en: "hello / hi", de: "hallo", pos: "greeting",
     regionNote: "Universal across Damascus, Beirut, and Amman; casual & polite.",
-    exAr: "مَرْحَبَا! كِيفَك الْيُوم؟", exTr: "mar7aba! keefak il-yoom?", exEn: "Hi! How are you today?", rank: 1,
+    exAr: "مَرْحَبَا! كِيفَك؟", exTr: "mar7aba! keefak?", exEn: "Hi! How are you (m)?", rank: 1,
   }),
   L({
     id: "shami-l002", unitId: "shami-u01", skillId: "shami-u01-s1", kind: "word",
-    ar: "كِيفَك؟", tr: ["keefak", "kifak", "keefik"], en: "how are you? (m; f: keefik)", de: "wie geht's dir? (m)", pos: "greeting", gender: "m",
+    ar: "كِيفَك", tr: ["keefak", "kifak", "keefik"], en: "how are you? (m; f: keefik)", de: "wie geht's dir? (m)", lit: "how you (m)", pos: "greeting", gender: "m",
     grammarTag: "gendered-you",
     notes: "Never say Fusha كَيْفَ حَالُكَ. Swap -ak (m) for -ik (f): كِيفِك؟",
-    exAr: "مَرْحَبَا، كِيفَك يَا صَاحْبِي؟", exTr: "mar7aba, keefak ya Saa7bi?", exEn: "Hi, how are you, my friend?", rank: 2,
+    exAr: "مَرْحَبَا، كِيفَك يَا حَبِيبِي؟", exTr: "mar7aba, keefak ya 7abeebi?", exEn: "Hi, how are you, my friend?", rank: 2,
   }),
   L({
     id: "shami-l003", unitId: "shami-u01", skillId: "shami-u01-s1", kind: "phrase",
-    ar: "كِيفِك الْيُوم؟", tr: ["keefik il-yoom", "kifik el-yom", "keefik ilyoom"], en: "how are you today? (to a woman)", de: "wie geht es dir heute? (f)", pos: "greeting", gender: "f",
+    ar: "كِيفِك الْيُوم", tr: ["keefik il-yoom", "kifik el-yom", "keefik ilyoom"], en: "how are you today? (to a woman)", de: "wie geht es dir heute? (f)", lit: "how you (f) today", pos: "greeting", gender: "f",
     grammarTag: "gendered-you",
     notes: "Feminine suffix -ik is always pronounced clearly — unlike German 'du', Arabic marks gender right on 'you'.",
     exAr: "صَبَاح الْخِير يَا لَيْلَى، كِيفِك الْيُوم؟", exTr: "Sabaa7 il-kheer ya Layla, keefik il-yoom?", exEn: "Good morning Layla, how are you today?", rank: 3,
   }),
   L({
     id: "shami-l004", unitId: "shami-u01", skillId: "shami-u01-s1", kind: "phrase",
-    ar: "شُو أَخْبَارَك؟", tr: ["shu akhbaarak", "chou akhbarak", "shoo akhbaarak"], en: "what's new with you? / how are things?", de: "was gibt's Neues bei dir?", pos: "greeting", gender: "m",
+    ar: "شُو أَخْبَارَك", tr: ["shu akhbaarak", "chou akhbarak", "shoo akhbaarak"], en: "what's new with you? / how are things?", de: "was gibt's Neues bei dir?", lit: "what your news (m)", pos: "greeting", gender: "m",
     regionNote: "In Amman you'll also hear شُو عْلُومَك؟; feminine is شُو أَخْبَارِك؟",
-    exAr: "أَهْلَا رَامِي، شُو أَخْبَارَك؟", exTr: "ahla Raami, shu akhbaarak?", exEn: "Hey Rami, what's new with you?", rank: 4,
+    exAr: "مَرْحَبَا رَامِي، شُو أَخْبَارَك؟", exTr: "mar7aba Raami, shu akhbaarak?", exEn: "Hey Rami, what's new with you?", rank: 4,
   }),
   L({
     id: "shami-l005", unitId: "shami-u01", skillId: "shami-u01-s1", kind: "phrase",
-    ar: "صَبَاح الْخِير", tr: ["Sabaa7 il-kheer", "saba7 el-khair", "Sabaa7 elkheer"], en: "good morning", de: "guten Morgen", pos: "greeting",
+    ar: "صَبَاح الْخِير", tr: ["Sabaa7 il-kheer", "saba7 el-khair", "Sabaa7 elkheer"], en: "good morning", de: "guten Morgen", lit: "morning of goodness", pos: "greeting",
     notes: "خ scrapes gently like German ch in 'Bach'.",
-    exAr: "صَبَاح الْخِير، فِيه قَهْوَة؟", exTr: "Sabaa7 il-kheer, fee 2ahwe?", exEn: "Good morning, is there coffee?", rank: 5,
+    exAr: "صَبَاح الْخِير! — صَبَاح النُّور!", exTr: "Sabaa7 il-kheer! — Sabaa7 in-noor!", exEn: "Good morning! — Good morning (reply)!", rank: 5,
   }),
   L({
     id: "shami-l006", unitId: "shami-u01", skillId: "shami-u01-s1", kind: "phrase",
-    ar: "صَبَاح النُّور", tr: ["Sabaa7 in-noor", "saba7 en-nour", "Sabaa7 innoor"], en: "good morning (reply)", de: "guten Morgen (Antwort)", pos: "greeting",
+    ar: "صَبَاح النُّور", tr: ["Sabaa7 in-noor", "saba7 en-nour", "Sabaa7 innoor"], en: "good morning (reply)", de: "guten Morgen (Antwort)", lit: "morning of light", pos: "greeting",
     grammarTag: "sun-assimilation",
     notes: "Sun-letter assimilation: pronounce in-noor, never il-noor.",
     exAr: "صَبَاح النُّور! كِيفَك؟", exTr: "Sabaa7 in-noor! keefak?", exEn: "Good morning! How are you?", rank: 6,
   }),
   L({
     id: "shami-l007", unitId: "shami-u01", skillId: "shami-u01-s1", kind: "phrase",
-    ar: "مَسَا الْخِير", tr: ["masa l-kheer", "masa el-khair", "masaa ilkheer"], en: "good evening", de: "guten Abend", pos: "greeting",
+    ar: "مَسَا الْخِير", tr: ["masa l-kheer", "masa el-khair", "masaa ilkheer"], en: "good evening", de: "guten Abend", lit: "evening of goodness", pos: "greeting",
     notes: "Standard echo reply is مَسَا النُّور (masa n-noor).",
-    exAr: "مَسَا الْخِير، الطَّاوْلِة فَاضْيِة؟", exTr: "masa l-kheer, iT-Taawle faaDye?", exEn: "Good evening, is the table free?", rank: 7,
+    exAr: "مَسَا الْخِير! كِيفَك يَا لَيْلَى؟", exTr: "masa l-kheer! keefik ya Layla?", exEn: "Good evening! How are you, Layla?", rank: 7,
   }),
   L({
     id: "shami-l008", unitId: "shami-u01", skillId: "shami-u01-s1", kind: "word",
@@ -109,9 +112,9 @@ export const SHAMI_LEXEMES: LexemeInsert[] = [
   }),
   L({
     id: "shami-l009", unitId: "shami-u01", skillId: "shami-u01-s1", kind: "phrase",
-    ar: "الْحَمْدُ لِلَّه", tr: ["il-7amdu lillaah", "7amdulla", "el-hamdullah"], en: "thank God / doing well", de: "Gott sei Dank / mir geht's gut", pos: "phrase",
+    ar: "الْحَمْدُ لِلَّه", tr: ["il-7amdu lillaah", "7amdulla", "el-hamdullah"], en: "thank God / doing well", de: "Gott sei Dank / mir geht's gut", lit: "praise to God", pos: "phrase",
     notes: "The #1 everyday reply to كِيفَك؟ — often shortened in speech to 7amdulla.",
-    exAr: "الْحَمْدُ لِلَّه، كِلّ إِشِي مْنِيح.", exTr: "il-7amdu lillaah, kill ishi mnee7.", exEn: "Thank God, everything is good.", rank: 9,
+    exAr: "كِيفَك؟ — الْحَمْدُ لِلَّه، تَمَام!", exTr: "keefak? — il-7amdu lillaah, tamaam!", exEn: "How are you? — Thank God, all good!", rank: 9,
   }),
 
   // shami-u01-s2: Pronouns & Introductions (8)
@@ -119,141 +122,141 @@ export const SHAMI_LEXEMES: LexemeInsert[] = [
     id: "shami-l010", unitId: "shami-u01", skillId: "shami-u01-s2", kind: "word",
     ar: "أَنَا", tr: ["ana", "2ana", "aana"], en: "I", de: "ich", pos: "pronoun", grammarTag: "no-copula",
     notes: "No 'am' needed in present statements: أَنَا تَمَام.",
-    exAr: "أَنَا مِن أَلْمَانْيَا.", exTr: "ana min almaanya.", exEn: "I'm from Germany.", rank: 10,
+    exAr: "أَنَا تَمَام، شُكْراً!", exTr: "ana tamaam, shukran!", exEn: "I'm good, thanks!", rank: 10,
   }),
   L({
     id: "shami-l011", unitId: "shami-u01", skillId: "shami-u01-s2", kind: "word",
     ar: "إِنْتَ", tr: ["enta", "inta", "inte"], en: "you (masculine singular)", de: "du (männlich)", pos: "pronoun", gender: "m", grammarTag: "gendered-you",
     regionNote: "Beirut/Damascus often say inte with a light final e; Amman leans enta.",
-    exAr: "وَإِنْتَ، مِن وِين؟", exTr: "w enta, min ween?", exEn: "And you (m), where are you from?", rank: 11,
+    exAr: "أَنَا تَمَام، وَإِنْتَ؟", exTr: "ana tamaam, w enta?", exEn: "I'm good, and you (m)?", rank: 11,
   }),
   L({
     id: "shami-l012", unitId: "shami-u01", skillId: "shami-u01-s2", kind: "word",
     ar: "إِنْتِي", tr: ["enti", "inti", "intee"], en: "you (feminine singular)", de: "du (weiblich)", pos: "pronoun", gender: "f", grammarTag: "gendered-you",
-    exAr: "إِنْتِي عَايْشِة هُون؟", exTr: "enti 3aayshe hoon?", exEn: "Do you (f) live here?", rank: 12,
+    exAr: "إِنْتِي تَمَام يَا لَيْلَى؟", exTr: "enti tamaam ya Layla?", exEn: "Are you (f) doing well, Layla?", rank: 12,
   }),
   L({
     id: "shami-l013", unitId: "shami-u01", skillId: "shami-u01-s2", kind: "word",
     ar: "هُوَّ", tr: ["huwwe", "huwwa", "huwe"], en: "he / it (m)", de: "er", pos: "pronoun", gender: "m",
-    exAr: "هُوَّ صَاحْبِي مِن عَمَّان.", exTr: "huwwe Saa7bi min 3ammaan.", exEn: "He's my friend from Amman.", rank: 13,
+    exAr: "هُوَّ تَمَام، الْحَمْدُ لِلَّه.", exTr: "huwwe tamaam, il-7amdu lillaah.", exEn: "He's fine, thank God.", rank: 13,
   }),
   L({
     id: "shami-l014", unitId: "shami-u01", skillId: "shami-u01-s2", kind: "word",
     ar: "هِيَّ", tr: ["hiyye", "hiyya", "hiye"], en: "she / it (f)", de: "sie (Singular)", pos: "pronoun", gender: "f",
-    exAr: "هِيَّ مْشْغُولِة الْيُوم.", exTr: "hiyye mashghoole il-yoom.", exEn: "She's busy today.", rank: 14,
+    exAr: "هِيَّ تَمَام، شُكْراً.", exTr: "hiyye tamaam, shukran.", exEn: "She's doing well, thanks.", rank: 14,
   }),
   L({
     id: "shami-l015", unitId: "shami-u01", skillId: "shami-u01-s2", kind: "word",
     ar: "إِحْنَا", tr: ["e7na", "i7na", "ne7na"], en: "we", de: "wir", pos: "pronoun", gender: "pl",
     regionNote: "Amman/Damascus say إِحْنَا; Beirut/Mount Lebanon strongly prefer نِحْنَا (ni7na). Never Fusha نَحْنُ.",
-    exAr: "إِحْنَا هُون بِالْكِافِيه.", exTr: "e7na hoon bil-kafeeh.", exEn: "We're here at the café.", rank: 15,
+    exAr: "إِحْنَا تَمَام، وَإِنْتُو؟", exTr: "e7na tamaam, w entu?", exEn: "We're fine, and you all?", rank: 15,
   }),
   L({
     id: "shami-l016", unitId: "shami-u01", skillId: "shami-u01-s2", kind: "word",
     ar: "إِنْتُو", tr: ["entu", "intu", "into"], en: "you all (plural)", de: "ihr", pos: "pronoun", gender: "pl",
     notes: "Never use Fusha أَنْتُمْ in speech.",
-    exAr: "إِنْتُو رَايْحِين هَلَّق؟", exTr: "entu raay7een halla2?", exEn: "Are you guys heading out now?", rank: 16,
+    exAr: "مَرْحَبَا! إِنْتُو تَمَام؟", exTr: "mar7aba! entu tamaam?", exEn: "Hi! Are you guys all good?", rank: 16,
   }),
   L({
     id: "shami-l017", unitId: "shami-u01", skillId: "shami-u01-s2", kind: "word",
     ar: "هُنَّ", tr: ["hunne", "hinne", "humme"], en: "they", de: "sie (Plural)", pos: "pronoun", gender: "pl",
     regionNote: "Beirut/Damascus say هِنِّنْ / هُنِّ; Amman/Palestine say هُمِّ / هُمَّ.",
-    exAr: "هُنَّ مِن بَيْرُوت.", exTr: "hunne min bayroot.", exEn: "They're from Beirut.", rank: 17,
+    exAr: "هُنَّ فِي الْبَيْت.", exTr: "hunne fil-bayt.", exEn: "They're at home.", rank: 17,
   }),
 
-  // shami-u01-s3: Polite Lifesavers & Partings (9)
+  // shami-u01-s3: Polite Lifesavers & Partings (7; لَأ & شُكْراً moved to shami-u00-s5!)
   L({
     id: "shami-l018", unitId: "shami-u01", skillId: "shami-u01-s3", kind: "word",
     ar: "إِي", tr: ["ee", "eh", "aah"], en: "yes / yeah", de: "ja", pos: "particle",
     regionNote: "إِي is quintessential Shami (also أَيْوَا / آه). Skip stiff Fusha نَعَمْ among friends.",
-    exAr: "إِي، أَنَا فَاهِم عَلِيك.", exTr: "ee, ana faahim 3aleek.", exEn: "Yes, I follow you.", rank: 18,
+    exAr: "إِي، تَمَام!", exTr: "ee, tamaam!", exEn: "Yeah, all good!", rank: 18,
   }),
   L({
-    id: "shami-l019", unitId: "shami-u01", skillId: "shami-u01-s3", kind: "word",
-    ar: "لَأ", tr: ["la2", "la'", "la"], en: "no", de: "nein", pos: "particle",
+    id: "shami-l019", unitId: "shami-u00", skillId: "shami-u00-s5", kind: "word",
+    ar: "لَأ", tr: ["la2", "la'", "la"], en: "no", de: "nein", lit: "no", pos: "particle",
     notes: "Notice the sharp glottal stop at the end (written لا in unvoweled chats).",
     exAr: "لَأ، شُكْراً كْتِير.", exTr: "la2, shukran kteer.", exEn: "No, thanks a lot.", rank: 19,
   }),
   L({
-    id: "shami-l020", unitId: "shami-u01", skillId: "shami-u01-s3", kind: "word",
-    ar: "شُكْراً", tr: ["shukran", "choukran", "shokran"], en: "thank you", de: "danke", pos: "interj",
-    exAr: "شُكْراً عَ الْقَهْوَة!", exTr: "shukran 3al-2ahwe!", exEn: "Thanks for the coffee!", rank: 20,
+    id: "shami-l020", unitId: "shami-u00", skillId: "shami-u00-s5", kind: "word",
+    ar: "شُكْراً", tr: ["shukran", "choukran", "shokran"], en: "thank you", de: "danke", lit: "thanks", pos: "interj",
+    exAr: "شُكْراً كْتِير يَا حَبِيبِي!", exTr: "shukran kteer ya 7abeebi!", exEn: "Thanks a lot, my friend!", rank: 20,
   }),
   L({
     id: "shami-l021", unitId: "shami-u01", skillId: "shami-u01-s3", kind: "word",
     ar: "عَفْواً", tr: ["3afwan", "afwan", "3afwn"], en: "you're welcome / pardon me", de: "bitte sehr / entschuldigung", pos: "interj",
     notes: "Also common as a casual 'sorry/excuse me' when bumping into someone.",
-    exAr: "شُكْراً! — عَفْواً، وَلَوْ!", exTr: "shukran! — 3afwan, walaw!", exEn: "Thanks! — You're welcome, of course!", rank: 21,
+    exAr: "شُكْراً! — عَفْواً!", exTr: "shukran! — 3afwan!", exEn: "Thanks! — You're welcome!", rank: 21,
   }),
   L({
     id: "shami-l022", unitId: "shami-u01", skillId: "shami-u01-s3", kind: "phrase",
-    ar: "لَوْ سَمَحْت", tr: ["law sama7t", "law samaht", "lo sama7t"], en: "excuse me / please (f: law sama7ti)", de: "entschuldigung / bitte", pos: "phrase", gender: "m",
-    exAr: "لَوْ سَمَحْت، فِينِي أَسْأَلَك سُؤَال؟", exTr: "law sama7t, feeni as2alak su2aal?", exEn: "Excuse me, can I ask you a question?", rank: 22,
+    ar: "لَوْ سَمَحْت", tr: ["law sama7t", "law samaht", "lo sama7t"], en: "excuse me / please (f: law sama7ti)", de: "entschuldigung / bitte", lit: "if you permit (m)", pos: "phrase", gender: "m",
+    exAr: "لَوْ سَمَحْت، مُمْكِن تْعِيد؟", exTr: "law sama7t, mumkin t3eed?", exEn: "Excuse me, could you repeat?", rank: 22,
   }),
   L({
     id: "shami-l023", unitId: "shami-u01", skillId: "shami-u01-s3", kind: "phrase",
-    ar: "يَعْطِيك الْعَافْيِة", tr: ["ya3Teek il-3aafye", "ya3tik el-3afye", "yaateek il3afye"], en: "may God give you strength (universal greeting)", de: "gutes Schaffen / hallo (Respekt)", pos: "greeting",
+    ar: "يَعْطِيك الْعَافْيِة", tr: ["ya3Teek il-3aafye", "ya3tik el-3afye", "yaateek il3afye"], en: "may God give you strength (universal greeting)", de: "gutes Schaffen / hallo (Respekt)", lit: "may (He) give you wellness", pos: "greeting",
     notes: "Say it to baristas, drivers, coworkers, or anyone working — pure Levantine magic.",
-    exAr: "يَعْطِيك الْعَافْيِة! بِدِّي شَاي.", exTr: "ya3Teek il-3aafye! biddi shaay.", exEn: "Hey, good work! I'd like tea.", rank: 23,
+    exAr: "صَبَاح الْخِير! يَعْطِيك الْعَافْيِة!", exTr: "Sabaa7 il-kheer! ya3Teek il-3aafye!", exEn: "Good morning! Good work / hello!", rank: 23,
   }),
   L({
     id: "shami-l024", unitId: "shami-u01", skillId: "shami-u01-s3", kind: "phrase",
-    ar: "اللَّه يْعَافِيك", tr: ["alla y3aafeek", "allah y3afik", "alla y3afeeki"], en: "and to you too (reply to ya3Teek il-3aafye)", de: "danke gleichfalls (Antwort)", pos: "greeting",
+    ar: "اللَّه يْعَافِيك", tr: ["alla y3aafeek", "allah y3afik", "alla y3afeeki"], en: "and to you too (reply to ya3Teek il-3aafye)", de: "danke gleichfalls (Antwort)", lit: "may God keep you well", pos: "greeting",
     notes: "Mandatory echo phrase! To a woman say اللَّه يْعَافِيكِي (y3aafeeki).",
     exAr: "يَعْطِيك الْعَافْيِة! — اللَّه يْعَافِيك!", exTr: "ya3Teek il-3aafye! — alla y3aafeek!", exEn: "Good work! — And strength to you too!", rank: 24,
   }),
   L({
     id: "shami-l025", unitId: "shami-u01", skillId: "shami-u01-s3", kind: "word",
-    ar: "يَسْلَمُو", tr: ["yislamu", "yeslamo", "yislamoo"], en: "thank you / bless your hands", de: "lieben Dank (alltäglich)", pos: "interj",
+    ar: "يَسْلَمُو", tr: ["yislamu", "yeslamo", "yislamoo"], en: "thank you / bless your hands", de: "lieben Dank (alltäglich)", lit: "may they (your hands) be safe", pos: "interj",
     notes: "Literally 'may [your hands] be kept safe'. Warmer and more frequent than شُكْراً in Beirut and Damascus.",
-    exAr: "يَسْلَمُو كْتِير عَ الْمُسَاعَدِة!", exTr: "yislamu kteer 3al-musaa3ade!", exEn: "Thanks so much for the help!", rank: 25,
+    exAr: "يَسْلَمُو كْتِير يَا حَبِيبِي!", exTr: "yislamu kteer ya 7abeebi!", exEn: "Thanks so much, my friend!", rank: 25,
   }),
   L({
     id: "shami-l026", unitId: "shami-u01", skillId: "shami-u01-s3", kind: "phrase",
-    ar: "مَعَ السَّلَامِة", tr: ["ma3 is-salaame", "ma3 es-salame", "ma3 issalame"], en: "goodbye (literally: with safety)", de: "auf Wiedersehen / mach's gut", pos: "greeting", grammarTag: "sun-assimilation",
-    exAr: "يَلَّا بْشُوفَك بُكْرَا، مَعَ السَّلَامِة!", exTr: "yalla bshoofak bukra, ma3 is-salaame!", exEn: "Alright see you tomorrow, goodbye!", rank: 26,
+    ar: "مَعَ السَّلَامِة", tr: ["ma3 is-salaame", "ma3 es-salame", "ma3 issalame"], en: "goodbye (literally: with safety)", de: "auf Wiedersehen / mach's gut", lit: "with the-safety", pos: "greeting", grammarTag: "sun-assimilation",
+    exAr: "شُكْراً كْتِير، مَعَ السَّلَامِة!", exTr: "shukran kteer, ma3 is-salaame!", exEn: "Thanks a lot, goodbye!", rank: 26,
   }),
 
   // shami-u01-s4: Survival Phrases & Repair (8)
   L({
     id: "shami-l027", unitId: "shami-u01", skillId: "shami-u01-s4", kind: "phrase",
-    ar: "شْوَيّ شْوَيّ", tr: ["shwayy shwayy", "shway shway", "chway chway"], en: "slowly / bit by bit", de: "langsam / Stück für Stück", pos: "adv",
-    exAr: "بَسّ شْوَيّ شْوَيّ، أَنَا عَم بِتْعَلَّم.", exTr: "bas shwayy shwayy, ana 3am bit3allam.", exEn: "Just slowly, I'm learning.", rank: 27,
+    ar: "شْوَيّ شْوَيّ", tr: ["shwayy shwayy", "shway shway", "chway chway"], en: "slowly / bit by bit", de: "langsam / Stück für Stück", lit: "little little", pos: "adv",
+    exAr: "بَسّ شْوَيّ شْوَيّ، لَوْ سَمَحْت!", exTr: "bas shwayy shwayy, law sama7t!", exEn: "Just slowly, please!", rank: 27,
   }),
   L({
     id: "shami-l028", unitId: "shami-u01", skillId: "shami-u01-s4", kind: "sentence",
-    ar: "مَا فْهِمْت", tr: ["ma fhimt", "ma fhemt", "ma fhmt"], en: "I didn't understand", de: "ich habe es nicht verstanden", pos: "sentence", root: "ف-ه-م",
-    exAr: "عَفْواً، مَا فْهِمْت هَيْ الْكِلْمِة.", exTr: "3afwan, ma fhimt hayy il-kilme.", exEn: "Sorry, I didn't understand that word.", rank: 28,
+    ar: "مَا فْهِمْت", tr: ["ma fhimt", "ma fhemt", "ma fhmt"], en: "I didn't understand", de: "ich habe es nicht verstanden", lit: "not I-understood", pos: "sentence", root: "ف-ه-م",
+    exAr: "عَفْواً، مَا فْهِمْت. شْوَيّ شْوَيّ!", exTr: "3afwan, ma fhimt. shwayy shwayy!", exEn: "Sorry, I didn't understand. Slowly!", rank: 28,
   }),
   L({
     id: "shami-l029", unitId: "shami-u01", skillId: "shami-u01-s4", kind: "sentence",
-    ar: "مُمْكِن تْعِيد؟", tr: ["mumkin t3eed", "mumken t3id", "momkin t3eedi"], en: "could you repeat? (f: t3eedi)", de: "kannst du das wiederholen?", pos: "sentence",
+    ar: "مُمْكِن تْعِيد", tr: ["mumkin t3eed", "mumken t3id", "momkin t3eedi"], en: "could you repeat? (f: t3eedi)", de: "kannst du das wiederholen?", lit: "possible you-repeat (m)", pos: "sentence",
     exAr: "لَوْ سَمَحْت، مُمْكِن تْعِيد شْوَيّ شْوَيّ؟", exTr: "law sama7t, mumkin t3eed shwayy shwayy?", exEn: "Please, could you repeat slowly?", rank: 29,
   }),
   L({
     id: "shami-l030", unitId: "shami-u01", skillId: "shami-u01-s4", kind: "chunk",
-    ar: "شُو يَعْنِي...؟", tr: ["shu ya3ni", "chou ya3ni", "shoo ya3ni"], en: "what does ... mean?", de: "was bedeutet ...?", pos: "chunk",
-    exAr: "شُو يَعْنِي «يَسْلَمُو» بِالْإِنْجِلِيزِي؟", exTr: "shu ya3ni 'yislamu' bil-injleezi?", exEn: "What does 'yislamu' mean in English?", rank: 30,
+    ar: "شُو يَعْنِي", tr: ["shu ya3ni", "chou ya3ni", "shoo ya3ni"], en: "what does ... mean?", de: "was bedeutet ...?", lit: "what it-means", pos: "chunk",
+    exAr: "شُو يَعْنِي «يَسْلَمُو»؟", exTr: "shu ya3ni 'yislamu'?", exEn: "What does 'yislamu' mean?", rank: 30,
   }),
   L({
     id: "shami-l031", unitId: "shami-u01", skillId: "shami-u01-s4", kind: "chunk",
-    ar: "كِيف بْقُول...؟", tr: ["keef b2ool", "kif bqool", "keef b'ool"], en: "how do I say ...?", de: "wie sage ich ...?", pos: "chunk",
-    exAr: "كِيف بْقُول «good idea» بِالشَّامِي؟", exTr: "keef b2ool 'good idea' bish-shaami?", exEn: "How do I say 'good idea' in Shami?", rank: 31,
+    ar: "كِيف بْقُول", tr: ["keef b2ool", "kif bqool", "keef b'ool"], en: "how do I say ...?", de: "wie sage ich ...?", lit: "how I-say", pos: "chunk",
+    exAr: "كِيف بْقُول «hello» بِالْعَرَبِي؟", exTr: "keef b2ool 'hello' bil-3arabi?", exEn: "How do I say 'hello' in Arabic?", rank: 31,
   }),
   L({
     id: "shami-l032", unitId: "shami-u01", skillId: "shami-u01-s4", kind: "phrase",
-    ar: "بِالْعَرَبِي", tr: ["bil-3arabi", "bel-3arabi", "bil3arabi"], en: "in Arabic", de: "auf Arabisch", pos: "adv",
-    exAr: "بِحْكِي مَعَك بِالْعَرَبِي كِلّ يُوم.", exTr: "ba7ki ma3ak bil-3arabi kill yoom.", exEn: "I speak with you in Arabic every day.", rank: 32,
+    ar: "بِالْعَرَبِي", tr: ["bil-3arabi", "bel-3arabi", "bil3arabi"], en: "in Arabic", de: "auf Arabisch", lit: "in-the-Arabic", pos: "adv",
+    exAr: "شْوَيّ شْوَيّ بِالْعَرَبِي، لَوْ سَمَحْت.", exTr: "shwayy shwayy bil-3arabi, law sama7t.", exEn: "Slowly in Arabic, please.", rank: 32,
   }),
   L({
     id: "shami-l033", unitId: "shami-u01", skillId: "shami-u01-s4", kind: "word",
-    ar: "اسْمِي", tr: ["ismi", "esmi", "ismee"], en: "my name (is)", de: "mein Name (ist)", pos: "noun", root: "س-م-و",
+    ar: "اسْمِي", tr: ["ismi", "esmi", "ismee"], en: "my name (is)", de: "mein Name (ist)", lit: "name-my", pos: "noun", root: "س-م-و",
     exAr: "أَنَا اسْمِي كُولِين، وَإِنْتَ؟", exTr: "ana ismi Colin, w enta?", exEn: "My name is Colin, and you?", rank: 33,
   }),
   L({
     id: "shami-l034", unitId: "shami-u01", skillId: "shami-u01-s4", kind: "word",
-    ar: "تْشَرَّفْنَا", tr: ["tsharrafna", "tcharrafna", "tsharafna"], en: "nice to meet you (honored)", de: "freut mich sehr", pos: "greeting",
-    exAr: "تْشَرَّفْنَا! — أَنَا أَكْتَر!", exTr: "tsharrafna! — ana aktar!", exEn: "Nice to meet you! — Even more for me!", rank: 34,
+    ar: "تْشَرَّفْنَا", tr: ["tsharrafna", "tcharrafna", "tsharafna"], en: "nice to meet you (honored)", de: "freut mich sehr", lit: "we were honored", pos: "greeting",
+    exAr: "أَنَا اسْمِي رَامِي، تْشَرَّفْنَا!", exTr: "ana ismi Raami, tsharrafna!", exEn: "My name is Rami, nice to meet you!", rank: 34,
   }),
 
   // =========================================================================
@@ -262,147 +265,147 @@ export const SHAMI_LEXEMES: LexemeInsert[] = [
   // shami-u02-s1: Wanting with بِدّ- (9)
   L({
     id: "shami-l035", unitId: "shami-u02", skillId: "shami-u02-s1", kind: "word",
-    ar: "بِدِّي", tr: ["biddi", "beddi", "bdi"], en: "I want / I'd like", de: "ich möchte / ich will", pos: "pseudo_verb", grammarTag: "pseudo-verb",
+    ar: "بِدِّي", tr: ["biddi", "beddi", "bdi"], en: "I want / I'd like", de: "ich möchte / ich will", lit: "in-my-wish", pos: "pseudo_verb", grammarTag: "pseudo-verb",
     notes: "Never use Fusha أُرِيدُ. Follow with a noun or a bare verb (no بـ): بِدِّي رُوح.",
-    exAr: "بِدِّي قَهْوَة لَوْ سَمَحْت.", exTr: "biddi 2ahwe law sama7t.", exEn: "I'd like a coffee, please.", rank: 35,
+    exAr: "أَيْوَا، بِدِّي إِشِي، لَوْ سَمَحْت.", exTr: "aywa, biddi ishi, law sama7t.", exEn: "Yes, I'd like something, please.", rank: 35,
   }),
   L({
     id: "shami-l036", unitId: "shami-u02", skillId: "shami-u02-s1", kind: "word",
-    ar: "بِدَّك", tr: ["biddak", "biddik", "beddak"], en: "you want (m: biddak, f: biddik)", de: "du möchtest / willst", pos: "pseudo_verb", gender: "m", grammarTag: "pseudo-verb",
-    exAr: "بِدَّك شَاي وَلَّا قَهْوَة؟", exTr: "biddak shaay walla 2ahwe?", exEn: "Do you want tea or coffee?", rank: 36,
+    ar: "بِدَّك", tr: ["biddak", "biddik", "beddak"], en: "you want (m: biddak, f: biddik)", de: "du möchtest / willst", lit: "in-your-wish (m)", pos: "pseudo_verb", gender: "m", grammarTag: "pseudo-verb",
+    exAr: "بِدَّك إِشِي؟ — لَأ، شُكْراً.", exTr: "biddak ishi? — la2, shukran.", exEn: "Do you want anything? — No, thanks.", rank: 36,
   }),
   L({
     id: "shami-l037", unitId: "shami-u02", skillId: "shami-u02-s1", kind: "phrase",
-    ar: "شُو بِدَّك؟", tr: ["shu biddak", "chou biddak", "shu biddik"], en: "what do you want?", de: "was möchtest du?", pos: "sentence", grammarTag: "pseudo-verb",
-    exAr: "يَلَّا، شُو بِدَّك تَاكُل الْيُوم؟", exTr: "yalla, shu biddak taakol il-yoom?", exEn: "Come on, what do you want to eat today?", rank: 37,
+    ar: "شُو بِدَّك", tr: ["shu biddak", "chou biddak", "shu biddik"], en: "what do you want?", de: "was möchtest du?", lit: "what in-your-wish (m)", pos: "sentence", grammarTag: "pseudo-verb",
+    exAr: "مَرْحَبَا، شُو بِدَّك؟", exTr: "mar7aba, shu biddak?", exEn: "Hi, what would you like?", rank: 37,
   }),
   L({
     id: "shami-l038", unitId: "shami-u02", skillId: "shami-u02-s1", kind: "word",
-    ar: "بِدّو", tr: ["biddo", "beddo", "biddoh"], en: "he wants / it needs", de: "er will / es braucht", pos: "pseudo_verb", gender: "m", grammarTag: "pseudo-verb",
-    notes: "Also idiomatically means 'needs / takes': الْفِيلْم بِدّو وَقْت ('it takes time').",
-    exAr: "هُوَّ بِدّو يْرُوح عَ الْبَيْت.", exTr: "huwwe biddo yroo7 3al-bayt.", exEn: "He wants to go home.", rank: 38,
+    ar: "بِدّو", tr: ["biddo", "beddo", "biddoh"], en: "he wants / it needs", de: "er will / es braucht", lit: "in-his-wish", pos: "pseudo_verb", gender: "m", grammarTag: "pseudo-verb",
+    notes: "Also idiomatically means 'needs / takes': بِدّو وَقْت ('it takes time').",
+    exAr: "هُوَّ بِدّو إِشِي؟ — أَيْوَا.", exTr: "huwwe biddo ishi? — aywa.", exEn: "Does he want something? — Yes.", rank: 38,
   }),
   L({
     id: "shami-l039", unitId: "shami-u02", skillId: "shami-u02-s1", kind: "word",
-    ar: "بِدَّها", tr: ["biddha", "beddha", "bidda"], en: "she wants", de: "sie will", pos: "pseudo_verb", gender: "f", grammarTag: "pseudo-verb",
+    ar: "بِدَّها", tr: ["biddha", "beddha", "bidda"], en: "she wants", de: "sie will", lit: "in-her-wish", pos: "pseudo_verb", gender: "f", grammarTag: "pseudo-verb",
     regionNote: "In fast Beirut/Damascus speech, -ha often drops the h → bidda.",
-    exAr: "هِيَّ بِدَّها تِشْرَب عَصِير.", exTr: "hiyye biddha tishrab 3aSeer.", exEn: "She wants to drink juice.", rank: 39,
+    exAr: "هِيَّ بِدَّها إِشِي، لَوْ سَمَحْت.", exTr: "hiyye biddha ishi, law sama7t.", exEn: "She wants something, please.", rank: 39,
   }),
   L({
     id: "shami-l040", unitId: "shami-u02", skillId: "shami-u02-s1", kind: "word",
-    ar: "بِدْنَا", tr: ["biddna", "bedna", "bidna"], en: "we want", de: "wir wollen", pos: "pseudo_verb", gender: "pl", grammarTag: "pseudo-verb",
-    exAr: "بِدْنَا نِطْلَع مَع بَعْض الْيُوم.", exTr: "biddna niTla3 ma3 ba3D il-yoom.", exEn: "We want to go out together today.", rank: 40,
+    ar: "بِدْنَا", tr: ["biddna", "bedna", "bidna"], en: "we want", de: "wir wollen", lit: "in-our-wish", pos: "pseudo_verb", gender: "pl", grammarTag: "pseudo-verb",
+    exAr: "إِحْنَا بِدْنَا إِشِي بَسّ.", exTr: "e7na biddna ishi bas.", exEn: "We just want something.", rank: 40,
   }),
   L({
     id: "shami-l041", unitId: "shami-u02", skillId: "shami-u02-s1", kind: "word",
-    ar: "بِدْكُن", tr: ["biddkon", "bedkon", "biddkum"], en: "you all want", de: "ihr wollt", pos: "pseudo_verb", gender: "pl", grammarTag: "pseudo-verb",
+    ar: "بِدْكُن", tr: ["biddkon", "bedkon", "biddkum"], en: "you all want", de: "ihr wollt", lit: "in-your-wish (pl)", pos: "pseudo_verb", gender: "pl", grammarTag: "pseudo-verb",
     regionNote: "Amman/Palestine also say بِدْكُم (biddkum).",
-    exAr: "شُو بِدْكُن تِشْرَبُو؟", exTr: "shu biddkon tishrabu?", exEn: "What do you all want to drink?", rank: 41,
+    exAr: "إِنْتُو شُو بِدْكُن؟", exTr: "entu shu biddkon?", exEn: "What do you all want?", rank: 41,
   }),
   L({
     id: "shami-l042", unitId: "shami-u02", skillId: "shami-u02-s1", kind: "word",
-    ar: "بِدْهُن", tr: ["biddhon", "bedhon", "biddhom"], en: "they want", de: "sie (Plural) wollen", pos: "pseudo_verb", gender: "pl", grammarTag: "pseudo-verb",
-    exAr: "هُنَّ بِدْهُن يِقْعْدُو بَرَّا.", exTr: "hunne biddhon yi23du barra.", exEn: "They want to sit outside.", rank: 42,
+    ar: "بِدْهُن", tr: ["biddhon", "bedhon", "biddhom"], en: "they want", de: "sie (Plural) wollen", lit: "in-their-wish", pos: "pseudo_verb", gender: "pl", grammarTag: "pseudo-verb",
+    exAr: "هُنَّ بِدْهُن إِشِي مِن الْبَيْت.", exTr: "hunne biddhon ishi min il-bayt.", exEn: "They want something from home.", rank: 42,
   }),
   L({
     id: "shami-l043", unitId: "shami-u02", skillId: "shami-u02-s1", kind: "phrase",
-    ar: "مَا بِدِّي", tr: ["ma biddi", "ma beddi", "mabiddi"], en: "I don't want", de: "ich will nicht", pos: "phrase", grammarTag: "negation",
+    ar: "مَا بِدِّي", tr: ["ma biddi", "ma beddi", "mabiddi"], en: "I don't want", de: "ich will nicht", lit: "not in-my-wish", pos: "phrase", grammarTag: "negation",
     notes: "Pseudo-verbs ALWAYS negate with مَا, never مِش.",
-    exAr: "لَأ، مَا بِدِّي سُكَّر، شُكْراً.", exTr: "la2, ma biddi sukkar, shukran.", exEn: "No, I don't want sugar, thanks.", rank: 43,
+    exAr: "لَأ، مَا بِدِّي، شُكْراً كْتِير.", exTr: "la2, ma biddi, shukran kteer.", exEn: "No, I don't want it, thanks a lot.", rank: 43,
   }),
 
   // shami-u02-s2: Having: عِنْد- vs مَع- (8)
   L({
     id: "shami-l044", unitId: "shami-u02", skillId: "shami-u02-s2", kind: "word",
-    ar: "عِنْدِي", tr: ["3andi", "3indi", "andi"], en: "I have", de: "ich habe", pos: "pseudo_verb", grammarTag: "pseudo-verb",
+    ar: "عِنْدِي", tr: ["3andi", "3indi", "andi"], en: "I have", de: "ich habe", lit: "at-me", pos: "pseudo_verb", grammarTag: "pseudo-verb",
     notes: "Also used for being 'at my place': عِنْدِي بِالْبَيْت.",
-    exAr: "عِنْدِي مَوْعِد الصُّبْح.", exTr: "3andi maw3id iS-Sub7.", exEn: "I have an appointment in the morning.", rank: 44,
+    exAr: "عِنْدِي إِشِي مَعِي فِي الْبَيْت.", exTr: "3andi ishi ma3i fil-bayt.", exEn: "I have something with me at home.", rank: 44,
   }),
   L({
     id: "shami-l045", unitId: "shami-u02", skillId: "shami-u02-s2", kind: "word",
-    ar: "عِنْدَك", tr: ["3andak", "3indak", "3andik"], en: "do you have / you have (m; f: 3andik)", de: "du hast", pos: "pseudo_verb", gender: "m", grammarTag: "pseudo-verb",
-    exAr: "عِنْدَك وَقْت شْوَيّ؟", exTr: "3andak wa2t shwayy?", exEn: "Do you have a little time?", rank: 45,
+    ar: "عِنْدَك", tr: ["3andak", "3indak", "3andik"], en: "do you have / you have (m; f: 3andik)", de: "du hast", lit: "at-you (m)", pos: "pseudo_verb", gender: "m", grammarTag: "pseudo-verb",
+    exAr: "عِنْدَك إِشِي؟ — أَيْوَا، عِنْدِي.", exTr: "3andak ishi? — aywa, 3andi.", exEn: "Do you have something? — Yeah, I do.", rank: 45,
   }),
   L({
     id: "shami-l046", unitId: "shami-u02", skillId: "shami-u02-s2", kind: "word",
-    ar: "عِنْدو", tr: ["3ando", "3indo", "andoh"], en: "he has", de: "er hat", pos: "pseudo_verb", gender: "m", grammarTag: "pseudo-verb",
-    exAr: "صَاحْبِي عِنْدو مَطْعَم حِلُو.", exTr: "Saa7bi 3ando maT3am 7ilu.", exEn: "My friend has a nice restaurant.", rank: 46,
+    ar: "عِنْدو", tr: ["3ando", "3indo", "andoh"], en: "he has", de: "er hat", lit: "at-him", pos: "pseudo_verb", gender: "m", grammarTag: "pseudo-verb",
+    exAr: "هُوَّ عِنْدو سُؤَال.", exTr: "huwwe 3ando su2aal.", exEn: "He has a question.", rank: 46,
   }),
   L({
     id: "shami-l047", unitId: "shami-u02", skillId: "shami-u02-s2", kind: "phrase",
-    ar: "مَا عِنْدِي", tr: ["ma 3andi", "ma 3indi", "maandi"], en: "I don't have", de: "ich habe kein / nicht", pos: "phrase", grammarTag: "negation",
-    exAr: "آسِف، مَا عِنْدِي فِكْرَة.", exTr: "aasif, ma 3andi fikra.", exEn: "Sorry, I have no idea.", rank: 47,
+    ar: "مَا عِنْدِي", tr: ["ma 3andi", "ma 3indi", "maandi"], en: "I don't have", de: "ich habe kein / nicht", lit: "not at-me", pos: "phrase", grammarTag: "negation",
+    exAr: "آسِف، مَا عِنْدِي وَلَا إِشِي.", exTr: "aasif, ma 3andi wala ishi.", exEn: "Sorry, I don't have anything at all.", rank: 47,
   }),
   L({
     id: "shami-l048", unitId: "shami-u02", skillId: "shami-u02-s2", kind: "word",
-    ar: "مَعِي", tr: ["ma3i", "ma3ee", "maai"], en: "I have on me / with me", de: "ich habe bei mir", pos: "pseudo_verb", grammarTag: "pseudo-verb",
+    ar: "مَعِي", tr: ["ma3i", "ma3ee", "maai"], en: "I have on me / with me", de: "ich habe bei mir", lit: "with-me", pos: "pseudo_verb", grammarTag: "pseudo-verb",
     notes: "Use مَع- for keys, money, phone, or things physically carried right now.",
-    exAr: "مَعِي مِفْتَاح الْبَيْت.", exTr: "ma3i miftaa7 il-bayt.", exEn: "I have the house key on me.", rank: 48,
+    exAr: "أَيْوَا، هُوَّ مَعِي فِي الْبَيْت.", exTr: "aywa, huwwe ma3i fil-bayt.", exEn: "Yes, it's with me at home.", rank: 48,
   }),
   L({
     id: "shami-l049", unitId: "shami-u02", skillId: "shami-u02-s2", kind: "word",
-    ar: "مَعَك", tr: ["ma3ak", "ma3ik", "maak"], en: "with you / you have on you (f: ma3ik)", de: "bei dir / mit dir", pos: "pseudo_verb", gender: "m", grammarTag: "pseudo-verb",
-    exAr: "مَعَك مَصَارِي كَاش؟", exTr: "ma3ak maSaari kaash?", exEn: "Do you have cash on you?", rank: 49,
+    ar: "مَعَك", tr: ["ma3ak", "ma3ik", "maak"], en: "with you / you have on you (f: ma3ik)", de: "bei dir / mit dir", lit: "with-you (m)", pos: "pseudo_verb", gender: "m", grammarTag: "pseudo-verb",
+    exAr: "إِشِي مَعَك؟ — أَيْوَا، مَعِي.", exTr: "ishi ma3ak? — aywa, ma3i.", exEn: "Do you have it on you? — Yes, I do.", rank: 49,
   }),
   L({
     id: "shami-l050", unitId: "shami-u02", skillId: "shami-u02-s2", kind: "phrase",
-    ar: "مَا مَعِي", tr: ["ma ma3i", "mama3i", "ma mai"], en: "I don't have (it) on me", de: "ich habe es nicht dabei", pos: "phrase", grammarTag: "negation",
-    exAr: "مَعْلِش، مَا مَعِي فَرَاطَة.", exTr: "ma3lish, ma ma3i faraaTa.", exEn: "Sorry, I don't have small change on me.", rank: 50,
+    ar: "مَا مَعِي", tr: ["ma ma3i", "mama3i", "ma mai"], en: "I don't have (it) on me", de: "ich habe es nicht dabei", lit: "not with-me", pos: "phrase", grammarTag: "negation",
+    exAr: "آسِف، مَا مَعِي وَلَا إِشِي.", exTr: "aasif, ma ma3i wala ishi.", exEn: "Sorry, I don't have anything on me.", rank: 50,
   }),
   L({
     id: "shami-l051", unitId: "shami-u02", skillId: "shami-u02-s2", kind: "sentence",
-    ar: "عِنْدِي سُؤَال", tr: ["3andi su2aal", "3indi su2al", "3andi soal"], en: "I have a question", de: "ich habe eine Frage", pos: "sentence",
-    exAr: "لَوْ سَمَحْت، عِنْدِي سُؤَال صْغِير.", exTr: "law sama7t, 3andi su2aal Sghheer.", exEn: "Excuse me, I have a small question.", rank: 51,
+    ar: "عِنْدِي سُؤَال", tr: ["3andi su2aal", "3indi su2al", "3andi soal"], en: "I have a question", de: "ich habe eine Frage", lit: "at-me a-question", pos: "sentence",
+    exAr: "لَوْ سَمَحْت، عِنْدِي سُؤَال.", exTr: "law sama7t, 3andi su2aal.", exEn: "Excuse me, I have a question.", rank: 51,
   }),
 
   // shami-u02-s3: There Is, Must & Can (9)
   L({
     id: "shami-l052", unitId: "shami-u02", skillId: "shami-u02-s3", kind: "word",
-    ar: "فِيه", tr: ["fee", "fih", "feeh"], en: "there is / there are", de: "es gibt", pos: "pseudo_verb", grammarTag: "pseudo-verb",
+    ar: "فِيه", tr: ["fee", "fih", "feeh"], en: "there is / there are", de: "es gibt", lit: "in-it", pos: "pseudo_verb", grammarTag: "pseudo-verb",
     notes: "Replaces Fusha يُوجَدُ / هُنَاكَ (and Algerian كَايِن).",
-    exAr: "فِيه صَيْدَلِيِّة قَرِيبِة مِن هُون؟", exTr: "fee Saydaliyye 2areebe min hoon?", exEn: "Is there a pharmacy near here?", rank: 52,
+    exAr: "فِيه إِشِي فِي الْبَيْت؟", exTr: "fee ishi fil-bayt?", exEn: "Is there anything in the house?", rank: 52,
   }),
   L({
     id: "shami-l053", unitId: "shami-u02", skillId: "shami-u02-s3", kind: "phrase",
-    ar: "مَا فِيه", tr: ["ma fee", "mafi", "ma feeh"], en: "there isn't / none", de: "es gibt kein / nicht", pos: "phrase", grammarTag: "negation",
-    exAr: "هَلَّق مَا فِيه طَاوْلَات فَاضْيِة.", exTr: "halla2 ma fee Taawlaat faaDye.", exEn: "Right now there are no free tables.", rank: 53,
+    ar: "مَا فِيه", tr: ["ma fee", "mafi", "ma feeh"], en: "there isn't / none", de: "es gibt kein / nicht", lit: "not in-it", pos: "phrase", grammarTag: "negation",
+    exAr: "لَأ، مَا فِيه مُشْكِلِة!", exTr: "la2, ma fee mushkile!", exEn: "No, there's no problem!", rank: 53,
   }),
   L({
     id: "shami-l054", unitId: "shami-u02", skillId: "shami-u02-s3", kind: "word",
-    ar: "فِينِي", tr: ["feeni", "fini", "feenee"], en: "I can / I'm able to", de: "ich kann", pos: "pseudo_verb", grammarTag: "pseudo-verb",
+    ar: "فِينِي", tr: ["feeni", "fini", "feenee"], en: "I can / I'm able to", de: "ich kann", lit: "in-me", pos: "pseudo_verb", grammarTag: "pseudo-verb",
     notes: "Follow with a bare verb without بـ: فِينِي إِجِي. Also very common: فِينَك (you can).",
-    exAr: "فِينِي ادْفَع بِطَاقَة؟", exTr: "feeni idfa3 biTaa2a?", exEn: "Can I pay by card?", rank: 54,
+    exAr: "لَوْ سَمَحْت، فِينِي أَكِيد؟", exTr: "law sama7t, feeni akeed?", exEn: "Excuse me, can I definitely?", rank: 54,
   }),
   L({
     id: "shami-l055", unitId: "shami-u02", skillId: "shami-u02-s3", kind: "phrase",
-    ar: "مَا فِينِي", tr: ["ma feeni", "mafini", "ma feenee"], en: "I can't", de: "ich kann nicht", pos: "phrase", grammarTag: "negation",
-    exAr: "آسِف، مَا فِينِي إِجِي الْيُوم.", exTr: "aasif, ma feeni iji il-yoom.", exEn: "Sorry, I can't come today.", rank: 55,
+    ar: "مَا فِينِي", tr: ["ma feeni", "mafini", "ma feenee"], en: "I can't", de: "ich kann nicht", lit: "not in-me", pos: "phrase", grammarTag: "negation",
+    exAr: "آسِف كْتِير، مَا فِينِي.", exTr: "aasif kteer, ma feeni.", exEn: "Really sorry, I can't.", rank: 55,
   }),
   L({
     id: "shami-l056", unitId: "shami-u02", skillId: "shami-u02-s3", kind: "word",
     ar: "لَازِم", tr: ["laazim", "lazem", "lazim"], en: "must / have to / should", de: "muss / sollte", pos: "particle",
     notes: "Invariant for all persons! Just change the verb after it: لَازِم رُوح / لَازِم نْشُوف.",
-    exAr: "لَازِم أَطْلَع هَلَّق، اتْأَخَّرْت!", exTr: "laazim aTla3 halla2, it2akhkhart!", exEn: "I have to leave now, I'm late!", rank: 56,
+    exAr: "لَازِم، هَاد ضَرُورِي كْتِير.", exTr: "laazim, haad Daroori kteer.", exEn: "We have to, that's really necessary.", rank: 56,
   }),
   L({
     id: "shami-l057", unitId: "shami-u02", skillId: "shami-u02-s3", kind: "phrase",
-    ar: "مِش لَازِم", tr: ["mish laazim", "mesh lazem", "mo lazem"], en: "no need / don't have to", de: "nicht nötig / muss nicht", pos: "phrase", grammarTag: "negation",
-    exAr: "مِش لَازِم تِدْفَع، أَنَا عَازْمَك!", exTr: "mish laazim tidfa3, ana 3aazmak!", exEn: "No need to pay, it's on me!", rank: 57,
+    ar: "مِش لَازِم", tr: ["mish laazim", "mesh lazem", "mo lazem"], en: "no need / don't have to", de: "nicht nötig / muss nicht", lit: "not necessary", pos: "phrase", grammarTag: "negation",
+    exAr: "لَأ، مِش لَازِم! عَادِي.", exTr: "la2, mish laazim! 3aadi.", exEn: "No, no need! It's fine.", rank: 57,
   }),
   L({
     id: "shami-l058", unitId: "shami-u02", skillId: "shami-u02-s3", kind: "word",
     ar: "مُمْكِن", tr: ["mumkin", "mumken", "momkin"], en: "possible / maybe / may I?", de: "vielleicht / möglich / darf ich?", pos: "particle",
-    exAr: "مُمْكِن كَاسِة مَيّ لَوْ سَمَحْت؟", exTr: "mumkin kaaset mayy law sama7t?", exEn: "Could I have a glass of water, please?", rank: 58,
+    exAr: "مُمْكِن تْعِيد، لَوْ سَمَحْت؟", exTr: "mumkin t3eed, law sama7t?", exEn: "Could you repeat, please?", rank: 58,
   }),
   L({
     id: "shami-l059", unitId: "shami-u02", skillId: "shami-u02-s3", kind: "word",
-    ar: "ضَرُورِي", tr: ["Daruuri", "darouri", "Daroore"], en: "necessary / urgent", de: "nötig / dringend", pos: "adj",
-    exAr: "ضَرُورِي نِحْكِي قَبْل بُكْرَا.", exTr: "Daruuri ni7ki 2abl bukra.", exEn: "We really need to talk before tomorrow.", rank: 59,
+    ar: "ضَرُورِي", tr: ["Daroori", "Daruuri", "darouri"], en: "necessary / urgent", de: "nötig / dringend", pos: "adj",
+    exAr: "أَيْوَا، ضَرُورِي كْتِير!", exTr: "aywa, Daroori kteer!", exEn: "Yes, it's really urgent!", rank: 59,
   }),
   L({
     id: "shami-l060", unitId: "shami-u02", skillId: "shami-u02-s3", kind: "word",
     ar: "عَادِي", tr: ["3aadi", "aadi", "3adee"], en: "normal / no big deal / fine", de: "normal / egal / passt schon", pos: "adj",
-    exAr: "إِذَا اتْأَخَّرْت شْوَيّ، عَادِي!", exTr: "iza t2akhkhart shwayy, 3aadi!", exEn: "If you're a bit late, it's totally fine!", rank: 60,
+    exAr: "آسِف كْتِير! — لَأ، عَادِي!", exTr: "aasif kteer! — la2, 3aadi!", exEn: "Really sorry! — No, it's totally fine!", rank: 60,
   }),
 
   // shami-u02-s4: Negating & Deciding (8)
@@ -410,44 +413,44 @@ export const SHAMI_LEXEMES: LexemeInsert[] = [
     id: "shami-l061", unitId: "shami-u02", skillId: "shami-u02-s4", kind: "word",
     ar: "مِش", tr: ["mish", "mesh", "msh"], en: "not (for nouns/adjs/participles)", de: "nicht (vor Nomen/Adjektiven)", pos: "particle", grammarTag: "negation",
     regionNote: "Neutral urban Shami; replaces Fusha لَيْسَ and Algerian مَاشِي.",
-    exAr: "هَاد الْمَكَان مِش بَعِيد.", exTr: "haad il-makaan mish ba3eed.", exEn: "This place isn't far.", rank: 61,
+    exAr: "لَأ، أَنَا مِش فِي الْبَيْت.", exTr: "la2, ana mish fil-bayt.", exEn: "No, I'm not at home.", rank: 61,
   }),
   L({
     id: "shami-l062", unitId: "shami-u02", skillId: "shami-u02-s4", kind: "word",
     ar: "مُو", tr: ["mu", "moo", "mou"], en: "not (Damascus/Aleppo variant of مِش)", de: "nicht (Damaskus-Variante)", pos: "particle", grammarTag: "negation",
     regionNote: "Super frequent in Damascus, Homs, and Aleppo alongside مِش.",
-    exAr: "مُو هِيك الْقِصَّة!", exTr: "mu heek il-2iSSa!", exEn: "That's not how the story goes!", rank: 62,
+    exAr: "لَأ، مُو هِيك!", exTr: "la2, mu heek!", exEn: "No, not like that!", rank: 62,
   }),
   L({
     id: "shami-l063", unitId: "shami-u02", skillId: "shami-u02-s4", kind: "phrase",
-    ar: "وَلَا إِشِي", tr: ["wala ishi", "wala shi", "wala eshi"], en: "nothing at all", de: "gar nichts", pos: "phrase",
+    ar: "وَلَا إِشِي", tr: ["wala ishi", "wala shi", "wala eshi"], en: "nothing at all", de: "gar nichts", lit: "and-not a-thing", pos: "phrase",
     regionNote: "Lebanon/Damascus often shorten إِشِي to شِي (wala shi).",
-    exAr: "شُو صَار؟ — وَلَا إِشِي!", exTr: "shu Saar? — wala ishi!", exEn: "What happened? — Nothing at all!", rank: 63,
+    exAr: "شُو فِي؟ — وَلَا إِشِي!", exTr: "shu fee? — wala ishi!", exEn: "What's up? — Nothing at all!", rank: 63,
   }),
   L({
     id: "shami-l064", unitId: "shami-u02", skillId: "shami-u02-s4", kind: "word",
     ar: "إِشِي", tr: ["ishi", "eshi", "shi"], en: "something / anything / thing", de: "etwas / Ding", pos: "noun",
-    exAr: "بِدَّك إِشِي مِن الدُّكَّانِة؟", exTr: "biddak ishi min id-dukkaane?", exEn: "Do you want anything from the shop?", rank: 64,
+    exAr: "بِدَّك إِشِي؟ — لَأ، شُكْراً.", exTr: "biddak ishi? — la2, shukran.", exEn: "Do you want anything? — No, thanks.", rank: 64,
   }),
   L({
     id: "shami-l065", unitId: "shami-u02", skillId: "shami-u02-s4", kind: "word",
     ar: "أَكِيد", tr: ["akeed", "akid", "2akeed"], en: "sure / definitely / of course", de: "sicher / auf jeden Fall", pos: "adv",
-    exAr: "أَكِيد رَح إِجِي، لَا تِقْلَق.", exTr: "akeed ra7 iji, la ti2la2.", exEn: "Of course I'll come, don't worry.", rank: 65,
+    exAr: "أَكِيد، مَا فِيه مُشْكِلِة!", exTr: "akeed, ma fee mushkile!", exEn: "Of course, no problem!", rank: 65,
   }),
   L({
     id: "shami-l066", unitId: "shami-u02", skillId: "shami-u02-s4", kind: "word",
     ar: "طَبْعاً", tr: ["Tab3an", "tab3an", "Taban"], en: "of course / naturally", de: "natürlich / klar", pos: "adv",
-    exAr: "طَبْعاً بْحِبّ الْفَلَافِل!", exTr: "Tab3an b7ibb il-falaafil!", exEn: "Of course I love falafel!", rank: 66,
+    exAr: "أَيْوَا، طَبْعاً!", exTr: "aywa, Tab3an!", exEn: "Yes, of course!", rank: 66,
   }),
   L({
     id: "shami-l067", unitId: "shami-u02", skillId: "shami-u02-s4", kind: "word",
     ar: "مُشْكِلِة", tr: ["mushkile", "moshkele", "mushkila"], en: "problem / issue", de: "Problem", pos: "noun", gender: "f",
-    exAr: "هَيْ مُشْكِلِة زْغِيرِة بَسّ.", exTr: "hayy mushkile zgheere bas.", exEn: "That's just a small problem.", rank: 67,
+    exAr: "لَأ، هَاد مُشْكِلِة بَسّ.", exTr: "la2, haad mushkile bas.", exEn: "No, that's just a problem.", rank: 67,
   }),
   L({
     id: "shami-l068", unitId: "shami-u02", skillId: "shami-u02-s4", kind: "phrase",
-    ar: "مَا فِيه مُشْكِلِة", tr: ["ma fee mushkile", "mafi moshkele", "ma fee mushkila"], en: "no problem", de: "kein Problem", pos: "phrase",
-    exAr: "بْعْتِذِر عَ التَّأْخِير! — مَا فِيه مُشْكِلِة.", exTr: "ba3tizir 3at-ta2kheer! — ma fee mushkile.", exEn: "Sorry for being late! — No problem.", rank: 68,
+    ar: "مَا فِيه مُشْكِلِة", tr: ["ma fee mushkile", "mafi moshkele", "ma fee mushkila"], en: "no problem", de: "kein Problem", lit: "not in-it a-problem", pos: "phrase",
+    exAr: "آسِف كْتِير! — مَا فِيه مُشْكِلِة!", exTr: "aasif kteer! — ma fee mushkile!", exEn: "I'm really sorry! — No problem!", rank: 68,
   }),
 
   // =========================================================================
@@ -510,38 +513,38 @@ export const SHAMI_LEXEMES: LexemeInsert[] = [
   }),
   L({
     id: "shami-l079", unitId: "shami-u03", skillId: "shami-u03-s2", kind: "phrase",
-    ar: "شُو عَم تِعْمِل؟", tr: ["shu 3am ti3mil", "chou 3am ta3mel", "shu 3am ti3mel"], en: "what are you doing? (right now)", de: "was machst du gerade?", pos: "sentence", grammarTag: "3am-progressive",
+    ar: "شُو عَم تِعْمِل", tr: ["shu 3am ti3mil", "chou 3am ta3mel", "shu 3am ti3mel"], en: "what are you doing? (right now)", de: "was machst du gerade?", lit: "what [prog] you-do", pos: "sentence", grammarTag: "3am-progressive",
     exAr: "أَلُو، شُو عَم تِعْمِل هَلَّق؟", exTr: "alu, shu 3am ti3mil halla2?", exEn: "Hey, what are you doing right now?", rank: 79,
   }),
   L({
     id: "shami-l080", unitId: "shami-u03", skillId: "shami-u03-s2", kind: "phrase",
-    ar: "عَم بَشْرَب", tr: ["3am bashrab", "3am bishrab", "3am ashrab"], en: "I'm drinking (right now)", de: "ich trinke gerade", pos: "phrase", root: "ش-ر-ب", grammarTag: "3am-progressive",
+    ar: "عَم بَشْرَب", tr: ["3am bashrab", "3am bishrab", "3am ashrab"], en: "I'm drinking (right now)", de: "ich trinke gerade", lit: "[prog] I-drink", pos: "phrase", root: "ش-ر-ب", grammarTag: "3am-progressive",
     regionNote: "Amman/Palestine often drop the بـ: عَم أَشْرَب.",
     exAr: "عَم بَشْرَب شَاي عَ الْبَلْكُون.", exTr: "3am bashrab shaay 3al-balkoon.", exEn: "I'm drinking tea on the balcony.", rank: 80,
   }),
   L({
     id: "shami-l081", unitId: "shami-u03", skillId: "shami-u03-s2", kind: "phrase",
-    ar: "عَم بَاكُل", tr: ["3am baakol", "3am bakul", "3am aakol"], en: "I'm eating (right now)", de: "ich esse gerade", pos: "phrase", root: "أ-ك-ل", grammarTag: "3am-progressive",
+    ar: "عَم بَاكُل", tr: ["3am baakol", "3am bakul", "3am aakol"], en: "I'm eating (right now)", de: "ich esse gerade", lit: "[prog] I-eat", pos: "phrase", root: "أ-ك-ل", grammarTag: "3am-progressive",
     exAr: "ثَانْيِة، عَم بَاكُل الْفَطُور.", exTr: "saanye, 3am baakol il-faToor.", exEn: "One sec, I'm eating breakfast.", rank: 81,
   }),
   L({
     id: "shami-l082", unitId: "shami-u03", skillId: "shami-u03-s2", kind: "phrase",
-    ar: "عَم بِشْتِغِل", tr: ["3am bishtighil", "3am bashteghil", "3am ashtighil"], en: "I'm working (right now)", de: "ich arbeite gerade", pos: "phrase", root: "ش-غ-ل", grammarTag: "3am-progressive",
+    ar: "عَم بِشْتِغِل", tr: ["3am bishtighil", "3am bashteghil", "3am ashtighil"], en: "I'm working (right now)", de: "ich arbeite gerade", lit: "[prog] I-work", pos: "phrase", root: "ش-غ-ل", grammarTag: "3am-progressive",
     exAr: "عَم بِشْتِغِل عَ مَشْرُوع جْدِيد.", exTr: "3am bishtighil 3a mashroo3 jdeed.", exEn: "I'm working on a new project.", rank: 82,
   }),
   L({
     id: "shami-l083", unitId: "shami-u03", skillId: "shami-u03-s2", kind: "phrase",
-    ar: "عَم بِحْكِي", tr: ["3am ba7ki", "3am bi7ki", "3am a7ki"], en: "I'm talking / speaking (right now)", de: "ich rede gerade", pos: "phrase", root: "ح-ك-ي", grammarTag: "3am-progressive",
+    ar: "عَم بِحْكِي", tr: ["3am ba7ki", "3am bi7ki", "3am a7ki"], en: "I'm talking / speaking (right now)", de: "ich rede gerade", lit: "[prog] I-speak", pos: "phrase", root: "ح-ك-ي", grammarTag: "3am-progressive",
     exAr: "اسْتَنَّى، عَم بِحْكِي عَ التِّلِيفُون.", exTr: "istanna, 3am ba7ki 3at-tileefoon.", exEn: "Wait, I'm talking on the phone.", rank: 83,
   }),
   L({
     id: "shami-l084", unitId: "shami-u03", skillId: "shami-u03-s2", kind: "phrase",
-    ar: "عَم بِدْرُس", tr: ["3am biddrus", "3am badrus", "3am adrus"], en: "I'm studying (right now)", de: "ich lerne gerade", pos: "phrase", root: "د-ر-س", grammarTag: "3am-progressive",
+    ar: "عَم بِدْرُس", tr: ["3am biddrus", "3am badrus", "3am adrus"], en: "I'm studying (right now)", de: "ich lerne gerade", lit: "[prog] I-study", pos: "phrase", root: "د-ر-س", grammarTag: "3am-progressive",
     exAr: "عَم بِدْرُس بِالْمَكْتَبِة الْيُوم.", exTr: "3am badrus bil-maktabe il-yoom.", exEn: "I'm studying at the library today.", rank: 84,
   }),
   L({
     id: "shami-l085", unitId: "shami-u03", skillId: "shami-u03-s2", kind: "phrase",
-    ar: "عَم بِسْتَنَّى", tr: ["3am bistanna", "3am bastanna", "3am astanna"], en: "I'm waiting (right now)", de: "ich warte gerade", pos: "phrase", grammarTag: "3am-progressive",
+    ar: "عَم بِسْتَنَّى", tr: ["3am bistanna", "3am bastanna", "3am astanna"], en: "I'm waiting (right now)", de: "ich warte gerade", lit: "[prog] I-wait", pos: "phrase", grammarTag: "3am-progressive",
     exAr: "عَم بِسْتَنَّى الْبَاص عَ الشَّارِع.", exTr: "3am bistanna il-baaS 3ash-shaari3.", exEn: "I'm waiting for the bus on the street.", rank: 85,
   }),
 
@@ -807,27 +810,27 @@ export const SHAMI_LEXEMES: LexemeInsert[] = [
   }),
   L({
     id: "shami-l132", unitId: "shami-u04", skillId: "shami-u04-s4", kind: "phrase",
-    ar: "وَقِّف هُون", tr: ["wa22if hoon", "waqqif hoon", "wa'if hon"], en: "stop here", de: "halt hier an", pos: "sentence",
+    ar: "وَقِّف هُون", tr: ["wa22if hoon", "waqqif hoon", "wa'if hon"], en: "stop here", de: "halt hier an", lit: "stop here", pos: "sentence",
     exAr: "وَقِّف هُون جَنْب الْبَاب لَوْ سَمَحْت.", exTr: "wa22if hoon janb il-baab law sama7t.", exEn: "Stop here next to the door, please.", rank: 132,
   }),
   L({
     id: "shami-l133", unitId: "shami-u04", skillId: "shami-u04-s4", kind: "phrase",
-    ar: "نَزِّلْنِي هُون", tr: ["nazzilni hoon", "nazelne hon", "nazzelni houn"], en: "drop me off here", de: "lass mich hier aussteigen", pos: "sentence",
+    ar: "نَزِّلْنِي هُون", tr: ["nazzilni hoon", "nazelne hon", "nazzelni houn"], en: "drop me off here", de: "lass mich hier aussteigen", lit: "let-down-me here", pos: "sentence",
     exAr: "مَعْلِش، نَزِّلْنِي هُون عَ الشَّارِع.", exTr: "ma3lish, nazzilni hoon 3ash-shaari3.", exEn: "Please, drop me off here on the street.", rank: 133,
   }),
   L({
     id: "shami-l134", unitId: "shami-u04", skillId: "shami-u04-s4", kind: "sentence",
-    ar: "وِين رَايِح؟", tr: ["ween raayi7", "wein raye7", "win raayi7"], en: "where are you headed?", de: "wohin fährst du?", pos: "sentence",
+    ar: "وِين رَايِح", tr: ["ween raayi7", "wein raye7", "win raayi7"], en: "where are you headed?", de: "wohin fährst du?", lit: "where going (m)", pos: "sentence",
     exAr: "تْفَضَّل، وِين رَايِح؟", exTr: "tfaDDal, ween raayi7?", exEn: "Hop in, where are you going?", rank: 134,
   }),
   L({
     id: "shami-l135", unitId: "shami-u04", skillId: "shami-u04-s4", kind: "sentence",
-    ar: "أَدِّيش الْأُجْرَة؟", tr: ["2addeesh il-2ujra", "addeesh el-ojra", "qaddeesh il-ujra"], en: "how much is the fare?", de: "wie viel kostet die Fahrt?", pos: "sentence",
+    ar: "أَدِّيش الْأُجْرَة", tr: ["2addeesh il-2ujra", "addeesh el-ojra", "qaddeesh il-ujra"], en: "how much is the fare?", de: "wie viel kostet die Fahrt?", lit: "how-much the-fare", pos: "sentence",
     exAr: "قَبْل مَا نِطْلَع، أَدِّيش الْأُجْرَة؟", exTr: "2abl ma niTla3, 2addeesh il-2ujra?", exEn: "Before we set off, how much is the fare?", rank: 135,
   }),
   L({
     id: "shami-l136", unitId: "shami-u04", skillId: "shami-u04-s4", kind: "phrase",
-    ar: "خَلِّي الْبَاقِي", tr: ["khalli l-baa2i", "5alli el-baqi", "khalli lba2i"], en: "keep the change", de: "stimmt so / behalt den Rest", pos: "sentence",
+    ar: "خَلِّي الْبَاقِي", tr: ["khalli l-baa2i", "5alli el-baqi", "khalli lba2i"], en: "keep the change", de: "stimmt so / behalt den Rest", lit: "leave the-rest", pos: "sentence",
     exAr: "يَسْلَمُو، خَلِّي الْبَاقِي!", exTr: "yislamu, khalli l-baa2i!", exEn: "Thanks, keep the change!", rank: 136,
   }),
 
@@ -988,17 +991,17 @@ export const SHAMI_LEXEMES: LexemeInsert[] = [
   }),
   L({
     id: "shami-l165", unitId: "shami-u05", skillId: "shami-u05-s4", kind: "phrase",
-    ar: "لَا تْكَلِّف حَالَك", tr: ["la tkallif 7aalak", "la tkallef 7alak", "la tkallifi 7aalik"], en: "don't go to any trouble", de: "mach dir keine Umstände", pos: "phrase",
+    ar: "لَا تْكَلِّف حَالَك", tr: ["la tkallif 7aalak", "la tkallef 7alak", "la tkallifi 7aalik"], en: "don't go to any trouble", de: "mach dir keine Umstände", lit: "don't burden yourself", pos: "phrase",
     exAr: "يَسْلَمُو، بَسّ لَا تْكَلِّف حَالَك!", exTr: "yislamu, bas la tkallif 7aalak!", exEn: "Thanks, really don't go out of your way!", rank: 165,
   }),
   L({
     id: "shami-l166", unitId: "shami-u05", skillId: "shami-u05-s4", kind: "word",
-    ar: "صَحَّتِين", tr: ["sa77teen", "sa7tein", "sahteen"], en: "bon appétit / enjoy! (lit. two healths)", de: "guten Appetit!", pos: "greeting",
+    ar: "صَحَّتِين", tr: ["sa77teen", "sa7tein", "sahteen"], en: "bon appétit / enjoy!", de: "guten Appetit!", lit: "two healths", pos: "greeting",
     exAr: "تْفَضَّل، صَحَّتِين وَهَنَا!", exTr: "tfaDDal, sa77teen w hana!", exEn: "Here you go, enjoy!", rank: 166,
   }),
   L({
     id: "shami-l167", unitId: "shami-u05", skillId: "shami-u05-s4", kind: "phrase",
-    ar: "عَلَى قَلْبَك", tr: ["3ala 2albak", "3ala qalbak", "3ala 2albik"], en: "to your heart (reply to صَحَّتِين)", de: "danke (Antwort auf صَحَّتِين)", pos: "greeting",
+    ar: "عَلَى قَلْبَك", tr: ["3ala 2albak", "3ala qalbak", "3ala 2albik"], en: "to your heart (reply to صَحَّتِين)", de: "danke (Antwort auf صَحَّتِين)", lit: "upon your heart (m)", pos: "greeting",
     notes: "To a woman say عَلَى قَلْبِك (3ala 2albik).",
     exAr: "صَحَّتِين! — عَلَى قَلْبَك يَا رَبّ!", exTr: "sa77teen! — 3ala 2albak ya rabb!", exEn: "Enjoy! — Thank you (to your heart)!", rank: 167,
   }),
@@ -1014,7 +1017,7 @@ export const SHAMI_LEXEMES: LexemeInsert[] = [
   }),
   L({
     id: "shami-l170", unitId: "shami-u05", skillId: "shami-u05-s4", kind: "phrase",
-    ar: "أَهْلَا وَسَهْلَا", tr: ["ahla w sahla", "ahlan w sahlan", "ahla wsahla"], en: "welcome! (lit. family & ease)", de: "herzlich willkommen!", pos: "greeting",
+    ar: "أَهْلَا وَسَهْلَا", tr: ["ahla w sahla", "ahlan w sahlan", "ahla wsahla"], en: "welcome!", de: "herzlich willkommen!", lit: "family and ease", pos: "greeting",
     exAr: "أَهْلَا وَسَهْلَا، نَوَّرْت الْبَيْت!", exTr: "ahla w sahla, nawwart il-bayt!", exEn: "Welcome, you've lit up the house!", rank: 170,
   }),
 
@@ -1178,7 +1181,7 @@ export const SHAMI_LEXEMES: LexemeInsert[] = [
   }),
   L({
     id: "shami-l199", unitId: "shami-u06", skillId: "shami-u06-s4", kind: "sentence",
-    ar: "مِن وِين إِنْتَ؟", tr: ["min ween enta", "min win inte", "men wen enta"], en: "where are you from? (m)", de: "woher kommst du?", pos: "sentence",
+    ar: "مِن وِين إِنْتَ", tr: ["min ween enta", "min win inte", "men wen enta"], en: "where are you from? (m)", de: "woher kommst du?", lit: "from where you (m)", pos: "sentence",
     exAr: "تْشَرَّفْنَا! مِن وِين إِنْتَ؟", exTr: "tsharrafna! min ween enta?", exEn: "Nice to meet you! Where are you from?", rank: 199,
   }),
   L({
@@ -1382,7 +1385,7 @@ export const SHAMI_LEXEMES: LexemeInsert[] = [
   }),
   L({
     id: "shami-l237", unitId: "shami-u07", skillId: "shami-u07-s4", kind: "sentence",
-    ar: "فَاضِي هَلَّق؟", tr: ["faaDi halla2", "fadi halla", "faaDye halla2"], en: "are you free right now?", de: "bist du gerade frei?", pos: "sentence",
+    ar: "فَاضِي هَلَّق", tr: ["faaDi halla2", "fadi halla", "faaDye halla2"], en: "are you free right now?", de: "bist du gerade frei?", lit: "free (m) now", pos: "sentence",
     exAr: "أَلُو رَامِي، فَاضِي هَلَّق نِحْكِي؟", exTr: "alu Raami, faaDi halla2 ni7ki?", exEn: "Hey Rami, are you free to talk right now?", rank: 237,
   }),
   L({
@@ -1538,22 +1541,22 @@ export const SHAMI_LEXEMES: LexemeInsert[] = [
   // shami-u08-s4: What Happened? Checkpoint (8)
   L({
     id: "shami-l265", unitId: "shami-u08", skillId: "shami-u08-s4", kind: "sentence",
-    ar: "شُو صَار؟", tr: ["shu Saar", "chou sar", "shoo Saar"], en: "what happened?", de: "was ist passiert?", pos: "sentence",
+    ar: "شُو صَار", tr: ["shu Saar", "chou sar", "shoo Saar"], en: "what happened?", de: "was ist passiert?", pos: "sentence",
     exAr: "قُلِّي، شُو صَار بِالِاجْتِمَاع؟", exTr: "2ulli, shu Saar bil-ijtimaa3?", exEn: "Tell me, what happened at the meeting?", rank: 265,
   }),
   L({
     id: "shami-l266", unitId: "shami-u08", skillId: "shami-u08-s4", kind: "sentence",
-    ar: "وِين كِنْت؟", tr: ["ween kint", "wein kunt", "win kent"], en: "where were you?", de: "wo warst du?", pos: "sentence",
+    ar: "وِين كِنْت", tr: ["ween kint", "wein kunt", "win kent"], en: "where were you?", de: "wo warst du?", pos: "sentence",
     exAr: "يَا زَلَمِة وِين كِنْت؟ رَنَّيْتْلَك!", exTr: "ya zalame ween kint? rannaytlak!", exEn: "Man, where were you? I called you!", rank: 266,
   }),
   L({
     id: "shami-l267", unitId: "shami-u08", skillId: "shami-u08-s4", kind: "sentence",
-    ar: "لِيش مَا إِجِيت؟", tr: ["leesh ma ijeet", "lesh ma ejit", "leesh ma ijit"], en: "why didn't you come?", de: "warum bist du nicht gekommen?", pos: "sentence",
+    ar: "لِيش مَا إِجِيت", tr: ["leesh ma ijeet", "lesh ma ejit", "leesh ma ijit"], en: "why didn't you come?", de: "warum bist du nicht gekommen?", pos: "sentence",
     exAr: "لِيش مَا إِجِيت مَعْنَا مْبَارِح؟", exTr: "leesh ma ijeet ma3na mbaari7?", exEn: "Why didn't you come with us yesterday?", rank: 267,
   }),
   L({
     id: "shami-l268", unitId: "shami-u08", skillId: "shami-u08-s4", kind: "sentence",
-    ar: "كِيف كَان يُومَك؟", tr: ["keef kaan yoomak", "kif kan yomak", "keef kaan yoomik"], en: "how was your day?", de: "wie war dein Tag?", pos: "sentence",
+    ar: "كِيف كَان يُومَك", tr: ["keef kaan yoomak", "kif kan yomak", "keef kaan yoomik"], en: "how was your day?", de: "wie war dein Tag?", pos: "sentence",
     exAr: "مَرْحَبَا! كِيف كَان يُومَك بِالشُّغِل؟", exTr: "mar7aba! keef kaan yoomak bish-shughil?", exEn: "Hey! How was your day at work?", rank: 268,
   }),
   L({
@@ -1714,12 +1717,12 @@ export const SHAMI_LEXEMES: LexemeInsert[] = [
   // shami-u09-s4: Checking In Emotionally (8)
   L({
     id: "shami-l298", unitId: "shami-u09", skillId: "shami-u09-s4", kind: "sentence",
-    ar: "مَالَك؟", tr: ["maalak", "malak", "maalik"], en: "what's wrong with you? (f: maalik)", de: "was ist los mit dir?", pos: "sentence", gender: "m",
+    ar: "مَالَك", tr: ["maalak", "malak", "maalik"], en: "what's wrong with you? (f: maalik)", de: "was ist los mit dir?", pos: "sentence", gender: "m",
     exAr: "مَالَك الْيُوم؟ سَاكِت كْتِير.", exTr: "maalak il-yoom? saakit kteer.", exEn: "What's wrong with you today? You're really quiet.", rank: 298,
   }),
   L({
     id: "shami-l299", unitId: "shami-u09", skillId: "shami-u09-s4", kind: "sentence",
-    ar: "شَبَك؟", tr: ["shabak", "shabik", "shou bak"], en: "what's up with you? (from شُو بِك)", de: "was hast du? / was ist los?", pos: "sentence", gender: "m",
+    ar: "شَبَك", tr: ["shabak", "shabik", "shou bak"], en: "what's up with you? (from شُو بِك)", de: "was hast du? / was ist los?", pos: "sentence", gender: "m",
     regionNote: "Signature Beirut/Damascus/Amman contraction of شُو بِك (also شُو مَالَك؟).",
     exAr: "شَبَك يَا رَامِي، كِلّ إِشِي تَمَام؟", exTr: "shabak ya Raami, kill ishi tamaam?", exEn: "What's wrong Rami, is everything okay?", rank: 299,
   }),
@@ -1809,7 +1812,7 @@ export const SHAMI_LEXEMES: LexemeInsert[] = [
   }),
   L({
     id: "shami-l315", unitId: "shami-u10", skillId: "shami-u10-s2", kind: "sentence",
-    ar: "نِطْلَع؟", tr: ["niTla3", "nitla3", "neTla3"], en: "shall we go out?", de: "wollen wir rausgehen?", pos: "sentence",
+    ar: "نِطْلَع", tr: ["niTla3", "nitla3", "neTla3"], en: "shall we go out?", de: "wollen wir rausgehen?", pos: "sentence",
     exAr: "فَاضِي الْمَسَا؟ نِطْلَع نِتْغَدَّى؟", exTr: "faaDi il-masa? niTla3 nitghadda?", exEn: "Free tonight? Shall we go out to eat?", rank: 315,
   }),
   L({
@@ -1825,7 +1828,7 @@ export const SHAMI_LEXEMES: LexemeInsert[] = [
   }),
   L({
     id: "shami-l318", unitId: "shami-u10", skillId: "shami-u10-s2", kind: "sentence",
-    ar: "بِيظْبُط مَعَك؟", tr: ["byuZbuT ma3ak", "byozbot ma3ak", "bizbuT ma3ik"], en: "does that work for you?", de: "passt dir das?", pos: "sentence",
+    ar: "بِيظْبُط مَعَك", tr: ["byuZbuT ma3ak", "byozbot ma3ak", "bizbuT ma3ik"], en: "does that work for you?", de: "passt dir das?", pos: "sentence",
     exAr: "الْجُمْعَة الْمَسَا، بِيظْبُط مَعَك؟", exTr: "il-jum3a il-masa, byuZbuT ma3ak?", exEn: "Friday evening, does that work for you?", rank: 318,
   }),
   L({
@@ -1942,9 +1945,9 @@ export const SHAMI_LEXEMES: LexemeInsert[] = [
   // =========================================================================
   // shami-u11-s1: Reasoning & Contrast Connectors (9)
   L({
-    id: "shami-l339", unitId: "shami-u11", skillId: "shami-u11-s1", kind: "word",
-    ar: "بَسّ", tr: ["bas", "bass", "bess"], en: "but / only / just", de: "aber / nur / bloß", pos: "conj", grammarTag: "connector",
-    exAr: "الْمَطْعَم غَالِي شْوَيّ، بَسّ كْتِير زَاكِي.", exTr: "il-maT3am ghaali shwayy, bas kteer zaaki.", exEn: "The restaurant is a bit pricey, but really delicious.", rank: 339,
+    id: "shami-l339", unitId: "shami-u00", skillId: "shami-u00-s4", kind: "word",
+    ar: "بَسّ", tr: ["bas", "bass", "bess"], en: "but / only / just", de: "aber / nur / bloß", lit: "only / but", pos: "conj", grammarTag: "connector",
+    exAr: "أَنَا وَإِنْتَ بَسّ فِي الْبَيْت.", exTr: "ana w enta bas fil-bayt.", exEn: "Just me and you at home.", rank: 22,
   }),
   L({
     id: "shami-l340", unitId: "shami-u11", skillId: "shami-u11-s1", kind: "word",
@@ -2040,12 +2043,12 @@ export const SHAMI_LEXEMES: LexemeInsert[] = [
   // shami-u11-s3: Natural Reactions & Fillers (8)
   L({
     id: "shami-l356", unitId: "shami-u11", skillId: "shami-u11-s3", kind: "word",
-    ar: "وَاللَّه؟", tr: ["walla", "wallah", "wallahi"], en: "really? / seriously? / honestly!", de: "echt? / ehrlich?", pos: "interj",
+    ar: "وَاللَّه", tr: ["walla", "wallah", "wallahi"], en: "really? / seriously? / honestly!", de: "echt? / ehrlich?", pos: "interj",
     exAr: "وَاللَّه؟ مَا كِنْت عَارِف!", exTr: "walla? ma kint 3aarif!", exEn: "Really? I didn't know!", rank: 356,
   }),
   L({
     id: "shami-l357", unitId: "shami-u11", skillId: "shami-u11-s3", kind: "word",
-    ar: "عَنْجَدّ؟", tr: ["3anjadd", "3an jad", "anjad"], en: "for real? / seriously?", de: "im Ernst? / wirklich?", pos: "interj",
+    ar: "عَنْجَدّ", tr: ["3anjadd", "3an jad", "anjad"], en: "for real? / seriously?", de: "im Ernst? / wirklich?", pos: "interj",
     exAr: "عَنْجَدّ بِدَّك تِنْقِل عَ بَيْرُوت؟", exTr: "3anjadd biddak tin2il 3a bayroot?", exEn: "For real, you're moving to Beirut?", rank: 357,
   }),
   L({
@@ -2060,7 +2063,7 @@ export const SHAMI_LEXEMES: LexemeInsert[] = [
   }),
   L({
     id: "shami-l360", unitId: "shami-u11", skillId: "shami-u11-s3", kind: "word",
-    ar: "مَعْقُول؟", tr: ["ma32ool", "ma3qoul", "ma3'ool"], en: "no way! / is that possible?", de: "echt jetzt? / gibt's doch nicht!", pos: "interj",
+    ar: "مَعْقُول", tr: ["ma32ool", "ma3qoul", "ma3'ool"], en: "no way! / is that possible?", de: "echt jetzt? / gibt's doch nicht!", pos: "interj",
     exAr: "مَعْقُول خَلَّصو كِلّ الْفَلَافِل؟!", exTr: "ma32ool khallaSu kill il-falaafil?!", exEn: "No way they ran out of all the falafel?!", rank: 360,
   }),
   L({
@@ -2147,7 +2150,7 @@ export const SHAMI_LEXEMES: LexemeInsert[] = [
   }),
   L({
     id: "shami-l376", unitId: "shami-u12", skillId: "shami-u12-s1", kind: "sentence",
-    ar: "وَيْنَك إِنْتَ؟", tr: ["weenak enta", "weinak inte", "winak enta"], en: "where are you? (texting classic)", de: "wo steckst du?", pos: "sentence", register: "whatsapp",
+    ar: "وَيْنَك إِنْتَ", tr: ["weenak enta", "weinak inte", "winak enta"], en: "where are you? (texting classic)", de: "wo steckst du?", pos: "sentence", register: "whatsapp",
     exAr: "وَيْنَك إِنْتَ؟ إِحْنَا بِالْكِافِيه!", exTr: "weenak enta? e7na bil-kafeeh!", exEn: "Where are you? We're at the café!", rank: 376,
   }),
   L({
@@ -2298,8 +2301,13 @@ export const SHAMI_LEXEMES: LexemeInsert[] = [
   }),
   L({
     id: "shami-l404", unitId: "shami-u12", skillId: "shami-u12-s4", kind: "phrase",
-    ar: "بَأَمَانِ اللَّه", tr: ["b2amaan illaah", "b2aman ellah", "bamaan illa"], en: "go in God's safety (warm farewell)", de: "pass gut auf dich auf / mach's gut", pos: "greeting",
+    ar: "بَأَمَانِ اللَّه", tr: ["b2amaan illaah", "b2aman ellah", "bamaan illa"], en: "go in God's safety (warm farewell)", de: "pass gut auf dich auf / mach's gut", lit: "in God's protection", pos: "greeting",
     exAr: "بْشُوفَك بُكْرَا، بَأَمَانِ اللَّه!", exTr: "bshoofak bukra, b2amaan illaah!", exEn: "See you tomorrow, go safely!", rank: 404,
   }),
 ];
+
+export const SHAMI_LEXEMES: LexemeInsert[] = [
+  ...CORE_SHAMI_LEXEMES,
+  ...SHAMI_EXTRA_LEXEMES,
+].sort((a, b) => (a.frequencyRank ?? 500) - (b.frequencyRank ?? 500));
 

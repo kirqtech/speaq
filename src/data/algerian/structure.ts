@@ -1,5 +1,10 @@
 import type { grammarNotes, skills, units } from "@/db/schema";
 import { stripArabicDiacritics } from "../../lib/arabic/translit";
+import {
+  ALGERIAN_EXTRA_GRAMMAR_NOTES,
+  ALGERIAN_EXTRA_SKILLS,
+  ALGERIAN_EXTRA_UNITS,
+} from "./extra-units";
 
 type UnitInsert = typeof units.$inferInsert;
 type SkillInsert = typeof skills.$inferInsert;
@@ -7,7 +12,7 @@ type GrammarNoteInsert = typeof grammarNotes.$inferInsert;
 
 const p = (ar: string) => stripArabicDiacritics(ar);
 
-export const ALGERIAN_UNITS: UnitInsert[] = [
+const CORE_ALGERIAN_UNITS: UnitInsert[] = [
   {
     id: "algerian-u01",
     dialectId: "algerian",
@@ -15,7 +20,7 @@ export const ALGERIAN_UNITS: UnitInsert[] = [
     slug: "first-contact-survival",
     title: "First Contact & Survival",
     subtitle: "Greetings, labas, pronouns & repair",
-    cefrBand: "A1",
+    cefrBand: "A0+",
     goalSummary:
       "Open and survive real conversations in Algiers using natural greetings, pronouns, politeness cues, and quick repair phrases.",
     icon: "hand",
@@ -29,7 +34,7 @@ export const ALGERIAN_UNITS: UnitInsert[] = [
     slug: "rani-wants-negation",
     title: "Copula رَانِي, Wants & مَا...ش",
     subtitle: "State copula, possession, desire & negation",
-    cefrBand: "A1",
+    cefrBand: "A0+",
     goalSummary:
       "Say where you are, what you have, what exists, what you want, and negate anything with the iconic مَا...ش circumfix.",
     icon: "toggle-left",
@@ -43,7 +48,7 @@ export const ALGERIAN_UNITS: UnitInsert[] = [
     slug: "present-tense-daily-rhythm",
     title: "Present Tense ن-...(-و) & Daily Rhythm",
     subtitle: "The #1 Maghrebi unlock + daily time words",
-    cefrBand: "A1",
+    cefrBand: "A0+",
     goalSummary:
       "Master Algerian ن- (I) and ن-...-و (we) present verbs so you can narrate everyday routines effortlessly.",
     icon: "clock",
@@ -53,132 +58,136 @@ export const ALGERIAN_UNITS: UnitInsert[] = [
   {
     id: "algerian-u04",
     dialectId: "algerian",
-    unitNumber: 4,
+    unitNumber: 5,
     slug: "questions-getting-around",
     title: "Questions & Getting Around",
     subtitle: "The 7 Algiers WH-words, directions & transit",
-    cefrBand: "A1+",
+    cefrBand: "A1.1",
     goalSummary:
       "Ask crisp street questions with وَاش/وِين/عْلَاش/كِيفَاش/شْكُون/وَقْتَاش/شْحَال and navigate taxis, buses, and the tram.",
     icon: "compass",
     isCheckpoint: true,
-    sortOrder: 4,
+    sortOrder: 5,
   },
   {
     id: "algerian-u05",
     dialectId: "algerian",
-    unitNumber: 5,
+    unitNumber: 6,
     slug: "cafe-food-hosting",
     title: "Café, Food & Hosting",
     subtitle: "Coffee, street food, bodily states & blessings",
-    cefrBand: "A1+",
+    cefrBand: "A1.1",
     goalSummary:
       "Order qahwa or atay like a local, talk about hunger/thirst/tiredness, and return classic Algiers politeness blessings.",
     icon: "coffee",
     isCheckpoint: false,
-    sortOrder: 5,
+    sortOrder: 6,
   },
   {
     id: "algerian-u06",
     dialectId: "algerian",
-    unitNumber: 6,
+    unitNumber: 7,
     slug: "people-family-possession",
     title: "People, Family & Possession تَاع",
     subtitle: "Analytical possession, family & agreement",
-    cefrBand: "A1+",
+    cefrBand: "A1.1",
     goalSummary:
       "Express ownership effortlessly with تَاع and attached suffixes, introduce family and friends, and match adjective gender.",
     icon: "users",
     isCheckpoint: false,
-    sortOrder: 6,
+    sortOrder: 7,
   },
   {
     id: "algerian-u07",
     dialectId: "algerian",
-    unitNumber: 7,
+    unitNumber: 9,
     slug: "home-work-algiers-everyday",
     title: "Home, Work & Algiers Everyday",
     subtitle: "Rooms, natural French loans & errands",
-    cefrBand: "A2-",
+    cefrBand: "A1.2",
     goalSummary:
       "Navigate apartments, work, and Algiers neighborhoods while blending everyday French loanwords the way locals actually speak.",
     icon: "home",
     isCheckpoint: false,
-    sortOrder: 7,
+    sortOrder: 9,
   },
   {
     id: "algerian-u08",
     dialectId: "algerian",
-    unitNumber: 8,
+    unitNumber: 10,
     slug: "past-tense-core",
     title: "Past Tense Core",
     subtitle: "Regular, hollow & defective verbs + مَا...ش past",
-    cefrBand: "A2-",
+    cefrBand: "A1.2",
     goalSummary:
       "Recount yesterday and tell short stories using the highest-frequency regular, hollow, and negated past-tense verbs.",
     icon: "history",
     isCheckpoint: true,
-    sortOrder: 8,
+    sortOrder: 10,
   },
   {
     id: "algerian-u09",
     dialectId: "algerian",
-    unitNumber: 9,
+    unitNumber: 11,
     slug: "active-participles-moods",
     title: "Active Participles & Moods",
     subtitle: "رَايَح/جَاي/فَاهَم, feelings & real reactions",
-    cefrBand: "A2",
+    cefrBand: "A1.2",
     goalSummary:
       "Use active participles as living present/state verbs and express emotions, exhaustion, and playful complaints naturally.",
     icon: "sparkles",
     isCheckpoint: false,
-    sortOrder: 9,
+    sortOrder: 11,
   },
   {
     id: "algerian-u10",
     dialectId: "algerian",
-    unitNumber: 10,
+    unitNumber: 12,
     slug: "future-plans-excuses",
     title: "Future رَاح/غَادِي, Plans & Excuses",
     subtitle: "Upcoming plans, weather & postponing",
-    cefrBand: "A2",
+    cefrBand: "A1+",
     goalSummary:
       "Make plans with رَاح/غَادِي, talk about Algiers weather and the sea, and postpone smoothly when traffic hits.",
     icon: "calendar",
     isCheckpoint: false,
-    sortOrder: 10,
+    sortOrder: 12,
   },
   {
     id: "algerian-u11",
     dialectId: "algerian",
-    unitNumber: 11,
+    unitNumber: 13,
     slug: "connectors-discourse-glue",
     title: "Connectors & Discourse Glue",
     subtitle: "بَصَّح/خَاطَر/مَلَا/صَافِي & filler fluency",
-    cefrBand: "A2+",
+    cefrBand: "A1+",
     goalSummary:
       "Stitch thoughts together into real paragraphs with Algerian connectors, quantifiers, hedges, and opinion markers.",
     icon: "link",
     isCheckpoint: false,
-    sortOrder: 11,
+    sortOrder: 13,
   },
   {
     id: "algerian-u12",
     dialectId: "algerian",
-    unitNumber: 12,
+    unitNumber: 14,
     slug: "whatsapp-health-capstone",
     title: "WhatsApp, Health & Algiers Capstone",
     subtitle: "Unvoweled texting, pharmacy & spontaneous talk",
-    cefrBand: "A2+",
+    cefrBand: "A1+",
     goalSummary:
       "Read and write real unvoweled Darja messages, handle pharmacy visits, honor cultural etiquette, and sustain spontaneous chats.",
     icon: "message-circle",
     isCheckpoint: true,
-    sortOrder: 12,
+    sortOrder: 14,
   },
 ];
 
-export const ALGERIAN_GRAMMAR_NOTES: GrammarNoteInsert[] = [
+export const ALGERIAN_UNITS: UnitInsert[] = [...CORE_ALGERIAN_UNITS, ...ALGERIAN_EXTRA_UNITS].sort(
+  (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)
+);
+
+const CORE_ALGERIAN_GRAMMAR_NOTES: GrammarNoteInsert[] = [
   {
     id: "algerian-g01",
     dialectId: "algerian",
@@ -288,11 +297,11 @@ export const ALGERIAN_GRAMMAR_NOTES: GrammarNoteInsert[] = [
       },
       {
         label: "Negative-concord words drop -ش",
-        pattern: "مَا + verb + وَالُو / حَتَّى وَاحَد",
-        exampleAr: "مَا شُفْت وَالُو الْيُوم",
-        examplePlain: p("مَا شُفْت وَالُو الْيُوم"),
-        exampleTr: "ma chouft walou lyoum",
-        exampleEn: "I didn't see anything today.",
+        pattern: "مَا + verb/عَنْد- + وَالُو / حَتَّى وَاحَد",
+        exampleAr: "مَا عَنْدِي وَالُو الْيُوم، مَا كَايْن حَتَّى وَاحَد",
+        examplePlain: p("مَا عَنْدِي وَالُو الْيُوم، مَا كَايْن حَتَّى وَاحَد"),
+        exampleTr: "ma 3andi walou lyoum, ma kayn 7atta wa7ed",
+        exampleEn: "I have nothing on today; there's nobody here.",
         note: "When وَالُو (nothing) or حَتَّى وَاحَد (no one) closes the slot, drop the -ش.",
       },
     ],
@@ -429,7 +438,7 @@ export const ALGERIAN_GRAMMAR_NOTES: GrammarNoteInsert[] = [
       explanation:
         "Almost every WH-word switches cleanly between east and west: شُو→وَاش, لِيش→عْلَاش, أَدِّيش→شْحَال, إِيمْتَى→وَقْتَاش, مِين→شْكُون. Only وِين stays the same!",
     },
-    sortOrder: 4,
+    sortOrder: 5,
   },
   {
     id: "algerian-g05",
@@ -490,7 +499,7 @@ export const ALGERIAN_GRAMMAR_NOTES: GrammarNoteInsert[] = [
       explanation:
         "Shami says صَحْتِين (bon appétit) and تَعْبَان (tired), while Algiers says بْصَحَّتَك / صَحَّا and عَيَّان (note: تَعْبَان also exists, but عَيَّان is #1 everyday Algiers).",
     },
-    sortOrder: 5,
+    sortOrder: 6,
   },
   {
     id: "algerian-g06",
@@ -518,7 +527,7 @@ export const ALGERIAN_GRAMMAR_NOTES: GrammarNoteInsert[] = [
         pattern: "[definite noun] + تَاع + [owner]",
         exampleAr: "هَذَا التَّلِيفُون تَاع خُويَا وَهَذَا تَاع صَاحْبِي",
         examplePlain: p("هَذَا التَّلِيفُون تَاع خُويَا وَهَذَا تَاع صَاحْبِي"),
-        exampleTr: "hada ttélifoun ta3 khouya w hada ta3 sa7bi",
+        exampleTr: "hada ttelifoun ta3 khouya w hada ta3 sa7bi",
         exampleEn: "This phone is my brother's and this one is my friend's.",
         note: "Algiers default is تَاع (western border & Morocco often use دْيَال).",
       },
@@ -552,7 +561,7 @@ export const ALGERIAN_GRAMMAR_NOTES: GrammarNoteInsert[] = [
       explanation:
         "Shami uses تَبَع (analytical possessive) where Algiers uses تَاع. Notice both dialects avoid stiff classical possessive phrasing in casual speech!",
     },
-    sortOrder: 6,
+    sortOrder: 7,
   },
   {
     id: "algerian-g07",
@@ -612,7 +621,7 @@ export const ALGERIAN_GRAMMAR_NOTES: GrammarNoteInsert[] = [
       explanation:
         "Beirut mixes in some French/English (merci, bonjour, OK), whereas Algiers embeds French deep into the core daily lexicon (طُومُوبِيل, بْلَاصَة, كُوزِينَة, حَانُوت/بُولُونْجِي, دِيرِيكْت, صَافِي).",
     },
-    sortOrder: 7,
+    sortOrder: 9,
   },
   {
     id: "algerian-g08",
@@ -673,7 +682,7 @@ export const ALGERIAN_GRAMMAR_NOTES: GrammarNoteInsert[] = [
       explanation:
         "Shami uses عْمِلْت (did), حَكِيت (spoke), and نِمْت (slept), negating with plain مَا. Algiers Darja swaps in دَرْت, هْدَرْت, رْقَدْت, and always closes with -ش!",
     },
-    sortOrder: 8,
+    sortOrder: 10,
   },
   {
     id: "algerian-g09",
@@ -709,7 +718,7 @@ export const ALGERIAN_GRAMMAR_NOTES: GrammarNoteInsert[] = [
         pattern: "فَاهَم (understand) · عَارَف (know) · حَابّ (want) · شَايَف (think/see) · نَاسِي (forgot)",
         exampleAr: "رَانِي فَاهَم كُلّ شِي بَصَّح مَاشِي مْتَأَكَّد",
         examplePlain: p("رَانِي فَاهَم كُلّ شِي بَصَّح مَاشِي مْتَأَكَّد"),
-        exampleTr: "rani fahem koul chi bassa7 machi mte2ekked",
+        exampleTr: "rani fahem koul chi bassa7 machi mtakked",
         exampleEn: "I understand everything, but I'm not sure.",
       },
       {
@@ -733,7 +742,7 @@ export const ALGERIAN_GRAMMAR_NOTES: GrammarNoteInsert[] = [
       explanation:
         "Great news — this grammar pattern transfers 95% cleanly between Shami and Algerian! Just swap the negator (مِش→مَاشِي) and the copula (no رَانِي in Shami).",
     },
-    sortOrder: 9,
+    sortOrder: 11,
   },
   {
     id: "algerian-g10",
@@ -793,7 +802,7 @@ export const ALGERIAN_GRAMMAR_NOTES: GrammarNoteInsert[] = [
       explanation:
         "Shami رَح matches Algerian رَاح almost identically (watch the verb prefix: Shami رَح رُوح vs Algiers رَاح نَرُوح!). Weather differs sharply: Shami الطَّقْس/شُوب vs Algiers الْحَال/سْخُون.",
     },
-    sortOrder: 10,
+    sortOrder: 12,
   },
   {
     id: "algerian-g11",
@@ -854,7 +863,7 @@ export const ALGERIAN_GRAMMAR_NOTES: GrammarNoteInsert[] = [
       explanation:
         "Connector pairs are a dead giveaway of your dialect: بَس→بَصَّح, لَأَنّو→خَاطَر, لَكَان→مَلَا, عَشَان→بَاش, كْتِير→بَزَّاف.",
     },
-    sortOrder: 11,
+    sortOrder: 13,
   },
   {
     id: "algerian-g12",
@@ -915,9 +924,14 @@ export const ALGERIAN_GRAMMAR_NOTES: GrammarNoteInsert[] = [
       explanation:
         "Shami says رِنِّلِّي / اتَّصِل فِينِي (call me) and يْوَجِّعْنِي (hurts me), whereas Algiers prefers عَيَّطْلِي / صُونِيلِي and يْضُرْنِي — and answers illness with رَبِّي يْشَافِيك!",
     },
-    sortOrder: 12,
+    sortOrder: 14,
   },
 ];
+
+export const ALGERIAN_GRAMMAR_NOTES: GrammarNoteInsert[] = [
+  ...CORE_ALGERIAN_GRAMMAR_NOTES,
+  ...ALGERIAN_EXTRA_GRAMMAR_NOTES,
+].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 
 type SkillTuple = [
   unitNum: number,
@@ -993,8 +1007,23 @@ const SKILL_TUPLES: SkillTuple[] = [
   [12, 4, "spontaneous-algiers-capstone", "Algiers Capstone", "Combine everything into natural, unscripted Algiers flow.", "conversation", 5, 10],
 ];
 
-export const ALGERIAN_SKILLS: SkillInsert[] = SKILL_TUPLES.map(
-  ([unitNum, skillNum, slug, title, description, skillType, stageCount, targetLexemeCount], idx) => {
+const CORE_SKILL_ORDER_BY_UNIT: Record<number, number> = {
+  1: 6,
+  2: 10,
+  3: 14,
+  4: 23,
+  5: 27,
+  6: 31,
+  7: 40,
+  8: 44,
+  9: 48,
+  10: 52,
+  11: 56,
+  12: 60,
+};
+
+const CORE_ALGERIAN_SKILLS: SkillInsert[] = SKILL_TUPLES.map(
+  ([unitNum, skillNum, slug, title, description, skillType, _stageCount, targetLexemeCount]) => {
     const uPad = String(unitNum).padStart(2, "0");
     return {
       id: `algerian-u${uPad}-s${skillNum}`,
@@ -1004,10 +1033,15 @@ export const ALGERIAN_SKILLS: SkillInsert[] = SKILL_TUPLES.map(
       title,
       description,
       skillType,
-      stageCount,
+      stageCount: 5,
       targetLexemeCount,
       grammarNoteId: `algerian-g${uPad}`,
-      sortOrder: idx + 1,
+      sortOrder: (CORE_SKILL_ORDER_BY_UNIT[unitNum] ?? 1) + (skillNum - 1),
     };
   }
 );
+
+export const ALGERIAN_SKILLS: SkillInsert[] = [
+  ...CORE_ALGERIAN_SKILLS,
+  ...ALGERIAN_EXTRA_SKILLS,
+].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));

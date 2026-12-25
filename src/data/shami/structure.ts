@@ -1,5 +1,10 @@
 import type { grammarNotes, skills, units } from "@/db/schema";
 import { stripArabicDiacritics } from "@/lib/arabic/translit";
+import {
+  SHAMI_EXTRA_GRAMMAR_NOTES,
+  SHAMI_EXTRA_SKILLS,
+  SHAMI_EXTRA_UNITS,
+} from "./extra-units";
 
 type UnitInsert = typeof units.$inferInsert;
 type GrammarNoteInsert = typeof grammarNotes.$inferInsert;
@@ -22,7 +27,7 @@ const rule = (
   ...(note ? { note } : {}),
 });
 
-export const SHAMI_UNITS: UnitInsert[] = [
+const CORE_SHAMI_UNITS: UnitInsert[] = [
   {
     id: "shami-u01",
     dialectId: "shami",
@@ -58,7 +63,7 @@ export const SHAMI_UNITS: UnitInsert[] = [
     slug: "present-tense-progressive",
     title: "Present ب- & عَم Progressive",
     subtitle: "Habits, right-now actions & time anchors",
-    cefrBand: "A1.1",
+    cefrBand: "A0+",
     goalSummary:
       "Talk about daily habits with ب- and actions happening right now with عَم, anchored with real spoken time words.",
     icon: "clock",
@@ -68,7 +73,7 @@ export const SHAMI_UNITS: UnitInsert[] = [
   {
     id: "shami-u04",
     dialectId: "shami",
-    unitNumber: 4,
+    unitNumber: 5,
     slug: "questions-getting-around",
     title: "Questions & Getting Around",
     subtitle: "Core question words, pointing & street directions",
@@ -77,12 +82,12 @@ export const SHAMI_UNITS: UnitInsert[] = [
       "Ask anything in pure urban Shami, point accurately with هَاد/هَيْ/هَدُول, and steer a taxi or service cab with confidence.",
     icon: "compass",
     isCheckpoint: true,
-    sortOrder: 4,
+    sortOrder: 5,
   },
   {
     id: "shami-u05",
     dialectId: "shami",
-    unitNumber: 5,
+    unitNumber: 6,
     slug: "food-cafe-hosting",
     title: "Food, Café & Hosting",
     subtitle: "Ordering, tastes, hunger & Levantine hospitality",
@@ -91,26 +96,26 @@ export const SHAMI_UNITS: UnitInsert[] = [
       "Order coffee and Levantine food your way, describe taste and temperature, and respond gracefully to hospitality rituals.",
     icon: "coffee",
     isCheckpoint: false,
-    sortOrder: 5,
+    sortOrder: 6,
   },
   {
     id: "shami-u06",
     dialectId: "shami",
-    unitNumber: 6,
+    unitNumber: 7,
     slug: "people-family-possession",
     title: "People, Family & Possession",
     subtitle: "Pronoun suffixes, تَبَع & adjective agreement",
-    cefrBand: "A1.2",
+    cefrBand: "A1.1",
     goalSummary:
       "Attach possessive endings effortlessly, switch between idafa and تَبَع, and describe people and things with natural agreement.",
     icon: "users",
     isCheckpoint: false,
-    sortOrder: 6,
+    sortOrder: 7,
   },
   {
     id: "shami-u07",
     dialectId: "shami",
-    unitNumber: 7,
+    unitNumber: 9,
     slug: "home-work-routine",
     title: "Home, Work & Routine",
     subtitle: "Rooms, workspace, daily chores & schedules",
@@ -119,12 +124,12 @@ export const SHAMI_UNITS: UnitInsert[] = [
       "Navigate your apartment, talk about work or study, narrate your daily rhythm, and coordinate free time.",
     icon: "home",
     isCheckpoint: false,
-    sortOrder: 7,
+    sortOrder: 9,
   },
   {
     id: "shami-u08",
     dialectId: "shami",
-    unitNumber: 8,
+    unitNumber: 10,
     slug: "past-tense-core",
     title: "Past Tense Core",
     subtitle: "Regular, hollow & defective verbs for storytelling",
@@ -133,26 +138,26 @@ export const SHAMI_UNITS: UnitInsert[] = [
       "Recount yesterday and tell short stories using high-frequency regular, hollow, and defective past verbs negated with مَا.",
     icon: "history",
     isCheckpoint: true,
-    sortOrder: 8,
+    sortOrder: 10,
   },
   {
     id: "shami-u09",
     dialectId: "shami",
-    unitNumber: 9,
+    unitNumber: 11,
     slug: "active-participles-states",
     title: "Active Participles & States",
     subtitle: "رَايِح, جَاي, قَاعِد, فَاهِم, عَارِف & moods",
-    cefrBand: "A1+",
+    cefrBand: "A1.2",
     goalSummary:
       "Unlock the signature Shami shortcut: active participles for ongoing movement, awareness, and emotional check-ins.",
     icon: "activity",
     isCheckpoint: false,
-    sortOrder: 9,
+    sortOrder: 11,
   },
   {
     id: "shami-u10",
     dialectId: "shami",
-    unitNumber: 10,
+    unitNumber: 12,
     slug: "future-plans-excuses",
     title: "Future رَح, Plans & Excuses",
     subtitle: "Invitations, soft refusals, postponing & weather",
@@ -161,39 +166,43 @@ export const SHAMI_UNITS: UnitInsert[] = [
       "Make plans with رَح, invite friends, reschedule politely without sounding blunt, and talk about weather and seasons.",
     icon: "calendar",
     isCheckpoint: false,
-    sortOrder: 10,
+    sortOrder: 12,
   },
   {
     id: "shami-u11",
     dialectId: "shami",
-    unitNumber: 11,
+    unitNumber: 13,
     slug: "connectors-connected-speech",
     title: "Connectors & Connected Speech",
     subtitle: "بَسّ, لَأَنّو, عَشَان, يَعْنِي, يَلِّي & reactions",
-    cefrBand: "A2-bridge",
+    cefrBand: "A1+",
     goalSummary:
       "Stop speaking in chopped sentences by linking ideas with natural Levantine glue, opinions, and street reactions.",
     icon: "link",
     isCheckpoint: false,
-    sortOrder: 11,
+    sortOrder: 13,
   },
   {
     id: "shami-u12",
     dialectId: "shami",
-    unitNumber: 12,
+    unitNumber: 14,
     slug: "whatsapp-health-city-capstone",
     title: "WhatsApp, Health & City Capstone",
     subtitle: "Unvoweled texting, pharmacy, errands & etiquette",
-    cefrBand: "A2-bridge",
+    cefrBand: "A1+",
     goalSummary:
       "Read crisp unvoweled Shami messages, handle a pharmacy visit and city errands, and nail timeless social blessings.",
     icon: "smartphone",
     isCheckpoint: true,
-    sortOrder: 12,
+    sortOrder: 14,
   },
 ];
 
-export const SHAMI_GRAMMAR_NOTES: GrammarNoteInsert[] = [
+export const SHAMI_UNITS: UnitInsert[] = [...CORE_SHAMI_UNITS, ...SHAMI_EXTRA_UNITS].sort(
+  (a, b) => a.unitNumber - b.unitNumber
+);
+
+const CORE_SHAMI_GRAMMAR_NOTES: GrammarNoteInsert[] = [
   {
     id: "shami-g01",
     dialectId: "shami",
@@ -218,8 +227,8 @@ export const SHAMI_GRAMMAR_NOTES: GrammarNoteInsert[] = [
       rule(
         "Gendered 'you' endings",
         "-ak (m) vs -ik (f) / -k (after vowel)",
-        "كِيفَك يَا صَاحْبِي؟ / كِيفِك؟",
-        "keefak ya Saa7bi? / keefik?",
+        "كِيفَك يَا حَبِيبِي؟ / كِيفِك؟",
+        "keefak ya 7abeebi? / keefik?",
         "How are you (m), my friend? / How are you (f)?",
         "Switch -ak/-ik automatically depending on who you address."
       ),
@@ -234,9 +243,9 @@ export const SHAMI_GRAMMAR_NOTES: GrammarNoteInsert[] = [
       rule(
         "Yes/No questions by intonation",
         "Statement + rising tone ↗",
-        "إِنْتَ مْنِيح؟",
-        "enta mnee7?",
-        "Are you okay / doing well?",
+        "إِنْتَ تَمَام؟",
+        "enta tamaam?",
+        "Are you doing okay?",
         "Never add Fusha هَلْ — spoken Shami only raises pitch."
       ),
     ],
@@ -270,33 +279,33 @@ export const SHAMI_GRAMMAR_NOTES: GrammarNoteInsert[] = [
       rule(
         "Wanting: بِدّ- + suffix",
         "بِدِّي / بِدَّك / بِدِّك / بِدّو / بِدَّها / بِدْنَا / بِدْكُن / بِدْهُن",
-        "بِدِّي قَهْوَة لَوْ سَمَحْت",
-        "biddi 2ahwe law sama7t",
-        "I'd like a coffee, please.",
+        "بِدِّي وَاحِد، لَوْ سَمَحْت",
+        "biddi waa7id, law sama7t",
+        "I'd like one, please.",
         "Can be followed by a noun OR a bare verb without بـ: بِدِّي رُوح (I want to go)."
       ),
       rule(
         "Possession vs on-your-person",
         "عِنْد- (own/have) vs مَع- (carrying right now)",
-        "عِنْدِي سَيَّارَة، بَسّ مَا مَعِي الْمِفْتَاح",
-        "3andi sayyaara, bas ma ma3i l-miftaa7",
-        "I have a car, but I don't have the key on me.",
+        "عِنْدِي وَاحِد، بَسّ مَا مَعِي هَلَّق",
+        "3andi waa7id, bas ma ma3i halla2",
+        "I have one, but I don't have it on me right now.",
         "Use مَعِي for cash, phones, keys, or pens you currently hold."
       ),
       rule(
         "Existence & possibility",
         "فِيه (there is) / مَا فِيه (there isn't) / فِينِي (I can)",
-        "فِيه طَاوْلِة؟ لَأ، مَا فِيه.",
-        "fee Taawle? la2, ma fee.",
-        "Is there a table? No, there isn't.",
+        "فِيه إِشِي؟ لَأ، مَا فِيه.",
+        "fee ishi? la2, ma fee.",
+        "Is there anything? No, there isn't.",
         "With pronoun suffixes, فِينِي / فِينَك replaces formal أَسْتَطِيعُ."
       ),
       rule(
         "The golden negation split",
         "مَا + verb/pseudo-verb vs مِش (مُو) + noun/adj/participle",
-        "مَا بِدِّي شَاي، أَنَا مِش عَطْشَان",
-        "ma biddi shaay, ana mish 3aTshaan",
-        "I don't want tea, I'm not thirsty.",
+        "مَا بِدِّي هَاد، أَنَا مِش هُون",
+        "ma biddi haad, ana mish hoon",
+        "I don't want this, I'm not here.",
         "Damascus/Aleppo often say مُو instead of مِش — both are 100% understood everywhere."
       ),
     ],
@@ -424,7 +433,7 @@ export const SHAMI_GRAMMAR_NOTES: GrammarNoteInsert[] = [
       explanation:
         "Almost the entire question set swaps: Shami شُو/لِيش/أَدِّيش/إِيمْتَى ↔ Algerian وَاش/عَلَاش/شْحَال/وَقْتَاش. Only وِين and كِيف/كِيفَاش stay close.",
     },
-    sortOrder: 4,
+    sortOrder: 5,
   },
   {
     id: "shami-g05",
@@ -484,7 +493,7 @@ export const SHAMI_GRAMMAR_NOTES: GrammarNoteInsert[] = [
       explanation:
         "Shami praises food with زَاكِي / طَيِّب and toasts with صَحَّتِين (dual 'two healths' → عَلَى قَلْبَك). Algerian uses بْنِين ('tasty') and بْصَحْتَك ('to your health').",
     },
-    sortOrder: 5,
+    sortOrder: 6,
   },
   {
     id: "shami-g06",
@@ -544,7 +553,7 @@ export const SHAMI_GRAMMAR_NOTES: GrammarNoteInsert[] = [
       explanation:
         "Both dialects love an analytic possessive particle: Shami uses تَبَع (تَبَعِي, تَبَعَك) while Algerian uses تَاع or دْيَال (تَاعِي, دْيَالَك) — exact same grammar slot!",
     },
-    sortOrder: 6,
+    sortOrder: 7,
   },
   {
     id: "shami-g07",
@@ -557,7 +566,7 @@ export const SHAMI_GRAMMAR_NOTES: GrammarNoteInsert[] = [
     germanHook:
       "Wie deutsche Kontraktionen ('am', 'ins', 'beim') verschmilzt Shami Präpositionen blitzschnell mit dem Artikel und Pronomen: عَلَى + إِلْـ → عَ الْـ (3al-), لَـ + إِنَا → إِلْنَا. Und reflexive Alltagsverben (بْتَحَمَّم = ich dusche mich) zeigen oft eine Form-V/VIII-Vorsilbe تْـ.",
     englishHook:
-      "Arabic defaults to SVO in daily chat (أَنَا بْفِيق بَكِّير) when talking about yourself, and VSO when introducing actions or news. Notice how prepositional chunks like مَعْلِيش / عَ الْوَقْت carry full nuance.",
+      "Arabic defaults to SVO in daily chat (أَنَا بْفِيق بَكِّير) when talking about yourself, and VSO when introducing actions or news. Notice how prepositional chunks like مَعْلِش / عَ الْوَقْت carry full nuance.",
     rules: [
       rule(
         "عَلَى / مِن / فِيه + suffixes",
@@ -596,7 +605,7 @@ export const SHAMI_GRAMMAR_NOTES: GrammarNoteInsert[] = [
       explanation:
         "Shami says بْفِيق ('I wake up') and شُغِل ('work'). Algerian says نْنُوض ('I get up') and خِدْمَة ('work') — though بَكْرِي / بَكِّير ('early') connects both cleanly!",
     },
-    sortOrder: 7,
+    sortOrder: 9,
   },
   {
     id: "shami-g08",
@@ -656,7 +665,7 @@ export const SHAMI_GRAMMAR_NOTES: GrammarNoteInsert[] = [
       explanation:
         "Suffixes match remarkably closely (-ت, -تِي, -نَا, -تُو), except Algerian wraps negation with مَا ... ش (مَا رُحْتْش vs Shami مَا رِحْت) and says دَرْت instead of عْمِلْت.",
     },
-    sortOrder: 8,
+    sortOrder: 10,
   },
   {
     id: "shami-g09",
@@ -716,7 +725,7 @@ export const SHAMI_GRAMMAR_NOTES: GrammarNoteInsert[] = [
       explanation:
         "Both Shami and Algerian use the exact same فَاعِل participles (رَايِح, جَاي, فَاهِم, شَايِف)! The only twist: Algerian anchors them with رَانِي/رَاك and negates with مَانِيش.",
     },
-    sortOrder: 9,
+    sortOrder: 11,
   },
   {
     id: "shami-g10",
@@ -768,7 +777,7 @@ export const SHAMI_GRAMMAR_NOTES: GrammarNoteInsert[] = [
       explanation:
         "Shami رَح matches Algerian رَاح almost identically (both from 'to go'!), though Algerian also uses غَادِي. For 'hot weather', Shami says شُوب while Algerian says السْخَانَة.",
     },
-    sortOrder: 10,
+    sortOrder: 12,
   },
   {
     id: "shami-g11",
@@ -828,7 +837,7 @@ export const SHAMI_GRAMMAR_NOTES: GrammarNoteInsert[] = [
       explanation:
         "Shami يَلِّي / عَشَان / لَأَنّو / خَلَاص map directly to Algerian لِّي / بَاش / عَلَى خَاطِر / صَافِي. Notice both dialects merge all relative pronouns into one invariant word!",
     },
-    sortOrder: 11,
+    sortOrder: 13,
   },
   {
     id: "shami-g12",
@@ -880,11 +889,16 @@ export const SHAMI_GRAMMAR_NOTES: GrammarNoteInsert[] = [
       explanation:
         "Both regions love WhatsApp prefix fusing and affectionate echo greetings! Shami says رَنَّيْتْلَك ('I rang you') and رَاسِي بْيُوجَعْنِي; Algerian says عِيَّطْتْلَك and رَاسِي يْسَطَّر / يْضُرْنِي.",
     },
-    sortOrder: 12,
+    sortOrder: 14,
   },
 ];
 
-export const SHAMI_SKILLS: SkillInsert[] = [
+export const SHAMI_GRAMMAR_NOTES: GrammarNoteInsert[] = [
+  ...CORE_SHAMI_GRAMMAR_NOTES,
+  ...SHAMI_EXTRA_GRAMMAR_NOTES,
+].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+
+const CORE_SHAMI_SKILLS: SkillInsert[] = [
   // Unit 1
   {
     id: "shami-u01-s1",
@@ -918,10 +932,10 @@ export const SHAMI_SKILLS: SkillInsert[] = [
     dialectId: "shami",
     slug: "polite-lifesavers",
     title: "Polite Lifesavers & Partings",
-    description: "Say thanks, excuse me, goodbye, and the iconic يَعْطِيك الْعَافْيِة.",
+    description: "Say yes, excuse me, goodbye, and the iconic يَعْطِيك الْعَافْيِة.",
     skillType: "core",
-    stageCount: 4,
-    targetLexemeCount: 9,
+    stageCount: 5,
+    targetLexemeCount: 7,
     grammarNoteId: "shami-g01",
     sortOrder: 3,
   },
@@ -1145,8 +1159,8 @@ export const SHAMI_SKILLS: SkillInsert[] = [
     title: "Ordering & Hospitality Echoes",
     description: "Ask for the bill and master Levantine hosting warmth.",
     skillType: "dialogue",
-    stageCount: 4,
-    targetLexemeCount: 8,
+    stageCount: 5,
+    targetLexemeCount: 9,
     grammarNoteId: "shami-g05",
     sortOrder: 20,
   },
@@ -1276,10 +1290,10 @@ export const SHAMI_SKILLS: SkillInsert[] = [
     dialectId: "shami",
     slug: "hollow-defective-past",
     title: "Hollow & Defective Past Giants",
-    description: "Master vowel-shortening verbs like كِنْت, رِحْت, قِلْت, شِفْت, and إِجِيت.",
+    description: "Master vowel-shortening verbs like كِنْت, رِحْت, قِلْت, شِفْت, قَرَا, and إِجِيت.",
     skillType: "grammar",
     stageCount: 5,
-    targetLexemeCount: 9,
+    targetLexemeCount: 10,
     grammarNoteId: "shami-g08",
     sortOrder: 30,
   },
@@ -1316,10 +1330,10 @@ export const SHAMI_SKILLS: SkillInsert[] = [
     dialectId: "shami",
     slug: "movement-participles",
     title: "Movement Participles",
-    description: "Swap stiff verb forms for رَايِح, جَاي, طَالِع, نَازِل, and قَاعِد.",
+    description: "Swap stiff verb forms for رَايِح, جَاي, طَالِع, نَازِل, قَعَد, and قَاعِد.",
     skillType: "grammar",
     stageCount: 5,
-    targetLexemeCount: 8,
+    targetLexemeCount: 9,
     grammarNoteId: "shami-g09",
     sortOrder: 33,
   },
@@ -1422,10 +1436,10 @@ export const SHAMI_SKILLS: SkillInsert[] = [
     dialectId: "shami",
     slug: "reasoning-contrast-connectors",
     title: "Reasoning & Contrast Connectors",
-    description: "Master بَسّ, لَأَنّو, عَشَان, مَعَ إِنّو, and invariant relative يَلِّي.",
+    description: "Master لَأَنّو, عَشَان, مِشَان, مَعَ إِنّو, and invariant relative يَلِّي.",
     skillType: "grammar",
     stageCount: 5,
-    targetLexemeCount: 9,
+    targetLexemeCount: 8,
     grammarNoteId: "shami-g11",
     sortOrder: 41,
   },
@@ -1522,3 +1536,18 @@ export const SHAMI_SKILLS: SkillInsert[] = [
     sortOrder: 48,
   },
 ];
+
+const unitOrderMap = new Map(SHAMI_UNITS.map((u) => [u.id, u.unitNumber]));
+
+export const SHAMI_SKILLS: SkillInsert[] = [...CORE_SHAMI_SKILLS, ...SHAMI_EXTRA_SKILLS]
+  .sort((a, b) => {
+    const ua = unitOrderMap.get(a.unitId) ?? 99;
+    const ub = unitOrderMap.get(b.unitId) ?? 99;
+    if (ua !== ub) return ua - ub;
+    return (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
+  })
+  .map((skill, idx) => ({
+    ...skill,
+    stageCount: 5,
+    sortOrder: idx + 1,
+  }));

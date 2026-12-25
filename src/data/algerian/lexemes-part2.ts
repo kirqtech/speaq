@@ -46,9 +46,9 @@ export const ALGERIAN_LEXEMES_PART2: RawLexeme[] = [
     exAr: "افْتَح الطَّاقَة شْوِيَّة، الْحَال سْخُون.", exTr: "efta7 TTa9a chwiya, l7al skhoun.", exEn: "Open the window a little, it's hot."
   },
   {
-    skill: "algerian-u07-s1", kind: "word", ar: "تَلِيفُون", tr: ["telifoun", "téléphone", "tilifoun"],
+    skill: "algerian-u07-s1", kind: "word", ar: "تَلِيفُون", tr: ["telifoun", "tilifoun", "telefon"],
     en: "phone", de: "Handy / Telefon", pos: "noun",
-    exAr: "نْسِيت التَّلِيفُون تَاعِي فِي الدَّار!", exTr: "nsit ttélifoun ta3i f ddar!", exEn: "I forgot my phone at home!"
+    exAr: "نْسِيت التَّلِيفُون تَاعِي فِي الدَّار!", exTr: "nsit ttelifoun ta3i f ddar!", exEn: "I forgot my phone at home!"
   },
   {
     skill: "algerian-u07-s1", kind: "word", ar: "وِيفِي", tr: ["wifi", "lwifi", "wify"],
@@ -88,7 +88,7 @@ export const ALGERIAN_LEXEMES_PART2: RawLexeme[] = [
     exAr: "مَا تْقَلَّقْش، كُلّ شِي نُورْمَال.", exTr: "ma t9elle9ch, koul chi normal.", exEn: "Don't worry, everything's totally fine."
   },
   {
-    skill: "algerian-u07-s2", kind: "word", ar: "بْرُوبْلَام", tr: ["problam", "problème", "broblam"],
+    skill: "algerian-u07-s2", kind: "word", ar: "بْرُوبْلَام", tr: ["problam", "problem", "broblam"],
     en: "problem (Fr. problème)", de: "Problem", pos: "noun",
     exAr: "صْرَالِي بْرُوبْلَام صْغِير فِي الْخْدْمَة.", exTr: "Srali problam sghir f lkhedma.", exEn: "A small problem came up at work."
   },
@@ -103,7 +103,7 @@ export const ALGERIAN_LEXEMES_PART2: RawLexeme[] = [
     exAr: "الْحَفْلَة كَانَت كَلَاسْ بَزَّاف!", exTr: "l7afla kanet klas bezzaf!", exEn: "The party was super classy!"
   },
   {
-    skill: "algerian-u07-s2", kind: "word", ar: "السُّوبَارْمَارْشِي", tr: ["ssoupermarchi", "supermarché", "soupermarché"],
+    skill: "algerian-u07-s2", kind: "word", ar: "السُّوبَارْمَارْشِي", tr: ["ssoupermarchi", "soupermarchi", "supermarchi"],
     en: "the supermarket (Fr. supermarché)", de: "der Supermarkt", pos: "noun",
     exAr: "رَانِي رَايَح لَلْسُّوبَارْمَارْشِي نَقْضِي.", exTr: "rani raye7 l ssoupermarchi ne9Di.", exEn: "I'm going to the supermarket to shop."
   },
@@ -145,14 +145,14 @@ export const ALGERIAN_LEXEMES_PART2: RawLexeme[] = [
     exAr: "رَانِي نْدِير سْتَاج فِي دْزَايَر.", exTr: "rani ndir staj f dzayer.", exEn: "I'm doing an internship in Algiers."
   },
   {
-    skill: "algerian-u07-s3", kind: "word", ar: "رِيزُو", tr: ["rizou", "réseau", "rizo"],
+    skill: "algerian-u07-s3", kind: "word", ar: "رِيزُو", tr: ["rizou", "rezou", "rizo"],
     en: "signal / phone network (Fr. réseau)", de: "Netz / Empfang", pos: "noun", tier: 2,
     exAr: "مَاكَايْنْش رِيزُو فِي الْمِيتْرُو.", exTr: "makaynch rizou f lmitrou.", exEn: "There's no signal in the metro."
   },
   {
     skill: "algerian-u07-s3", kind: "word", ar: "شَارْجُور", tr: ["charjour", "chargeur", "sharjour"],
     en: "charger (Fr. chargeur)", de: "Ladegerät", pos: "noun",
-    exAr: "عَنْدَك شَارْجُور؟ التَّلِيفُون رَاهُو طَافِي.", exTr: "3andek charjour? ttélifoun rahou Tafi.", exEn: "Do you have a charger? My phone's dead."
+    exAr: "عَنْدَك شَارْجُور؟ التَّلِيفُون رَاهُو طَافِي.", exTr: "3andek charjour? ttelifoun rahou Tafi.", exEn: "Do you have a charger? My phone's dead."
   },
   {
     skill: "algerian-u07-s3", kind: "word", ar: "أُورْدِينَاتُور", tr: ["ourdinateur", "ordinateur", "bisi"],
@@ -173,7 +173,7 @@ export const ALGERIAN_LEXEMES_PART2: RawLexeme[] = [
     exAr: "الْخُبْز تَاع هَذَا الْبُولُونْجِي بْنِين!", exTr: "lkhoubz ta3 hada lboulounji bnin!", exEn: "The bread from this bakery is delicious!"
   },
   {
-    skill: "algerian-u07-s4", kind: "word", ar: "الْمَارْشِي", tr: ["lmarchi", "marché", "lmarshe"],
+    skill: "algerian-u07-s4", kind: "word", ar: "الْمَارْشِي", tr: ["lmarchi", "marshi", "lmarshe"],
     en: "covered/daily market (Fr. marché)", de: "Markt / Wochenmarkt", pos: "noun",
     exAr: "الصَّبَاح رُحْت لَلْمَارْشِي نْشْرِي خُضْرَة.", exTr: "sba7 rou7t l lmarchi nchri khouDra.", exEn: "This morning I went to the market to buy veggies."
   },
@@ -400,9 +400,9 @@ export const ALGERIAN_LEXEMES_PART2: RawLexeme[] = [
     exAr: "تْعَشِّينَا بَرَّا حْدَا الْبْحَر.", exTr: "t3achina barra 7da lb7ar.", exEn: "We had dinner out by the sea."
   },
   {
-    skill: "algerian-u08-s4", kind: "word", ar: "سْهَرْنَا", tr: ["sherna", "saherna", "s'herna"],
+    skill: "algerian-u08-s4", kind: "word", ar: "سْهَرْنَا", tr: ["s-herna", "saherna", "s'herna"],
     en: "we stayed up late", de: "wir haben die Nacht durchgemacht / lange wach gesessen", pos: "verb", root: "س-ه-ر", tier: 2,
-    exAr: "فِي الصِّيف نْسَهْرُو وَسْهَرْنَا بَزَّاف.", exTr: "f SSif nsehrou w sherna bezzaf.", exEn: "In summer we stay up late — we stayed up tons."
+    exAr: "فِي الصِّيف نْسَهْرُو وَسْهَرْنَا بَزَّاف.", exTr: "f SSif nsehrou w s-herna bezzaf.", exEn: "In summer we stay up late — we stayed up tons."
   },
   {
     skill: "algerian-u08-s4", kind: "word", ar: "حْكِينَا", tr: ["7kina", "hkina", "7kinaa"],
@@ -513,9 +513,9 @@ export const ALGERIAN_LEXEMES_PART2: RawLexeme[] = [
     exAr: "مَاشِي خَايَف، غِير مْقَلَّق شْوِيَّة.", exTr: "machi khayef, ghir m9elle9 chwiya.", exEn: "Not scared, just a bit stressed."
   },
   {
-    skill: "algerian-u09-s2", kind: "word", ar: "مْتَأَكَّد", tr: ["mte2ekked", "metakked", "mtekked"],
+    skill: "algerian-u09-s2", kind: "word", ar: "مْتَأَكَّد", tr: ["mtakked", "metakked", "mtekked"],
     en: "sure / certain (m.)", de: "sicher / überzeugt", pos: "adj",
-    exAr: "نْتَا مْتَأَكَّد مِن هَذَا الْخَبَر؟", exTr: "nta mte2ekked men hada lkhabar?", exEn: "Are you sure about this news?"
+    exAr: "نْتَا مْتَأَكَّد مِن هَذَا الْخَبَر؟", exTr: "nta mtakked men hada lkhabar?", exEn: "Are you sure about this news?"
   },
   {
     skill: "algerian-u09-s2", kind: "word", ar: "مَسْتَعَدّ", tr: ["mesta3edd", "mesta3ed", "mosta3ed"],
@@ -581,7 +581,7 @@ export const ALGERIAN_LEXEMES_PART2: RawLexeme[] = [
     exAr: "كْرَهْت مِن السِّيرْكُولَاسْيُون تَاع الصَّبَاح!", exTr: "kreht men ssirkoulasyoun ta3 sba7!", exEn: "I'm so fed up with morning traffic!"
   },
   {
-    skill: "algerian-u09-s3", kind: "word", ar: "مْدِيكُوطِي", tr: ["mdicouti", "mdégouté", "mdigouti"],
+    skill: "algerian-u09-s3", kind: "word", ar: "مْدِيكُوطِي", tr: ["mdicouti", "mdegoute", "mdigouti"],
     en: "bummed out / disgusted / fed up (Fr. dégoûté)", de: "genervt / deprimiert (frz. dégoûté)", pos: "adj", tier: 2,
     exAr: "الْيُوم رَانِي مْدِيكُوطِي، مَاشِي حَابّ نَهْدَر.", exTr: "lyoum rani mdicouti, machi 7abb nehder.", exEn: "Today I'm bummed out, I don't feel like talking."
   },
@@ -917,7 +917,7 @@ export const ALGERIAN_LEXEMES_PART2: RawLexeme[] = [
   },
   {
     skill: "algerian-u11-s2", kind: "word", ar: "قَاع", tr: ["ga3", "9a3", "qa3"],
-    en: "all / everyone / completely", de: "alle / alles / komplett", pos: "pron",
+    en: "all / everyone / completely", de: "alle / alles / komplett", pos: "pronoun",
     exAr: "قَاع النَّاس يْحَبُّو الْقَهْوَة هْنَا.", exTr: "ga3 nnas y7ebbou l9ahwa hna.", exEn: "Everyone loves coffee here.",
     notes: "Algiers pronounces ق here as hard /g/ (`ga3`)."
   },
@@ -934,7 +934,7 @@ export const ALGERIAN_LEXEMES_PART2: RawLexeme[] = [
   },
   {
     skill: "algerian-u11-s2", kind: "word", ar: "كُلّ", tr: ["koul", "kol", "kull"],
-    en: "every / all", de: "jeder / alle", pos: "pron",
+    en: "every / all", de: "jeder / alle", pos: "pronoun",
     exAr: "كُلّ يُوم نَتْعَلَّم كَلِمَة جْدِيدَة.", exTr: "koul youm net3allem kelma jdida.", exEn: "Every day I learn a new word."
   },
   {
@@ -976,7 +976,7 @@ export const ALGERIAN_LEXEMES_PART2: RawLexeme[] = [
     exAr: "فَات الْوَقْت بِالْخَف الْيُوم!", exTr: "fat lwa9t belkhaf lyoum!", exEn: "Time flew by so fast today!"
   },
   {
-    skill: "algerian-u11-s3", kind: "word", ar: "دِيجَا", tr: ["dija", "déjà", "deja"],
+    skill: "algerian-u11-s3", kind: "word", ar: "دِيجَا", tr: ["dija", "deja", "diija"],
     en: "already / by the way (Fr. déjà)", de: "schon / übrigens (frz. déjà)", pos: "adv", tier: 2,
     exAr: "رُحْتْلْهَا دِيجَا، بْلَاصَة هَايْلَة!", exTr: "rou7telha dija, blaSa hayla!", exEn: "I already went there, awesome place!"
   },

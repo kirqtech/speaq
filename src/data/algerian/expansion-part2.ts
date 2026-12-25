@@ -506,7 +506,7 @@ export const ALGERIAN_EXPANSION_PART2: RawExpansionLexeme[] = [
   {
     unit: "algerian-u09", kind: "phrase", ar: "دْرُوك تْفْرَج", tr: ["drouk tefrej", "derk tfrej", "drouk tefraj"],
     en: "hang in there, relief is coming", de: "wird schon wieder / bald wird's besser", pos: "phrase", root: "ف-ر-ج",
-    exAr: "اصْبَر شُوَيَّة، دْرُوك تْفْرَج إِنْ شَاءَ الله.", exTr: "Sbar chwiya, drouk tefrej inchallah.", exEn: "Be a little patient, things will open up God willing."
+    exAr: "اصْبَر شُوَيَّة، دْرُوك تْفْرَج إِنْ شَاءَ اللَّه.", exTr: "Sbar chwiya, drouk tefrej inchallah.", exEn: "Be a little patient, things will open up God willing."
   },
   {
     unit: "algerian-u09", kind: "phrase", ar: "بَالْمْعْقُول", tr: ["b lma39oul", "belma3goul", "b lma3qoul"],
@@ -609,7 +609,7 @@ export const ALGERIAN_EXPANSION_PART2: RawExpansionLexeme[] = [
   },
   {
     unit: "algerian-u10", kind: "word", ar: "غَارْقَة", tr: ["ghar9a", "8arga", "gharqa"],
-    en: "deep (water/pool, f.) / wait — keep simple", de: "tief (Wasser)", pos: "adj", root: "غ-ر-ق", gender: "f",
+    en: "deep (water / pool, f.)", de: "tief (Wasser)", pos: "adj", root: "غ-ر-ق", gender: "f",
     exAr: "مَا تَدْخُلْش بَعِيد، الْجِيهَة هَذِيك غَارْقَة!", exTr: "ma tedkholch b3id, ljiha hadik ghar9a!", exEn: "Don't swim out far, that side is deep!"
   },
   {
@@ -981,9 +981,9 @@ export const ALGERIAN_EXPANSION_PART2: RawExpansionLexeme[] = [
     exAr: "قَلَّبْنِي الطَّبِيب وْقَالْلِي غِير رَاحَة وْسْوَايَل.", exTr: "9allebni TTabib w 9alli ghir ra7a w swayel.", exEn: "The doctor examined me and said just rest and fluids."
   },
   {
-    unit: "algerian-u12", kind: "phrase", ar: "طْهُور إِنْ شَاءَ الله", tr: ["Thour inchallah", "tohour inchallah", "Thour nchallah"],
+    unit: "algerian-u12", kind: "phrase", ar: "طْهُور إِنْ شَاءَ اللَّه", tr: ["Thour inchallah", "tohour inchallah", "Thour nchallah"],
     en: "may it purify you / get well soon (warm blessing)", de: "gute Besserung (wörtl. Reinigung, Segenswunsch)", pos: "phrase", root: "ط-ه-ر",
-    exAr: "سْمَعْت رَاك مْرِيض، طْهُور إِنْ شَاءَ الله خُويَا!", exTr: "sma3t rak mriD, Thour inchallah khouya!", exEn: "Heard you're sick, wishing you a speedy recovery bro!"
+    exAr: "سْمَعْت رَاك مْرِيض، طْهُور إِنْ شَاءَ اللَّه خُويَا!", exTr: "sma3t rak mriD, Thour inchallah khouya!", exEn: "Heard you're sick, wishing you a speedy recovery bro!"
   },
   {
     unit: "algerian-u12", kind: "phrase", ar: "حَمْدُ لِلَّه عْلَى السَّلَامَة", tr: ["7amdoullah 3la sslama", "hamdoullah 3la ssalama", "7amdoulillah 3la sslema"],

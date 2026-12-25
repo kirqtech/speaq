@@ -159,9 +159,9 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
     exAr: "السَّلَام، لَابَاس عْلِيكُم وَعْلَى لْوْلَاد؟", exTr: "ssalam, labas 3likoum w 3la loulad?", exEn: "Hi, are you all and the kids doing well?"
   },
   {
-    unit: "algerian-u01", kind: "phrase", ar: "سَبْحَانَ الله", tr: ["sob7an allah", "seb7an llah", "sobhan allah"],
+    unit: "algerian-u01", kind: "phrase", ar: "سَبْحَانَ اللَّه", tr: ["sob7an allah", "seb7an llah", "sobhan allah"],
     en: "wow / glory be to God (surprise or awe)", de: "unglaublich / Wahnsinn (Staunen)", pos: "phrase", root: "س-ب-ح",
-    exAr: "سَبْحَانَ الله، كِيفَاش تْبَدَّل الْحَال بَالْخَف!", exTr: "sob7an allah, kifach tbeddel l7al b lkhaf!", exEn: "Wow, how fast the weather changed!"
+    exAr: "سَبْحَانَ اللَّه، كِيفَاش تْبَدَّل الْحَال بَالْخَف!", exTr: "sob7an allah, kifach tbeddel l7al b lkhaf!", exEn: "Wow, how fast the weather changed!"
   },
   {
     unit: "algerian-u01", kind: "word", ar: "سْلَامَات", tr: ["slamat", "salamet", "salamaat"],
@@ -367,9 +367,9 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
     exAr: "خَلِّي عْلِيك مْن هَذَا الْمَوْضُوع، خَلِّينَا نْضَحْكُو.", exTr: "khalli 3lik men hada lmawDou3, khallina nda7kou.", exEn: "Drop that topic, let's have a laugh."
   },
   {
-    unit: "algerian-u02", kind: "phrase", ar: "مَاشِي مَسْأَلَة تَاع دْرَاهَم", tr: ["machi mas2ala ta3 drahem", "machi mas2la ta3 drahm", "machi mas2ala ta3 draham"],
+    unit: "algerian-u02", kind: "phrase", ar: "مَاشِي مَسْأَلَة تَاع دْرَاهَم", tr: ["machi mas'ala ta3 drahem", "machi mesela ta3 drahm", "machi mas'ala ta3 draham"],
     en: "it's not a matter of money", de: "es geht nicht ums Geld", pos: "phrase", root: "س-أ-ل",
-    exAr: "مَاشِي مَسْأَلَة تَاع دْرَاهَم، الْفِكْرَة هِيَ اللِّي تْهَمّ.", exTr: "machi mas2ala ta3 drahem, lfikra hiya lli themm.", exEn: "It's not about money, it's the principle that matters."
+    exAr: "مَاشِي مَسْأَلَة تَاع دْرَاهَم، الْفِكْرَة هِيَ اللِّي تْهَمّ.", exTr: "machi mas'ala ta3 drahem, lfikra hiya lli themm.", exEn: "It's not about money, it's the principle that matters."
   },
   {
     unit: "algerian-u02", kind: "sentence", ar: "مَا كَفَّانِيش الْوَقْت", tr: ["ma kaffanich lwa9t", "ma kafanich lwaqt", "makaffanich lwa9t"],
@@ -504,7 +504,7 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u03", kind: "word", ar: "نْطْلَق", tr: ["neTla9", "ntleg", "naTla9"],
     en: "I let go / release", de: "ich lasse los", pos: "verb", root: "ط-ل-ق",
-    exAr: "نْطْلَق رُوحِي شُوَيَّة فِي الويكاند بَعْد الْخَدْمَة.", exTr: "neTla9 rou7i chwiya f lwikand ba3d lkhedma.", exEn: "I unwind a bit on the weekend after work."
+    exAr: "نْطْلَق رُوحِي شُوَيَّة فِي الْوِيكَانْد بَعْد الْخَدْمَة.", exTr: "neTla9 rou7i chwiya f lwikand ba3d lkhedma.", exEn: "I unwind a bit on the weekend after work."
   },
   {
     unit: "algerian-u03", kind: "word", ar: "نْتَحَرَّك", tr: ["net7arrek", "nt7arek", "netharek"],

@@ -74,27 +74,27 @@ export const READING_PASSAGES: PassageInsert[] = [
         "Yasmin"
       ),
       L(
-        "شْوَيّ شْوَيّ بِاللَّه، أَنَا لِسَّا بِتْعَلَّم عَرَبِي!",
+        "شْوَيّ شْوَيّ بِاللَّه، أَنَا لِسَّا بَتْعَلَّم عَرَبِي!",
         "shway shway billa, ana lissa bat3allam 3arabi!",
         "Slowly please, I'm still learning Arabic!",
         "Lukas"
       ),
       L(
-        "آسْفَة! بِحْكِي بِسُرْعَة، صَحّ! إِنْتَ تَعْبَان؟",
+        "آسْفَة! بَحْكِي بْسُرْعَة، صَحّ! إِنْتَ تَعْبَان؟",
         "aasfe! ba7ki b-sur3a, Sa77! inta ta3baan?",
         "Sorry! I talk fast, right! Are you tired?",
         "Yasmin"
       ),
       L(
-        "تْفَضَّلِي يَا يَاسْمِين جِيبِي كَاسَة شَاي، وَلَا إِنْتَ بِدَّك قَهْوَة؟",
+        "تْفَضَّلِي يَا يَاسْمِين جِيبِي كَاسَة شَاي، وَلَّا إِنْتَ بِدَّك قَهْوَة؟",
         "tfaDDali ya Yasmeen jeebi kaaset shaay, walla inta biddak 2ahwe?",
         "Go ahead Yasmin, bring a glass of tea — or do you want coffee?",
         "Tariq"
       ),
       L(
-        "شَاي مَعْ نَعْنَع مُمْتَاز! عَرَبِيِّي مِش تَمَام، بَسّ بِحِبّ الشَّاي.",
-        "shaay ma3 na3na3 mumtaaz! 3arabiyyi mish tamaam, bass ba7ibb ish-shaay.",
-        "Mint tea is great! My Arabic isn't perfect, but I love tea.",
+        "شَاي مَعْ نَعْنَع مُمْتَاز! أَنَا لِسَّا جْدِيد بِالْعَرَبِي، بَسّ بَحِبّ الشَّاي.",
+        "shaay ma3 na3na3 mumtaaz! ana lissa jdeed bil-3arabi, bass ba7ibb ish-shaay.",
+        "Mint tea is great! I'm still new to Arabic, but I love tea.",
         "Lukas"
       ),
     ],
@@ -148,7 +148,7 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A0+",
     difficulty: 1,
     culturalNote:
-      "Levantine coffee sweetness follows four exact codes: سَادَة (no sugar), خَفِيف (light), وَسَط (medium), and حِلْو (sweet). Asking for سَادَة sounds ten times more local than translating 'without sugar' word for word, and cardamom (هِيل) is the signature aroma.",
+      "Levantine coffee sweetness follows four exact codes: سَادَة (no sugar), خَفِيف (light), وَسَط (medium), and حِلْو (sweet). Asking for سَادَة sounds ten times more local than translating 'without sugar' word for word, and cardamom (هِيل) is the signature aroma. In Amman/Jordan, prices use the Jordanian dinar (1 JD = 100 piasters / قِرْش), and locals often pronounce قَدِّيش as 'gaddeesh' instead of Beirut/Damascus '2addeesh'.",
     germanNote:
       "Arabic has no indefinite article like German 'ein/eine', yet nouns still carry gender: قَهْوَة is feminine, so you count one cup with وَحْدَة (not وَاحِد). Notice also how مَعَ ('mit') and بِلَا ('ohne') take nouns with zero case endings — no dative or accusative headaches!",
     sortOrder: 2,
@@ -521,7 +521,7 @@ export const READING_PASSAGES: PassageInsert[] = [
       ),
       L(
         "يَا رَيْت! بَسّ عِنْدِي إِيمِيل ضَرُورِي قَبْل، بِخَلّصُو وَبِلْحَقَك.",
-        "ya reet! bass 3indi eemeel Daroori 2abl, bkhallSo w bil7a2ak.",
+        "ya reet! bass 3indi emeel Daroori 2abl, bkhallSo w bil7a2ak.",
         "I wish I could right away! Just have an urgent email first, I'll finish it and catch up with you.",
         "Dina"
       ),
@@ -613,8 +613,8 @@ export const READING_PASSAGES: PassageInsert[] = [
         "When I finished, I said: 'I'm honestly full Grandma, bless your hands!'"
       ),
       L(
-        "ضَحْكِت وَقَالَتْ: 'لَا وَلَا شِي! هَادِه مِش أَكْل، خُدْ كَمَان شْوَيّ!'",
-        "Di7kit w 2aalat: 'la2 wala shi! haade mish akl, khud kamaan shway!'",
+        "ضَحْكِت وَقَالَتْ: 'لَا وَلَا شِي! هَادِي مِش أَكْل، خُدْ كَمَان شْوَيّ!'",
+        "Di7kit w 2aalat: 'la2 wala shi! haadi mish akl, khud kamaan shway!'",
         "She laughed and said: 'No, that was nothing! That's barely food, take a little more!'"
       ),
       L(
@@ -656,7 +656,7 @@ export const READING_PASSAGES: PassageInsert[] = [
           "Grandma insists his first huge plate 'wasn't anything' — classic hospitality",
         ],
         3,
-        "In Levantine hospitality, hosts playfully dismiss a polite شَبْعَان and refill the plate anyway (هَادِه مِش أَكْل)."
+        "In Levantine hospitality, hosts playfully dismiss a polite شَبْعَان and refill the plate anyway (هَادِي مِش أَكْل)."
       ),
       Q(
         "shami-rp06-q3",
@@ -683,7 +683,7 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A1.2",
     difficulty: 3,
     culturalNote:
-      "During Levantine summers, asking about AC (مُكَيِّف), rooftop water tanks, and street noise (ضَجَّة) matters more than freshly painted walls. Advertised rents are often quoted بِلَا فَوَاتِير (without electricity, water, or building service fees).",
+      "During Levantine summers, asking about AC (مُكَيِّف), rooftop water tanks, and street noise (ضَجَّة) matters more than freshly painted walls. Advertised rents are often quoted بِلَا فَوَاتِير (without electricity, water, or building service fees). Here prices are in Jordanian dinars (1 JD = 100 piasters / قِرْش, so 'won't drop a single قِرْش' means zero discount!), and Amman speakers often say قَدِّيش as 'gaddeesh' alongside Beirut/Damascus '2addeesh'.",
     germanNote:
       "Compare Shami's crisp negation split: مَا negates verbs and existential فِيه (مَا فِيه مُكَيِّف = es gibt keine Klimaanlage — no adjective endings!), whereas مِش negates adjectives and nouns (مِش نَافِع = nicht geeignet, مِش شَغَّال = funktioniert nicht).",
     sortOrder: 7,
@@ -1336,6 +1336,206 @@ export const READING_PASSAGES: PassageInsert[] = [
     ],
   },
 
+  {
+    id: "shami-rp13",
+    dialectId: "shami",
+    unitId: "shami-u13",
+    slug: "cafe-bill-and-clock-time-amman",
+    title: "Splitting the Bill at 6:30",
+    format: "menu_street",
+    cefrBand: "A1",
+    difficulty: 2,
+    culturalNote:
+      "In Amman cafés, friends often playfully fight to pay the whole bill (عَلَى حْسَابِي — 'on me!'). Clock times pair السَّاعَة with نُصّ ('half past') and رُبْع ('quarter past'), and bills are quoted in Jordanian dinars (دِينَار) and piasters (قِرْش).",
+    germanNote: null,
+    sortOrder: 13,
+    lines: [
+      L(
+        "قَدِّيش السَّاعَة هَلَّق؟ بَحِسّ إنّو صَار وَقْت نِطْلَع.",
+        "2addeesh is-saa3a halla2? ba7iss inno Saar wa2t niTla3.",
+        "What time is it now? I feel like it's time for us to head out.",
+        "Nadia"
+      ),
+      L(
+        "السَّاعَة سِتِّة وَنُصّ! لَوْ سَمَحْت، الْحِسَاب هُون.",
+        "is-saa3a sitte w nuSS! law sama7t, il-7saab hoon.",
+        "It's six thirty! Excuse me, the bill here please.",
+        "Karim"
+      ),
+      L(
+        "تْفَضَّلُوا: تْنَيْن شَاي بْنَعْنَع، وَحْدِة قَهْوَة وَسَط، وَكَاسِة مَيّ. الْكُلّ تْمَان دَنَانِير وَنُصّ.",
+        "tfaDDalu: tneen shaay b-na3na3, wa7de 2ahwe wasaT, w kaaset mayy. il-kull tmaan danaaneer w nuSS.",
+        "Here you go: two mint teas, one medium coffee, and a glass of water. That's eight and a half dinars total.",
+        "Waiter"
+      ),
+      L(
+        "خَلَاص، عَلَى حْسَابِي الْيُوم! مَعِي عَشَر دَنَانِير.",
+        "khalaaS, 3ala 7saabi il-yoom! ma3i 3ashar danaaneer.",
+        "That's it, it's on me today! I have ten dinars on me.",
+        "Karim"
+      ),
+      L(
+        "لَا وَاللَّه، كُلّ مَرَّة إِنْتَ بِتِدْفَع! خَلِّينِي أَدْفَع أَرْبَع دَنَانِير.",
+        "la2 walla, kull marra inta btidfa3! khalleeni adfa3 arba3 danaaneer.",
+        "No really, you pay every time! Let me pay four dinars.",
+        "Nadia"
+      ),
+      L(
+        "الْبَاقِي دِينَار وَنُصّ. بِتْحِبُّوا صَرْف فْكَّة؟",
+        "il-baa2i deenaar w nuSS. bit7ibbu Sarf fakke?",
+        "The change is one and a half dinars. Would you like small change?",
+        "Waiter"
+      ),
+      L(
+        "خَلِّي الْبَاقِي لَإِلَك، يِسْلَمُو إِيدَيْك! صَحْتِين وَبْنِشُوفَك بُكْرَا.",
+        "khalli il-baa2i la-ilak, yislamu eedeek! sa7teen w bnishoofak bukra.",
+        "Keep the change for yourself, bless your hands! Thanks and we'll see you tomorrow.",
+        "Karim"
+      ),
+    ],
+    questions: [
+      Q(
+        "shami-rp13-q1",
+        "What time is it when Nadia asks?",
+        [
+          "Five fifteen",
+          "Six thirty (سِتِّة وَنُصّ)",
+          "Seven forty-five",
+          "Eight thirty",
+        ],
+        1,
+        "Karim answers السَّاعَة سِتِّة وَنُصّ ('it is six thirty')."
+      ),
+      Q(
+        "shami-rp13-q2",
+        "How much is the total café bill?",
+        [
+          "Five dinars",
+          "Ten dinars",
+          "Eight and a half dinars (تْمَان دَنَانِير وَنُصّ)",
+          "Four dinars",
+        ],
+        2,
+        "The waiter states الْكُلّ تْمَان دَنَانِير وَنُصّ ('eight and a half dinars total')."
+      ),
+      Q(
+        "shami-rp13-q3",
+        "What does Karim tell the waiter to do with the 1.5 JD change?",
+        [
+          "Keep it as a tip (خَلِّي الْبَاقِي لَإِلَك)",
+          "Split it into two coins for Nadia",
+          "Use it to pay for another coffee",
+          "Bring back a receipt only",
+        ],
+        0,
+        "خَلِّي الْبَاقِي لَإِلَك is the natural Levantine way to say 'keep the change'."
+      ),
+    ],
+  },
+
+  {
+    id: "shami-rp14",
+    dialectId: "shami",
+    unitId: "shami-u15",
+    slug: "airport-desk-lost-bag-shami",
+    title: "Airport Desk: Where Is My Bag?",
+    format: "dialogue",
+    cefrBand: "A1+",
+    difficulty: 3,
+    culturalNote:
+      "At Levantine airports, stay calm and lead with لَوْ سَمَحْت + سَاعِدْنِي. Knowing simple words for passport (جَوَاز سَفَر), suitcase (شَنْطَة), and phone number (رَقَم تِلِيفُون) solves 90% of travel hiccups fast.",
+    germanNote: null,
+    sortOrder: 14,
+    lines: [
+      L(
+        "لَوْ سَمَحْت، مُمْكِن تْسَاعِدْنِي؟ شَنْطِتِي مَا طِلْعِت مَعَ الطَّيَّارَة.",
+        "law sama7t, mumkin tsaa3idni? shanTiti ma Til3it ma3 iT-Tayyaara.",
+        "Excuse me, could you help me? My suitcase didn't come off the plane.",
+        "Omar"
+      ),
+      L(
+        "وَلَا يْهِمَّك، أَخِي. مَعَك جَوَاز السَّفَر وَتَذْكِرِة الطَّيَّارَة؟",
+        "wala yhimmak, akhi. ma3ak jawaaz is-safar w tadhkiret iT-Tayyaara?",
+        "Don't worry at all, brother. Do you have your passport and plane ticket with you?",
+        "Agent"
+      ),
+      L(
+        "إِيه، تْفَضَّل. الشَّنْطَة سَوْدَا وَكْبِيرَة، وَعَلَيْهَا اِسْمِي.",
+        "ee, tfaDDal. ish-shanTa sooda w kbeere, w 3aleeha ismi.",
+        "Yes, here you go. The suitcase is black and big, and my name is on it.",
+        "Omar"
+      ),
+      L(
+        "تَمَام. فِيهَا دْوَا ضَرُورِي أَوْ شِي غَالِي؟",
+        "tamaam. feeha dwa Daroori aw shi ghaali?",
+        "Got it. Is there urgent medicine or anything expensive inside?",
+        "Agent"
+      ),
+      L(
+        "لَا، الدْوَا وَاللَّابْتُوب مَعِي بِشَنْطِة الضَّهْر. بَسّ أَوَاعِي الشُّغُل هْنِيك.",
+        "la2, id-dwa w il-laabtoob ma3i b-shanTet iD-Dahr. bass awaa3i ish-shughl hneek.",
+        "No, the medicine and laptop are with me in my backpack. Just my work clothes are in there.",
+        "Omar"
+      ),
+      L(
+        "مْنِيح إِنَّك حَطَّيْتْهُم مَعَك! عْطِينِي رَقَم تِلِيفُونَك وَعِنْوَان الْأُوتِيل.",
+        "mnee7 innak 7aTTeethum ma3ak! 3Teeni ra2am teleefoonak w 3inwaan il-ooteel.",
+        "Good thing you kept them with you! Give me your phone number and hotel address.",
+        "Agent"
+      ),
+      L(
+        "آسِف، عَرَبِيِّي شْوَيّ بَسِيط. قَدِّيش بْتِاخُد الشَّنْطَة لَتُوصَل؟",
+        "aasif, 3arabiyyi shway baseeT. 2addeesh btaakhud ish-shanTa la-tooSal?",
+        "Sorry, my Arabic is a bit simple. How long does the suitcase take to arrive?",
+        "Omar"
+      ),
+      L(
+        "مَا تِقْلَق، عَرَبِيَّك مُمْتَاز! بُكْرَا الصُّبْح بْتُوصَلَك عَالْأُوتِيل، رَح نِتَّصِل فِيك.",
+        "ma ti2la2, 3arabiyyak mumtaaz! bukra iS-Sub7 btooSalak 3al-ooteel, ra7 nittaSil feek.",
+        "Don't worry, your Arabic is great! It'll reach your hotel tomorrow morning, we'll call you.",
+        "Agent"
+      ),
+    ],
+    questions: [
+      Q(
+        "shami-rp14-q1",
+        "Which items did Omar keep safely in his backpack?",
+        [
+          "His work clothes and shoes",
+          "His medicine and laptop",
+          "Only his hotel reservation",
+          "A second black suitcase",
+        ],
+        1,
+        "Omar says الدْوَا وَاللَّابْتُوب مَعِي بِشَنْطِة الضَّهْر ('the medicine and laptop are with me in the backpack')."
+      ),
+      Q(
+        "shami-rp14-q2",
+        "How does Omar describe his missing suitcase?",
+        [
+          "Small and red with stickers",
+          "Blue and unlocked",
+          "Large and black with his name on it",
+          "Gray without a name tag",
+        ],
+        2,
+        "Line 3: الشَّنْطَة سَوْدَا وَكْبِيرَة، وَعَلَيْهَا اِسْمِي ('black and big, with my name on it')."
+      ),
+      Q(
+        "shami-rp14-q3",
+        "When does the agent promise the suitcase will reach the hotel?",
+        [
+          "Tomorrow morning (بُكْرَا الصُّبْح)",
+          "Within twenty minutes",
+          "Next Thursday",
+          "He tells Omar to come back to the airport next week",
+        ],
+        0,
+        "The agent reassures him: بُكْرَا الصُّبْح بْتُوصَلَك عَالْأُوتِيل ('it'll reach you at the hotel tomorrow morning')."
+      ),
+    ],
+  },
+
   // =========================================================================
   // ALGERIAN DARJA (Algiers Urban) — 12 Graded Passages (A0+ → A2-bridge)
   // =========================================================================
@@ -1391,15 +1591,15 @@ export const READING_PASSAGES: PassageInsert[] = [
         "Meriem"
       ),
       L(
-        "نَتْقَهْوَاو وَلَّا تَحَبّ أَتَاي بْالنَّعْنَاع؟",
-        "net9ahwaw wella t7ebb atay b nna3na3?",
-        "Shall we grab coffee or do you want mint tea?",
+        "تَحَبّ قَهْوَة وَلَّا أَتَاي بْالنَّعْنَاع؟",
+        "t7ebb 9ahwa wella atay b nna3na3?",
+        "Do you want coffee or mint tea?",
         "Amine"
       ),
       L(
-        "أَتَاي مْلِيح بْزَّاف، عَافَاك! عْجَبَتْنِي دْزَايَر مْن الْيُوم الْأَوَّل.",
-        "atay mli7 bezzaf, 3afak! 3jebtni dzayer men lyoum l'awwel.",
-        "Tea is awesome, please! I loved Algiers from day one.",
+        "أَتَاي مْلِيح بْزَّاف، عَافَاك! دْزَايَر شَابَّة بْزَّاف!",
+        "atay mli7 bezzaf, 3afak! dzayer chabba bezzaf!",
+        "Tea is awesome, please! Algiers is really beautiful!",
         "Jonas"
       ),
     ],
@@ -1826,7 +2026,7 @@ export const READING_PASSAGES: PassageInsert[] = [
       ),
       L(
         "يَا رَيْت! تَخْرُج تْشْرَب قَهْوَة بَرَّا خَمْس دْقَايَق؟",
-        "ya reet! tokhrej techreb 9ahwa barra khams d9aye9?",
+        "ya rit! tokhrej techreb 9ahwa barra khams d9aye9?",
         "I wish! Wanna step out for coffee outside for five minutes?",
         "Ines"
       ),
@@ -1988,7 +2188,7 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A1.2",
     difficulty: 3,
     culturalNote:
-      "Algerians still quote rent and cars in centimes! So رَبْع مْلَايَن ('four million') means 40,000 dinars a month — drop two zeros mentally every time. And apartment sizes use French notation: F3 means 2 bedrooms plus a living room.",
+      "Algerians still quote rent and cars in centimes! So رَبْع مْلَايَن ('four million' / 4 ملايين) means 40,000 DA a month — drop two zeros mentally every time. And apartment sizes use French notation: F3 means 2 bedrooms plus a living room.",
     germanNote:
       "Look at how cleanly مَا كَايَنْش repeats across every missing item: لَاسَانْسُور (elevator), لَاكْلِيم (AC). Unlike German's changing 'kein / keine / keinen', the Algerian clamp مَا ... ش stays 100% identical for masculine, feminine, and French loanwords alike!",
     sortOrder: 7,
@@ -2043,7 +2243,7 @@ export const READING_PASSAGES: PassageInsert[] = [
       ),
       L(
         "رَبْع مْلَايَن لَلشْهَر، وَمَا دَاخِلَاش التْرِيسِيتِي وَلَا الْمَا. وَلْكَرَّاي مَا حَبّش يْنَقَّص.",
-        "rba3 mlayen l chchhar, w ma dakhlaach ttrisiti wala lma. w lkarray ma 7ebbch yna99aS.",
+        "rba3 mlayen l chchhar, w ma dakhlach ttrisiti wala lma. w lkarray ma 7ebbch yna99aS.",
         "4 million centimes (40,000 DA) a month, utilities not included. And the landlord wouldn't budge.",
         "Kenza"
       ),
@@ -2427,13 +2627,13 @@ export const READING_PASSAGES: PassageInsert[] = [
     culturalNote:
       "In Algeria, stepping into a neighborhood pharmacy (فَارْمَاسِي) is warm and personal — blessings like مَا يْكُون عَنْدَك بَاس ('may no harm be with you') and بْالشْفَا عَلِيك ('wishing you healing') frame medical advice with genuine care.",
     germanNote:
-      "Just like German 'mein Kopf tut mir weh', Darja makes the aching body part the subject: رَاسِي رَاهُو يُوجَعْنِي ('my head hurts me'). And watch feminine adjectives tell a story: مْرْشْحَة (f.) and عَيَّانَة (f.) carry a clear -a ending German 'erkältet / müde' leaves invisible!",
+      "Just like German 'mein Kopf tut mir weh', Darja makes the aching body part the subject: رَاسِي رَاهُو يْضُرْنِي ('my head hurts me'). And watch feminine adjectives tell a story: مْرْشْحَة (f.) and عَيَّانَة (f.) carry a clear -a ending German 'erkältet / müde' leaves invisible!",
     sortOrder: 11,
     lines: [
       L(
-        "مَسَا الْخِير دُكْتُور. مُمْكِن دْوَا لْرَاسِي وَلَالَاغْرِيب؟",
-        "masa lkhir duktour. mumkin dwa l rasi w l lagrip?",
-        "Good evening doctor. Could I get medicine for my head and the flu?",
+        "مَسَا الْخِير دُكْتُور. مُمْكِن دْوَا لْرَاسِي وَلَّا لَاغْرِيب؟",
+        "masa lkhir duktour. mumkin dwa l rasi wella lagrip?",
+        "Good evening doctor. Could I get medicine for my head or the flu?",
         "Lina"
       ),
       L(
@@ -2443,8 +2643,8 @@ export const READING_PASSAGES: PassageInsert[] = [
         "Pharmacist"
       ),
       L(
-        "رَاسِي رَاهُو يُوجَعْنِي مْن الْبَارَح، وَرَانِي مْرْشْحَة وَعَيَّانَة بْزَّاف.",
-        "rasi rahou youja3ni men lbare7, w rani mrach7a w 3ayyana bezzaf.",
+        "رَاسِي رَاهُو يْضُرْنِي مْن الْبَارَح، وَرَانِي مْرْشْحَة وَعَيَّانَة بْزَّاف.",
+        "rasi rahou yDorni men lbare7, w rani mrach7a w 3ayyana bezzaf.",
         "My head has been hurting since yesterday, and I've got a cold and feel exhausted.",
         "Lina"
       ),
@@ -2637,6 +2837,206 @@ export const READING_PASSAGES: PassageInsert[] = [
         ],
         2,
         "رَيَّحْتْنِي بْزَّاف ('you put me so much at ease') and لَازَم نْجَرَّب مَلَا show a real shift from paralysis to calm courage."
+      ),
+    ],
+  },
+
+  {
+    id: "algerian-rp13",
+    dialectId: "algerian",
+    unitId: "algerian-u13",
+    slug: "cafe-bill-and-time-algiers",
+    title: "Splitting the Bill at Half Past Six",
+    format: "menu_street",
+    cefrBand: "A1",
+    difficulty: 2,
+    culturalNote:
+      "In Algiers cafés, small everyday bills are quoted straight in dinars (دِينَار), e.g. مْيَاتَيْن ('200 DA') or أَلْف ('1,000 DA' = 100,000 centimes — always listen for context!). Saying أَنَا نْخَلَّص ('I'll pay') is a classic warm gesture between friends.",
+    germanNote: null,
+    sortOrder: 13,
+    lines: [
+      L(
+        "شْحَال السَّاعَة دْرُوك؟ لَازَم نْخْرْجُو قْبَل مَا تْضْلَام.",
+        "ch7al essa3a drouk? lazem nokhrjou 9bel ma tDlam.",
+        "What time is it now? We have to leave before it gets dark.",
+        "Yasmine"
+      ),
+      L(
+        "السَّاعَة سِتَّة وَنُصّ! عَافَاك خُويَا، شْحَال الْخْلَاص؟",
+        "essa3a setta w nuSS! 3afak khouya, ch7al lekhlas?",
+        "It's six thirty! Excuse me brother, how much is the bill?",
+        "Sofiane"
+      ),
+      L(
+        "زُوج قَهْوَة كَحْلَة، وَاحَد أَتَاي بْالنَّعْنَاع، وَقَرْعَة مَا. كُلّشِي سْتّمْيَات دِينَار.",
+        "zouj 9ahwa ka7la, wa7ed atay b nna3na3, w 9er3a ma. kullchi settmyat dinar.",
+        "Two black coffees, one mint tea, and a bottle of water. Altogether six hundred dinars.",
+        "Waiter"
+      ),
+      L(
+        "صَحَّا، أَنَا نْخَلَّص الْيُوم! عَنْدِي أَلْف دِينَار.",
+        "sa77a, ana nkhalles lyoum! 3andi alf dinar.",
+        "Cool, I'll pay today! I have a thousand dinars.",
+        "Sofiane"
+      ),
+      L(
+        "لَالَا، مَرَّة لْفَاتَتْ إِنْتَ خَلَّصْت! خَلِّينِي نْمَدّ ثْلَاتْمْيَات دِينَار.",
+        "lala, marra lfatet nta khalleSt! khallini nmedd tlatmyat dinar.",
+        "No no, last time you paid! Let me put in three hundred dinars.",
+        "Yasmine"
+      ),
+      L(
+        "الصَّرْف رَبْعْمْيَات دِينَار. تَحَبُّوا صَرْف صْغِير؟",
+        "eSSarf rba3myat dinar. t7ebbou Sarf Sghir?",
+        "The change is four hundred dinars. Would you like small bills?",
+        "Waiter"
+      ),
+      L(
+        "خَلِّي مْيَات دِينَار لِيك، يْعَيِّشَك! بْقَا عْلَى خِير.",
+        "khalli myat dinar lik, y3ayychek! b9a 3la khir.",
+        "Keep a hundred dinars for yourself, thank you! Take care.",
+        "Sofiane"
+      ),
+    ],
+    questions: [
+      Q(
+        "algerian-rp13-q1",
+        "How many coffees did Sofiane and Yasmine order?",
+        [
+          "One black coffee",
+          "Two black coffees (زُوج قَهْوَة كَحْلَة)",
+          "Three mint teas",
+          "Two coffees with milk",
+        ],
+        1,
+        "Algerian uses زُوج for 'two': زُوج قَهْوَة كَحْلَة ('two black coffees')."
+      ),
+      Q(
+        "algerian-rp13-q2",
+        "What is the total bill and the change from 1,000 DA?",
+        [
+          "Total 600 DA, change 400 DA",
+          "Total 400 DA, change 600 DA",
+          "Total 300 DA, change 700 DA",
+          "Total 800 DA, change 200 DA",
+        ],
+        0,
+        "كُلّْشِي سْتّْمْيَات دِينَار ('600 DA total') minus أَلْف دِينَار ('1,000 DA') leaves رَبْعْمْيَات دِينَار ('400 DA change')."
+      ),
+      Q(
+        "algerian-rp13-q3",
+        "How much does Sofiane leave as a tip?",
+        [
+          "All 400 dinars",
+          "Nothing",
+          "300 dinars",
+          "100 dinars (مْيَات دِينَار)",
+        ],
+        3,
+        "Line 7: خَلِّي مْيَات دِينَار لِيك ('keep 100 dinars for yourself')."
+      ),
+    ],
+  },
+
+  {
+    id: "algerian-rp14",
+    dialectId: "algerian",
+    unitId: "algerian-u15",
+    slug: "airport-desk-lost-suitcase-algiers",
+    title: "Airport Desk: Where Is My Suitcase?",
+    format: "dialogue",
+    cefrBand: "A1+",
+    difficulty: 3,
+    culturalNote:
+      "At Houari Boumediene Airport in Algiers, French travel words (فَالِيزَة = suitcase, بَاسْبُور = passport, أُوتِيل = hotel) blend seamlessly into Darja sentences. Open politely with سْمَحْلِي / عَافَاك and ask عَاوِنِّي ('help me').",
+    germanNote: null,
+    sortOrder: 14,
+    lines: [
+      L(
+        "سْمَحْلِي خُويَا، تَقْدَر تْعَاوِنِّي؟ الْفَالِيزَة تَاعِي مَا خْرَجَتْش مْعَ الطَّيَّارَة.",
+        "sma7li khouya, te9der t3awenni? lfaliza ta3i ma khrejtch m3a TTayyara.",
+        "Excuse me brother, can you help me? My suitcase didn't come off the plane.",
+        "Mehdi"
+      ),
+      L(
+        "مَا تْخَافْش، عَنْدَك الْبَاسْبُور وْتِيكِي تَاع الطَّيَّارَة؟",
+        "ma tkhafch, 3andek lbasbour w tiki ta3 TTayyara?",
+        "Don't worry, do you have your passport and plane ticket?",
+        "Agent"
+      ),
+      L(
+        "إِيه، هَاك! الْفَالِيزَة كَحْلَة وَكْبِيرَة، وْفِيهَا اسْمِي.",
+        "ih, hak! lfaliza ka7la w kbira, w fiha smi.",
+        "Yes, here you go! The suitcase is black and big, and my name is on it.",
+        "Mehdi"
+      ),
+      L(
+        "صَحَّا. كَايْن دْوَا وَلَّا حَاجَة غَالْيَة دَاخْلْهَا؟",
+        "sa77a. kayen dwa wella 7aja ghalya dakhlha?",
+        "Okay. Is there medicine or anything expensive inside it?",
+        "Agent"
+      ),
+      L(
+        "لَالَا، الدْوَا وَاللَّابْتُوب رَاهُم مْعَايَا. غِير حْوَايْج الْخَدْمَة لْتَمَّ.",
+        "lala, ddwa w llaptoub rahoum m3aya. ghir 7wayej lkhedma ltemma.",
+        "No no, the medicine and laptop are with me. Just my work clothes are in there.",
+        "Mehdi"
+      ),
+      L(
+        "مْلِيح! مَدّلِي نُومِيرُو تَاعَك وَعِنْوَان الْأُوتِيل.",
+        "mli7! meddli noumirou ta3ek w 3inwan l'outil.",
+        "Good! Give me your phone number and the hotel address.",
+        "Agent"
+      ),
+      L(
+        "الدَّارْجَة تَاعِي شْوِيَّة خْفِيفَة. شْحَال تَدِّي الْفَالِيزَة بَاش تُوصَل؟",
+        "ddarja ta3i chwiya khfifa. ch7al teddi lfaliza bach touSal?",
+        "My Darja is a bit basic. How long does the suitcase take to arrive?",
+        "Mehdi"
+      ),
+      L(
+        "مَا كَايْن مُشْكِل، تَهْدَر مْلِيح! غُدْوَة الصّبَاح تُوصَلَك لَلْأُوتِيل، نْعَيّطُولَك.",
+        "ma kayen mouchkel, tehder mli7! ghodwa eSSba7 touSalek l l'outil, n3ayyToulek.",
+        "No problem, you speak well! Tomorrow morning it'll reach your hotel, we'll call you.",
+        "Agent"
+      ),
+    ],
+    questions: [
+      Q(
+        "algerian-rp14-q1",
+        "What is inside the missing suitcase?",
+        [
+          "His passport and ticket",
+          "His medicine and laptop",
+          "His work clothes (حْوَايْج الْخَدْمَة)",
+          "Food and gifts",
+        ],
+        2,
+        "Mehdi kept medicine and laptop with him and says غِير حْوَايْج الْخَدْمَة لْتَمَّ ('only my work clothes are in there')."
+      ),
+      Q(
+        "algerian-rp14-q2",
+        "What does نْعَيّطُولَك mean in the agent's final line?",
+        [
+          "We'll shout at you",
+          "We'll call you on the phone",
+          "We'll fly back with you",
+          "We'll pay for your hotel",
+        ],
+        1,
+        "Classic Algerian false friend: عَيَّط means 'to call (by phone)' in Darja, not 'to cry / shout'!"
+      ),
+      Q(
+        "algerian-rp14-q3",
+        "When will the suitcase arrive at Mehdi's hotel?",
+        [
+          "Tomorrow morning (غُدْوَة الصّْبَاح)",
+          "Late tonight",
+          "Next Monday",
+          "He has to pick it up himself",
+        ],
+        0,
+        "The agent promises: غُدْوَة الصّْبَاح تُوصَلَك لَلْأُوتِيل ('tomorrow morning it reaches you at the hotel')."
       ),
     ],
   },

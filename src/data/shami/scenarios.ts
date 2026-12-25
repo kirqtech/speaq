@@ -94,7 +94,8 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "Sabaa7 in-noor! ee tfaDDali.",
             "Good morning! Yes, please go ahead (f).",
             true,
-            "Spot on — you returned the exact mirror greeting (صَبَاح النُّور) and used feminine تْفَضَّلِي for Layla."
+            "Spot on — you returned the exact mirror greeting (صَبَاح النُّور) and used feminine تْفَضَّلِي for Layla.",
+            "t3"
           ),
           choice(
             "t2b",
@@ -102,7 +103,8 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "Sabaa7 il-kheer! na3am tafaDDal.",
             "Good morning! Yes, go ahead (m).",
             false,
-            "Two slips: return صَبَاح الْخِير with صَبَاح النُّور, and use feminine تْفَضَّلِي with Layla (plus إِي instead of formal نَعَم)."
+            "Two slips: return صَبَاح الْخِير with صَبَاح النُّور, and use feminine تْفَضَّلِي with Layla (plus إِي instead of formal نَعَم).",
+            "t2_rec"
           ),
           choice(
             "t2c",
@@ -110,9 +112,17 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "tamaam, il-7amdu lillaah, shukran.",
             "Fine, thank God, thanks.",
             false,
-            "That answers 'how are you?', not 'is this seat free?'."
+            "That answers 'how are you?', not 'is this seat free?'.",
+            "t2_rec"
           ),
         ]
+      ),
+      npc(
+        "t2_rec",
+        "Layla",
+        "هَاهَا، قَصْدِي «صَبَاح النُّور، تْفَضَّلِي»! مَا فِيه مُشْكِلِة، رَح أَقْعُد هُون.",
+        "haaha, 2aSdi 'Sabaa7 in-noor, tfaDDali'! ma fee mushkile, ra7 a23od hoon.",
+        "Haha, I meant 'Sabaa7 in-noor, tfaDDali'! No problem, I'll sit here."
       ),
       npc(
         "t3",
@@ -234,7 +244,8 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "alla y3aafeek! biddi 2ahwe wasaT law sama7t.",
             "And to you! I'd like a medium-sweet coffee, please.",
             true,
-            "Flawless — you echoed يَعْطِيك الْعَافْيِة with اللَّه يْعَافِيك and used pure Shami بِدِّي."
+            "Flawless — you echoed يَعْطِيك الْعَافْيِة with اللَّه يْعَافِيك and used pure Shami بِدِّي.",
+            "t3"
           ),
           choice(
             "t2b",
@@ -242,7 +253,8 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "ureedu qahwatan min faDlika.",
             "I want a coffee, please. (Fusha)",
             false,
-            "Pure Fusha! In a Hamra café always use بِدِّي and لَوْ سَمَحْت."
+            "Pure Fusha! In a Hamra café always use بِدِّي and لَوْ سَمَحْت.",
+            "t2_rec"
           ),
           choice(
             "t2c",
@@ -250,9 +262,17 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "ma biddi 2ahwe wasaT.",
             "I don't want medium coffee.",
             false,
-            "Watch the negation — adding مَا flips your order into a refusal!"
+            "Watch the negation — adding مَا flips your order into a refusal!",
+            "t2_rec"
           ),
         ]
+      ),
+      npc(
+        "t2_rec",
+        "Barista",
+        "وَلَا يْهِمَّك، يَعْنِي «بِدِّي قَهْوَة وَسَط»؟ عَ رَاسِي!",
+        "wala yhimmak, ya3ni 'biddi 2ahwe wasaT'? 3a raasi!",
+        "No worries, so you mean 'biddi 2ahwe wasaT'? Right away!"
       ),
       npc(
         "t3",
@@ -412,7 +432,8 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "roo7 dughri, w ba3d il-mafra2 liff yameen.",
             "Go straight, and after the junction turn right.",
             true,
-            "Crystal-clear directions using authentic Shami دُغْرِي and لِفّ يَمِين."
+            "Crystal-clear directions using authentic Shami دُغْرِي and لِفّ يَمِين.",
+            "t5"
           ),
           choice(
             "t4b",
@@ -420,7 +441,8 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "roo7 2areeb, ba3d il-akil.",
             "Go near, after the food.",
             false,
-            "Wrong words — you need دُغْرِي (straight) and مَفْرَق (junction)."
+            "Wrong words — you need دُغْرِي (straight) and مَفْرَق (junction).",
+            "t4_rec"
           ),
           choice(
             "t4c",
@@ -428,9 +450,17 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "ma biddi roo7, hoon.",
             "I don't want to go, here.",
             false,
-            "Too vague and contradictory right after saying you want directions past the light."
+            "Too vague and contradictory right after saying you want directions past the light.",
+            "t4_rec"
           ),
         ]
+      ),
+      npc(
+        "t4_rec",
+        "Driver",
+        "قَصْدَك دُغْرِي وَبَعْد الْمَفْرَق يَمِين؟ مَظْبُوط!",
+        "2aSdak dughri w ba3d il-mafra2 yameen? maZbooT!",
+        "You mean straight and right after the junction? Got it!"
       ),
       npc(
         "t5",
@@ -1450,6 +1480,441 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
         "مَعَ السَّلَامِة! سَلَامْتَك وَاشْرَب شَاي سُخْن!",
         "ma3 is-salaame! salaamtak w ishrab shaay sukhn!",
         "Goodbye! Get well soon and drink hot tea!"
+      ),
+    ],
+  },
+  {
+    id: "shami-sc11",
+    dialectId: "shami",
+    unitId: "shami-u03",
+    slug: "daily-routine-catchup",
+    title: "Daily Routine Catch-Up (ب- vs عَم)",
+    setting: "A quick voice call with a friend during your morning break",
+    difficulty: 1,
+    objective: "Switch cleanly between habitual ب- actions, right-now عَم progressive, and time anchors.",
+    roleplayPrompt: "Keep it rhythmic and conversational: use عَم for right now and ب- for habits.",
+    vocabFocus: ["عَم", "هَلَّق", "كِلّ يُوم", "الصُّبْح", "بَكِّير", "بِشْتِغِل"],
+    sortOrder: 11,
+    turns: [
+      npc(
+        "t1",
+        "Omar",
+        "أَلُو! شُو عَم تِعْمِل هَلَّق؟",
+        "alu! shu 3am ti3mil halla2?",
+        "Hey! What are you doing right now?",
+        "Use عَم for an action happening right now!"
+      ),
+      userTurn(
+        "t2",
+        "عَم بَشْرَب قَهْوَة وَعَم بِشْتِغِل شْوَيّ.",
+        "3am bashrab 2ahwe w 3am bishtighil shwayy.",
+        "I'm drinking coffee and working a little right now.",
+        [
+          choice(
+            "t2a",
+            "عَم بَشْرَب قَهْوَة وَعَم بِشْتِغِل شْوَيّ.",
+            "3am bashrab 2ahwe w 3am bishtighil shwayy.",
+            "I'm drinking coffee and working a little right now.",
+            true,
+            "Spot-on عَم progressive! Sounds 100% like Beirut, Damascus, or Amman.",
+            "t3"
+          ),
+          choice(
+            "t2b",
+            "رَانِي نَشْرَب قَهْوَة دْرُوك.",
+            "raani nashrab 9ahwa drook.",
+            "I'm drinking coffee now. (Algerian)",
+            false,
+            "Algerian leak! Swap رَانِي نـ and دْرُوك for Shami عَم بَشْرَب and هَلَّق.",
+            "t2_rec"
+          ),
+          choice(
+            "t2c",
+            "شْرِبْت قَهْوَة مْبَارِح.",
+            "shribt 2ahwe mbaari7.",
+            "I drank coffee yesterday.",
+            false,
+            "Omar asked about right now (هَلَّق) — use عَم instead of past tense.",
+            "t2_rec"
+          ),
+        ]
+      ),
+      npc(
+        "t2_rec",
+        "Omar",
+        "أَهَا، يَعْنِي عَم بْتِشْرَب قَهْوَة هَلَّق! صَحَّتِين.",
+        "aha, ya3ni 3am btishrab 2ahwe halla2! sa77teen.",
+        "Aha, so you're drinking coffee right now! Enjoy."
+      ),
+      npc(
+        "t3",
+        "Omar",
+        "بْتِشْرَب قَهْوَة كِلّ يُوم الصُّبْح؟",
+        "btishrab 2ahwe kill yoom iS-Sub7?",
+        "Do you drink coffee every morning?"
+      ),
+      userTurn(
+        "t4",
+        "إِي، دَايْماً بَشْرَب قَهْوَة الصُّبْح، وَبَفِيق بَكِّير.",
+        "ee, daayman bashrab 2ahwe iS-Sub7, w bafee2 bakkeer.",
+        "Yes, I always drink coffee in the morning, and I wake up early.",
+        [
+          choice(
+            "t4a",
+            "إِي، دَايْماً بَشْرَب قَهْوَة الصُّبْح، وَبَفِيق بَكِّير.",
+            "ee, daayman bashrab 2ahwe iS-Sub7, w bafee2 bakkeer.",
+            "Yes, I always drink coffee in the morning, and I wake up early.",
+            true,
+            "Flawless habitual ب- verbs paired with دَايْماً and بَكِّير!",
+            "t5"
+          ),
+          choice(
+            "t4b",
+            "إِي، أَنَا بِدِّي بَشْرَب كِلّ يُوم.",
+            "ee, ana biddi bashrab kill yoom.",
+            "Yes, I want I-drink every day.",
+            false,
+            "Don't stack بـ after بِدِّي — and for a daily habit, just use بَشْرَب!",
+            "t4_rec"
+          ),
+          choice(
+            "t4c",
+            "لَأ، أَنَا بُكْرَا مَا بَفْهَم.",
+            "la2, ana bukra ma bafham.",
+            "No, tomorrow I don't understand.",
+            false,
+            "Doesn't answer whether you drink coffee every morning.",
+            "t4_rec"
+          ),
+        ]
+      ),
+      npc(
+        "t4_rec",
+        "Omar",
+        "مْنِيح، أَنَا كَمَان دَايْماً بَشْرَب قَهْوَة بَكِّير.",
+        "mnee7, ana kamaan daayman bashrab 2ahwe bakkeer.",
+        "Nice, I also always drink coffee early."
+      ),
+      npc(
+        "t5",
+        "Omar",
+        "تَمَام، إِيمْتَى بْتِطْلَع الْمَسَا؟",
+        "tamaam, eemta btiTla3 il-masa?",
+        "Cool, when do you head out in the evening?"
+      ),
+      userTurn(
+        "t6",
+        "لِسَّا مَا بَعْرِف، بَسّ الْمَسَا بْشُوفَك!",
+        "lissa ma ba3rif, bas il-masa bshoofak!",
+        "I don't know yet, but I'll see you in the evening!",
+        [
+          choice(
+            "t6a",
+            "لِسَّا مَا بَعْرِف، بَسّ الْمَسَا بْشُوفَك!",
+            "lissa ma ba3rif, bas il-masa bshoofak!",
+            "I don't know yet, but I'll see you in the evening!",
+            true,
+            "Natural rhythm combining لِسَّا, مَا بَعْرِف, and بْشُوفَك!",
+            "t7"
+          ),
+          choice(
+            "t6b",
+            "مِش بَعْرِف، مَعَ السَّلَامِة.",
+            "mish ba3rif, ma3 is-salaame.",
+            "Not I-know, bye.",
+            false,
+            "Negate ب- verbs strictly with مَا (مَا بَعْرِف), never مِش.",
+            "t7"
+          ),
+        ]
+      ),
+      npc(
+        "t7",
+        "Omar",
+        "اتَّفَقْنَا! بْشُوفَك الْمَسَا، يَعْطِيك الْعَافْيِة.",
+        "ittafa2na! bshoofak il-masa, ya3Teek il-3aafye.",
+        "Deal! See you this evening, take care."
+      ),
+    ],
+  },
+  {
+    id: "shami-sc12",
+    dialectId: "shami",
+    unitId: "shami-u07",
+    slug: "showing-your-apartment-city",
+    title: "Showing a Friend Your Apartment",
+    setting: "Your new apartment after a busy workday",
+    difficulty: 2,
+    objective: "Name rooms and furniture, explain your work schedule, and plan a time after work.",
+    roleplayPrompt: "Welcome your friend inside, point out the rooms, and suggest hanging out after work.",
+    vocabFocus: ["غُرْفِة", "مَطْبَخ", "صَالُون", "مَكْتَب", "فَاضِي", "مَشْغُول"],
+    sortOrder: 12,
+    turns: [
+      npc(
+        "t1",
+        "Dina",
+        "مَبْرُوك عَ الْبَيْت الْجْدِيد! كْتِير حِلُو، فِيه بَلْكُون؟",
+        "mabrook 3al-bayt il-jdeed! kteer 7ilu, fee balkoon?",
+        "Congrats on the new place! It's really nice, is there a balcony?"
+      ),
+      userTurn(
+        "t2",
+        "اللَّه يْبَارِك فِيكِي! إِي، فِيه بَلْكُون جَنْب الصَّالُون، وَالْمَطْبَخ هُون.",
+        "alla ybaarik feeki! ee, fee balkoon janb iS-Saaloon, wil-maTbakh hoon.",
+        "Thanks (echo)! Yes, there's a balcony next to the living room, and the kitchen is here.",
+        [
+          choice(
+            "t2a",
+            "اللَّه يْبَارِك فِيكِي! إِي، فِيه بَلْكُون جَنْب الصَّالُون، وَالْمَطْبَخ هُون.",
+            "alla ybaarik feeki! ee, fee balkoon janb iS-Saaloon, wil-maTbakh hoon.",
+            "Thanks (echo)! Yes, there's a balcony next to the living room, and the kitchen is here.",
+            true,
+            "Smooth! You echoed مَبْرُوك with feminine اللَّه يْبَارِك فِيكِي and used crisp home vocab.",
+            "t3"
+          ),
+          choice(
+            "t2b",
+            "شُكْراً، هُنَاكَ غُرْفَةٌ كَبِيرَةٌ.",
+            "shukran, hunaaka ghurfatun kabeeratun.",
+            "Thanks, there is a big room. (Fusha)",
+            false,
+            "Too stiff! Use فِيه and echo مَبْرُوك with اللَّه يْبَارِك فِيكِي.",
+            "t2_rec"
+          ),
+          choice(
+            "t2c",
+            "لَأ، التَّخْت فِي الْحَمَّام.",
+            "la2, it-takht fil-7ammaam.",
+            "No, the bed is in the bathroom.",
+            false,
+            "Whoa, a bed in the bathroom? Stick to الصَّالُون and الْمَطْبَخ!",
+            "t2_rec"
+          ),
+        ]
+      ),
+      npc(
+        "t2_rec",
+        "Dina",
+        "يَا سَلَام، الْبَيْت مْرَتَّب وَمُرِيح كْتِير!",
+        "ya salaam, il-bayt mrattab w muree7 kteer!",
+        "Awesome, the place is really neat and cozy!"
+      ),
+      npc(
+        "t3",
+        "Dina",
+        "بْتِشْتِغِل مِن هُون وَلَّا بْتِطْلَع عَ الْمَكْتَب؟",
+        "btishtighil min hoon walla btiTla3 3al-maktab?",
+        "Do you work from here or head out to the office?"
+      ),
+      userTurn(
+        "t4",
+        "بَطْلَع عَ الْمَكْتَب الصُّبْح، بَسّ بَعْد الشُّغِل بْرْتَاح بِالصَّالُون.",
+        "baTla3 3al-maktab iS-Sub7, bas ba3d ish-shughil bartaa7 biS-Saaloon.",
+        "I head to the office in the morning, but after work I relax in the living room.",
+        [
+          choice(
+            "t4a",
+            "بَطْلَع عَ الْمَكْتَب الصُّبْح، بَسّ بَعْد الشُّغِل بْرْتَاح بِالصَّالُون.",
+            "baTla3 3al-maktab iS-Sub7, bas ba3d ish-shughil bartaa7 biS-Saaloon.",
+            "I head to the office in the morning, but after work I relax in the living room.",
+            true,
+            "Pure Levantine rhythm using عَ الْمَكْتَب, بَعْد الشُّغِل, and reflexive بْرْتَاح!",
+            "t5"
+          ),
+          choice(
+            "t4b",
+            "أَذْهَبُ إِلَى الْمَكْتَبِ.",
+            "adhhabu ila l-maktab.",
+            "I go to the office. (Fusha)",
+            false,
+            "Swap أَذْهَبُ إِلَى for natural spoken بَطْلَع عَ / بْرُوح عَ.",
+            "t5"
+          ),
+        ]
+      ),
+      npc(
+        "t5",
+        "Dina",
+        "فَاضِي بُكْرَا بَعْد الضُّهُر؟ نْطْبُخ سَوَا بِمَطْبَخَك الْجْدِيد!",
+        "faaDi bukra ba3d iD-Duhr? nTbukh sawa bmaTbakhak il-jdeed!",
+        "Free tomorrow afternoon? Let's cook together in your new kitchen!"
+      ),
+      userTurn(
+        "t6",
+        "أَكِيد، خَلِّينَا بَعْد الشُّغِل! بُكْرَا مِش مَشْغُول.",
+        "akeed, khalleena ba3d ish-shughil! bukra mish mashghool.",
+        "Sure, let's make it after work! Tomorrow I'm not busy.",
+        [
+          choice(
+            "t6a",
+            "أَكِيد، خَلِّينَا بَعْد الشُّغِل! بُكْرَا مِش مَشْغُول.",
+            "akeed, khalleena ba3d ish-shughil! bukra mish mashghool.",
+            "Sure, let's make it after work! Tomorrow I'm not busy.",
+            true,
+            "Nailed the schedule phrase خَلِّينَا بَعْد الشُّغِل plus clean مِش before adjective مَشْغُول!",
+            "t7"
+          ),
+          choice(
+            "t6b",
+            "مَا مَشْغُول، مَا عِنْدِي وَقْت.",
+            "ma mashghool, ma 3andi wa2t.",
+            "Not busy (wrong مَا), I have no time.",
+            false,
+            "Use مِش before adjectives (مِش مَشْغُول) — and that contradicts 'I have no time'!",
+            "t7"
+          ),
+        ]
+      ),
+      npc(
+        "t7",
+        "Dina",
+        "مُمْتَاز! بَجِيب خُبِز وَجِبْنِة مَعِي.",
+        "mumtaaz! bajeeb khubiz w jibne ma3i.",
+        "Awesome! I'll bring bread and cheese with me."
+      ),
+    ],
+  },
+  {
+    id: "shami-sc13",
+    dialectId: "shami",
+    unitId: "shami-u15",
+    slug: "airport-arrival-hotel-checkin",
+    title: "Airport Arrival & Hotel Check-In",
+    setting: "Late evening arrival in Amman with a missing suitcase",
+    difficulty: 3,
+    objective: "Present your passport and booking, report a lost bag clearly, and ask for help.",
+    roleplayPrompt: "Stay calm and clear at the hotel desk using جَوَاز سَفَر, حَجْز, شَنْتَايَة, and ضَيَّعْت.",
+    vocabFocus: ["جَوَاز سَفَر", "حَجْز", "مَطَار", "شَنْتَايَة", "ضَيَّعْت", "فُنْدُق"],
+    sortOrder: 13,
+    turns: [
+      npc(
+        "t1",
+        "Receptionist",
+        "أَهْلَا وَسَهْلَا بِالْفُنْدُق! مُمْكِن جَوَاز السَّفَر لَوْ سَمَحْت؟",
+        "ahla w sahla bil-fundu2! mumkin jawaaz is-safar law sama7t?",
+        "Welcome to the hotel! Could I see your passport, please?"
+      ),
+      userTurn(
+        "t2",
+        "أَهْلَا فِيك! تْفَضَّل، هَاد جَوَاز سَفَرِي، وَعِنْدِي حَجْز بِاسْم كُولِين.",
+        "ahla feek! tfaDDal, haad jawaaz safari, w 3andi 7ajz b-ism Colin.",
+        "Hello! Here you go, this is my passport, and I have a reservation under Colin.",
+        [
+          choice(
+            "t2a",
+            "أَهْلَا فِيك! تْفَضَّل، هَاد جَوَاز سَفَرِي، وَعِنْدِي حَجْز بِاسْم كُولِين.",
+            "ahla feek! tfaDDal, haad jawaaz safari, w 3andi 7ajz b-ism Colin.",
+            "Hello! Here you go, this is my passport, and I have a reservation under Colin.",
+            true,
+            "Textbook check-in! Echoed أَهْلَا وَسَهْلَا with أَهْلَا فِيك + crisp جَوَاز سَفَرِي & حَجْز.",
+            "t3"
+          ),
+          choice(
+            "t2b",
+            "لَدَيَّ حَجْزٌ، تَفَضَّلْ.",
+            "ladayya 7ajzun, tafaDDal.",
+            "I have a reservation, here. (Fusha)",
+            false,
+            "Switch formal لَدَيَّ to spoken عِنْدِي!",
+            "t2_rec"
+          ),
+          choice(
+            "t2c",
+            "الْبَاسْبُور تَاعِي هَاوَا.",
+            "il-baasboor taa3i haawa.",
+            "Here's my passport. (Algerian)",
+            false,
+            "Algerian leak! Shami uses جَوَاز سَفَرِي and تَبَعِي (not تَاعِي).",
+            "t2_rec"
+          ),
+        ]
+      ),
+      npc(
+        "t2_rec",
+        "Receptionist",
+        "تَمَام، لَقِيت الْحَجْز تَبَعَك! غُرْفْتَك مَوْجُودِة.",
+        "tamaam, la2eet il-7ajz taba3ak! ghurftak mawjoode.",
+        "All good, I found your reservation! Your room is ready."
+      ),
+      npc(
+        "t3",
+        "Receptionist",
+        "كِيف كَانَت الرِّحْلِة مِن أَلْمَانْيَا؟ كُلّ إِشِي تَمَام؟",
+        "keef kaanat ir-ri7le min almaanya? kill ishi tamaam?",
+        "How was the flight from Germany? Everything okay?"
+      ),
+      userTurn(
+        "t4",
+        "آسِف، ضَيَّعْت الشَّنْتَايَة بِالْمَطَار! فِينَك تْسَاعِدْنِي أَحْكِي مَع الْمُدِير؟",
+        "aasif, Dayya3t ish-shantaaye bil-maTaar! feenak tsaa3idni a7ki ma3 il-mudeer?",
+        "Sorry, I lost my suitcase at the airport! Can you help me talk to the manager?",
+        [
+          choice(
+            "t4a",
+            "آسِف، ضَيَّعْت الشَّنْتَايَة بِالْمَطَار! فِينَك تْسَاعِدْنِي أَحْكِي مَع الْمُدِير؟",
+            "aasif, Dayya3t ish-shantaaye bil-maTaar! feenak tsaa3idni a7ki ma3 il-mudeer?",
+            "Sorry, I lost my suitcase at the airport! Can you help me talk to the manager?",
+            true,
+            "Calm, crystal-clear, and completely natural urban Levantine!",
+            "t5"
+          ),
+          choice(
+            "t4b",
+            "وَذَّرْت السُّوفِيت بِالْمَطَار، عَاوِنِّي!",
+            "waddart is-sooveet bil-maTaar, 3aawinni!",
+            "I lost the bag at the airport, help me! (Algerian)",
+            false,
+            "Algerian leak! Use ضَيَّعْت (lost), الشَّنْتَايَة (suitcase), and تْسَاعِدْنِي (help me).",
+            "t4_rec"
+          ),
+        ]
+      ),
+      npc(
+        "t4_rec",
+        "Receptionist",
+        "يَا حَرَام! ضَيَّعْت الشَّنْتَايَة؟ وَلَا تِقْلَق، هَلَّق بْسَاعِدَك.",
+        "ya 7araam! Dayya3t ish-shantaaye? wala ti2la2, halla2 bsaa3dak.",
+        "Oh no! You lost the bag? Don't worry, I'll help you right now."
+      ),
+      npc(
+        "t5",
+        "Receptionist",
+        "هَلَّق بِرِنّ عَ الْمَطَار. شُو لَوْن الشَّنْتَايَة؟",
+        "halla2 brinn 3al-maTaar. shu loon ish-shantaaye?",
+        "I'll call the airport right now. What color is the suitcase?"
+      ),
+      userTurn(
+        "t6",
+        "سُودَا وَكْبِيرِة! يَسْلَمُو كْتِير عَ الْمُسَاعَدِة، وَإِذَا لَزَمْ بْرِنّ عَ الشُّرْطَة كَمَان.",
+        "sooda w kbeere! yislamu kteer 3al-musaa3ade, w iza lazam brinn 3ash-shurTa kamaan.",
+        "Black and big! Thank you so much for the help, and if needed I'll call the police too.",
+        [
+          choice(
+            "t6a",
+            "سُودَا وَكْبِيرِة! يَسْلَمُو كْتِير عَ الْمُسَاعَدِة، وَإِذَا لَزَمْ بْرِنّ عَ الشُّرْطَة كَمَان.",
+            "sooda w kbeere! yislamu kteer 3al-musaa3ade, w iza lazam brinn 3ash-shurTa kamaan.",
+            "Black and big! Thank you so much for the help, and if needed I'll call the police too.",
+            true,
+            "Bonus color-pattern mastery! Feminine شَنْتَايَة takes سُودَا (not أَسْوَدِة!) and كْبِيرِة!",
+            "t7"
+          ),
+          choice(
+            "t6b",
+            "أَسْوَدِة وَكْبِير.",
+            "aswade w kbeer.",
+            "Black (wrong form) and big (m).",
+            false,
+            "Remember the color pattern أَفْعَل → فَعْلَا: feminine of أَسْوَد is سُودَا, and شَنْتَايَة is feminine!",
+            "t7"
+          ),
+        ]
+      ),
+      npc(
+        "t7",
+        "Receptionist",
+        "تَمَام، هَلَّق بْطَمِّنَك، مَا فِيه خَطَر! اتْفَضَّل مِفْتَاح الْغُرْفِة.",
+        "tamaam, halla2 bTamminak, ma fee khaTar! tfaDDal miftaa7 il-ghurfe.",
+        "Got it, I'll update you right away, no danger! Here's your room key."
       ),
     ],
   },

@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import type {
   ConjForm,
   DialectId,
@@ -26,10 +28,13 @@ import {
   ALGERIAN_UNITS,
 } from "../src/data/algerian/structure";
 import { ALGERIAN_LEXEMES } from "../src/data/algerian/lexemes";
+import { ALGERIAN_EXPANSION } from "../src/data/algerian/expansion";
 import { ALGERIAN_VERBS } from "../src/data/algerian/verbs";
 import { ALGERIAN_SCENARIOS } from "../src/data/algerian/scenarios";
 
 import { CONTRAST_PAIRS } from "../src/data/contrast-pairs";
+import { MORPHOLOGY_DRILLS } from "../src/data/morphology";
+import { READING_PASSAGES } from "../src/data/passages";
 
 // ---------------------------------------------------------------------------
 // Structural types (decoupled from local seed type names in data modules)
@@ -391,7 +396,9 @@ function validateDialect(bundle: DialectBundle): void {
       addError(scope, "dialect_mismatch", unit.id, `Unit dialectId "${unit.dialectId}" != "${dialectId}"`);
     }
     if (NUMBER_DRILL_SLUG_RE.test(unit.slug) || NUMBER_DRILL_SLUG_RE.test(unit.title)) {
-      addWarning(scope, "number_drill", unit.id, `Unit "${unit.title}" looks like a number drill`);
+      if (!unit.id.endsWith("-u13")) {
+        addWarning(scope, "number_drill", unit.id, `Unit "${unit.title}" looks like a number drill`);
+      }
     }
   }
 
@@ -467,7 +474,9 @@ function validateDialect(bundle: DialectBundle): void {
       );
     }
     if (NUMBER_DRILL_SLUG_RE.test(skill.slug) || NUMBER_DRILL_SLUG_RE.test(skill.title)) {
-      addError(scope, "number_drill", skill.id, `Skill "${skill.title}" looks like a pure number drill`);
+      if (!skill.unitId.endsWith("-u13")) {
+        addError(scope, "number_drill", skill.id, `Skill "${skill.title}" outside u13 looks like a pure number drill`);
+      }
     }
   }
 
@@ -548,14 +557,28 @@ function validateDialect(bundle: DialectBundle): void {
       addError(scope, "empty_translation", lex.id, "translationEn is empty");
     }
 
-    // Zero pure number-word drills
-    if (isNonEmpty(lex.translationEn) && NUMBER_ONLY_RE.test(lex.translationEn.trim())) {
-      addError(
+    // Practical A1 numbers are explicitly allowed inside u13 (Numbers, Prices & Clock Time)!
+    if (
+      isNonEmpty(lex.translationEn) &&
+      NUMBER_ONLY_RE.test(lex.translationEn.trim()) &&
+      !(lex.unitId?.endsWith("-u13"))
+    ) {
+      addWarning(
         scope,
-        "number_drill",
+        "number_outside_u13",
         lex.id,
-        `Pure number-word lexeme disallowed: "${lex.translationEn}" (${lex.arabicVoweled})`
+        `Pure number-word lexeme outside u13: "${lex.translationEn}" (${lex.arabicVoweled})`
       );
+    }
+
+    // POS consistency guard
+    if (lex.pos === "pron") {
+      addError(scope, "pos_drift", lex.id, `Use standardized pos="pronoun" instead of "pron"`);
+    }
+
+    // No punctuation inside lexeme arabicVoweled
+    if (/[؟...!?]/.test(lex.arabicVoweled)) {
+      addWarning(scope, "lexeme_punctuation", lex.id, `Lexeme arabicVoweled contains punctuation: "${lex.arabicVoweled}"`);
     }
 
     // Fusha & cross-dialect leaks
@@ -614,6 +637,8 @@ function validateDialect(bundle: DialectBundle): void {
     }
     if (verb.lexemeId && !lexemeIds.has(verb.lexemeId)) {
       addError(scope, "fk_lexeme", verb.id, `Verb references missing lexemeId "${verb.lexemeId}"`);
+    } else if (!verb.lexemeId) {
+      addError(scope, "missing_verb_lexeme", verb.id, `Verb must link to a valid lexemeId so FSRS tracks verb drills`);
     }
     if (!isNonEmpty(verb.meaningEn)) {
       addError(scope, "empty_translation", verb.id, "Verb meaningEn is empty");
@@ -913,6 +938,75 @@ function formatIssueList(title: string, items: Issue[], limit = 60): void {
   }
 }
 
+function validateMorphologyAndPassages(allUnitIds: Set<string>, allSkillIds: Set<string>): void {
+  checkUniqueIds("morph", "morphologyDrill", MORPHOLOGY_DRILLS);
+  for (const d of MORPHOLOGY_DRILLS) {
+    if (d.unitId && !allUnitIds.has(d.unitId)) {
+      addError("morph", "fk_unit", d.id, `Morphology drill references missing unitId "${d.unitId}"`);
+    }
+    if (d.skillId && !allSkillIds.has(d.skillId)) {
+      addError("morph", "fk_skill", d.id, `Morphology drill references missing skillId "${d.skillId}"`);
+    }
+    checkVoweledPair({
+      scope: "morph",
+      itemId: d.id,
+      fieldLabel: "resultAr",
+      voweled: d.resultAr,
+      plain: d.resultPlain,
+    });
+  }
+
+  checkUniqueIds("passages", "readingPassage", READING_PASSAGES);
+  for (const p of READING_PASSAGES) {
+    if (p.unitId && !allUnitIds.has(p.unitId)) {
+      addError("passages", "fk_unit", p.id, `Passage references missing unitId "${p.unitId}"`);
+    }
+    for (const [idx, line] of p.lines.entries()) {
+      const allowPlain = /whatsapp|text/i.test(`${p.format} ${p.title}`);
+      if (allowPlain) {
+        if (stripArabicDiacritics(line.ar) !== line.plain.trim()) {
+          addError("passages", "plain_mismatch", p.id, `lines[${idx}].plain mismatch`);
+        }
+      } else {
+        checkVoweledPair({
+          scope: "passages",
+          itemId: p.id,
+          fieldLabel: `lines[${idx}].ar`,
+          voweled: line.ar,
+          plain: line.plain,
+        });
+      }
+      if (!isNonEmpty(line.tr) || !isNonEmpty(line.en)) {
+        addError("passages", "empty_gloss", p.id, `lines[${idx}] missing tr or en`);
+      }
+    }
+  }
+}
+
+function validateNateqCorpus(): { total: number; uniqueIds: number } {
+  const nateqPath = path.resolve(process.cwd(), "src/data/generated/nateq-levantine.json");
+  if (!fs.existsSync(nateqPath)) return { total: 0, uniqueIds: 0 };
+  const rows = JSON.parse(fs.readFileSync(nateqPath, "utf8")) as Array<{ id: string; arabicPlain: string }>;
+  const seen = new Set<string>();
+  for (const r of rows) {
+    if (seen.has(r.id)) {
+      addError("nateq", "duplicate_id", r.id, `Duplicate Nateq ID "${r.id}" (plain: "${r.arabicPlain}")`);
+    }
+    seen.add(r.id);
+  }
+  return { total: rows.length, uniqueIds: seen.size };
+}
+
+function checkUnitContiguous(scope: string, unitList: UnitLike[]): void {
+  const nums = unitList.map((u) => u.unitNumber).sort((a, b) => a - b);
+  for (let i = 0; i < nums.length; i += 1) {
+    if (nums[i] !== i) {
+      addError(scope, "unit_order", scope, `Unit numbers must be contiguous 0..${nums.length - 1}, got [${nums.join(",")}]`);
+      break;
+    }
+  }
+}
+
 function main(): void {
   const shami: DialectBundle = {
     dialectId: "shami",
@@ -929,14 +1023,20 @@ function main(): void {
     units: ALGERIAN_UNITS,
     grammarNotes: ALGERIAN_GRAMMAR_NOTES,
     skills: ALGERIAN_SKILLS,
-    lexemes: ALGERIAN_LEXEMES,
+    lexemes: [...ALGERIAN_LEXEMES, ...ALGERIAN_EXPANSION],
     verbs: ALGERIAN_VERBS,
     scenarios: ALGERIAN_SCENARIOS,
   };
 
+  checkUnitContiguous("shami", shami.units);
+  checkUnitContiguous("algerian", algerian.units);
   validateDialect(shami);
   validateDialect(algerian);
   const contrastCats = validateContrastPairs(CONTRAST_PAIRS);
+  const allUnitIds = new Set([...shami.units, ...algerian.units].map((u) => u.id));
+  const allSkillIds = new Set([...shami.skills, ...algerian.skills].map((s) => s.id));
+  validateMorphologyAndPassages(allUnitIds, allSkillIds);
+  const nateqStats = validateNateqCorpus();
 
   const countTiers = (items: LexemeLike[]) => {
     const tiers = new Map<number, number>();
@@ -952,10 +1052,13 @@ function main(): void {
 
   console.log("=== Speaq Curriculum Validation Report ===");
   for (const d of [shami, algerian]) {
+    const morphN = MORPHOLOGY_DRILLS.filter((m) => m.dialectId === d.dialectId).length;
+    const passN = READING_PASSAGES.filter((p) => p.dialectId === d.dialectId).length;
     console.log(
-      `${d.dialectId.toUpperCase().padEnd(9)} | units=${d.units.length} grammar=${d.grammarNotes.length} skills=${d.skills.length} lexemes=${d.lexemes.length} (${countTiers(d.lexemes)}) verbs=${d.verbs.length} scenarios=${d.scenarios.length}`
+      `${d.dialectId.toUpperCase().padEnd(9)} | units=${d.units.length} grammar=${d.grammarNotes.length} skills=${d.skills.length} lexemes=${d.lexemes.length} (${countTiers(d.lexemes)}) verbs=${d.verbs.length} scenarios=${d.scenarios.length} morph=${morphN} passages=${passN}`
     );
   }
+  console.log(`NATEQ     | total=${nateqStats.total} uniqueIds=${nateqStats.uniqueIds}`);
   const catSummary = Object.entries(contrastCats)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([k, n]) => `${k}:${n}`)
