@@ -5,8 +5,10 @@ import { getDb, schema } from "@/db";
 import type { DialectId } from "@/db/schema";
 import {
   ALLOWED_GEMINI_MODELS,
-  checkQuotaAvailable,
+  finalizeQuotaSlot,
   logAiUsage,
+  refundQuotaSlot,
+  reserveQuotaSlot,
   type AllowedGeminiModel,
 } from "./models";
 
@@ -85,6 +87,8 @@ export type TtsResult =
       error: string;
     };
 
+const inFlightTts = new Map<string, Promise<TtsResult>>();
+
 async function callSingleTtsModel(
   ai: GoogleGenAI,
   model: AllowedGeminiModel,
@@ -127,41 +131,83 @@ async function callSingleTtsModel(
   };
 }
 
-/**
- * Synthesizes spoken Arabic audio using gemini-3.8-flash-lite-tts first and
- * automatically falling back to gemini-3.8-flash-tts on 429/rate-limit/transient errors.
- * Every clip is cached permanently in Neon Postgres `tts_audio_cache`.
- */
-export async function synthesizeArabicSpeech(params: {
+async function synthesizeAndCacheWithSlot(params: {
+  ai: GoogleGenAI;
+  model: AllowedGeminiModel;
+  slotId: string | null;
+  dialectId: DialectId;
+  cleaned: string;
+  voiceName: string;
+  cacheKey: string;
+}): Promise<{ ok: true; result: TtsResult } | { ok: false; err: unknown }> {
+  const db = getDb();
+  const start = Date.now();
+  try {
+    const synth = await callSingleTtsModel(params.ai, params.model, params.cleaned, params.voiceName);
+
+    await db
+      .insert(schema.ttsAudioCache)
+      .values({
+        cacheKey: params.cacheKey,
+        dialectId: params.dialectId,
+        textArabic: params.cleaned,
+        voiceName: params.voiceName,
+        modelUsed: params.model,
+        mimeType: synth.mimeType,
+        audioBase64: synth.audioBase64,
+        byteLength: synth.audioBuffer.byteLength,
+        hits: 0,
+      })
+      .onConflictDoNothing({ target: schema.ttsAudioCache.cacheKey });
+
+    await finalizeQuotaSlot(params.slotId, {
+      status: "ok",
+      inputTokens: synth.inTokens,
+      outputTokens: synth.outTokens,
+      latencyMs: Date.now() - start,
+    });
+
+    return {
+      ok: true,
+      result: {
+        ok: true,
+        audioBuffer: synth.audioBuffer,
+        mimeType: synth.mimeType,
+        modelUsed: params.model,
+        voiceName: params.voiceName,
+        cached: false,
+      },
+    };
+  } catch (err) {
+    await finalizeQuotaSlot(params.slotId, {
+      status: "error",
+      latencyMs: Date.now() - start,
+    });
+    return { ok: false, err };
+  }
+}
+
+async function synthesizeUncachedTts(params: {
   userId: string;
   dialectId: DialectId;
-  textArabic: string;
-  voiceName?: string;
+  cleaned: string;
+  voiceName: string;
+  cacheKey: string;
 }): Promise<TtsResult> {
-  const cleaned = normalizeTtsText(params.textArabic);
-  if (!cleaned) {
-    return { ok: false, quotaBlocked: false, status: 400, error: "Empty Arabic text." };
-  }
-
-  const voiceName =
-    params.voiceName && ALLOWED_TTS_VOICES.has(params.voiceName)
-      ? params.voiceName
-      : defaultVoiceForDialect(params.dialectId);
-  const cacheKey = buildTtsCacheKey(params.dialectId, voiceName, cleaned);
   const db = getDb();
 
   // 1. Permanent cache lookup — zero AI Studio quota ever spent twice on the same phrase.
   const cachedRows = await db
     .select()
     .from(schema.ttsAudioCache)
-    .where(eq(schema.ttsAudioCache.cacheKey, cacheKey))
+    .where(eq(schema.ttsAudioCache.cacheKey, params.cacheKey))
     .limit(1);
   const hit = cachedRows[0];
   if (hit) {
     await db
       .update(schema.ttsAudioCache)
       .set({ hits: sql`${schema.ttsAudioCache.hits} + 1` })
-      .where(eq(schema.ttsAudioCache.cacheKey, cacheKey));
+      .where(eq(schema.ttsAudioCache.cacheKey, params.cacheKey));
     const loggedModel: AllowedGeminiModel =
       hit.modelUsed === ALLOWED_GEMINI_MODELS.TTS_FLASH
         ? ALLOWED_GEMINI_MODELS.TTS_FLASH
@@ -183,87 +229,83 @@ export async function synthesizeArabicSpeech(params: {
     };
   }
 
-  // 2. Soft daily quota check before hitting AI Studio
-  const quota = await checkQuotaAvailable(ALLOWED_GEMINI_MODELS.TTS_LITE);
-  if (!quota.allowed) {
-    await logAiUsage({
-      userId: params.userId,
-      model: ALLOWED_GEMINI_MODELS.TTS_LITE,
-      task: "tts",
-      status: "quota_blocked",
-    });
+  // 2. Atomically reserve isolated TTS_LITE slot before calling AI Studio.
+  const liteSlot = await reserveQuotaSlot({
+    model: ALLOWED_GEMINI_MODELS.TTS_LITE,
+    task: "tts",
+    userId: params.userId,
+  });
+  if (!liteSlot.allowed) {
     return {
       ok: false,
-      quotaBlocked: true,
-      status: 429,
-      error: quota.reason ?? "Daily TTS limit reached.",
+      quotaBlocked: !liteSlot.configError,
+      status: liteSlot.configError ? 503 : 429,
+      error: liteSlot.reason ?? "Daily TTS-Lite limit reached.",
     };
   }
 
-  const ai = getTtsClient();
-  const candidates: AllowedGeminiModel[] = [
-    ALLOWED_GEMINI_MODELS.TTS_LITE,
-    ALLOWED_GEMINI_MODELS.TTS_FLASH,
-  ];
-
-  let lastErr: unknown = null;
-  for (let i = 0; i < candidates.length; i += 1) {
-    const model = candidates[i]!;
-    const start = Date.now();
-    try {
-      const synth = await callSingleTtsModel(ai, model, cleaned, voiceName);
-
-      await db
-        .insert(schema.ttsAudioCache)
-        .values({
-          cacheKey,
-          dialectId: params.dialectId,
-          textArabic: cleaned,
-          voiceName,
-          modelUsed: model,
-          mimeType: synth.mimeType,
-          audioBase64: synth.audioBase64,
-          byteLength: synth.audioBuffer.byteLength,
-          hits: 0,
-        })
-        .onConflictDoNothing({ target: schema.ttsAudioCache.cacheKey });
-
-      await logAiUsage({
-        userId: params.userId,
-        model,
-        task: i === 0 ? "tts" : "tts_fallback",
-        inputTokens: synth.inTokens,
-        outputTokens: synth.outTokens,
-        latencyMs: Date.now() - start,
-        status: "ok",
-      });
-
-      return {
-        ok: true,
-        audioBuffer: synth.audioBuffer,
-        mimeType: synth.mimeType,
-        modelUsed: model,
-        voiceName,
-        cached: false,
-      };
-    } catch (err) {
-      lastErr = err;
-      await logAiUsage({
-        userId: params.userId,
-        model,
-        task: i === 0 ? "tts" : "tts_fallback",
-        latencyMs: Date.now() - start,
-        status: isRateLimitOrTransientTtsError(err) ? "quota_blocked" : "error",
-      });
-      // Automatically fall back to gemini-3.8-flash-tts on rate limit / transient errors
-      if (i === 0 && isRateLimitOrTransientTtsError(err)) {
-        continue;
-      }
-      break;
-    }
+  let ai: GoogleGenAI;
+  try {
+    ai = getTtsClient();
+  } catch (err) {
+    await refundQuotaSlot(liteSlot.slotId, "config_error");
+    return {
+      ok: false,
+      quotaBlocked: false,
+      status: 503,
+      error: err instanceof Error ? err.message : "GEMINI_API_KEY is not configured.",
+    };
   }
 
-  const rateLimited = isRateLimitOrTransientTtsError(lastErr);
+  const liteOutcome = await synthesizeAndCacheWithSlot({
+    ai,
+    model: ALLOWED_GEMINI_MODELS.TTS_LITE,
+    slotId: liteSlot.slotId,
+    dialectId: params.dialectId,
+    cleaned: params.cleaned,
+    voiceName: params.voiceName,
+    cacheKey: params.cacheKey,
+  });
+  if (liteOutcome.ok) return liteOutcome.result;
+
+  // 3. Only fall back to TTS_FLASH on rate-limit/transient TTS_LITE error AND when TTS_FLASH has budget.
+  if (!isRateLimitOrTransientTtsError(liteOutcome.err)) {
+    return {
+      ok: false,
+      quotaBlocked: false,
+      status: 502,
+      error: "Could not synthesize Arabic audio.",
+    };
+  }
+
+  const flashSlot = await reserveQuotaSlot({
+    model: ALLOWED_GEMINI_MODELS.TTS_FLASH,
+    task: "tts_fallback",
+    userId: params.userId,
+  });
+  if (!flashSlot.allowed) {
+    return {
+      ok: false,
+      quotaBlocked: !flashSlot.configError,
+      status: flashSlot.configError ? 503 : 429,
+      error:
+        flashSlot.reason ??
+        "Primary TTS is temporarily rate-limited and TTS-Flash fallback budget is exhausted.",
+    };
+  }
+
+  const flashOutcome = await synthesizeAndCacheWithSlot({
+    ai,
+    model: ALLOWED_GEMINI_MODELS.TTS_FLASH,
+    slotId: flashSlot.slotId,
+    dialectId: params.dialectId,
+    cleaned: params.cleaned,
+    voiceName: params.voiceName,
+    cacheKey: params.cacheKey,
+  });
+  if (flashOutcome.ok) return flashOutcome.result;
+
+  const rateLimited = isRateLimitOrTransientTtsError(flashOutcome.err);
   return {
     ok: false,
     quotaBlocked: rateLimited,
@@ -272,4 +314,46 @@ export async function synthesizeArabicSpeech(params: {
       ? "Both TTS models are temporarily rate-limited. Try again in a moment."
       : "Could not synthesize Arabic audio.",
   };
+}
+
+/**
+ * Synthesizes spoken Arabic audio using gemini-3.8-flash-lite-tts first and
+ * automatically falling back to gemini-3.8-flash-tts on 429/rate-limit/transient errors
+ * (when TTS-Flash still has its own isolated daily budget). Concurrent misses for the
+ * same cache key share a single in-flight synthesis call.
+ */
+export async function synthesizeArabicSpeech(params: {
+  userId: string;
+  dialectId: DialectId;
+  textArabic: string;
+  voiceName?: string;
+}): Promise<TtsResult> {
+  const cleaned = normalizeTtsText(params.textArabic);
+  if (!cleaned) {
+    return { ok: false, quotaBlocked: false, status: 400, error: "Empty Arabic text." };
+  }
+
+  const voiceName =
+    params.voiceName && ALLOWED_TTS_VOICES.has(params.voiceName)
+      ? params.voiceName
+      : defaultVoiceForDialect(params.dialectId);
+  const cacheKey = buildTtsCacheKey(params.dialectId, voiceName, cleaned);
+
+  const existing = inFlightTts.get(cacheKey);
+  if (existing) {
+    return existing;
+  }
+
+  const promise = synthesizeUncachedTts({
+    userId: params.userId,
+    dialectId: params.dialectId,
+    cleaned,
+    voiceName,
+    cacheKey,
+  }).finally(() => {
+    inFlightTts.delete(cacheKey);
+  });
+
+  inFlightTts.set(cacheKey, promise);
+  return promise;
 }

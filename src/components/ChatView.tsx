@@ -4,11 +4,12 @@ import { useEffect, useState } from "react";
 import {
   BookOpen,
   BookmarkPlus,
+  ChevronDown,
+  ChevronUp,
   Loader2,
   Mic,
   Send,
   Sparkles,
-  ShieldCheck,
 } from "lucide-react";
 import type { ChatFeedback, DialectId } from "@/db/schema";
 import { ClickableArabic } from "./ClickableArabic";
@@ -30,21 +31,26 @@ interface QuotaState {
   configured: boolean;
   limits: {
     flashCalls: number;
+    flashTokens: number;
     decisionCalls: number;
-    liveSessions: number;
-    ttsCalls: number;
-    totalTokens: number;
+    ttsLiteCalls: number;
+    ttsFlashCalls: number;
+    liveSessions: number | null;
+    liveGuardEnabled: boolean;
   };
   usage: {
     flashCalls: number;
+    flashTokens: number;
     flashCached: number;
     decisionCalls: number;
     decisionCached: number;
-    liveSessions: number;
-    ttsCalls: number;
-    ttsCached: number;
+    ttsLiteCalls: number;
+    ttsLiteCached: number;
+    ttsFlashCalls: number;
+    ttsFlashCached: number;
     ttsFlashFallbacks: number;
-    totalTokens: number;
+    liveSessions: number;
+    cachedHits: number;
   };
 }
 
@@ -67,6 +73,7 @@ export function ChatView({
 }) {
   const [subTab, setSubTab] = useState<"roleplay" | "story" | "live">("roleplay");
   const [quota, setQuota] = useState<QuotaState | null>(null);
+  const [budgetOpen, setBudgetOpen] = useState(false);
   const [sessionId, setSessionId] = useState<string | undefined>();
   const [scenarioId, setScenarioId] = useState<string>("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -173,36 +180,6 @@ export function ChatView({
 
   return (
     <div className="mx-auto flex w-full max-w-[54rem] flex-col gap-4 animate-fade-up">
-      {/* AI Quota Guard Banner */}
-      <div className="nateq-card flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-[0.75rem]">
-        <div className="flex items-center gap-2 text-[var(--text-soft)]">
-          <ShieldCheck className="h-4 w-4 text-[var(--accent)]" />
-          <span className="font-medium">AI Studio Quota Guard</span>
-          <span className="hidden text-[var(--muted)] sm:inline">
-            (Cached responses cost 0 quota)
-          </span>
-        </div>
-        {quota && (
-          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] tabular-nums">
-            <span className="rounded-full border border-white/10 bg-black/50 px-2.5 py-0.5">
-              flash <strong className="text-[var(--accent-strong)]">{quota.usage.flashCalls}</strong>/{quota.limits.flashCalls}
-            </span>
-            <span className="rounded-full border border-white/10 bg-black/50 px-2.5 py-0.5">
-              decision <strong className="text-[var(--accent-strong)]">{quota.usage.decisionCalls}</strong>/{quota.limits.decisionCalls}
-            </span>
-            <span className="rounded-full border border-white/10 bg-black/50 px-2.5 py-0.5">
-              live <strong className="text-[var(--accent-strong)]">{quota.usage.liveSessions}</strong>/{quota.limits.liveSessions}
-            </span>
-            <span className="rounded-full border border-white/10 bg-black/50 px-2.5 py-0.5">
-              tts <strong className="text-[var(--accent-strong)]">{quota.usage.ttsCalls}</strong>/{quota.limits.ttsCalls}
-            </span>
-            <span className="rounded-full border border-white/10 bg-black/50 px-2.5 py-0.5 text-[var(--muted)]">
-              hits {quota.usage.flashCached + quota.usage.decisionCached + quota.usage.ttsCached}
-            </span>
-          </div>
-        )}
-      </div>
-
       {/* Sub-mode tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="mode-tabs">
@@ -235,6 +212,42 @@ export function ChatView({
           </span>
         )}
       </div>
+
+      {/* Collapsible calm AI budget line */}
+      {quota && (
+        <div className="rounded-[12px] border border-[var(--border)] bg-white/[0.015] px-3.5 py-2 text-[11px] text-[var(--muted)]">
+          <button
+            type="button"
+            onClick={() => setBudgetOpen((v) => !v)}
+            aria-expanded={budgetOpen}
+            className="flex w-full items-center justify-between gap-2 text-left font-mono tabular-nums text-[var(--muted)] hover:text-[var(--text-soft)]"
+          >
+            <span>
+              AI budget · Flash {quota.usage.flashCalls}/{quota.limits.flashCalls} · Decision{" "}
+              {quota.usage.decisionCalls}/{quota.limits.decisionCalls} · Live open
+            </span>
+            {budgetOpen ? (
+              <ChevronUp className="h-3.5 w-3.5 shrink-0" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+            )}
+          </button>
+          {budgetOpen && (
+            <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 border-t border-[var(--border)] pt-2 font-mono text-[11px] tabular-nums sm:grid-cols-4">
+              <span>
+                Flash tokens {quota.usage.flashTokens}/{quota.limits.flashTokens}
+              </span>
+              <span>
+                TTS Lite {quota.usage.ttsLiteCalls}/{quota.limits.ttsLiteCalls}
+              </span>
+              <span>
+                TTS Flash fallback {quota.usage.ttsFlashCalls}/{quota.limits.ttsFlashCalls}
+              </span>
+              <span>Cache hits {quota.usage.cachedHits}</span>
+            </div>
+          )}
+        </div>
+      )}
 
       {error && (
         <div className="rounded-[12px] border border-[var(--error-line)] bg-[var(--error-soft)] px-4 py-2.5 text-[0.8rem] text-[var(--error-strong)]">
@@ -274,7 +287,10 @@ export function ChatView({
           <div className="flex min-h-[16rem] max-h-[26rem] flex-col gap-3 overflow-y-auto pr-1">
             {messages.length === 0 ? (
               <div className="flex flex-1 flex-col items-center justify-center py-8 text-center">
-                <span className="arabic-inline mb-2 text-[2rem] text-[var(--accent)]" lang="ar">
+                <span
+                  className="arabic-inline mb-2 text-[2rem] leading-[1.7] text-[var(--accent)]"
+                  lang="ar"
+                >
                   {dialectId === "shami" ? "يَلَّا، كِيفَك اليُوم؟" : "وَاش رَاك، لَابَاس؟"}
                 </span>
                 <p className="m-0 max-w-[26rem] text-[0.8rem] text-[var(--muted)]">
@@ -294,19 +310,23 @@ export function ChatView({
                   {m.role === "assistant" ? (
                     <>
                       <div className="flex items-start justify-between gap-2">
-                        <div className="text-[1.35rem] font-semibold text-[var(--text)]">
+                        <div className="text-[1.35rem] font-semibold leading-[1.7] text-[var(--text)]">
                           <ClickableArabic text={m.arabic ?? ""} onInspect={onInspectWord} />
                         </div>
                         {m.arabic && (
                           <SpeakButton text={m.arabic} dialectId={dialectId} variant="icon" />
                         )}
                       </div>
-                      <div className="font-mono text-[11px] text-[var(--accent-strong)]">{m.translit}</div>
+                      <div className="font-mono text-[11px] text-[var(--accent-strong)]">
+                        {m.translit}
+                      </div>
                       <div className="text-[0.78rem] text-[var(--text-soft)]">{m.english}</div>
                     </>
                   ) : (
                     <>
-                      <div className="text-[0.9rem] text-[var(--text)]">{m.arabicPlain}</div>
+                      <div className="text-[0.9rem] leading-[1.7] text-[var(--text)]" dir="auto">
+                        {m.arabicPlain}
+                      </div>
                       {m.feedback && (
                         <div className="mt-1.5 border-t border-white/10 pt-2 text-[0.74rem]">
                           {typeof m.feedback.naturalnessScore === "number" && (
@@ -320,12 +340,12 @@ export function ChatView({
                             </span>
                           ) : null}
                           {m.feedback.dialectLeaks?.length ? (
-                            <span className="rounded-full bg-[var(--warn-soft)] px-2 py-0.5 text-[10px] text-amber-300">
+                            <span className="rounded-full border border-[var(--warn-line)] bg-[var(--warn-soft)] px-2 py-0.5 text-[10px] text-[var(--warn)]">
                               Dialect leak: {m.feedback.dialectLeaks.join(", ")}
                             </span>
                           ) : null}
                           {m.feedback.corrections?.map((c, ci) => (
-                            <div key={ci} className="mt-1 text-[var(--text-soft)]">
+                            <div key={ci} className="mt-1 leading-[1.7] text-[var(--text-soft)]">
                               <span className="line-through opacity-60">{c.original}</span> →{" "}
                               <strong className="text-[var(--accent-strong)]">{c.better}</strong>{" "}
                               <span className="text-[var(--muted)]">({c.reason})</span>
@@ -341,7 +361,9 @@ export function ChatView({
                                   className="inline-flex items-center gap-1 rounded-full border border-[var(--accent-line)] bg-black/50 px-2.5 py-0.5 text-[11px] text-[var(--text)] hover:bg-[var(--accent-soft)]"
                                 >
                                   <BookmarkPlus className="h-3 w-3 text-[var(--accent)]" />
-                                  <span className="arabic-inline" lang="ar">{v.ar}</span>
+                                  <span className="arabic-inline leading-[1.7]" lang="ar">
+                                    {v.ar}
+                                  </span>
                                   <span className="text-[var(--muted)]">{v.en}</span>
                                 </button>
                               ))}
@@ -368,7 +390,11 @@ export function ChatView({
               }
               className="flex-1 rounded-[12px] border border-[var(--border-strong)] bg-black/70 px-3.5 py-2.5 text-[0.9rem] text-[var(--text)] placeholder:text-[var(--muted)]/55 focus:border-[var(--accent)] focus:outline-none"
             />
-            <button type="submit" disabled={sending || !input.trim()} className="button button--primary px-4">
+            <button
+              type="submit"
+              disabled={sending || !input.trim()}
+              className="button button--primary px-4"
+            >
               {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             </button>
           </form>
@@ -396,7 +422,11 @@ export function ChatView({
               onClick={() => void generateStory()}
               className="button button--primary"
             >
-              {storyLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+              {storyLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Sparkles className="h-4 w-4" />
+              )}
               Generate
             </button>
           </div>
@@ -421,8 +451,11 @@ export function ChatView({
                     </div>
                     <SpeakButton text={line.ar} dialectId={dialectId} variant="icon" />
                   </div>
-                  <div className="mt-0.5 text-[1.25rem] font-semibold text-[var(--text)]">
-                    <ClickableArabic text={showPlainStory ? line.plain : line.ar} onInspect={onInspectWord} />
+                  <div className="mt-0.5 text-[1.25rem] font-semibold leading-[1.7] text-[var(--text)]">
+                    <ClickableArabic
+                      text={showPlainStory ? line.plain : line.ar}
+                      onInspect={onInspectWord}
+                    />
                   </div>
                   <div className="font-mono text-[11px] text-[var(--muted)]">{line.tr}</div>
                   <div className="text-[0.78rem] text-[var(--text-soft)]/85">{line.en}</div>
@@ -448,7 +481,6 @@ export function ChatView({
       {subTab === "live" && (
         <LiveVoicePanel
           dialectId={dialectId}
-          liveLimit={quota?.limits.liveSessions ?? 4}
           liveUsed={quota?.usage.liveSessions ?? 0}
           onSessionStarted={loadQuota}
         />

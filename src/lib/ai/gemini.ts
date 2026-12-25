@@ -1,13 +1,112 @@
-import { GoogleGenAI, Type } from "@google/genai";
+import { GoogleGenAI, Modality, Type } from "@google/genai";
+import { z } from "zod";
 import type { ChatFeedback, DialectId } from "@/db/schema";
 import {
   ALLOWED_GEMINI_MODELS,
-  checkQuotaAvailable,
+  finalizeQuotaSlot,
   logAiUsage,
   makeCacheKey,
   readAiCache,
+  refundQuotaSlot,
+  reserveQuotaSlot,
   writeAiCache,
 } from "./models";
+
+const roleplayReplySchema = z.object({
+  arabic: z.string(),
+  arabicPlain: z.string(),
+  translit: z.string(),
+  english: z.string(),
+  feedback: z.object({
+    naturalnessScore: z.number().optional(),
+    corrections: z
+      .array(
+        z.object({
+          original: z.string(),
+          better: z.string(),
+          reason: z.string(),
+        })
+      )
+      .optional(),
+    fushaLeaks: z.array(z.string()).optional(),
+    dialectLeaks: z.array(z.string()).optional(),
+    saveableVocab: z
+      .array(
+        z.object({
+          ar: z.string(),
+          plain: z.string(),
+          tr: z.string(),
+          en: z.string(),
+        })
+      )
+      .optional(),
+  }),
+});
+
+const generatedStorySchema = z.object({
+  title: z.string(),
+  lines: z
+    .array(
+      z.object({
+        speaker: z.string(),
+        ar: z.string(),
+        plain: z.string(),
+        tr: z.string(),
+        en: z.string(),
+      })
+    )
+    .min(1),
+  keyNotes: z.array(z.string()),
+  question: z.object({
+    promptEn: z.string(),
+    answerEn: z.string(),
+  }),
+});
+
+const deepExplanationSchema = z.object({
+  ruleTitle: z.string(),
+  whyWrong: z.string(),
+  germanAnalogy: z.string(),
+  memoryHook: z.string(),
+  contrastPair: z.object({
+    wrong: z.string(),
+    right: z.string(),
+    gloss: z.string(),
+  }),
+});
+
+const adaptiveLessonSchema = z.object({
+  title: z.string(),
+  coachNote: z.string(),
+  drills: z
+    .array(
+      z.object({
+        englishPrompt: z.string(),
+        germanHint: z.string(),
+        expectedArabic: z.string(),
+        expectedPlain: z.string(),
+        expectedTranslit: z.string(),
+        grammarNote: z.string(),
+        tiles: z.array(z.string()).min(1),
+        distractors: z.array(z.string()),
+      })
+    )
+    .min(1),
+});
+
+function parseStructuredJson<T>(rawText: string | undefined, schema: z.ZodType<T>, label: string): T {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(rawText ?? "{}");
+  } catch (err) {
+    throw new Error(`Invalid JSON from ${label}: ${err instanceof Error ? err.message : "parse error"}`);
+  }
+  const parsed = schema.safeParse(raw);
+  if (!parsed.success) {
+    throw new Error(`Schema validation failed for ${label}: ${parsed.error.message}`);
+  }
+  return parsed.data;
+}
 
 function getClient(apiVersion?: string): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -20,7 +119,7 @@ function getClient(apiVersion?: string): GoogleGenAI {
 }
 
 export function dialectPersonaPrompt(dialectId: DialectId, _showGermanHints = false): string {
-  const explainRule = "Explain grammar concisely in clear, natural English only (no German).";
+  const explainRule = "Explain grammar concisely in clear, natural English only.";
 
   if (dialectId === "shami") {
     return [
@@ -73,9 +172,8 @@ export async function generateRoleplayTurn(params: {
     return { ...cached, cached: true };
   }
 
-  const quota = await checkQuotaAvailable(model);
-  if (!quota.allowed) {
-    await logAiUsage({ userId: params.userId, model, task: "roleplay", status: "quota_blocked" });
+  const slot = await reserveQuotaSlot({ model, task: "roleplay", userId: params.userId });
+  if (!slot.allowed) {
     return {
       arabic: "",
       arabicPlain: "",
@@ -84,13 +182,20 @@ export async function generateRoleplayTurn(params: {
       feedback: {},
       cached: false,
       quotaBlocked: true,
-      notice: quota.reason ?? "Daily AI Studio quota reached. Deterministic practice remains unlimited.",
+      notice: slot.reason ?? "Daily AI Studio quota reached. Deterministic practice remains unlimited.",
     };
+  }
+
+  let ai: GoogleGenAI;
+  try {
+    ai = getClient();
+  } catch (err) {
+    await refundQuotaSlot(slot.slotId, "config_error");
+    throw err;
   }
 
   const start = Date.now();
   try {
-    const ai = getClient();
     const historyBlock = params.history
       .slice(-8)
       .map((m) => `${m.role === "user" ? "Learner" : "Partner"}: ${m.text}`)
@@ -160,7 +265,7 @@ export async function generateRoleplayTurn(params: {
       },
     });
 
-    const parsed = JSON.parse(res.text ?? "{}") as Omit<RoleplayReply, "cached">;
+    const parsed = parseStructuredJson(res.text, roleplayReplySchema, "roleplay");
     const usage = res.usageMetadata;
     const inTok = Number(usage?.promptTokenCount ?? 0);
     const outTok = Number(usage?.candidatesTokenCount ?? 0);
@@ -174,24 +279,18 @@ export async function generateRoleplayTurn(params: {
       tokensUsed: inTok + outTok,
       ttlDays: 14,
     });
-    await logAiUsage({
-      userId: params.userId,
-      model,
-      task: "roleplay",
+    await finalizeQuotaSlot(slot.slotId, {
+      status: "ok",
       inputTokens: inTok,
       outputTokens: outTok,
       latencyMs: Date.now() - start,
-      status: "ok",
     });
 
     return { ...parsed, cached: false };
   } catch (err) {
-    await logAiUsage({
-      userId: params.userId,
-      model,
-      task: "roleplay",
-      latencyMs: Date.now() - start,
+    await finalizeQuotaSlot(slot.slotId, {
       status: "error",
+      latencyMs: Date.now() - start,
     });
     throw err;
   }
@@ -202,6 +301,7 @@ export type DecisionGradeResult = {
   confidence: number;
   cached: boolean;
   quotaBlocked?: boolean;
+  error?: boolean;
 };
 
 /**
@@ -230,15 +330,21 @@ export async function judgeAnswerWithDecisionModel(params: {
     return { ...cached, cached: true };
   }
 
-  const quota = await checkQuotaAvailable(model);
-  if (!quota.allowed) {
-    await logAiUsage({ userId: params.userId, model, task: "grade_answer", status: "quota_blocked" });
+  const slot = await reserveQuotaSlot({ model, task: "grade_answer", userId: params.userId });
+  if (!slot.allowed) {
     return { verdict: "wrong", confidence: 0, cached: false, quotaBlocked: true };
+  }
+
+  let ai: GoogleGenAI;
+  try {
+    ai = getClient("v1beta");
+  } catch {
+    await refundQuotaSlot(slot.slotId, "config_error");
+    return { verdict: "wrong", confidence: 0, cached: false, error: true };
   }
 
   const start = Date.now();
   try {
-    const ai = getClient("v1beta");
     const targetDialect = params.dialectId === "shami" ? "Levantine Shami" : "Algerian Darja";
     const otherDialect = params.dialectId === "shami" ? "Algerian Darja" : "Levantine Shami";
 
@@ -281,6 +387,10 @@ export async function judgeAnswerWithDecisionModel(params: {
       : "wrong";
     const confidence = Number(ans?.confidence ?? 0.5);
 
+    const inTok = Number(response.usage?.total_input_tokens ?? 0);
+    const outTok = Number(response.usage?.total_output_tokens ?? 0);
+    const totalTok = Number(response.usage?.total_tokens ?? inTok + outTok);
+
     const payload = { verdict, confidence };
     await writeAiCache({
       cacheKey,
@@ -288,29 +398,24 @@ export async function judgeAnswerWithDecisionModel(params: {
       task: "grade_answer",
       dialectId: params.dialectId,
       responseJson: payload,
-      tokensUsed: Number((response as { usage?: { total_tokens?: number } }).usage?.total_tokens ?? 120),
+      tokensUsed: totalTok,
       ttlDays: 30,
     });
-    await logAiUsage({
-      userId: params.userId,
-      model,
-      task: "grade_answer",
-      inputTokens: 100,
-      outputTokens: 20,
-      latencyMs: Date.now() - start,
+    await finalizeQuotaSlot(slot.slotId, {
       status: "ok",
+      inputTokens: inTok,
+      outputTokens: outTok,
+      latencyMs: Date.now() - start,
     });
 
     return { ...payload, cached: false };
-  } catch {
-    await logAiUsage({
-      userId: params.userId,
-      model,
-      task: "grade_answer",
-      latencyMs: Date.now() - start,
+  } catch (err) {
+    console.error("judgeAnswerWithDecisionModel failed:", err);
+    await finalizeQuotaSlot(slot.slotId, {
       status: "error",
+      latencyMs: Date.now() - start,
     });
-    return { verdict: "wrong", confidence: 0, cached: false };
+    return { verdict: "wrong", confidence: 0, cached: false, error: true };
   }
 }
 
@@ -334,7 +439,7 @@ export type GeneratedStory = {
 };
 
 /**
- * Generates an i+1 micro-story strictly built around the learner's known words + 2 target words.
+ * Generates an i+1 micro-story strictly built around the learner's known words + target words.
  */
 export async function generateMiniStory(params: {
   userId: string;
@@ -357,9 +462,8 @@ export async function generateMiniStory(params: {
     return { ...cached, cached: true };
   }
 
-  const quota = await checkQuotaAvailable(model);
-  if (!quota.allowed) {
-    await logAiUsage({ userId: params.userId, model, task: "story", status: "quota_blocked" });
+  const slot = await reserveQuotaSlot({ model, task: "story", userId: params.userId });
+  if (!slot.allowed) {
     return {
       title: "",
       lines: [],
@@ -367,13 +471,20 @@ export async function generateMiniStory(params: {
       question: { promptEn: "", answerEn: "" },
       cached: false,
       quotaBlocked: true,
-      notice: quota.reason ?? "Daily Flash-Lite quota reached.",
+      notice: slot.reason ?? "Daily Flash-Lite quota reached.",
     };
+  }
+
+  let ai: GoogleGenAI;
+  try {
+    ai = getClient();
+  } catch (err) {
+    await refundQuotaSlot(slot.slotId, "config_error");
+    throw err;
   }
 
   const start = Date.now();
   try {
-    const ai = getClient();
     const prompt = [
       `Write a natural 6-line everyday mini-dialogue about: "${params.topic}".`,
       `Target words to weave in naturally: ${params.targetWords.join(", ")}.`,
@@ -426,7 +537,7 @@ export async function generateMiniStory(params: {
       },
     });
 
-    const parsed = JSON.parse(res.text ?? "{}") as Omit<GeneratedStory, "cached">;
+    const parsed = parseStructuredJson(res.text, generatedStorySchema, "story");
     const inTok = Number(res.usageMetadata?.promptTokenCount ?? 0);
     const outTok = Number(res.usageMetadata?.candidatesTokenCount ?? 0);
 
@@ -439,24 +550,18 @@ export async function generateMiniStory(params: {
       tokensUsed: inTok + outTok,
       ttlDays: 30,
     });
-    await logAiUsage({
-      userId: params.userId,
-      model,
-      task: "story",
+    await finalizeQuotaSlot(slot.slotId, {
+      status: "ok",
       inputTokens: inTok,
       outputTokens: outTok,
       latencyMs: Date.now() - start,
-      status: "ok",
     });
 
     return { ...parsed, cached: false };
   } catch (err) {
-    await logAiUsage({
-      userId: params.userId,
-      model,
-      task: "story",
-      latencyMs: Date.now() - start,
+    await finalizeQuotaSlot(slot.slotId, {
       status: "error",
+      latencyMs: Date.now() - start,
     });
     throw err;
   }
@@ -465,25 +570,30 @@ export async function generateMiniStory(params: {
 /**
  * Issues a single-use ephemeral token locked to gemini-4-live so the browser can
  * open a direct bidirectional voice roleplay session without exposing GEMINI_API_KEY.
+ * Live Voice has no daily quota guard; only logs usage for observability.
  */
 export async function createLiveVoiceToken(params: {
   userId: string;
   dialectId: DialectId;
   scenarioContext: string;
   showGermanHints: boolean;
-}): Promise<{ token?: string; model: string; expiresAt?: string; quotaBlocked?: boolean; notice?: string }> {
+}): Promise<{
+  token?: string;
+  model: string;
+  expiresAt?: string;
+  configError?: boolean;
+  notice?: string;
+}> {
   const model = ALLOWED_GEMINI_MODELS.LIVE;
-  const quota = await checkQuotaAvailable(model);
-  if (!quota.allowed) {
-    await logAiUsage({ userId: params.userId, model, task: "live_token", status: "quota_blocked" });
-    return { model, quotaBlocked: true, notice: quota.reason };
+  if (!process.env.GEMINI_API_KEY) {
+    return { model, configError: true, notice: "GEMINI_API_KEY is not configured." };
   }
 
   const start = Date.now();
   try {
     const ai = getClient("v1alpha");
-    const expireTime = new Date(Date.now() + 10 * 60 * 1000).toISOString(); // 10 min hard cap per session
-    const newSessionExpireTime = new Date(Date.now() + 90 * 1000).toISOString();
+    const expireTime = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+    const newSessionExpireTime = new Date(Date.now() + 2 * 60 * 1000).toISOString();
 
     const authToken = await ai.authTokens.create({
       config: {
@@ -493,9 +603,13 @@ export async function createLiveVoiceToken(params: {
         liveConnectConstraints: {
           model: `models/${model}`,
           config: {
+            responseModalities: [Modality.AUDIO],
+            outputAudioTranscription: {},
+            inputAudioTranscription: {},
             systemInstruction: `${dialectPersonaPrompt(params.dialectId, params.showGermanHints)} Scenario: ${params.scenarioContext}. Speak slowly and clearly at A1 pace.`,
           },
         },
+        lockAdditionalFields: [],
       },
     });
 
@@ -531,7 +645,7 @@ export type DeepExplanation = {
 };
 
 /**
- * 1-tap deep German/English explanation on ANY mistake, cached permanently in Postgres!
+ * 1-tap deep English explanation on ANY mistake, cached in Postgres.
  */
 export async function generateDeepExplanation(params: {
   userId: string;
@@ -556,12 +670,11 @@ export async function generateDeepExplanation(params: {
     return { ...cached, cached: true };
   }
 
-  const quota = await checkQuotaAvailable(model);
-  if (!quota.allowed) {
-    await logAiUsage({ userId: params.userId, model, task: "deep_explain", status: "quota_blocked" });
+  const slot = await reserveQuotaSlot({ model, task: "deep_explain", userId: params.userId });
+  if (!slot.allowed) {
     return {
       ruleTitle: "Quota limit reached",
-      whyWrong: quota.reason ?? "Daily Flash-Lite limit reached.",
+      whyWrong: slot.reason ?? "Daily Flash-Lite limit reached.",
       germanAnalogy: "",
       memoryHook: "",
       contrastPair: { wrong: params.userAnswer, right: params.expectedArabic, gloss: params.meaningEn },
@@ -570,9 +683,16 @@ export async function generateDeepExplanation(params: {
     };
   }
 
+  let ai: GoogleGenAI;
+  try {
+    ai = getClient();
+  } catch (err) {
+    await refundQuotaSlot(slot.slotId, "config_error");
+    throw err;
+  }
+
   const start = Date.now();
   try {
-    const ai = getClient();
     const res = await ai.models.generateContent({
       model,
       contents: [
@@ -612,7 +732,7 @@ export async function generateDeepExplanation(params: {
       },
     });
 
-    const parsed = JSON.parse(res.text ?? "{}") as Omit<DeepExplanation, "cached">;
+    const parsed = parseStructuredJson(res.text, deepExplanationSchema, "deep_explain");
     const inTok = Number(res.usageMetadata?.promptTokenCount ?? 0);
     const outTok = Number(res.usageMetadata?.candidatesTokenCount ?? 0);
     await writeAiCache({
@@ -624,23 +744,17 @@ export async function generateDeepExplanation(params: {
       tokensUsed: inTok + outTok,
       ttlDays: 90,
     });
-    await logAiUsage({
-      userId: params.userId,
-      model,
-      task: "deep_explain",
+    await finalizeQuotaSlot(slot.slotId, {
+      status: "ok",
       inputTokens: inTok,
       outputTokens: outTok,
       latencyMs: Date.now() - start,
-      status: "ok",
     });
     return { ...parsed, cached: false };
   } catch (err) {
-    await logAiUsage({
-      userId: params.userId,
-      model,
-      task: "deep_explain",
-      latencyMs: Date.now() - start,
+    await finalizeQuotaSlot(slot.slotId, {
       status: "error",
+      latencyMs: Date.now() - start,
     });
     throw err;
   }
@@ -655,12 +769,14 @@ export type FreeTranslationEval = {
   germanTip?: string;
   cached: boolean;
   quotaBlocked?: boolean;
+  coachingQuotaBlocked?: boolean;
+  error?: boolean;
 };
 
 /**
- * Real two-stage evaluation for full-sentence production:
- * 1) Cheap gemini-decision-2 verdict (106ms, ~0 output tokens!)
- * 2) gemini-3.5-flash-lite coaching ONLY when not cleanly correct!
+ * Two-stage evaluation for full-sentence production:
+ * 1) Cheap gemini-decision-2 verdict
+ * 2) gemini-3.5-flash-lite coaching ONLY when Decision-2 succeeded and answer isn't cleanly correct
  */
 export async function evaluateFreeTranslation(params: {
   userId: string;
@@ -691,6 +807,19 @@ export async function evaluateFreeTranslation(params: {
     };
   }
 
+  // Never cascade a Decision-2 API failure into Flash-Lite.
+  if (decision.error) {
+    return {
+      verdict: "wrong",
+      confidence: 0,
+      naturalAlternativeAr: params.referenceAr,
+      naturalAlternativeTr: params.referenceTr,
+      explanation: "AI grading is temporarily unavailable; compare against the reference answer.",
+      cached: false,
+      error: true,
+    };
+  }
+
   if (decision.verdict === "correct" && decision.confidence >= 0.72) {
     return {
       verdict: "correct",
@@ -713,6 +842,18 @@ export async function evaluateFreeTranslation(params: {
     showGermanHints: params.showGermanHints,
   });
 
+  if (deep.quotaBlocked) {
+    return {
+      verdict: decision.verdict,
+      confidence: decision.confidence,
+      naturalAlternativeAr: params.referenceAr,
+      naturalAlternativeTr: params.referenceTr,
+      explanation: "Check the dialect phrasing and try again. Daily coaching limit reached.",
+      cached: decision.cached,
+      coachingQuotaBlocked: true,
+    };
+  }
+
   return {
     verdict: decision.verdict,
     confidence: decision.confidence,
@@ -721,7 +862,6 @@ export async function evaluateFreeTranslation(params: {
     explanation: deep.whyWrong || "Check the dialect phrasing and try again.",
     germanTip: deep.germanAnalogy || undefined,
     cached: deep.cached,
-    quotaBlocked: deep.quotaBlocked,
   };
 }
 
@@ -737,8 +877,8 @@ export type AdaptiveLessonDrill = {
 };
 
 /**
- * Generates a fresh, non-hardcoded 6-exercise adaptive reinforcement lesson
- * tailored strictly to the learner's weakest words and active error tags!
+ * Generates a fresh 6-exercise adaptive reinforcement lesson tailored to the
+ * learner's weakest words and active error tags.
  */
 export async function generateAdaptiveReinforcementLesson(params: {
   userId: string;
@@ -771,22 +911,28 @@ export async function generateAdaptiveReinforcementLesson(params: {
     return { ...cached, cached: true };
   }
 
-  const quota = await checkQuotaAvailable(model);
-  if (!quota.allowed) {
-    await logAiUsage({ userId: params.userId, model, task: "adaptive_lesson", status: "quota_blocked" });
+  const slot = await reserveQuotaSlot({ model, task: "adaptive_lesson", userId: params.userId });
+  if (!slot.allowed) {
     return {
       title: "",
       coachNote: "",
       drills: [],
       cached: false,
       quotaBlocked: true,
-      notice: quota.reason,
+      notice: slot.reason,
     };
+  }
+
+  let ai: GoogleGenAI;
+  try {
+    ai = getClient();
+  } catch (err) {
+    await refundQuotaSlot(slot.slotId, "config_error");
+    throw err;
   }
 
   const start = Date.now();
   try {
-    const ai = getClient();
     const res = await ai.models.generateContent({
       model,
       contents: [
@@ -839,11 +985,7 @@ export async function generateAdaptiveReinforcementLesson(params: {
       },
     });
 
-    const parsed = JSON.parse(res.text ?? "{}") as {
-      title: string;
-      coachNote: string;
-      drills: AdaptiveLessonDrill[];
-    };
+    const parsed = parseStructuredJson(res.text, adaptiveLessonSchema, "adaptive_lesson");
     const inTok = Number(res.usageMetadata?.promptTokenCount ?? 0);
     const outTok = Number(res.usageMetadata?.candidatesTokenCount ?? 0);
 
@@ -856,23 +998,17 @@ export async function generateAdaptiveReinforcementLesson(params: {
       tokensUsed: inTok + outTok,
       ttlDays: 7,
     });
-    await logAiUsage({
-      userId: params.userId,
-      model,
-      task: "adaptive_lesson",
+    await finalizeQuotaSlot(slot.slotId, {
+      status: "ok",
       inputTokens: inTok,
       outputTokens: outTok,
       latencyMs: Date.now() - start,
-      status: "ok",
     });
     return { ...parsed, cached: false };
   } catch (err) {
-    await logAiUsage({
-      userId: params.userId,
-      model,
-      task: "adaptive_lesson",
-      latencyMs: Date.now() - start,
+    await finalizeQuotaSlot(slot.slotId, {
       status: "error",
+      latencyMs: Date.now() - start,
     });
     throw err;
   }

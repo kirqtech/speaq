@@ -33,8 +33,8 @@ export async function POST(req: Request) {
       showGermanHints: prefs.showGermanHints,
     });
 
-    if (tokenData.quotaBlocked) {
-      return NextResponse.json(tokenData, { status: 429 });
+    if (tokenData.configError) {
+      return NextResponse.json(tokenData, { status: 503 });
     }
 
     return NextResponse.json(tokenData);

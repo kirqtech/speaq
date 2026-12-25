@@ -6,6 +6,8 @@ import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
 import { generateRoleplayTurn } from "@/lib/ai/gemini";
 import { todayIsoDate } from "@/lib/ai/models";
 
+const uuidSchema = z.string().uuid();
+
 const chatSchema = z.object({
   sessionId: z.string().uuid().optional(),
   dialectId: z.enum(["shami", "algerian"]).optional(),
@@ -21,10 +23,30 @@ export async function GET(req: Request) {
   const db = getDb();
 
   if (sessionId) {
+    const validId = uuidSchema.safeParse(sessionId);
+    if (!validId.success) {
+      return NextResponse.json({ error: "Invalid sessionId." }, { status: 400 });
+    }
+
+    const [ownedSession] = await db
+      .select({ id: schema.aiChatSessions.id })
+      .from(schema.aiChatSessions)
+      .where(
+        and(
+          eq(schema.aiChatSessions.id, validId.data),
+          eq(schema.aiChatSessions.userId, user.id)
+        )
+      )
+      .limit(1);
+
+    if (!ownedSession) {
+      return NextResponse.json({ error: "Chat session not found." }, { status: 404 });
+    }
+
     const messages = await db
       .select()
       .from(schema.aiChatMessages)
-      .where(eq(schema.aiChatMessages.sessionId, sessionId))
+      .where(eq(schema.aiChatMessages.sessionId, ownedSession.id))
       .orderBy(asc(schema.aiChatMessages.createdAt));
     return NextResponse.json({ messages });
   }
@@ -61,6 +83,22 @@ export async function POST(req: Request) {
     const db = getDb();
 
     let sessionId = parsed.data.sessionId;
+    if (sessionId) {
+      const [ownedSession] = await db
+        .select({ id: schema.aiChatSessions.id })
+        .from(schema.aiChatSessions)
+        .where(
+          and(
+            eq(schema.aiChatSessions.id, sessionId),
+            eq(schema.aiChatSessions.userId, user.id)
+          )
+        )
+        .limit(1);
+      if (!ownedSession) {
+        return NextResponse.json({ error: "Chat session not found." }, { status: 404 });
+      }
+    }
+
     let scenarioContext =
       dialectId === "shami"
         ? "Casual everyday chat with a friendly Damascus/Beirut friend over coffee."
@@ -77,29 +115,13 @@ export async function POST(req: Request) {
       }
     }
 
-    if (!sessionId) {
-      const [created] = await db
-        .insert(schema.aiChatSessions)
-        .values({
-          userId: user.id,
-          dialectId,
-          scenarioId: parsed.data.scenarioId ?? null,
-          mode: "text",
-          title: parsed.data.message.slice(0, 48),
-        })
-        .returning({ id: schema.aiChatSessions.id });
-      sessionId = created?.id;
-    }
-
-    if (!sessionId) {
-      return NextResponse.json({ error: "Could not initialize chat session." }, { status: 500 });
-    }
-
-    const historyRows = await db
-      .select()
-      .from(schema.aiChatMessages)
-      .where(eq(schema.aiChatMessages.sessionId, sessionId))
-      .orderBy(asc(schema.aiChatMessages.createdAt));
+    const historyRows = sessionId
+      ? await db
+          .select()
+          .from(schema.aiChatMessages)
+          .where(eq(schema.aiChatMessages.sessionId, sessionId))
+          .orderBy(asc(schema.aiChatMessages.createdAt))
+      : [];
 
     const reply = await generateRoleplayTurn({
       userId: user.id,
@@ -116,7 +138,26 @@ export async function POST(req: Request) {
     });
 
     if (reply.quotaBlocked) {
-      return NextResponse.json({ sessionId, reply, quotaBlocked: true }, { status: 429 });
+      return NextResponse.json({ sessionId: sessionId ?? null, reply, quotaBlocked: true }, { status: 429 });
+    }
+
+    // Create session row only AFTER the AI turn succeeds so quota blocks leave no orphans.
+    if (!sessionId) {
+      const [created] = await db
+        .insert(schema.aiChatSessions)
+        .values({
+          userId: user.id,
+          dialectId,
+          scenarioId: parsed.data.scenarioId ?? null,
+          mode: "text",
+          title: parsed.data.message.slice(0, 48),
+        })
+        .returning({ id: schema.aiChatSessions.id });
+      sessionId = created?.id;
+    }
+
+    if (!sessionId) {
+      return NextResponse.json({ error: "Could not initialize chat session." }, { status: 500 });
     }
 
     await db.insert(schema.aiChatMessages).values({
@@ -143,7 +184,9 @@ export async function POST(req: Request) {
     await db
       .update(schema.aiChatSessions)
       .set({ updatedAt: new Date() })
-      .where(eq(schema.aiChatSessions.id, sessionId));
+      .where(
+        and(eq(schema.aiChatSessions.id, sessionId), eq(schema.aiChatSessions.userId, user.id))
+      );
 
     await db
       .insert(schema.dailyActivity)

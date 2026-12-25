@@ -1,6 +1,7 @@
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
 import { generateMiniStory } from "@/lib/ai/gemini";
@@ -9,6 +10,17 @@ const storySchema = z.object({
   dialectId: z.enum(["shami", "algerian"]).optional(),
   topic: z.string().trim().min(2).max(120).default("ordering coffee and meeting a friend"),
 });
+
+function pickDeterministicTargets<T>(items: T[], seed: string, count: number): T[] {
+  if (items.length <= count) return items;
+  const hash = crypto.createHash("sha256").update(seed).digest();
+  const start = hash.readUInt32BE(0) % items.length;
+  const picked: T[] = [];
+  for (let i = 0; i < count; i += 1) {
+    picked.push(items[(start + i * 7) % items.length]!);
+  }
+  return Array.from(new Set(picked));
+}
 
 export async function POST(req: Request) {
   try {
@@ -23,28 +35,39 @@ export async function POST(req: Request) {
 
     const prefs = await ensureUserPreferences(user.id);
     const dialectId = parsed.data.dialectId ?? (prefs.activeDialect === "algerian" ? "algerian" : "shami");
+    const normalizedTopic = parsed.data.topic.toLowerCase();
     const db = getDb();
 
-    const knownRows = await db
-      .select({ plain: schema.lexemes.arabicPlain })
-      .from(schema.userFsrsCards)
-      .innerJoin(schema.lexemes, eq(schema.userFsrsCards.lexemeId, schema.lexemes.id))
-      .where(
-        and(
-          eq(schema.userFsrsCards.userId, user.id),
-          eq(schema.userFsrsCards.dialectId, dialectId),
-          sql`${schema.userFsrsCards.reps} >= 1`
+    const [knownRows, candidateTargets] = await Promise.all([
+      db
+        .select({ plain: schema.lexemes.arabicPlain })
+        .from(schema.userFsrsCards)
+        .innerJoin(schema.lexemes, eq(schema.userFsrsCards.lexemeId, schema.lexemes.id))
+        .where(
+          and(
+            eq(schema.userFsrsCards.userId, user.id),
+            eq(schema.userFsrsCards.dialectId, dialectId),
+            sql`${schema.userFsrsCards.reps} >= 1`
+          )
         )
-      )
-      .orderBy(desc(schema.userFsrsCards.stability))
-      .limit(50);
+        .orderBy(desc(schema.userFsrsCards.stability), asc(schema.lexemes.id))
+        .limit(50),
+      db
+        .select({
+          id: schema.lexemes.id,
+          voweled: schema.lexemes.arabicVoweled,
+        })
+        .from(schema.lexemes)
+        .where(and(eq(schema.lexemes.dialectId, dialectId), eq(schema.lexemes.a1Tier, 1)))
+        .orderBy(asc(schema.lexemes.frequencyRank), asc(schema.lexemes.id))
+        .limit(40),
+    ]);
 
-    const targetRows = await db
-      .select({ voweled: schema.lexemes.arabicVoweled })
-      .from(schema.lexemes)
-      .where(and(eq(schema.lexemes.dialectId, dialectId), eq(schema.lexemes.a1Tier, 1)))
-      .orderBy(sql`random()`)
-      .limit(4);
+    const targetRows = pickDeterministicTargets(
+      candidateTargets,
+      `${dialectId}:${normalizedTopic}`,
+      4
+    );
 
     const story = await generateMiniStory({
       userId: user.id,
