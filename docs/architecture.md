@@ -2,17 +2,26 @@
 
 ## Overview
 
-Speaq is a Next.js App Router (TypeScript) PWA backed by **Neon Serverless Postgres** (`drizzle-orm/neon-http`) with **FSRS v6** (`ts-fsrs`) scheduling.
+Speaq is a Next.js 16 App Router (TypeScript) PWA backed by **Neon Serverless Postgres** (`drizzle-orm/neon-http`) with **FSRS v6** (`ts-fsrs`) scheduling and an English-only, calm OLED interface.
 
-- **Auth (`src/lib/auth.ts`):** Username + password only (zero email overhead). Passwords hashed with Node `crypto.scrypt` + per-user salt and verified with `timingSafeEqual`. Sessions store only the SHA-256 hash of the cookie token in `sessions` (60-day TTL for smooth mobile PWA use).
-- **Strict Dialect Isolation:** Shami (`#10B981` emerald) and Algerian Darja (`#38BDF8` sky) maintain separate units, skills, grammar notes, lexemes, verb paradigms, scenarios, FSRS cards, daily activity, and error logs.
-- **Dynamic Exercise Generator (`src/lib/engine/exercise-generator.ts`):** Synthesizes 11 interactive modalities (`teach_card`, `meaning_choice`, `arabic_choice`, `type_arabizi`, `type_arabic`, `tile_build`, `cloze`, `verb_drill`, `contrast_pick`, `morphology_snap`, `free_translate`) dynamically from Postgres data + user FSRS state.
-- **Zero-Friendly Stage 1 Flow (`buildGuidedZeroStage1Sequence` + `Start Here` hero):** New learners (`seenCount < 25`) see a calm onboarding hero on `Path` with a 3-step roadmap (`Teach first -> Active recall -> No harakat + AI`), `Start Lesson 1 (~3 min)`, and `Skip intros (I know basics)` (Unit 1 Test-Out). Stage 1 introduces unseen phrases in pairs via `teach_card` (`Got it — quiz me` / `Already know this`) before warm recall, suppressing harsh remedial interruptions and error-tag penalties on first exposure.
-- **Adaptive Reinforcement Policy (`src/lib/engine/adaptive-policy.ts`):** UCB/bandit-style weakness priority scorer (`forgettingPressure + lapses + latency + missingTracks + activeErrorTags`), true 3-track mastery (`recognition` + `production` + `reading_plain`), sequential unit gating, live in-session remedial rule-repair bursts (`morphology_drills`), and error recovery tracking (`user_error_mastery`, 3 clean recoveries = cured).
-- **1:1 Nateq Typing Trainer (`src/components/NateqTypingTrainer.tsx`):** Powers `nateq_drill` and `reading_plain` speed drills with hidden 16px focus capture, per-char `.latin-typed`/`.latin-error`/`.caret` and ZWJ-connected `.arabic-letter` rendering, 0ms `Space`/`Enter` instant advance with background `/api/session/answer` sync, optional `Auto` pill, `?` / 3-miss hint bubble, `abc`/`عربي`, `Full`/`Plain`, `Flash` Invisible Ink (`Alt+F`), blurred RTL `up next` queue, live WPM/accuracy/streak/CV consistency, and `Tab+Enter` repeat-missed results.
-- **Word Inspector & Connections (`/api/lexemes/inspect` + `<ClickableArabic>`):** Every Arabic word in passages, dialogues, stories, and examples opens a live drawer showing root siblings, conjugation snapshot, Shami ↔ Darja mirror, 3-track FSRS status, and 1-tap Save-to-FSRS.
-- **Live Voice (`src/components/LiveVoicePanel.tsx`):** Real bidirectional mic/PCM WebSocket client powered by `gemini-4-live` using single-use `v1alpha` ephemeral tokens.
-- **Cached Dialect TTS (`src/lib/ai/tts.ts`, `/api/ai/tts`, `src/components/SpeakButton.tsx`):** Speaks bare voweled Arabic via `gemini-3.8-flash-lite-tts` (`Kore` for Shami, `Puck` for Darja) with automatic fallback to `gemini-3.8-flash-tts` on `429`/rate-limit/transient errors. Audio WAV clips cache permanently in Neon Postgres (`tts_audio_cache`) plus an in-memory client `Map`, with zero-extra-quota `0.78x` slow playback (`s` / `Alt+S`).
-- **Adaptive Harakat Fading (`src/lib/arabic/translit.ts`):** Promotes/demotes each card across Stage 0 (full harakat), Stage 1 (partial — shadda + disambiguating vowels), and Stage 2 (unvoweled plain Arabic) as FSRS stability rises.
-- **Error Diagnostics (`src/lib/arabic/diagnostics.ts`):** Deterministic classification before any AI call (`negation_sh_drop`, `dialect_leak`, `fusha_leak`, `prefix_verb`, `gender_flip`, `guttural_mix`, `emphatic_mix`, `vowel_length`, `shadda_miss`, `word_order`).
-- **UI System (`src/app/globals.css`):** 1:1 port of `kirqtech/nateq`'s OLED canvas (`#000000`), specular rims, segmented pill tracks, daily activity ring, Arabic typeface switcher (`IBM Plex Sans Arabic`, `Amiri`, `Readex Pro`), and canvas `InvisibleInk` particle veil.
+- **Auth (`src/lib/auth.ts`):** Username + password only (Node `crypto.scrypt` + per-user salt, verified via `timingSafeEqual`). Sessions store only the SHA-256 hash of the cookie token (60-day TTL).
+- **Strict Dialect Isolation & Serene OLED Palette (`src/app/globals.css`, `src/app/layout.tsx`):**
+  - Shami uses a calm emerald palette (`#10b981` / `#34d399`); Algerian Darja uses a harmonized sky-only palette (`#38bdf8` / `#56b6f5` / `#7dd3fc`) with **zero blue/green clash** — `--correct`, `--correct-soft`, and `--correct-line` switch cleanly with `data-dialect`.
+  - Synchronous `<head>` script reads `speaq_dialect` from `localStorage` / cookie before first paint to eliminate emerald SSR flash on Darja reloads.
+  - Reduced glow budget, flat inner surfaces (no nested `backdrop-filter` blur stacking), responsive `clamp()` Arabic sizing (`ARABIC_SIZE_MAP`), and comfortable Arabic `line-height` (`1.65–1.75`) for dense harakat.
+- **Pedagogy & Exercise Engine (`src/lib/engine/*`, `src/lib/fsrs/scheduler.ts`):**
+  - Zero-untaught-item invariant, micro-wave Stage 1 (≤5 new items per sitting, never slicing off items), honest first-try mastery gates, neutral `teach_card` introduction snapshots (`reps: 0`), 3-level progressive hint ladder (`nudge` → `shape` → `reveal`), fixed exact-word `cloze` with `vowels` peek + audio, unit- & tense-gated verb drills, and unhyphenated morphology chip display.
+  - See [docs/pedagogy.md](pedagogy.md) for the full scientific design.
+- **Transliteration & Diagnostics (`src/lib/arabic/*`):**
+  - Extended `NateqTranslit` port with sun-letter assimilation (`ish-shams`, `in-noor`), word-by-word multi-word Arabizi generation (no DFS cap blowout), progressive hints, targeted Arabizi digit legends, and gentle `softNote` tips on dropped shadda / lowercase emphatics.
+  - `GRAMMAR_TAG_TO_ERROR_TAGS` connects curriculum `grammarTag` fields directly to diagnostic `ErrorTag`s for live adaptive priority and cross-exercise error curing.
+- **Players:**
+  - `SessionPlayer.tsx`: flattened calm `teach_card`, first-try accuracy scoring, 3-level hints, inline rule intros, and harmonized feedback panels.
+  - `ScenarioPlayer.tsx`: interactive `nextTurnId` branching, consistent `Plain`/`Voweled` history, `SpeakButton` per turn, English toggle, and retry option on wrong picks.
+  - `NateqTypingTrainer.tsx`: 1:1 Nateq speed typing trainer with first-try clean word accuracy tracking, `Shift+Tab` restart guard (plain `Tab` shows hint), and responsive `--arabic-sample-size`.
+- **AI Stack & Live Voice (`src/lib/ai/*`, `src/components/LiveVoicePanel.tsx`, `src/components/ChatView.tsx`):**
+  - Gemini Live (`gemini-4-live`) has **no quota guard**, uses single-use `v1alpha` ephemeral tokens (`30m` TTL), `AudioWorklet` PCM capture with native-rate downsampling to 16 kHz, barge-in interruption handling, and live `inputAudioTranscription`/`outputAudioTranscription`.
+  - Flash-Lite, Decision-2, TTS-Lite, and TTS-Flash enforce **strict isolated per-family daily quotas** with atomic Postgres advisory-lock reservations. See [docs/ai-quota.md](ai-quota.md).
+- **Database Schema (`src/db/schema.ts`):**
+  - All curriculum, progress, FSRS, error mastery, AI cache, usage logs, and permanent `tts_audio_cache` tables live in Neon Postgres. `lexemes.literal_gloss` stores morpheme-by-morpheme breakdowns.
+  - `scripts/seed.ts` performs safe upserts (`onConflictDoUpdate`) plus two-phase `unit_number` shifting (`+100` then final `0..15`) so re-seeding updates curriculum content without touching user progress.
