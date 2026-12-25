@@ -31,10 +31,11 @@ export async function GET(req: Request) {
       progressRows,
       scenarioRows,
       lexCounts,
+      tier1LexBySkill,
       verbCountRows,
       morphCountRows,
       passageCountRows,
-      dueCountRows,
+      dueRows,
       allUserCards,
       dailyRows,
       activeErrorRows,
@@ -89,6 +90,14 @@ export async function GET(req: Request) {
         .where(eq(schema.lexemes.dialectId, dialectId))
         .groupBy(schema.lexemes.a1Tier, schema.lexemes.source),
       db
+        .select({
+          id: schema.lexemes.id,
+          skillId: schema.lexemes.skillId,
+          a1Tier: schema.lexemes.a1Tier,
+        })
+        .from(schema.lexemes)
+        .where(and(eq(schema.lexemes.dialectId, dialectId), eq(schema.lexemes.a1Tier, 1))),
+      db
         .select({ count: sql<number>`count(*)::int` })
         .from(schema.verbParadigms)
         .where(eq(schema.verbParadigms.dialectId, dialectId)),
@@ -101,13 +110,14 @@ export async function GET(req: Request) {
         .from(schema.readingPassages)
         .where(eq(schema.readingPassages.dialectId, dialectId)),
       db
-        .select({ count: sql<number>`count(*)::int` })
+        .select({ lexemeId: schema.userFsrsCards.lexemeId })
         .from(schema.userFsrsCards)
         .where(
           and(
             eq(schema.userFsrsCards.userId, user.id),
             eq(schema.userFsrsCards.dialectId, dialectId),
-            lte(schema.userFsrsCards.dueAt, now)
+            lte(schema.userFsrsCards.dueAt, now),
+            sql`${schema.userFsrsCards.reps} >= 1`
           )
         ),
       db
@@ -154,18 +164,33 @@ export async function GET(req: Request) {
       db.select({ count: sql<number>`count(*)::int` }).from(schema.contrastPairs),
     ]);
 
-    // Group user cards by lexemeId for TRUE 3-track mastery!
+    const tier1Ids = new Set(tier1LexBySkill.map((l) => l.id));
     const cardsByLex = new Map<string, FsrsSnapshot[]>();
-    let plainReadyCount = 0;
+    const plainReadyLexIds = new Set<string>();
     for (const c of allUserCards) {
       const list = cardsByLex.get(c.lexemeId) ?? [];
       list.push(c);
       cardsByLex.set(c.lexemeId, list);
-      if (c.harakatStage >= 2) plainReadyCount += 1;
+      if (c.harakatStage >= 2) plainReadyLexIds.add(c.lexemeId);
     }
+
     let trueMasteredCount = 0;
-    for (const list of cardsByLex.values()) {
-      if (isTrueMastered(list)) trueMasteredCount += 1;
+    let tier1MasteredCount = 0;
+    for (const [lexId, list] of cardsByLex.entries()) {
+      if (isTrueMastered(list)) {
+        trueMasteredCount += 1;
+        if (tier1Ids.has(lexId)) tier1MasteredCount += 1;
+      }
+    }
+
+    const introducedBySkill = new Map<string, number>();
+    const totalBySkill = new Map<string, number>();
+    for (const lex of tier1LexBySkill) {
+      if (!lex.skillId) continue;
+      totalBySkill.set(lex.skillId, (totalBySkill.get(lex.skillId) ?? 0) + 1);
+      if (cardsByLex.has(lex.id)) {
+        introducedBySkill.set(lex.skillId, (introducedBySkill.get(lex.skillId) ?? 0) + 1);
+      }
     }
 
     const progressMap = new Map(progressRows.map((p) => [p.skillId, p]));
@@ -182,7 +207,6 @@ export async function GET(req: Request) {
       if (row.source === "nateq") nateqPoolTotal += row.count;
     }
 
-    // Every skill now carries a full 5-stage mastery ladder (Decode -> Build -> Spiral -> Plain -> Synth)!
     const totalStages = skillRows.reduce((acc, s) => acc + Math.max(5, s.stageCount), 0);
     const completedStages = skillRows.reduce(
       (acc, s) => acc + Math.min(Math.max(5, s.stageCount), progressMap.get(s.id)?.stageCompleted ?? 0),
@@ -195,6 +219,8 @@ export async function GET(req: Request) {
         .map((s) => {
           const p = progressMap.get(s.id);
           const effectiveStageCount = Math.max(5, s.stageCount);
+          const skillTotal = totalBySkill.get(s.id) ?? s.targetLexemeCount;
+          const skillIntroduced = introducedBySkill.get(s.id) ?? 0;
           return {
             ...s,
             stageCount: effectiveStageCount,
@@ -203,6 +229,8 @@ export async function GET(req: Request) {
             crownLevel: p?.crownLevel ?? 0,
             testedOut: p?.testedOut ?? false,
             lastPracticedAt: p?.lastPracticedAt ?? null,
+            introducedCount: skillIntroduced,
+            tier1Count: skillTotal,
             grammarNote: s.grammarNoteId ? grammarMap.get(s.grammarNoteId) ?? null : null,
           };
         });
@@ -227,15 +255,13 @@ export async function GET(req: Request) {
       unlocked: unlockMap.get(u.id) ?? false,
     }));
 
+    const dueLexemeCount = new Set(dueRows.map((r) => r.lexemeId)).size;
     const todayStats = dailyRows[0];
     const a1Readiness =
       totalStages > 0 && tier1Total > 0
         ? Math.min(
             100,
-            Math.round(
-              (completedStages / totalStages) * 50 +
-                (Math.min(trueMasteredCount, tier1Total) / tier1Total) * 50
-            )
+            Math.round((completedStages / totalStages) * 50 + (tier1MasteredCount / tier1Total) * 50)
           )
         : 0;
 
@@ -259,12 +285,14 @@ export async function GET(req: Request) {
         morphCount: morphCountRows[0]?.count ?? 0,
         passageCount: passageCountRows[0]?.count ?? 0,
         contrastCount: contrastCountRows[0]?.count ?? 0,
-        dueCount: dueCountRows[0]?.count ?? 0,
+        dueCount: dueLexemeCount,
+        dueCardCount: dueRows.length,
         recentMistakesCount: activeErrorRows.reduce((acc, e) => acc + e.totalMisses, 0),
         activeErrorTagsCount: activeErrorRows.length,
         seenCount: cardsByLex.size,
-        masteredCount: trueMasteredCount,
-        plainReadyCount,
+        masteredCount: tier1MasteredCount,
+        totalMasteredAllTiers: trueMasteredCount,
+        plainReadyCount: plainReadyLexIds.size,
         a1ReadinessPct: a1Readiness,
         todayCards: (todayStats?.cardsReviewed ?? 0) + (todayStats?.newCardsLearned ?? 0),
         todayGoal: prefs.dailyGoalCards,

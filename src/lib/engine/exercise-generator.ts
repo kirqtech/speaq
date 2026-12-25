@@ -1,6 +1,21 @@
 import type { DialectId } from "@/db/schema";
-import { applyHarakatStage, stripArabicDiacritics, tokenizeArabicSentence } from "@/lib/arabic/translit";
-import type { ExerciseItem, ExerciseKind, ExerciseOption, LexemeRow, MorphologyRow, VerbRow } from "./types";
+import {
+  applyHarakatStage,
+  buildProgressiveHints,
+  buildTokens,
+  generateTokenSolutions,
+  getArabiziLegend,
+  stripArabicDiacritics,
+  tokenizeArabicSentence,
+} from "@/lib/arabic/translit";
+import type {
+  ExerciseItem,
+  ExerciseKind,
+  ExerciseOption,
+  LexemeRow,
+  MorphologyRow,
+  VerbRow,
+} from "./types";
 
 function shuffle<T>(arr: T[]): T[] {
   const out = [...arr];
@@ -64,6 +79,45 @@ const TENSE_LABELS: Record<string, string> = {
   participle: "Active Participle",
 };
 
+const MORPH_RULE_INTROS: Record<
+  string,
+  { title: string; summary: string; shamiEx: [string, string]; algEx: [string, string] }
+> = {
+  suffix_snap: {
+    title: "Suffix Snapping",
+    summary: "Arabic glues pronoun endings directly onto nouns, prepositions, and pseudo-verbs (read right to left).",
+    shamiEx: ["بِدّ + ـَك = بِدَّك", "bidd + ak = you (m) want"],
+    algEx: ["عَنْد + ـِي = عَنْدِي", "3and + i = I have"],
+  },
+  negation_wrap: {
+    title: "Spoken Negation",
+    summary: "Shami negates verbs with plain مَا and nouns with مِش. Darja wraps verbs with مَا ... ش (like French ne ... pas).",
+    shamiEx: ["مَا بِعْرِف", "ma ba3rif = I don't know"],
+    algEx: ["مَا نَعْرَفْش", "ma na3refch = I don't know"],
+  },
+  prefix_conjugate: {
+    title: "Present-Tense Prefix",
+    summary: "Snap the subject prefix onto the front (right side) of the verb stem.",
+    shamiEx: ["بـ + حِبّ = بِحِبّ", "b + 7ibb = I love"],
+    algEx: ["نـ + حَبّ = نَحَبّ", "n + 7abb = I love"],
+  },
+  root_family: {
+    title: "3-Letter Root Family",
+    summary: "Most Arabic words share a 3-consonant skeleton. Slot vowels and prefixes around it to build related meanings.",
+    shamiEx: ["ك-ت-ب → مَكْتَب / كِتَاب", "k-t-b = write / office / book"],
+    algEx: ["خ-د-م → خْدْمَة / خَدَّام", "kh-d-m = work / worker"],
+  },
+};
+
+export function allowedVerbTensesForUnit(
+  unitNumber: number
+): Array<"present" | "past" | "negatedPresent" | "negatedPast" | "imperative" | "participle"> {
+  if (unitNumber <= 2) return ["present"];
+  if (unitNumber <= 9) return ["present", "negatedPresent"];
+  if (unitNumber <= 10) return ["present", "negatedPresent", "past", "negatedPast"];
+  return ["present", "negatedPresent", "past", "negatedPast", "imperative", "participle"];
+}
+
 function makeDisplayArabic(
   item: LexemeRow,
   harakatStage: number,
@@ -72,10 +126,22 @@ function makeDisplayArabic(
   return applyHarakatStage(item.arabicVoweled, item.arabicPlain, harakatStage, harakatMode);
 }
 
+function makeHintMeta(arabicVoweled: string, translit: string | undefined, dialectId: DialectId) {
+  if (!translit) return {};
+  const legend = getArabiziLegend(arabicVoweled, translit);
+  return {
+    arabiziLegend: legend.length > 0 ? legend : undefined,
+    hintLevels: buildProgressiveHints({ arabicVoweled, translit, dialectId }),
+  };
+}
+
 /**
- * Generates dynamic, non-repeating interactive exercises from DB lexemes + verb matrices.
- * Stage 1 emphasizes recognition & meaning; Stage 2 introduces Arabizi/tile building;
- * Stage 3 mixes cloze, production & reduced harakat; Stage 4 focuses on plain unvoweled recall.
+ * Generates dynamic, non-repeating interactive exercises from DB lexemes.
+ * Strict invariants:
+ *  - Distractors come ONLY from the caller-provided known/session `pool`.
+ *  - Cloze blanks ONLY an exact matching word (never arbitrary word 0 or midpoint),
+ *    sets expected translit/en to the blanked word, and provides `promptArabicFull`.
+ *  - No raw POS tag spoilers on `meaning_choice` options.
  */
 export function buildLexemeExercise(params: {
   item: LexemeRow;
@@ -92,10 +158,20 @@ export function buildLexemeExercise(params: {
   const displayAr = makeDisplayArabic(item, effectiveStage, harakatMode);
   const words = tokenizeArabicSentence(item.arabicVoweled);
   const exampleWords = item.exampleAr ? tokenizeArabicSentence(item.exampleAr) : [];
+  const itemPlainClean = stripArabicDiacritics(item.arabicPlain).trim();
+  const canExactCloze =
+    Boolean(item.exampleAr) &&
+    words.length === 1 &&
+    exampleWords.length >= 3 &&
+    exampleWords.some((w) => stripArabicDiacritics(w) === itemPlainClean);
 
   let kind: ExerciseKind;
   if (params.forceKind) {
     kind = params.forceKind;
+    // Never force a broken cloze when the single target word isn't in exampleAr
+    if (kind === "cloze" && !canExactCloze) {
+      kind = words.length >= 2 && words.length <= 8 ? "tile_build" : "type_arabizi";
+    }
   } else if (stageNumber <= 1) {
     const roll = index % 4;
     if (roll === 0) kind = "meaning_choice";
@@ -107,25 +183,25 @@ export function buildLexemeExercise(params: {
     if (roll === 0) kind = "arabic_choice";
     else if (roll === 1) kind = "type_arabizi";
     else if (roll === 2 && words.length >= 2 && words.length <= 7) kind = "tile_build";
-    else if (roll === 3 && exampleWords.length >= 3) kind = "cloze";
+    else if (roll === 3 && canExactCloze) kind = "cloze";
     else kind = "meaning_choice";
   } else if (stageNumber === 3) {
     const roll = index % 5;
-    if (roll === 0 && exampleWords.length >= 3) kind = "cloze";
+    if (roll === 0 && canExactCloze) kind = "cloze";
     else if (roll === 1) kind = "type_arabizi";
     else if (roll === 2 && words.length >= 2 && words.length <= 8) kind = "tile_build";
     else if (roll === 3) kind = "type_arabic";
     else kind = "arabic_choice";
   } else {
-    // Stage 4+ mastery: plain reading, active typing & production
     const roll = index % 4;
     if (roll === 0) kind = "type_arabizi";
     else if (roll === 1 && words.length >= 2 && words.length <= 8) kind = "tile_build";
-    else if (roll === 2 && exampleWords.length >= 3) kind = "cloze";
+    else if (roll === 2 && canExactCloze) kind = "cloze";
     else kind = "meaning_choice";
   }
 
   const baseId = `${item.id}:${kind}:${index}:${Date.now().toString(36).slice(-4)}`;
+  const hintMeta = makeHintMeta(item.arabicVoweled, item.translit[0], dialectId);
 
   if (kind === "meaning_choice") {
     const distractors = pickDistractors(
@@ -139,7 +215,6 @@ export function buildLexemeExercise(params: {
     const options: ExerciseOption[] = shuffle([item, ...distractors]).map((c, optIdx) => ({
       id: `${baseId}:opt:${optIdx}:${c.id}`,
       label: c.translationEn,
-      sublabel: c.pos !== "word" ? c.pos : undefined,
       isCorrect: c.id === item.id,
     }));
     return {
@@ -154,14 +229,15 @@ export function buildLexemeExercise(params: {
       promptArabicPlain: item.arabicPlain,
       promptArabicFull: item.arabicVoweled,
       promptTranslit: item.translit[0],
-      promptDe: item.translationDe ?? undefined,
       grammarNote: item.notes ?? undefined,
+      literalGloss: item.literalGloss ?? null,
       harakatStage: effectiveStage,
       expectedArabic: item.arabicVoweled,
       expectedPlain: item.arabicPlain,
       expectedTranslit: item.translit,
       expectedEn: item.translationEn,
       options,
+      ...hintMeta,
       invisibleInkEligible: true,
       source: (item.source as ExerciseItem["source"]) ?? "speaq",
       regionNote: item.regionNote,
@@ -178,14 +254,13 @@ export function buildLexemeExercise(params: {
       3,
       (c) => c.kind === item.kind,
       (c) => stripArabicDiacritics(c.arabicPlain),
-      new Set([stripArabicDiacritics(item.arabicPlain).trim().toLowerCase()])
+      new Set([itemPlainClean.toLowerCase()])
     );
     const options: ExerciseOption[] = shuffle([item, ...distractors]).map((c, optIdx) => ({
       id: `${baseId}:opt:${optIdx}:${c.id}`,
       label: c.translationEn,
       arabic: makeDisplayArabic(c, effectiveStage, harakatMode),
       arabicPlain: c.arabicPlain,
-      sublabel: undefined,
       isCorrect: c.id === item.id,
     }));
     return {
@@ -194,17 +269,18 @@ export function buildLexemeExercise(params: {
       skill: "production",
       dialectId,
       lexemeId: item.id,
-      promptBadge: dialectId === "shami" ? "Say in Shami" : "Say in Darja",
-      promptQuestion: `How do you say "${item.translationEn}"?`,
+      promptBadge: dialectId === "shami" ? "Pick Shami" : "Pick Darja",
+      promptQuestion: `Which one means "${item.translationEn}"?`,
       promptEn: item.translationEn,
-      promptDe: item.translationDe ?? undefined,
       grammarNote: item.notes ?? undefined,
+      literalGloss: item.literalGloss ?? null,
       harakatStage: effectiveStage,
       expectedArabic: item.arabicVoweled,
       expectedPlain: item.arabicPlain,
       expectedTranslit: item.translit,
       expectedEn: item.translationEn,
       options,
+      ...hintMeta,
       invisibleInkEligible: false,
       source: (item.source as ExerciseItem["source"]) ?? "speaq",
       regionNote: item.regionNote,
@@ -220,7 +296,7 @@ export function buildLexemeExercise(params: {
     );
     const distractorWords = shuffle(
       pool
-        .filter((c) => c.id !== item.id && c.kind === "word")
+        .filter((c) => c.id !== item.id && tokenizeArabicSentence(c.arabicVoweled).length === 1)
         .map((c) => makeDisplayArabic(c, effectiveStage, harakatMode))
         .filter((w) => !expectedOrder.includes(w))
     ).slice(0, 3);
@@ -237,10 +313,11 @@ export function buildLexemeExercise(params: {
       dialectId,
       lexemeId: item.id,
       promptBadge: "Build Phrase",
-      promptQuestion: `Build this in natural ${dialectId === "shami" ? "Shami" : "Algerian Darja"}:`,
+      promptQuestion: `Build this in ${dialectId === "shami" ? "Shami" : "Darja"} (right to left):`,
       promptEn: item.translationEn,
-      promptDe: item.translationDe ?? undefined,
+      promptArabicFull: item.arabicVoweled,
       grammarNote: item.notes ?? undefined,
+      literalGloss: item.literalGloss ?? null,
       harakatStage: effectiveStage,
       expectedArabic: item.arabicVoweled,
       expectedPlain: item.arabicPlain,
@@ -248,6 +325,7 @@ export function buildLexemeExercise(params: {
       expectedEn: item.translationEn,
       tiles,
       expectedTileOrder: expectedOrder,
+      ...hintMeta,
       invisibleInkEligible: false,
       source: (item.source as ExerciseItem["source"]) ?? "speaq",
       regionNote: item.regionNote,
@@ -257,14 +335,8 @@ export function buildLexemeExercise(params: {
     };
   }
 
-  if (kind === "cloze" && item.exampleAr && exampleWords.length >= 3) {
-    const targetPlain = stripArabicDiacritics(item.arabicPlain).split(/\s+/)[0] ?? "";
-    let blankIdx = exampleWords.findIndex((w) => {
-      const p = stripArabicDiacritics(w);
-      return p === targetPlain || (targetPlain.length >= 2 && p.includes(targetPlain));
-    });
-    if (blankIdx < 0) blankIdx = Math.floor(exampleWords.length / 2);
-
+  if (kind === "cloze" && canExactCloze && item.exampleAr) {
+    const blankIdx = exampleWords.findIndex((w) => stripArabicDiacritics(w) === itemPlainClean);
     const blankWordFull = exampleWords[blankIdx]!;
     const blankDisplay = applyHarakatStage(
       blankWordFull,
@@ -282,13 +354,15 @@ export function buildLexemeExercise(params: {
       .join(" ");
 
     const blankPlain = stripArabicDiacritics(blankWordFull);
+    const blankTrFallback =
+      item.translit[0] ?? generateTokenSolutions(buildTokens(blankWordFull, {}, dialectId), 1)[0] ?? "";
     const distractors = pickDistractors(
       pool,
       item.id,
       3,
-      (c) => c.kind === "word",
+      (c) => c.pos === item.pos && tokenizeArabicSentence(c.arabicVoweled).length === 1,
       (c) => stripArabicDiacritics(c.arabicPlain),
-      new Set([blankPlain.trim().toLowerCase(), stripArabicDiacritics(item.arabicPlain).trim().toLowerCase()])
+      new Set([blankPlain.toLowerCase(), itemPlainClean.toLowerCase()])
     ).map((c, optIdx) => ({
       id: `${baseId}:opt:d:${optIdx}:${c.id}`,
       label: c.translationEn,
@@ -317,15 +391,16 @@ export function buildLexemeExercise(params: {
       promptBadge: "Fill the Gap",
       promptQuestion: item.exampleEn ?? item.translationEn,
       promptEn: item.exampleEn ?? item.translationEn,
-      promptDe: item.translationDe ?? undefined,
+      promptArabicFull: item.exampleAr,
       sentenceParts: { before, blank: blankDisplay, after },
       grammarNote: item.notes ?? undefined,
       harakatStage: effectiveStage,
       expectedArabic: blankWordFull,
-      expectedPlain: stripArabicDiacritics(blankWordFull),
-      expectedTranslit: item.translit,
+      expectedPlain: blankPlain,
+      expectedTranslit: [blankTrFallback],
       expectedEn: item.translationEn,
       options,
+      ...makeHintMeta(blankWordFull, blankTrFallback, dialectId),
       invisibleInkEligible: false,
       source: (item.source as ExerciseItem["source"]) ?? "speaq",
       regionNote: item.regionNote,
@@ -345,14 +420,16 @@ export function buildLexemeExercise(params: {
       promptBadge: "Type Arabic",
       promptQuestion: "Type this in Arabic (harakat optional):",
       promptEn: item.translationEn,
-      promptDe: item.translationDe ?? undefined,
+      promptArabicFull: item.arabicVoweled,
       promptTranslit: item.translit[0],
       grammarNote: item.notes ?? undefined,
+      literalGloss: item.literalGloss ?? null,
       harakatStage: effectiveStage,
       expectedArabic: item.arabicVoweled,
       expectedPlain: item.arabicPlain,
       expectedTranslit: item.translit,
       expectedEn: item.translationEn,
+      ...hintMeta,
       invisibleInkEligible: false,
       source: (item.source as ExerciseItem["source"]) ?? "speaq",
       regionNote: item.regionNote,
@@ -362,27 +439,27 @@ export function buildLexemeExercise(params: {
     };
   }
 
-  // Default: Nateq signature Arabizi transliteration typing
   return {
     id: baseId,
     kind: "type_arabizi",
-    skill: effectiveStage >= 2 || harakatMode === "plain" ? "reading_plain" : "recognition",
+    skill: effectiveStage >= 2 || harakatMode === "plain" ? "reading_plain" : "production",
     dialectId,
     lexemeId: item.id,
-    promptBadge: effectiveStage >= 2 || harakatMode === "plain" ? "Unvoweled Read" : "Read & Type",
-    promptQuestion: "Type the Arabizi transliteration (or press ? for hint):",
+    promptBadge: effectiveStage >= 2 || harakatMode === "plain" ? "Plain Read" : "Type Sound",
+    promptQuestion: "Type how it sounds in Arabizi (press ? for a nudge):",
     promptArabic: displayAr,
     promptArabicPlain: item.arabicPlain,
     promptArabicFull: item.arabicVoweled,
     promptTranslit: item.translit[0],
     promptEn: item.translationEn,
-    promptDe: item.translationDe ?? undefined,
     grammarNote: item.notes ?? undefined,
+    literalGloss: item.literalGloss ?? null,
     harakatStage: effectiveStage,
     expectedArabic: item.arabicVoweled,
     expectedPlain: item.arabicPlain,
     expectedTranslit: item.translit,
     expectedEn: item.translationEn,
+    ...hintMeta,
     invisibleInkEligible: true,
     source: (item.source as ExerciseItem["source"]) ?? "speaq",
     regionNote: item.regionNote,
@@ -398,20 +475,22 @@ export function buildVerbDrillExercise(params: {
   dialectId: DialectId;
   index: number;
   harakatMode: "adaptive" | "full" | "plain";
+  allowedTenses?: Array<"present" | "past" | "negatedPresent" | "negatedPast" | "imperative" | "participle">;
 }): ExerciseItem | null {
-  const { verb, dialectId, index, harakatMode } = params;
-  const tenses = (
-    ["present", "past", "negatedPresent", "negatedPast", "imperative", "participle"] as const
-  ).filter((t) => verb.conjugations[t] && Object.keys(verb.conjugations[t]!).length > 0);
+  const { verb, dialectId, index, harakatMode, allowedTenses } = params;
+  const candidateTenses =
+    allowedTenses ?? (["present", "past", "negatedPresent", "negatedPast", "imperative", "participle"] as const);
+  const tenses = candidateTenses.filter(
+    (t) => verb.conjugations[t] && Object.keys(verb.conjugations[t]!).length > 0
+  );
   if (!tenses.length) return null;
 
   const tense = tenses[index % tenses.length]!;
   const forms = verb.conjugations[tense]!;
   const pronouns = Object.keys(forms);
-  const pronoun = pronouns[Math.floor(Math.random() * pronouns.length)]!;
+  const pronoun = pronouns[index % pronouns.length]!;
   const target = forms[pronoun]!;
 
-  // Collect distractors from OTHER pronouns / tenses of the same verb so the learner actually conjugates!
   const sameVerbDistractors: ExerciseOption[] = [];
   for (const t of tenses) {
     const fMap = verb.conjugations[t]!;
@@ -453,13 +532,12 @@ export function buildVerbDrillExercise(params: {
     skill: "production",
     dialectId,
     lexemeId: verb.lexemeId ?? verb.id,
-    promptBadge: `Conjugation · ${TENSE_LABELS[tense] ?? tense}`,
-    promptQuestion: `Conjugate "${verb.meaningEn}" for ${PRONOUN_LABELS[pronoun] ?? pronoun}`,
+    promptBadge: `Verb · ${TENSE_LABELS[tense] ?? tense}`,
+    promptQuestion: `Pick "${verb.meaningEn}" for ${PRONOUN_LABELS[pronoun] ?? pronoun}`,
     promptArabic: verb.lemmaAr,
     promptArabicPlain: verb.lemmaPlain,
     promptArabicFull: verb.lemmaAr,
     promptEn: verb.meaningEn,
-    promptDe: verb.meaningDe ?? undefined,
     grammarNote: verb.notes ?? undefined,
     harakatStage: 0,
     expectedArabic: target.ar,
@@ -467,6 +545,7 @@ export function buildVerbDrillExercise(params: {
     expectedTranslit: [target.tr],
     expectedEn: `${PRONOUN_LABELS[pronoun] ?? pronoun} — ${verb.meaningEn}`,
     options,
+    ...makeHintMeta(target.ar, target.tr, dialectId),
     verbMeta: {
       lemmaAr: verb.lemmaAr,
       meaningEn: verb.meaningEn,
@@ -479,16 +558,17 @@ export function buildVerbDrillExercise(params: {
 }
 
 /**
- * Builds an interactive Suffix Surgery / Negation Wrap / Root-Family drill.
- * Learner snaps Arabic morphemes together in exact RTL order.
+ * Interactive Suffix Surgery / Negation Wrap / Root-Family drill with
+ * inline rule intro metadata so beginners understand the pattern first.
  */
 export function buildMorphologyExercise(params: {
   drill: MorphologyRow;
   dialectId: DialectId;
   index: number;
   reinforcementSource?: ExerciseItem["reinforcementSource"];
+  includeRuleIntro?: boolean;
 }): ExerciseItem {
-  const { drill, dialectId, index, reinforcementSource = "current" } = params;
+  const { drill, dialectId, index, reinforcementSource = "current", includeRuleIntro = false } = params;
   const tiles = shuffle([
     ...drill.morphemes.map((text, idx) => ({ id: `m-${idx}`, text, isDistractor: false })),
     ...drill.distractors.slice(0, 3).map((text, idx) => ({ id: `md-${idx}`, text, isDistractor: true })),
@@ -496,12 +576,15 @@ export function buildMorphologyExercise(params: {
 
   const kindLabel =
     drill.drillKind === "negation_wrap"
-      ? "Negation Wrap"
+      ? "Negation"
       : drill.drillKind === "prefix_conjugate"
-        ? "Prefix Surgery"
+        ? "Verb Prefix"
         : drill.drillKind === "root_family"
           ? "Root Family"
-          : "Suffix Surgery";
+          : "Suffixes";
+
+  const ruleDef = MORPH_RULE_INTROS[drill.drillKind];
+  const exPair = dialectId === "shami" ? ruleDef?.shamiEx : ruleDef?.algEx;
 
   return {
     id: `morph:${drill.id}:${index}:${Date.now().toString(36).slice(-4)}`,
@@ -512,7 +595,6 @@ export function buildMorphologyExercise(params: {
     promptBadge: reinforcementSource === "remedial_burst" ? `Repair · ${kindLabel}` : kindLabel,
     promptQuestion: drill.promptEn,
     promptEn: drill.promptEn,
-    promptDe: drill.germanTip ?? undefined,
     grammarNote: drill.explanation,
     harakatStage: 0,
     expectedArabic: drill.resultAr,
@@ -521,6 +603,17 @@ export function buildMorphologyExercise(params: {
     expectedEn: drill.promptEn,
     tiles,
     expectedTileOrder: drill.morphemes,
+    ...makeHintMeta(drill.resultAr, drill.resultTr, dialectId),
+    grammarRuleIntro:
+      includeRuleIntro && ruleDef && exPair
+        ? {
+            kind: drill.drillKind,
+            title: ruleDef.title,
+            summary: ruleDef.summary,
+            exampleAr: exPair[0],
+            exampleTr: exPair[1],
+          }
+        : undefined,
     morphMeta: {
       drillKind: drill.drillKind,
       stemAr: drill.stemAr,
@@ -536,9 +629,8 @@ export function buildMorphologyExercise(params: {
 
 /**
  * Builds a Stage-5 real production prompt (graded by Decision-2 + Flash-Lite!).
- * Early units (1–3) stay grounded in learned target phrases or <=3-word examples
- * so beginners never hit unlearned 6-word sentences cold, and never pair a full
- * sentence with a mismatched single-word German gloss.
+ * Units 0–3 stay strictly grounded on the exact learned item itself so beginners
+ * never face untaught multi-word sentences.
  */
 export function buildFreeTranslateExercise(params: {
   item: LexemeRow;
@@ -548,15 +640,13 @@ export function buildFreeTranslateExercise(params: {
 }): ExerciseItem {
   const { item, dialectId, index, unitNumber = 4 } = params;
   const exampleWordCount = item.exampleAr ? tokenizeArabicSentence(item.exampleAr).length : 0;
-  const allowExample =
-    Boolean(item.exampleAr && item.exampleEn) &&
-    (unitNumber >= 4 || (exampleWordCount > 0 && exampleWordCount <= 3));
-  const useExample = allowExample;
+  const useExample =
+    Boolean(item.exampleAr && item.exampleEn) && unitNumber >= 4 && exampleWordCount > 0 && exampleWordCount <= 6;
   const expAr = useExample ? item.exampleAr! : item.arabicVoweled;
   const expPlain = useExample ? (item.examplePlain ?? stripArabicDiacritics(expAr)) : item.arabicPlain;
   const expTr = useExample && item.exampleTr ? [item.exampleTr] : item.translit;
   const expEn = useExample ? item.exampleEn! : item.translationEn;
-  const dialectLabel = dialectId === "shami" ? "Shami" : "Algerian Darja";
+  const dialectLabel = dialectId === "shami" ? "Shami" : "Darja";
 
   return {
     id: `free:${item.id}:${index}`,
@@ -564,21 +654,20 @@ export function buildFreeTranslateExercise(params: {
     skill: "production",
     dialectId,
     lexemeId: item.id,
-    promptBadge: unitNumber <= 2 ? "Active Recall · AI Coach" : "Real Production · AI Coach",
+    promptBadge: unitNumber <= 2 ? "Free Recall" : "Production",
     promptQuestion: useExample
-      ? `Translate freely into natural spoken ${dialectLabel} (Arabic or Arabizi):`
-      : `Recall & type this in ${dialectLabel} (Arabic or Arabizi):`,
+      ? `Say this in natural ${dialectLabel} (Arabic or Arabizi):`
+      : `Recall & type in ${dialectLabel} (Arabic or Arabizi):`,
     promptEn: expEn,
-    // Never show a single-word German gloss underneath a multi-word sentence!
-    promptDe: useExample ? undefined : (item.translationDe ?? undefined),
-    grammarNote: useExample
-      ? `Key word: ${item.translationEn}${item.translationDe ? ` (${item.translationDe})` : ""}`
-      : (item.notes ?? undefined),
+    promptArabicFull: expAr,
+    grammarNote: useExample ? `Key word: ${item.translationEn}` : (item.notes ?? undefined),
+    literalGloss: useExample ? null : (item.literalGloss ?? null),
     harakatStage: unitNumber <= 2 ? 0 : unitNumber === 3 ? 1 : 2,
     expectedArabic: expAr,
     expectedPlain: expPlain,
     expectedTranslit: expTr,
     expectedEn: expEn,
+    ...makeHintMeta(expAr, expTr[0], dialectId),
     invisibleInkEligible: false,
     source: (item.source as ExerciseItem["source"]) ?? "speaq",
     reinforcementSource: "current",
@@ -590,34 +679,40 @@ export function buildFreeTranslateExercise(params: {
 
 /**
  * Calm, zero-friendly introduction card shown BEFORE any brand-new word is quizzed.
- * Pairs harakat script <-> Arabizi sound <-> EN/DE meaning <-> real example sentence.
+ * Includes literal morpheme gloss & targeted Arabizi digit legend (only for symbols present!).
  */
 export function buildTeachCard(params: {
   item: LexemeRow;
   dialectId: DialectId;
   index: number;
+  waveInfo?: ExerciseItem["waveInfo"];
 }): ExerciseItem {
-  const { item, dialectId, index } = params;
+  const { item, dialectId, index, waveInfo } = params;
+  const tr = item.translit[0] ?? "";
+  const legend = getArabiziLegend(item.arabicVoweled, tr);
+
   return {
     id: `teach:${item.id}:${index}`,
     kind: "teach_card",
     skill: "recognition",
     dialectId,
     lexemeId: item.id,
-    promptBadge: "New Phrase · Learn First",
-    promptQuestion: "Read it once, connect sound & meaning — no test yet:",
+    promptBadge: "Learn",
+    promptQuestion: "Connect script, sound & meaning — no test yet:",
     promptArabic: item.arabicVoweled,
     promptArabicPlain: item.arabicPlain,
     promptArabicFull: item.arabicVoweled,
-    promptTranslit: item.translit[0],
+    promptTranslit: tr,
     promptEn: item.translationEn,
-    promptDe: item.translationDe ?? undefined,
     grammarNote: item.notes ?? undefined,
+    literalGloss: item.literalGloss ?? null,
+    arabiziLegend: legend.length > 0 ? legend : undefined,
     harakatStage: 0,
     expectedArabic: item.arabicVoweled,
     expectedPlain: item.arabicPlain,
     expectedTranslit: item.translit,
     expectedEn: item.translationEn,
+    waveInfo,
     invisibleInkEligible: false,
     source: (item.source as ExerciseItem["source"]) ?? "speaq",
     reinforcementSource: "current",
@@ -629,9 +724,12 @@ export function buildTeachCard(params: {
 }
 
 /**
- * True beginner-friendly Stage 1 sequence (Teach -> Check -> Recall).
- * Never cold-quizzes an unseen word! Teaches in bite-sized pairs, checks recognition
- * immediately, then gently upgrades to recall & Arabizi typing.
+ * Scientific micro-wave Stage 1 sequence (Teach -> Meaning Check -> Reverse Pick -> Active Recall).
+ * - NEVER slices off skill items silently! When a skill has > `waveSize` unseen items,
+ *   it serves the next calm wave of at most `waveSize` (default 5) new items so working memory
+ *   stays optimal while every single item is introduced one by one across waves.
+ * - Distractors come strictly from `pool` (caller passes ONLY already-seen + current-skill items!).
+ * - BOTH items in every pair get meaning recognition AND reverse Arabic recognition.
  */
 export function buildGuidedZeroStage1Sequence(params: {
   items: LexemeRow[];
@@ -639,28 +737,64 @@ export function buildGuidedZeroStage1Sequence(params: {
   dialectId: DialectId;
   alreadySeenIds: Set<string>;
   harakatMode: "adaptive" | "full" | "plain";
-}): ExerciseItem[] {
-  const { items, pool, dialectId, alreadySeenIds, harakatMode } = params;
-  const focus = items.slice(0, 6);
+  unitNumber?: number;
+  waveSize?: number;
+}): {
+  exercises: ExerciseItem[];
+  waveInfo: { batch: number; totalBatches: number; introducedCount: number; totalInSkill: number; completesSkillStage1: boolean };
+} {
+  const {
+    items,
+    pool,
+    dialectId,
+    alreadySeenIds,
+    harakatMode,
+    unitNumber = 0,
+    waveSize = 5,
+  } = params;
+
+  const unseen = items.filter((it) => !alreadySeenIds.has(it.id));
+  const alreadyIntroduced = items.filter((it) => alreadySeenIds.has(it.id));
+  const totalInSkill = items.length;
+  const totalBatches = Math.max(1, Math.ceil(totalInSkill / waveSize));
+  const batch = Math.min(totalBatches, Math.floor(alreadyIntroduced.length / waveSize) + 1);
+
+  const focus =
+    unseen.length > 0
+      ? unseen.slice(0, waveSize)
+      : shuffle(items).slice(0, Math.min(6, items.length));
+
+  const completesSkillStage1 = unseen.length <= focus.length;
+  const introducedAfterWave = Math.min(totalInSkill, alreadyIntroduced.length + unseen.slice(0, waveSize).length);
+  const waveInfo = {
+    batch,
+    totalBatches,
+    introducedCount: introducedAfterWave,
+    totalInSkill,
+    completesSkillStage1,
+  };
+
+  // Safe distractor pool: strictly this skill + caller-provided already-seen items
+  const safePool = pool.length >= 4 ? pool : items;
   const out: ExerciseItem[] = [];
   let seqIdx = 0;
 
-  // Teach in calm groups of 2 words -> warm check -> gentle recall
+  // Step 1 & 2: Micro-waves of 2 items (Teach -> Meaning Check -> Reverse Arabic Pick)
   for (let i = 0; i < focus.length; i += 2) {
     const pair = focus.slice(i, i + 2);
 
     for (const item of pair) {
       if (!alreadySeenIds.has(item.id)) {
-        out.push(buildTeachCard({ item, dialectId, index: seqIdx++ }));
+        out.push(buildTeachCard({ item, dialectId, index: seqIdx++, waveInfo }));
       }
     }
 
-    // Immediate warm recognition check on each item just learned
+    // Immediate meaning recognition for EVERY item just introduced
     for (const item of pair) {
       out.push({
         ...buildLexemeExercise({
           item,
-          pool,
+          pool: safePool,
           dialectId,
           stageNumber: 1,
           harakatStage: 0,
@@ -668,30 +802,51 @@ export function buildGuidedZeroStage1Sequence(params: {
           forceKind: "meaning_choice",
           index: seqIdx++,
         }),
-        promptBadge: "Quick Check · Meaning",
+        promptBadge: "Check Meaning",
         reinforcementSource: "current",
       });
     }
 
-    // Gentle active recall on the first item of the pair
-    const anchor = pair[0];
-    if (anchor) {
+    // Reverse Arabic recognition for EVERY item in the pair (never skip pair[1]!)
+    for (const item of pair) {
       out.push({
         ...buildLexemeExercise({
-          item: anchor,
-          pool,
+          item,
+          pool: safePool,
           dialectId,
           stageNumber: 1,
           harakatStage: 0,
           harakatMode: harakatMode === "plain" ? "plain" : "full",
-          forceKind: i === 0 ? "arabic_choice" : "type_arabizi",
+          forceKind: "arabic_choice",
           index: seqIdx++,
         }),
-        promptBadge: i === 0 ? "Recall · Pick Arabic" : "Recall · Type Arabizi",
+        promptBadge: "Pick Arabic",
         reinforcementSource: "current",
       });
     }
   }
 
-  return out;
+  // Step 3: Gentle interleaved production wrap-up (tile_build for phrases, scaffolded Arabizi for single words!)
+  // In Unit 0, keep active typing gentle (at most 2 single-word items with full hints available).
+  const wrapTargets = shuffle(focus).slice(0, Math.min(unitNumber === 0 ? 2 : 3, focus.length));
+  for (const item of wrapTargets) {
+    const wordCount = tokenizeArabicSentence(item.arabicVoweled).length;
+    const kind: ExerciseKind = wordCount >= 2 ? "tile_build" : "type_arabizi";
+    out.push({
+      ...buildLexemeExercise({
+        item,
+        pool: safePool,
+        dialectId,
+        stageNumber: 1,
+        harakatStage: 0,
+        harakatMode: harakatMode === "plain" ? "plain" : "full",
+        forceKind: kind,
+        index: seqIdx++,
+      }),
+      promptBadge: kind === "tile_build" ? "Build It" : "Type Sound",
+      reinforcementSource: "current",
+    });
+  }
+
+  return { exercises: out, waveInfo };
 }

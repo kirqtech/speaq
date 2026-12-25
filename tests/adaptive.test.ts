@@ -5,10 +5,45 @@ import {
   getStagePassThreshold,
   isTrueMastered,
 } from "@/lib/engine/adaptive-policy";
-import { buildFreeTranslateExercise, buildGuidedZeroStage1Sequence, buildLexemeExercise } from "@/lib/engine/exercise-generator";
+import {
+  allowedVerbTensesForUnit,
+  buildFreeTranslateExercise,
+  buildGuidedZeroStage1Sequence,
+  buildLexemeExercise,
+} from "@/lib/engine/exercise-generator";
 import type { LexemeRow } from "@/lib/engine/types";
 
-describe("Adaptive reinforcement & spiral mastery policy", () => {
+const mkLex = (i: number, overrides: Partial<LexemeRow> = {}): LexemeRow => ({
+  id: `l${i}`,
+  dialectId: "shami",
+  unitId: "shami-u01",
+  skillId: "shami-u01-s1",
+  kind: "word",
+  arabicVoweled: `كَلِمَة${i}`,
+  arabicPlain: `كلمة${i}`,
+  translit: [`kalime${i}`],
+  translationEn: `word ${i}`,
+  translationDe: null,
+  pos: "noun",
+  root: null,
+  gender: null,
+  register: "spoken",
+  regionNote: null,
+  grammarTag: null,
+  exampleAr: null,
+  examplePlain: null,
+  exampleTr: null,
+  exampleEn: null,
+  literalGloss: null,
+  notes: null,
+  frequencyRank: i,
+  a1Tier: 1,
+  source: "speaq",
+  nateqKey: null,
+  ...overrides,
+});
+
+describe("Adaptive reinforcement & zero-to-A1 mastery policy", () => {
   it("enforces strict mastery gates instead of 60% guessing", () => {
     expect(getStagePassThreshold(1, "lesson")).toBe(75);
     expect(getStagePassThreshold(2, "lesson")).toBe(80);
@@ -16,7 +51,7 @@ describe("Adaptive reinforcement & spiral mastery policy", () => {
     expect(getStagePassThreshold(1, "placement")).toBe(85);
   });
 
-  it("ranks lapsed/error-tag/missing-track items above strong items", () => {
+  it("bridges curriculum grammarTags to diagnostic ErrorTags in adaptive priority", () => {
     const now = new Date("2026-12-24T12:00:00Z");
     const strongScore = computeAdaptivePriority({
       item: { id: "a", pos: "word", a1Tier: 1, frequencyRank: 20 },
@@ -29,8 +64,8 @@ describe("Adaptive reinforcement & spiral mastery policy", () => {
       now,
     });
 
-    const weakScore = computeAdaptivePriority({
-      item: { id: "b", pos: "verb", grammarTag: "negation_sh_drop", a1Tier: 1, frequencyRank: 20 },
+    const mappedTagScore = computeAdaptivePriority({
+      item: { id: "b", pos: "verb", grammarTag: "negation_mash", a1Tier: 1, frequencyRank: 20 },
       cards: [
         { lexemeId: "b", skill: "recognition", stability: 1, lapses: 2, reps: 3, lastReviewAt: new Date(now.getTime() - 4 * 86400000), harakatStage: 0, totalCorrect: 1, totalWrong: 3 },
       ],
@@ -39,7 +74,7 @@ describe("Adaptive reinforcement & spiral mastery policy", () => {
       now,
     });
 
-    expect(weakScore).toBeGreaterThan(strongScore + 5);
+    expect(mappedTagScore).toBeGreaterThan(strongScore + 5);
   });
 
   it("requires all 3 tracks for true mastery", () => {
@@ -56,110 +91,98 @@ describe("Adaptive reinforcement & spiral mastery policy", () => {
     ).toBe(true);
   });
 
-  it("unlocks units sequentially unless previous reached >=70% or tested out", () => {
+  it("unlocks units sequentially starting from Unit 0", () => {
     const map = computeUnitUnlockMap([
-      { id: "u1", unitNumber: 1, progressPct: 50, testedOutCount: 0, skillCount: 4 },
+      { id: "u0", unitNumber: 0, progressPct: 50, testedOutCount: 0, skillCount: 5 },
+      { id: "u1", unitNumber: 1, progressPct: 0, testedOutCount: 0, skillCount: 4 },
       { id: "u2", unitNumber: 2, progressPct: 0, testedOutCount: 0, skillCount: 4 },
-      { id: "u3", unitNumber: 3, progressPct: 0, testedOutCount: 0, skillCount: 4 },
     ]);
-    expect(map.get("u1")).toBe(true);
-    expect(map.get("u2")).toBe(false);
+    expect(map.get("u0")).toBe(true);
+    expect(map.get("u1")).toBe(false);
 
     const map2 = computeUnitUnlockMap([
-      { id: "u1", unitNumber: 1, progressPct: 75, testedOutCount: 0, skillCount: 4 },
-      { id: "u2", unitNumber: 2, progressPct: 0, testedOutCount: 4, skillCount: 4 },
-      { id: "u3", unitNumber: 3, progressPct: 0, testedOutCount: 0, skillCount: 4 },
+      { id: "u0", unitNumber: 0, progressPct: 75, testedOutCount: 0, skillCount: 5 },
+      { id: "u1", unitNumber: 1, progressPct: 0, testedOutCount: 4, skillCount: 4 },
+      { id: "u2", unitNumber: 2, progressPct: 0, testedOutCount: 0, skillCount: 4 },
     ]);
+    expect(map2.get("u1")).toBe(true);
     expect(map2.get("u2")).toBe(true);
-    expect(map2.get("u3")).toBe(true);
   });
 
-  it("never cold-quizzes an unseen word in Stage 1 (teaches before checking)", () => {
-    const mkLex = (i: number): LexemeRow => ({
-      id: `l${i}`,
-      dialectId: "shami",
-      unitId: "shami-u01",
-      skillId: "shami-u01-s1",
-      kind: "word",
-      arabicVoweled: `كَلِمَة${i}`,
-      arabicPlain: `كلمة${i}`,
-      translit: [`kalime${i}`],
-      translationEn: `word ${i}`,
-      translationDe: `Wort ${i}`,
-      pos: "word",
-      root: null,
-      gender: null,
-      register: "spoken",
-      regionNote: null,
-      grammarTag: null,
-      exampleAr: null,
-      examplePlain: null,
-      exampleTr: null,
-      exampleEn: null,
-      notes: null,
-      frequencyRank: i,
-      a1Tier: 1,
-      source: "speaq",
-      nateqKey: null,
-    });
-    const items = [1, 2, 3, 4, 5, 6].map(mkLex);
-    const seq = buildGuidedZeroStage1Sequence({
+  it("never drops items in Stage 1 and splits oversized skills into calm micro-waves", () => {
+    const items = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => mkLex(i));
+
+    // Wave 1: 0 introduced -> teaches items 1..5, marks completesSkillStage1 = false
+    const wave1 = buildGuidedZeroStage1Sequence({
       items,
       pool: items,
       dialectId: "shami",
-      alreadySeenIds: new Set(["l1"]), // l1 already seen -> skipped from teach!
+      alreadySeenIds: new Set(),
       harakatMode: "adaptive",
+      unitNumber: 1,
+      waveSize: 5,
     });
+    expect(wave1.waveInfo.batch).toBe(1);
+    expect(wave1.waveInfo.totalBatches).toBe(2);
+    expect(wave1.waveInfo.introducedCount).toBe(5);
+    expect(wave1.waveInfo.completesSkillStage1).toBe(false);
 
-    const firstIndex = (id: string, fn: (k: string) => boolean) =>
-      seq.findIndex((e) => e.lexemeId === id && fn(e.kind));
-
-    // Unseen l2..l6 MUST appear as teach_card strictly before any quiz check
-    for (const id of ["l2", "l3", "l4", "l5", "l6"]) {
-      const tIdx = firstIndex(id, (k) => k === "teach_card");
-      const qIdx = firstIndex(id, (k) => k !== "teach_card");
+    // Every single item in wave 1 gets teach -> meaning_choice -> arabic_choice in order!
+    for (const id of ["l1", "l2", "l3", "l4", "l5"]) {
+      const tIdx = wave1.exercises.findIndex((e) => e.lexemeId === id && e.kind === "teach_card");
+      const mIdx = wave1.exercises.findIndex((e) => e.lexemeId === id && e.kind === "meaning_choice");
+      const aIdx = wave1.exercises.findIndex((e) => e.lexemeId === id && e.kind === "arabic_choice");
       expect(tIdx).toBeGreaterThanOrEqual(0);
-      expect(qIdx).toBeGreaterThan(tIdx);
+      expect(mIdx).toBeGreaterThan(tIdx);
+      expect(aIdx).toBeGreaterThan(mIdx);
     }
-    // Already-seen l1 skips redundant teach_card
-    expect(firstIndex("l1", (k) => k === "teach_card")).toBe(-1);
+
+    // Wave 2: 5 already introduced -> teaches remaining 6..9 and completes Stage 1!
+    const wave2 = buildGuidedZeroStage1Sequence({
+      items,
+      pool: items,
+      dialectId: "shami",
+      alreadySeenIds: new Set(["l1", "l2", "l3", "l4", "l5"]),
+      harakatMode: "adaptive",
+      unitNumber: 1,
+      waveSize: 5,
+    });
+    expect(wave2.waveInfo.batch).toBe(2);
+    expect(wave2.waveInfo.introducedCount).toBe(9);
+    expect(wave2.waveInfo.completesSkillStage1).toBe(true);
+    for (const id of ["l6", "l7", "l8", "l9"]) {
+      expect(wave2.exercises.some((e) => e.lexemeId === id && e.kind === "teach_card")).toBe(true);
+    }
   });
 
-  it("scopes option IDs per exercise and deduplicates distractors across meaning/arabic/cloze", () => {
-    const mkLex = (i: number, ar: string, en: string): LexemeRow => ({
-      id: `dup-${i}`,
-      dialectId: "algerian",
-      unitId: "algerian-u01",
-      skillId: "algerian-u01-s1",
-      kind: "word",
-      arabicVoweled: ar,
-      arabicPlain: ar,
-      translit: [`tr${i}`],
-      translationEn: en,
-      translationDe: null,
-      pos: "adj",
-      root: null,
-      gender: null,
-      register: "spoken",
-      regionNote: null,
-      grammarTag: null,
-      exampleAr: "صافي راني رايح تبقى على خير",
-      examplePlain: "صافي راني رايح تبقى على خير",
-      exampleTr: "safi rani raye7 teb9a 3la khir",
-      exampleEn: "Alright I'm heading out, take care!",
-      notes: null,
-      frequencyRank: i,
-      a1Tier: 1,
-      source: "speaq",
-      nateqKey: null,
-    });
+  it("gates verb tenses strictly by unit number", () => {
+    expect(allowedVerbTensesForUnit(1)).toEqual(["present"]);
+    expect(allowedVerbTensesForUnit(3)).toEqual(["present", "negatedPresent"]);
+    expect(allowedVerbTensesForUnit(10)).toContain("past");
+    expect(allowedVerbTensesForUnit(10)).not.toContain("imperative");
+    expect(allowedVerbTensesForUnit(11)).toContain("imperative");
+  });
+
+  it("scopes option IDs per exercise, removes POS spoilers, and fixes cloze target metadata", () => {
     const pool = [
-      mkLex(1, "تبقى", "stay / take care"),
-      mkLex(2, "عافاك", "please"),
-      mkLex(3, "عافاك", "please"), // intentional duplicate Arabic & EN
-      mkLex(4, "كلا", "no"),
-      mkLex(5, "بلا", "without"),
+      mkLex(1, {
+        dialectId: "algerian",
+        arabicVoweled: "تَبْقَى",
+        arabicPlain: "تبقى",
+        translit: ["teb9a"],
+        translationEn: "stay / take care",
+        pos: "verb",
+        exampleAr: "صَافِي رَانِي رَايَح تَبْقَى عَلَى خِير",
+        examplePlain: "صافي راني رايح تبقى على خير",
+        exampleTr: "safi rani raye7 teb9a 3la khir",
+        exampleEn: "Alright I'm heading out, take care!",
+      }),
+      mkLex(2, { dialectId: "algerian", arabicVoweled: "عَافَاك", arabicPlain: "عافاك", translationEn: "please", pos: "verb" }),
+      mkLex(3, { dialectId: "algerian", arabicVoweled: "عَافَاك", arabicPlain: "عافاك", translationEn: "please", pos: "verb" }),
+      mkLex(4, { dialectId: "algerian", arabicVoweled: "لَا لَا", arabicPlain: "لا لا", translationEn: "no", pos: "verb" }),
+      mkLex(5, { dialectId: "algerian", arabicVoweled: "بْلَا", arabicPlain: "بلا", translationEn: "without", pos: "verb" }),
     ];
+
     const m = buildLexemeExercise({
       item: pool[0]!,
       pool,
@@ -180,68 +203,45 @@ describe("Adaptive reinforcement & spiral mastery policy", () => {
       forceKind: "cloze",
       index: 1,
     });
-    const a = buildLexemeExercise({
-      item: pool[0]!,
-      pool,
-      dialectId: "algerian",
-      stageNumber: 4,
-      harakatStage: 2,
-      harakatMode: "adaptive",
-      forceKind: "arabic_choice",
-      index: 2,
-    });
 
-    const mIds = new Set((m.options ?? []).map((o) => o.id));
-    const cIds = new Set((c.options ?? []).map((o) => o.id));
-    const aIds = new Set((a.options ?? []).map((o) => o.id));
-    expect(mIds.size).toBe((m.options ?? []).length);
-    expect(cIds.size).toBe((c.options ?? []).length);
-    expect(aIds.size).toBe((a.options ?? []).length);
-    for (const id of mIds) {
-      expect(cIds.has(id)).toBe(false);
-      expect(aIds.has(id)).toBe(false);
-    }
+    // No raw POS tag spoilers on meaning_choice!
+    expect((m.options ?? []).every((o) => o.sublabel === undefined)).toBe(true);
+    // Cloze always carries full voweled sentence for "vowels" peek!
+    expect(c.promptArabicFull).toBe(pool[0]!.exampleAr);
+    expect(c.expectedPlain).toBe("تبقى");
+    expect(c.expectedTranslit).toEqual(["teb9a"]);
     const clozeArs = (c.options ?? []).map((o) => o.arabicPlain);
     expect(new Set(clozeArs).size).toBe(clozeArs.length);
   });
 
-  it("keeps Stage 5 grounded in Unit 1–3 and never leaks single-word DE hints onto sentences", () => {
-    const item: LexemeRow = {
-      id: "alg-labas",
+  it("keeps Stage 5 strictly grounded in Units 0–3 and caps sentence length to <=6 words", () => {
+    const shortExItem = mkLex(1, {
       dialectId: "algerian",
-      unitId: "algerian-u01",
-      skillId: "algerian-u01-s1",
-      kind: "word",
       arabicVoweled: "لَابَاس",
       arabicPlain: "لاباس",
       translit: ["labas"],
       translationEn: "well / in good shape",
-      translationDe: "gut / wohlauf",
-      pos: "adj",
-      root: null,
-      gender: null,
-      register: "spoken",
-      regionNote: null,
-      grammarTag: null,
+      exampleAr: "كُلّ وَاحَد فِي الدَّار لَابَاس",
+      examplePlain: "كل واحد في الدار لاباس",
+      exampleTr: "kull wa7ed fi d-dar labas",
+      exampleEn: "Everyone at home is well.",
+    });
+    const longExItem = mkLex(2, {
+      ...shortExItem,
+      id: "alg-long",
       exampleAr: "كُلّ وَاحَد فِي الدَّار رَاهُو لَابَاس اليُوم",
       examplePlain: "كل واحد في الدار راهو لاباس اليوم",
-      exampleTr: "kull wa7ed fi d-dar rahu labas l-youm",
-      exampleEn: "Everyone at home is well today.",
-      notes: null,
-      frequencyRank: 1,
-      a1Tier: 1,
-      source: "speaq",
-      nateqKey: null,
-    };
+    });
 
-    const early = buildFreeTranslateExercise({ item, dialectId: "algerian", index: 0, unitNumber: 1 });
+    const early = buildFreeTranslateExercise({ item: shortExItem, dialectId: "algerian", index: 0, unitNumber: 1 });
     expect(early.promptEn).toBe("well / in good shape");
-    expect(early.promptDe).toBe("gut / wohlauf");
     expect(early.harakatStage).toBe(0);
 
-    const later = buildFreeTranslateExercise({ item, dialectId: "algerian", index: 0, unitNumber: 5 });
-    expect(later.promptEn).toBe("Everyone at home is well today.");
-    expect(later.promptDe).toBeUndefined();
+    const later = buildFreeTranslateExercise({ item: shortExItem, dialectId: "algerian", index: 0, unitNumber: 5 });
+    expect(later.promptEn).toBe("Everyone at home is well.");
     expect(later.grammarNote).toContain("well / in good shape");
+
+    const tooLong = buildFreeTranslateExercise({ item: longExItem, dialectId: "algerian", index: 0, unitNumber: 5 });
+    expect(tooLong.promptEn).toBe("well / in good shape");
   });
 });

@@ -23,6 +23,46 @@ export interface ErrorDiagnosis {
   germanTip?: string;
 }
 
+/**
+ * Bridges curriculum `grammarTag` values (in Shami & Darja lexemes) directly to
+ * diagnostic `ErrorTag`s so adaptive weakness scoring & error curing stay live.
+ */
+export const GRAMMAR_TAG_TO_ERROR_TAGS: Record<string, ErrorTag[]> = {
+  "b-present": ["prefix_verb"],
+  "present_n": ["prefix_verb"],
+  "present-prefix": ["prefix_verb"],
+  "progressive": ["prefix_verb"],
+  "negation": ["negation_sh_drop", "fusha_leak"],
+  "negation_mash": ["negation_sh_drop"],
+  "negation-sh": ["negation_sh_drop"],
+  "pseudo-verb": ["suffix_pronoun", "gender_flip"],
+  "pseudo_verb": ["suffix_pronoun", "gender_flip"],
+  "copula_rani": ["suffix_pronoun", "gender_flip"],
+  "possessive": ["suffix_pronoun", "gender_flip"],
+  "suffix_pronoun": ["suffix_pronoun", "gender_flip"],
+  "gender": ["gender_flip"],
+  "idafa": ["word_order"],
+  "sun_letter": ["shadda_miss"],
+  "emphatic": ["emphatic_mix"],
+  "guttural": ["guttural_mix"],
+  "false_friend": ["dialect_leak"],
+  "question": ["fusha_leak", "dialect_leak"],
+  "future": ["fusha_leak", "dialect_leak"],
+};
+
+export function errorTagsForGrammarTag(grammarTag: string | null | undefined): ErrorTag[] {
+  if (!grammarTag) return [];
+  const key = grammarTag.trim().toLowerCase();
+  if (key in GRAMMAR_TAG_TO_ERROR_TAGS) return GRAMMAR_TAG_TO_ERROR_TAGS[key]!;
+  if (key.includes("neg")) return ["negation_sh_drop"];
+  if (key.includes("verb") || key.includes("present") || key.includes("past")) return ["prefix_verb"];
+  if (key.includes("suffix") || key.includes("poss") || key.includes("pron")) return ["suffix_pronoun", "gender_flip"];
+  if (key.includes("gend")) return ["gender_flip"];
+  if (key.includes("order")) return ["word_order"];
+  if (key.includes("sun") || key.includes("shadda")) return ["shadda_miss"];
+  return [];
+}
+
 const FUSHA_MARKERS: Record<string, string> = {
   هل: "Use intonation (or شُو / وَاش) instead of Fusha هَلْ.",
   ماذا: "Use شُو (Shami) or وَاش (Algerian), never Fusha مَاذَا.",
@@ -35,7 +75,7 @@ const FUSHA_MARKERS: Record<string, string> = {
 };
 
 const SHAMI_EXCLUSIVE = ["بدي", "بدك", "هلق", "هلا", "شو", "ليش", "منيح", "كتير", "عم", "مش", "اديش", "ايمتى"];
-const ALGERIAN_EXCLUSIVE = ["راني", "راك", "راهو", "راها", "بزاف", "واش", "علاش", "شحال", "وقتاش", "ماشي", "تاع", "ديال", "دروك", "درك", "كاين", "ماكاينش"];
+const ALGERIAN_EXCLUSIVE = ["راني", "راك", "راهو", "راها", "بزاف", "واش", "علاش", "شحال", "وقتاش", "ماشي", "تاع", "دروك", "درك", "دركا", "كاين", "ماكاينش"];
 
 export function classifyAnswerError(params: {
   dialectId: DialectId;
@@ -58,7 +98,6 @@ export function classifyAnswerError(params: {
         tag: "fusha_leak",
         title: "Fusha leak detected",
         explanation: tip,
-        germanTip: "Wie Hochdeutsch im Kneipengespräch — klingt steif. Bleib im Dialekt!",
       };
     }
   }
@@ -70,8 +109,7 @@ export function classifyAnswerError(params: {
       return {
         tag: "dialect_leak",
         title: "Algerian word inside Shami",
-        explanation: `You used "${leaked}", which is Algerian Darja — switch brain tracks back to Shami.`,
-        germanTip: "Dialekte sauber trennen — sonst mischst du Beirut und Algier.",
+        explanation: `You used "${leaked}", which is Algerian Darja — switch back to Shami.`,
       };
     }
   } else {
@@ -81,50 +119,53 @@ export function classifyAnswerError(params: {
         tag: "dialect_leak",
         title: "Shami word inside Algerian Darja",
         explanation: `You used "${leaked}", which is Shami — Algerian Darja uses a different word here.`,
-        germanTip: "Dialekte sauber trennen — in Algier klingt das sofort nach Osten.",
       };
     }
   }
 
-  // 3. Algerian circumfix negation dropping final ش
-  if (
-    dialectId === "algerian" &&
-    normExp.startsWith("ما") &&
-    normExp.endsWith("ش") &&
-    normUser.startsWith("ما") &&
-    !normUser.endsWith("ش")
-  ) {
+  // 3. Circumfix negation dropping final ش (supports multi-word phrases!)
+  const expWords = normExp.split(" ").filter(Boolean);
+  const userWords = normUser.split(" ").filter(Boolean);
+  const expHasMaSh = expWords.some((w, i) => w === "ما" && expWords.slice(i + 1).some((nw) => nw.endsWith("ش"))) ||
+    (normExp.startsWith("ما") && normExp.endsWith("ش"));
+  const userHasMa = userWords.includes("ما") || normUser.startsWith("ما");
+  const userHasSh = userWords.some((w) => w.endsWith("ش"));
+  if (dialectId === "algerian" && expHasMaSh && userHasMa && !userHasSh) {
     return {
       tag: "negation_sh_drop",
       title: "Missing closing ش",
-      explanation: "Algerian Darja wraps negation with مَا ... ش (like French ne ... pas). Don't drop the final -ش!",
-      germanTip: "Merkhilfe: genau wie französisches ne ... pas — die Klammer hinten schließen.",
+      explanation: "Algerian Darja wraps negation with مَا ... ش (like French ne ... pas). Close the bracket with -ش!",
+    };
+  }
+  if (dialectId === "shami" && normUser.includes("ما") && userHasSh && !expHasMaSh) {
+    return {
+      tag: "negation_sh_drop",
+      title: "Shami doesn't wrap -ش",
+      explanation: "In urban Shami, negate verbs with plain مَا (no trailing -ش) and nouns/adjectives with مِش.",
     };
   }
 
-  // 4. Shami vs Algerian present prefix mixup (ب- vs ن-)
+  // 4. Shami vs Algerian present prefix mixup (ب- vs ن-, Arabic AND Arabizi!)
   if (
     dialectId === "algerian" &&
-    normExp.startsWith("ن") &&
-    normUser.startsWith("ب") &&
-    normExp.slice(1) === normUser.slice(1)
+    ((normExp.startsWith("ن") && normUser.startsWith("ب") && normExp.slice(1) === normUser.slice(1)) ||
+      (scriptMode === "latin" && expLower.startsWith("n") && userLower.startsWith("b") && expLower.slice(1) === userLower.slice(1)))
   ) {
     return {
       tag: "prefix_verb",
-      title: "Wrong 1st-person prefix (ب vs ن)",
-      explanation: "In Algerian Darja, 'I' in the present tense starts with ن- (e.g. نَحَبّ, نْدِير), not Shami ب-.",
+      title: "Wrong 1st-person prefix (b vs n)",
+      explanation: "In Algerian Darja, 'I' in the present tense starts with ن- (n-), not Shami ب- (b-).",
     };
   }
   if (
     dialectId === "shami" &&
-    normExp.startsWith("ب") &&
-    normUser.startsWith("ن") &&
-    normExp.slice(1) === normUser.slice(1)
+    ((normExp.startsWith("ب") && normUser.startsWith("ن") && normExp.slice(1) === normUser.slice(1)) ||
+      (scriptMode === "latin" && expLower.startsWith("b") && userLower.startsWith("n") && expLower.slice(1) === userLower.slice(1)))
   ) {
     return {
       tag: "prefix_verb",
-      title: "Wrong 1st-person prefix (ن vs ب)",
-      explanation: "In Shami, 'I' in the present tense starts with ب- (e.g. بِعْمِل, بِحِبّ); ن- means 'we'.",
+      title: "Wrong 1st-person prefix (n vs b)",
+      explanation: "In Shami, 'I' in the present tense starts with ب- (b-); ن- (n-) means 'we'.",
     };
   }
 
@@ -136,8 +177,7 @@ export function classifyAnswerError(params: {
       return {
         tag: "word_order",
         title: "Right words, wrong order",
-        explanation: "You picked the right tiles — check RTL sentence order (Arabic reads right to left!).",
-        germanTip: "Arabisch baut Sätze von rechts nach links — oft steht das Verb oder Pronomen ganz vorne.",
+        explanation: "You picked the right tiles — check RTL sentence order (Arabic reads right to left).",
       };
     }
   }
@@ -145,12 +185,12 @@ export function classifyAnswerError(params: {
   // 6. Arabic guttural/emphatic letter mixups
   const arabicPairs: Array<[string, string, ErrorTag, string, string]> = [
     ["ح", "ه", "guttural_mix", "ح vs ه mixup", "ح (7) is breathed sharply from the throat; ه (h) is soft like English 'hat'."],
-    ["خ", "ح", "guttural_mix", "خ vs ح mixup", "خ (kh) scrapes like German 'Bach'; ح (7) is smooth throat friction."],
-    ["ع", "ا", "guttural_mix", "Missed ع (3)", "ع is a real voiced consonant from deep in the throat — don't drop it to a plain vowel."],
+    ["خ", "ح", "guttural_mix", "خ vs ح mixup", "خ (kh) scrapes like 'loch'; ح (7) is smooth throat friction."],
+    ["ع", "ا", "guttural_mix", "Missed ع (3)", "ع is a voiced consonant from deep in the throat — don't drop it to a plain vowel."],
     ["ص", "س", "emphatic_mix", "ص vs س emphatic contrast", "ص (S) pulls the tongue back with deeper vowel resonance than س (s)."],
     ["ط", "ت", "emphatic_mix", "ط vs ت emphatic contrast", "ط (T) is heavy/emphatic; ت (t) is light."],
     ["ض", "د", "emphatic_mix", "ض vs د emphatic contrast", "ض (D) is heavy/emphatic; د (d) is light."],
-    ["ق", "ك", "guttural_mix", "ق vs ك contrast", "ق is deep uvular (or glottal ' / g depending on city); ك is ordinary k."],
+    ["ق", "ك", "guttural_mix", "ق vs ك contrast", "ق is deep uvular (or glottal ' / g depending on dialect); ك is ordinary k."],
   ];
   for (const [a, b, tag, title, explanation] of arabicPairs) {
     if (
@@ -161,13 +201,24 @@ export function classifyAnswerError(params: {
     }
   }
 
-  // 7. Arabizi doubled consonant / vowel length hints
+  // 7. Arabizi guttural, doubled consonant, vowel length & gender hints
   if (scriptMode === "latin" && expLower && userLower) {
+    if (
+      (expLower.includes("7") && userLower.includes("h") && expLower.replaceAll("7", "h") === userLower) ||
+      (expLower.includes("kh") && userLower.includes("h") && expLower.replaceAll("kh", "h") === userLower) ||
+      (expLower.includes("3") && !userLower.includes("3") && expLower.replaceAll("3", "") === userLower)
+    ) {
+      return {
+        tag: "guttural_mix",
+        title: "Watch the throat letter",
+        explanation: `7 = ح (sharp h), 3 = ع (deep voiced), kh = خ (raspy). Target: ${expectedTranslit}.`,
+      };
+    }
     const stripVowels = (s: string) => s.replace(/[aeiou]/g, "");
     if (stripVowels(userLower) === stripVowels(expLower)) {
       return {
         tag: "vowel_length",
-        title: "Close! Vowel length or color",
+        title: "Close — vowel length or color",
         explanation: `Your consonants are right. Target spelling: ${expectedTranslit}.`,
       };
     }
@@ -176,22 +227,24 @@ export function classifyAnswerError(params: {
       return {
         tag: "shadda_miss",
         title: "Watch the shadda (doubled consonant)",
-        explanation: `A doubled consonant (ّ) changes meaning and rhythm. Target: ${expectedTranslit}.`,
+        explanation: `A doubled consonant changes rhythm and meaning. Target: ${expectedTranslit}.`,
       };
     }
   }
 
-  // 8. Gender suffix hints (e.g., كيفك vs كيفكي, -ak/-ik, -o/-ha)
-  if (
-    (normExp.endsWith("ك") && normUser.endsWith("ك") && expLower.endsWith("ik") && userLower.endsWith("ak")) ||
+  // 8. Gender suffix hints (e.g., -ak/-ik inside phrases, enta/enti, rak/raki, -o/-ha)
+  const genderSwap =
+    (expLower.includes("ik") && userLower.includes("ak") && expLower.replace("ik", "ak") === userLower) ||
+    (expLower.includes("ak") && userLower.includes("ik") && expLower.replace("ak", "ik") === userLower) ||
+    (expLower.includes("enti") && userLower.includes("enta")) ||
+    (expLower.includes("raki") && userLower.includes("rak")) ||
     (normExp.endsWith("ها") && (normUser.endsWith("ه") || normUser.endsWith("و"))) ||
-    (normExp.endsWith("ي") && normUser.endsWith("ك"))
-  ) {
+    (normExp.endsWith("ي") && normUser.endsWith("ك"));
+  if (genderSwap) {
     return {
       tag: "gender_flip",
       title: "Gender / pronoun suffix mismatch",
       explanation: "Check who you're talking to or about (masculine -ak/-o vs feminine -ik/-ha).",
-      germanTip: "Im Arabischen trägt sogar 'du' im Pronomensuffix ein Geschlecht.",
     };
   }
 

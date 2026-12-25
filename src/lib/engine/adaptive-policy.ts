@@ -1,4 +1,5 @@
 import { estimateRetrievability } from "@/lib/fsrs/scheduler";
+import { errorTagsForGrammarTag } from "@/lib/arabic/diagnostics";
 
 export interface FsrsSnapshot {
   lexemeId: string;
@@ -34,11 +35,11 @@ export function getStagePassThreshold(stageNumber: number, mode: string): number
 }
 
 export const STAGE_LABELS: Record<number, { short: string; name: string; focus: string }> = {
-  1: { short: "Decode", name: "Learn & Decode", focus: "New items + grammar primer + active Arabizi recall" },
-  2: { short: "Build", name: "Morphology & Build", focus: "Zero multiple choice — suffix snaps, verbs & tile building" },
-  3: { short: "Spiral", name: "Spiral Reinforcement", focus: "50% current + 30% weak prior units + 20% Tier-2 / Nateq" },
-  4: { short: "Plain", name: "Street Unvoweled", focus: "100% no-harakat reading, cloze & speed recall (85% gate)" },
-  5: { short: "Synth", name: "Real Production", focus: "Translate full sentences freely with live AI coaching" },
+  1: { short: "Learn", name: "Learn & Recognize", focus: "Bite-sized waves: teach first, then warm recognition & recall" },
+  2: { short: "Build", name: "Morphology & Build", focus: "Tiles, suffix snaps, unit-matched verbs & guided typing" },
+  3: { short: "Spiral", name: "Spiral Reinforcement", focus: "Current skill + weak already-seen review + introduced Tier-2" },
+  4: { short: "Plain", name: "Street Reading", focus: "Adaptive harakat fade, fixed cloze & speed recall (85% gate)" },
+  5: { short: "Produce", name: "Real Production", focus: "Scaffolded free recall & translation with live coaching" },
 };
 
 /**
@@ -94,11 +95,15 @@ export function computeAdaptivePriority(params: {
   const missingTracks = ["recognition", "production", "reading_plain"].filter((s) => !seenSkills.has(s)).length;
   const trackBonus = missingTracks * 0.65;
 
-  // Active unrecovered error-tag boost
+  // Active unrecovered error-tag boost (wired via GRAMMAR_TAG_TO_ERROR_TAGS!)
   let errorTagBoost = 0;
+  const mappedTags = errorTagsForGrammarTag(item.grammarTag);
+  if (mappedTags.some((t) => activeErrorTags.has(t))) errorTagBoost += 2.2;
   if (item.grammarTag && activeErrorTags.has(item.grammarTag)) errorTagBoost += 2.2;
   if (item.pos === "verb" && activeErrorTags.has("prefix_verb")) errorTagBoost += 1.2;
-  if (item.pos === "pseudo_verb" && activeErrorTags.has("suffix_pronoun")) errorTagBoost += 1.2;
+  if ((item.pos === "pseudo_verb" || item.pos === "pronoun") && activeErrorTags.has("suffix_pronoun")) {
+    errorTagBoost += 1.2;
+  }
 
   return Number(
     (
@@ -123,6 +128,16 @@ export function isTrueMastered(cards: FsrsSnapshot[]): boolean {
     const c = bySkill.get(s);
     return Boolean(c && c.stability >= 5 && c.reps >= 2);
   });
+}
+
+/** Checks whether a learner has genuinely been exposed to a lexeme (introduced or recalled). */
+export function isLexemeSeen(cards: FsrsSnapshot[] | undefined): boolean {
+  return Boolean(cards && cards.length > 0);
+}
+
+/** Checks whether a learner has completed at least one real recall review (reps >= 1). */
+export function isLexemeReviewed(cards: FsrsSnapshot[] | undefined): boolean {
+  return Boolean(cards && cards.some((c) => c.reps >= 1));
 }
 
 /**

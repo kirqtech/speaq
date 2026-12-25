@@ -1,17 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { classifyAnswerError } from "@/lib/arabic/diagnostics";
+import { classifyAnswerError, errorTagsForGrammarTag } from "@/lib/arabic/diagnostics";
 
 describe("Arabic dialect error diagnostics", () => {
-  it("catches Algerian negation dropping final ش", () => {
+  it("catches Algerian negation dropping final ش (including multi-word phrases)", () => {
     const diag = classifyAnswerError({
       dialectId: "algerian",
-      userAnswer: "ما نعرف",
-      expectedArabic: "مَا نَعْرَفْش",
-      expectedTranslit: "ma na3rafch",
+      userAnswer: "ما نعرف وين",
+      expectedArabic: "مَا نَعْرَفْش وِين",
+      expectedTranslit: "ma na3rafch win",
       scriptMode: "arabic",
     });
     expect(diag.tag).toBe("negation_sh_drop");
-    expect(diag.germanTip).toBeTruthy();
+  });
+
+  it("catches Shami incorrectly wrapping -ش", () => {
+    const diag = classifyAnswerError({
+      dialectId: "shami",
+      userAnswer: "ما بعرفش",
+      expectedArabic: "مَا بِعْرِف",
+      expectedTranslit: "ma ba3rif",
+      scriptMode: "arabic",
+    });
+    expect(diag.tag).toBe("negation_sh_drop");
   });
 
   it("catches cross-dialect leaks in both directions", () => {
@@ -45,7 +55,7 @@ describe("Arabic dialect error diagnostics", () => {
     ).toBe("fusha_leak");
   });
 
-  it("catches wrong 1st-person present prefix (ب vs ن)", () => {
+  it("catches wrong 1st-person present prefix in Arabic and Arabizi", () => {
     expect(
       classifyAnswerError({
         dialectId: "algerian",
@@ -54,5 +64,21 @@ describe("Arabic dialect error diagnostics", () => {
         scriptMode: "arabic",
       }).tag
     ).toBe("prefix_verb");
+
+    expect(
+      classifyAnswerError({
+        dialectId: "shami",
+        userAnswer: "na7ibb",
+        expectedArabic: "بَحِبّ",
+        expectedTranslit: "ba7ibb",
+        scriptMode: "latin",
+      }).tag
+    ).toBe("prefix_verb");
+  });
+
+  it("maps curriculum grammarTags to diagnostic ErrorTags", () => {
+    expect(errorTagsForGrammarTag("b-present")).toContain("prefix_verb");
+    expect(errorTagsForGrammarTag("negation_mash")).toContain("negation_sh_drop");
+    expect(errorTagsForGrammarTag("pseudo-verb")).toContain("suffix_pronoun");
   });
 });

@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getSessionUser } from "@/lib/auth";
+import { todayIsoDate } from "@/lib/ai/models";
 
 const bodySchema = z.object({
   passageId: z.string().min(1),
@@ -23,6 +24,17 @@ export async function POST(req: Request) {
 
   const db = getDb();
   const { passageId, dialectId, scorePct, wasPlain } = parsed.data;
+  const [exists] = await db
+    .select({ id: schema.readingPassages.id })
+    .from(schema.readingPassages)
+    .where(eq(schema.readingPassages.id, passageId))
+    .limit(1);
+
+  if (!exists) {
+    return NextResponse.json({ error: "Reading passage not found." }, { status: 404 });
+  }
+
+  const passed = scorePct >= 75;
   await db
     .insert(schema.userPassageProgress)
     .values({
@@ -30,7 +42,7 @@ export async function POST(req: Request) {
       passageId,
       dialectId,
       bestScorePct: scorePct,
-      completedPlain: wasPlain && scorePct >= 66,
+      completedPlain: wasPlain && passed,
       readsCount: 1,
       lastReadAt: new Date(),
     })
@@ -38,11 +50,32 @@ export async function POST(req: Request) {
       target: [schema.userPassageProgress.userId, schema.userPassageProgress.passageId],
       set: {
         bestScorePct: sql`greatest(${schema.userPassageProgress.bestScorePct}, ${scorePct})`,
-        completedPlain: sql`${schema.userPassageProgress.completedPlain} or (${wasPlain && scorePct >= 66})`,
+        completedPlain: sql`${schema.userPassageProgress.completedPlain} or (${wasPlain && passed})`,
         readsCount: sql`${schema.userPassageProgress.readsCount} + 1`,
         lastReadAt: new Date(),
       },
     });
 
-  return NextResponse.json({ ok: true });
+  await db
+    .insert(schema.dailyActivity)
+    .values({
+      userId: user.id,
+      dialectId,
+      date: todayIsoDate(),
+      lessonsCompleted: passed ? 1 : 0,
+      minutesStudied: 2,
+    })
+    .onConflictDoUpdate({
+      target: [
+        schema.dailyActivity.userId,
+        schema.dailyActivity.dialectId,
+        schema.dailyActivity.date,
+      ],
+      set: {
+        lessonsCompleted: sql`${schema.dailyActivity.lessonsCompleted} + ${passed ? 1 : 0}`,
+        minutesStudied: sql`${schema.dailyActivity.minutesStudied} + 2`,
+      },
+    });
+
+  return NextResponse.json({ ok: true, passed });
 }

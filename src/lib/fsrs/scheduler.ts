@@ -71,11 +71,37 @@ export function ratingFromOutcome(params: {
   wasCorrect: boolean;
   usedHint: boolean;
   responseMs: number;
+  isRecognitionMc?: boolean;
 }): Grade {
   if (!params.wasCorrect) return Rating.Again;
   if (params.usedHint) return Rating.Hard;
+  // Recognition MC clicks should never auto-promote to Easy just for clicking fast!
+  if (params.isRecognitionMc) return Rating.Good;
   if (params.responseMs > 0 && params.responseMs <= 3800) return Rating.Easy;
   return Rating.Good;
+}
+
+/**
+ * Creates a neutral unreviewed FSRS card snapshot when a learner reads a teach_card
+ * for the first time — avoids poisoning difficulty/reps with a fake Rating.Hard!
+ */
+export async function createIntroducedCardSnapshot(now = new Date()) {
+  const scheduler = await getFsrsScheduler();
+  const card = scheduler.newCard({ now }) as unknown as Record<string, unknown>;
+  return {
+    state: 0,
+    dueAt: now,
+    stability: 0,
+    difficulty: 0,
+    elapsedDays: 0,
+    scheduledDays: 0,
+    learningSteps: 0,
+    reps: 0,
+    lapses: 0,
+    lastReviewAt: null as Date | null,
+    harakatStage: 0,
+    rawCard: toJsonSafe(card),
+  };
 }
 
 export async function scheduleFsrsReview(params: {

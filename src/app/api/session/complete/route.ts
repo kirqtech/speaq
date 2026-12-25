@@ -5,6 +5,7 @@ import { getDb, schema } from "@/db";
 import { getSessionUser } from "@/lib/auth";
 import { todayIsoDate } from "@/lib/ai/models";
 import { getStagePassThreshold } from "@/lib/engine/adaptive-policy";
+import { createIntroducedCardSnapshot } from "@/lib/fsrs/scheduler";
 
 const completeSchema = z.object({
   sessionId: z.string().uuid().nullable().optional(),
@@ -17,6 +18,8 @@ const completeSchema = z.object({
   cardsCorrect: z.number().int().min(0),
   avgResponseMs: z.number().int().min(0).default(0),
   wpm: z.number().min(0).max(400).nullable().optional(),
+  /** False when a Stage 1 micro-wave finished but more waves remain in the skill */
+  waveCompletesStage1: z.boolean().optional(),
 });
 
 export async function POST(req: Request) {
@@ -31,7 +34,8 @@ export async function POST(req: Request) {
     }
 
     const p = parsed.data;
-    const accuracyPct = p.cardsSeen > 0 ? Math.round((p.cardsCorrect / p.cardsSeen) * 100) : 0;
+    const boundedCorrect = Math.min(p.cardsCorrect, p.cardsSeen);
+    const accuracyPct = p.cardsSeen > 0 ? Math.round((boundedCorrect / p.cardsSeen) * 100) : 0;
     const requiredAccuracyPct = getStagePassThreshold(p.stageNumber ?? 1, p.mode);
     const passed = accuracyPct >= requiredAccuracyPct;
     const db = getDb();
@@ -42,7 +46,7 @@ export async function POST(req: Request) {
         .set({
           completedAt: new Date(),
           cardsSeen: p.cardsSeen,
-          cardsCorrect: p.cardsCorrect,
+          cardsCorrect: boundedCorrect,
           accuracyPct,
           avgResponseMs: p.avgResponseMs,
           wpm: p.wpm ?? null,
@@ -56,70 +60,85 @@ export async function POST(req: Request) {
     }
 
     let skillUnlocked = false;
-    if (p.mode === "lesson" && p.skillId && passed) {
-      const [skill] = await db
-        .select()
-        .from(schema.skills)
-        .where(eq(schema.skills.id, p.skillId))
-        .limit(1);
+    let waveSavedOnly = false;
 
-      if (skill) {
-        const effectiveStageCount = Math.max(5, skill.stageCount);
-        const [existing] = await db
+    if (p.mode === "lesson" && p.skillId && passed) {
+      const completedStage = p.stageNumber ?? 1;
+      // Multi-wave Stage 1: don't unlock Stage 2 until ALL words in the skill have been introduced!
+      if (completedStage === 1 && p.waveCompletesStage1 === false) {
+        waveSavedOnly = true;
+      } else {
+        const [skill] = await db
           .select()
-          .from(schema.userSkillProgress)
-          .where(
-            and(
-              eq(schema.userSkillProgress.userId, user.id),
-              eq(schema.userSkillProgress.skillId, p.skillId)
-            )
-          )
+          .from(schema.skills)
+          .where(eq(schema.skills.id, p.skillId))
           .limit(1);
 
-        const completedStage = p.stageNumber ?? 1;
-        const nextStageCompleted = Math.min(
-          effectiveStageCount,
-          Math.max(existing?.stageCompleted ?? 0, completedStage)
-        );
-        const crownLevel =
-          nextStageCompleted >= effectiveStageCount
-            ? 3
-            : nextStageCompleted >= 3
-              ? 2
-              : 1;
-        const bestAccuracy = Math.max(existing?.bestAccuracy ?? 0, accuracyPct);
+        if (skill) {
+          const effectiveStageCount = Math.max(5, skill.stageCount);
+          const [existing] = await db
+            .select()
+            .from(schema.userSkillProgress)
+            .where(
+              and(
+                eq(schema.userSkillProgress.userId, user.id),
+                eq(schema.userSkillProgress.skillId, p.skillId)
+              )
+            )
+            .limit(1);
 
-        if (existing) {
-          await db
-            .update(schema.userSkillProgress)
-            .set({
+          // Server-side guard: prevent jumping past nextStage without clearing previous stage
+          const currentCompleted = existing?.stageCompleted ?? 0;
+          const canAdvance = completedStage <= currentCompleted + 1 || Boolean(existing?.testedOut);
+          const nextStageCompleted = canAdvance
+            ? Math.min(effectiveStageCount, Math.max(currentCompleted, completedStage))
+            : currentCompleted;
+
+          const crownLevel =
+            nextStageCompleted >= effectiveStageCount
+              ? 3
+              : nextStageCompleted >= 3
+                ? 2
+                : nextStageCompleted >= 1
+                  ? 1
+                  : 0;
+          const bestAccuracy = Math.max(existing?.bestAccuracy ?? 0, accuracyPct);
+
+          if (existing) {
+            await db
+              .update(schema.userSkillProgress)
+              .set({
+                stageCompleted: nextStageCompleted,
+                bestAccuracy,
+                crownLevel,
+                lastPracticedAt: new Date(),
+              })
+              .where(eq(schema.userSkillProgress.id, existing.id));
+          } else {
+            await db.insert(schema.userSkillProgress).values({
+              userId: user.id,
+              skillId: p.skillId,
+              dialectId: p.dialectId,
               stageCompleted: nextStageCompleted,
               bestAccuracy,
               crownLevel,
               lastPracticedAt: new Date(),
-            })
-            .where(eq(schema.userSkillProgress.id, existing.id));
-        } else {
-          await db.insert(schema.userSkillProgress).values({
-            userId: user.id,
-            skillId: p.skillId,
-            dialectId: p.dialectId,
-            stageCompleted: nextStageCompleted,
-            bestAccuracy,
-            crownLevel,
-            lastPracticedAt: new Date(),
-          });
+            });
+          }
+          skillUnlocked = nextStageCompleted > currentCompleted;
         }
-        skillUnlocked = nextStageCompleted > (existing?.stageCompleted ?? 0);
       }
     }
 
-    // Strict 85% unvoweled Test-Out gate!
+    // Strict 85% unvoweled Test-Out gate — also seeds baseline FSRS recognition cards!
     if (p.mode === "placement" && p.unitId && passed) {
-      const unitSkills = await db
-        .select()
-        .from(schema.skills)
-        .where(eq(schema.skills.unitId, p.unitId));
+      const [unitSkills, unitLexemes] = await Promise.all([
+        db.select().from(schema.skills).where(eq(schema.skills.unitId, p.unitId)),
+        db
+          .select({ id: schema.lexemes.id })
+          .from(schema.lexemes)
+          .where(and(eq(schema.lexemes.unitId, p.unitId), eq(schema.lexemes.a1Tier, 1))),
+      ]);
 
       for (const s of unitSkills) {
         const effectiveStageCount = Math.max(5, s.stageCount);
@@ -145,6 +164,37 @@ export async function POST(req: Request) {
               lastPracticedAt: new Date(),
             },
           });
+      }
+
+      if (unitLexemes.length > 0) {
+        const intro = await createIntroducedCardSnapshot(new Date());
+        const dueLater = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+        await db
+          .insert(schema.userFsrsCards)
+          .values(
+            unitLexemes.map((lex) => ({
+              userId: user.id,
+              dialectId: p.dialectId,
+              lexemeId: lex.id,
+              skill: "recognition",
+              state: 2,
+              dueAt: dueLater,
+              stability: 3,
+              difficulty: 5,
+              elapsedDays: 0,
+              scheduledDays: 3,
+              learningSteps: 0,
+              reps: 1,
+              lapses: 0,
+              lastReviewAt: new Date(),
+              harakatStage: 1,
+              correctStreak: 1,
+              totalCorrect: 1,
+              totalWrong: 0,
+              rawCard: intro.rawCard,
+            }))
+          )
+          .onConflictDoNothing();
       }
       skillUnlocked = true;
     }
@@ -174,6 +224,7 @@ export async function POST(req: Request) {
       requiredAccuracyPct,
       passed,
       skillUnlocked,
+      waveSavedOnly,
     });
   } catch (err) {
     console.error("session/complete error:", err);

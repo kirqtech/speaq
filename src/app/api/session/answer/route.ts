@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
 import {
@@ -8,8 +8,13 @@ import {
   matchArabicScript,
   normalizeArabicForComparison,
 } from "@/lib/arabic/translit";
-import { classifyAnswerError } from "@/lib/arabic/diagnostics";
-import { ratingFromOutcome, scheduleFsrsReview, Rating } from "@/lib/fsrs/scheduler";
+import { classifyAnswerError, errorTagsForGrammarTag } from "@/lib/arabic/diagnostics";
+import {
+  createIntroducedCardSnapshot,
+  ratingFromOutcome,
+  scheduleFsrsReview,
+  Rating,
+} from "@/lib/fsrs/scheduler";
 import { evaluateFreeTranslation, judgeAnswerWithDecisionModel } from "@/lib/ai/gemini";
 import { todayIsoDate } from "@/lib/ai/models";
 import { buildMorphologyExercise } from "@/lib/engine/exercise-generator";
@@ -46,6 +51,8 @@ const answerSchema = z.object({
   errorTagTarget: z.string().nullable().optional(),
   stageNumber: z.number().int().min(1).max(6).optional(),
   alreadyKnown: z.boolean().optional(),
+  /** Set true when overriding a previously misgraded fuzzy answer ("My answer also works?") */
+  isOverride: z.boolean().optional(),
 });
 
 export async function POST(req: Request) {
@@ -65,12 +72,12 @@ export async function POST(req: Request) {
     let wasCorrect = false;
     let verdict: "correct" | "almost" | "wrong" | "fusha_leak" | "dialect_leak" = "wrong";
     let aiJudged = false;
+    let coachingQuotaBlocked = false;
     let aiExplanation: string | null = null;
-    let aiGermanTip: string | null = null;
+    let softNote: string | null = null;
     let scriptMode: "arabic" | "latin" | "tiles" = "latin";
 
     if (p.exerciseKind === "teach_card") {
-      // Zero-friendly teach card: marks word as introduced (or Easy if user already knows it!)
       wasCorrect = true;
       verdict = "correct";
     } else if (
@@ -87,30 +94,35 @@ export async function POST(req: Request) {
       const expectedSeq = (p.expectedTileOrder ?? []).join("|");
       wasCorrect = expectedSeq
         ? p.userInput === expectedSeq
-        : normalizeArabicForComparison(p.userInput) === normalizeArabicForComparison(p.expectedArabic);
+        : normalizeArabicForComparison(p.userInput) ===
+          normalizeArabicForComparison(p.expectedArabic);
       verdict = wasCorrect ? "correct" : "wrong";
     } else if (p.exerciseKind === "tile_build") {
       scriptMode = "tiles";
       wasCorrect =
-        normalizeArabicForComparison(p.userInput) === normalizeArabicForComparison(p.expectedArabic);
+        normalizeArabicForComparison(p.userInput) ===
+        normalizeArabicForComparison(p.expectedArabic);
       verdict = wasCorrect ? "correct" : "wrong";
     } else if (p.exerciseKind === "free_translate") {
-      // Deterministic exact check first so we save AI quota when spot-on!
       const hasArabic = /[\u0600-\u06FF]/.test(p.userInput);
-      const exactHit = hasArabic
-        ? matchArabicScript(p.expectedArabic, p.userInput).complete
-        : matchArabiziInput(
-            p.expectedArabic,
-            p.expectedTranslit,
-            p.userInput,
-            p.dialectId,
-            prefs.arabiziSettings,
-            true
-          ).complete;
-      if (exactHit) {
-        wasCorrect = true;
-        verdict = "correct";
+      if (hasArabic) {
+        const res = matchArabicScript(p.expectedArabic, p.userInput);
+        wasCorrect = res.complete;
+        verdict = wasCorrect ? "correct" : "wrong";
       } else {
+        const res = matchArabiziInput(
+          p.expectedArabic,
+          p.expectedTranslit,
+          p.userInput,
+          p.dialectId,
+          prefs.arabiziSettings,
+          true
+        );
+        wasCorrect = res.complete;
+        verdict = wasCorrect ? "correct" : "wrong";
+        softNote = res.softNote ?? null;
+      }
+      if (!wasCorrect) {
         const evalRes = await evaluateFreeTranslation({
           userId: user.id,
           dialectId: p.dialectId,
@@ -118,13 +130,17 @@ export async function POST(req: Request) {
           referenceAr: p.expectedArabic,
           referenceTr: p.expectedTranslit[0] ?? "",
           userAnswer: p.userInput,
-          showGermanHints: prefs.showGermanHints,
+          showGermanHints: false,
         });
-        aiJudged = !evalRes.quotaBlocked;
+        const maybeRes = evalRes as typeof evalRes & {
+          coachingQuotaBlocked?: boolean;
+          error?: boolean;
+        };
+        aiJudged = !maybeRes.quotaBlocked && !maybeRes.error;
+        coachingQuotaBlocked = Boolean(maybeRes.coachingQuotaBlocked);
         verdict = evalRes.verdict;
         wasCorrect = evalRes.verdict === "correct";
         aiExplanation = evalRes.explanation;
-        aiGermanTip = evalRes.germanTip ?? null;
       }
     } else if (p.exerciseKind === "type_arabic") {
       scriptMode = "arabic";
@@ -137,14 +153,16 @@ export async function POST(req: Request) {
         wasCorrect = matchArabicScript(p.expectedArabic, p.userInput).complete;
       } else {
         scriptMode = "latin";
-        wasCorrect = matchArabiziInput(
+        const res = matchArabiziInput(
           p.expectedArabic,
           p.expectedTranslit,
           p.userInput,
           p.dialectId,
           prefs.arabiziSettings,
           true
-        ).complete;
+        );
+        wasCorrect = res.complete;
+        softNote = res.softNote ?? null;
       }
       verdict = wasCorrect ? "correct" : "wrong";
     }
@@ -154,7 +172,9 @@ export async function POST(req: Request) {
       !wasCorrect &&
       !aiJudged &&
       p.allowAiJudge &&
-      (p.exerciseKind === "type_arabizi" || p.exerciseKind === "type_arabic" || p.exerciseKind === "tile_build") &&
+      (p.exerciseKind === "type_arabizi" ||
+        p.exerciseKind === "type_arabic" ||
+        p.exerciseKind === "tile_build") &&
       p.userInput.trim().length >= 2
     ) {
       const judge = await judgeAnswerWithDecisionModel({
@@ -164,7 +184,8 @@ export async function POST(req: Request) {
         expectedArabic: p.expectedArabic,
         userAnswer: p.userInput,
       });
-      if (!judge.quotaBlocked && judge.confidence >= 0.72) {
+      const maybeJudge = judge as typeof judge & { error?: boolean };
+      if (!judge.quotaBlocked && !maybeJudge.error && judge.confidence >= 0.72) {
         aiJudged = true;
         verdict = judge.verdict;
         if (judge.verdict === "correct") wasCorrect = true;
@@ -176,15 +197,14 @@ export async function POST(req: Request) {
       : p.selectedTrapReason
         ? {
             tag: "dialect_leak" as const,
-            title: "Dialect trap!",
+            title: "Dialect trap",
             explanation: p.selectedTrapReason,
           }
         : aiExplanation
           ? {
-              tag: (verdict === "fusha_leak" || verdict === "dialect_leak" ? verdict : "vocab_recall") as
-                | "fusha_leak"
-                | "dialect_leak"
-                | "vocab_recall",
+              tag: (verdict === "fusha_leak" || verdict === "dialect_leak"
+                ? verdict
+                : "vocab_recall") as "fusha_leak" | "dialect_leak" | "vocab_recall",
               title:
                 verdict === "almost"
                   ? "Very close — minor tweak"
@@ -194,7 +214,6 @@ export async function POST(req: Request) {
                       ? "Cross-dialect leak"
                       : "Coach feedback",
               explanation: aiExplanation,
-              germanTip: aiGermanTip ?? undefined,
             }
           : classifyAnswerError({
               dialectId: p.dialectId,
@@ -206,8 +225,17 @@ export async function POST(req: Request) {
 
     const db = getDb();
 
-    // RL Error Mastery Tracking: skip harsh penalty on Stage 1 first exposure!
+    // Check if lexeme exists (so verb/morph IDs don't violate FKs)
+    const [lexRow] = await db
+      .select({ id: schema.lexemes.id, grammarTag: schema.lexemes.grammarTag })
+      .from(schema.lexemes)
+      .where(eq(schema.lexemes.id, p.lexemeId))
+      .limit(1);
+
+    const isTeachIntro = p.exerciseKind === "teach_card" && !p.alreadyKnown;
     const isIntroStage = p.exerciseKind === "teach_card" || (p.stageNumber ?? 2) <= 1;
+
+    // RL Error Mastery Tracking (now cures across matching grammarTags too, not only morphology_snap!)
     if (!wasCorrect && diagnosis && !isIntroStage) {
       await db
         .insert(schema.userErrorMastery)
@@ -233,24 +261,29 @@ export async function POST(req: Request) {
             lastSeenAt: new Date(),
           },
         });
-    } else if (wasCorrect && p.errorTagTarget) {
-      await db
-        .update(schema.userErrorMastery)
-        .set({
-          recoveryStreak: sql`${schema.userErrorMastery.recoveryStreak} + 1`,
-          cured: sql`(${schema.userErrorMastery.recoveryStreak} + 1) >= 3`,
-          lastSeenAt: new Date(),
-        })
-        .where(
-          and(
-            eq(schema.userErrorMastery.userId, user.id),
-            eq(schema.userErrorMastery.dialectId, p.dialectId),
-            eq(schema.userErrorMastery.errorTag, p.errorTagTarget)
-          )
-        );
+    } else if (wasCorrect && p.exerciseKind !== "teach_card") {
+      const cureTags = new Set<string>();
+      if (p.errorTagTarget) cureTags.add(p.errorTagTarget);
+      for (const t of errorTagsForGrammarTag(lexRow?.grammarTag)) cureTags.add(t);
+      if (cureTags.size > 0) {
+        await db
+          .update(schema.userErrorMastery)
+          .set({
+            recoveryStreak: sql`${schema.userErrorMastery.recoveryStreak} + 1`,
+            cured: sql`(${schema.userErrorMastery.recoveryStreak} + 1) >= 3`,
+            lastSeenAt: new Date(),
+          })
+          .where(
+            and(
+              eq(schema.userErrorMastery.userId, user.id),
+              eq(schema.userErrorMastery.dialectId, p.dialectId),
+              inArray(schema.userErrorMastery.errorTag, Array.from(cureTags))
+            )
+          );
+      }
     }
 
-    // LIVE REMEDIAL RULE-REPAIR BURST: only fire from Stage 2+ so Day-1 beginners aren't slammed!
+    // Live remedial rule-repair burst (Stage 2+ only so beginners aren't overwhelmed!)
     let remedialDrill = null;
     if (!wasCorrect && diagnosis && !isIntroStage && diagnosis.tag !== "other") {
       const repairRows = (await db
@@ -276,32 +309,20 @@ export async function POST(req: Request) {
       }
     }
 
-    // FSRS card update
-    const lexExists = await db
-      .select({ id: schema.lexemes.id })
-      .from(schema.lexemes)
-      .where(eq(schema.lexemes.id, p.lexemeId))
-      .limit(1);
+    const isRecognitionMc =
+      p.exerciseKind === "meaning_choice" ||
+      p.exerciseKind === "arabic_choice" ||
+      p.exerciseKind === "cloze" ||
+      p.exerciseKind === "verb_drill" ||
+      p.exerciseKind === "contrast_pick";
 
     let nextDueDays = 0;
     let nextHarakatStage = 0;
     let cardId: string | null = null;
     let isNewCard = false;
+    let gradeNum = 0;
 
-    const grade =
-      p.exerciseKind === "teach_card"
-        ? p.alreadyKnown
-          ? Rating.Easy
-          : Rating.Hard
-        : verdict === "almost"
-          ? Rating.Hard
-          : ratingFromOutcome({
-              wasCorrect,
-              usedHint: p.usedHint,
-              responseMs: p.responseMs,
-            });
-
-    if (lexExists[0]) {
+    if (lexRow) {
       const [existing] = await db
         .select()
         .from(schema.userFsrsCards)
@@ -314,89 +335,136 @@ export async function POST(req: Request) {
         )
         .limit(1);
 
-      isNewCard = !existing;
-      const fsrsResult = await scheduleFsrsReview({
-        existingRawCard: existing?.rawCard ?? null,
-        previousHarakatStage: existing?.harakatStage ?? 0,
-        grade,
-      });
-
-      nextDueDays = fsrsResult.scheduledDays;
-      nextHarakatStage = fsrsResult.harakatStage;
-
-      if (existing) {
-        const [updated] = await db
-          .update(schema.userFsrsCards)
-          .set({
-            state: fsrsResult.state,
-            dueAt: fsrsResult.dueAt,
-            stability: fsrsResult.stability,
-            difficulty: fsrsResult.difficulty,
-            elapsedDays: fsrsResult.elapsedDays,
-            scheduledDays: fsrsResult.scheduledDays,
-            learningSteps: fsrsResult.learningSteps,
-            reps: fsrsResult.reps,
-            lapses: fsrsResult.lapses,
-            lastReviewAt: fsrsResult.lastReviewAt,
-            harakatStage: fsrsResult.harakatStage,
-            correctStreak: wasCorrect ? existing.correctStreak + 1 : 0,
-            totalCorrect: existing.totalCorrect + (wasCorrect ? 1 : 0),
-            totalWrong: existing.totalWrong + (wasCorrect ? 0 : 1),
-            rawCard: fsrsResult.rawCard,
-          })
-          .where(eq(schema.userFsrsCards.id, existing.id))
-          .returning({ id: schema.userFsrsCards.id });
-        cardId = updated?.id ?? existing.id;
+      if (isTeachIntro) {
+        // CRITICAL PEDAGOGY FIX: teach_card introduces the card with neutral state=0, reps=0!
+        // It does NOT poison FSRS difficulty or stability with a fake Rating.Hard!
+        if (!existing) {
+          const intro = await createIntroducedCardSnapshot(new Date());
+          const [inserted] = await db
+            .insert(schema.userFsrsCards)
+            .values({
+              userId: user.id,
+              dialectId: p.dialectId,
+              lexemeId: p.lexemeId,
+              skill: p.skill,
+              state: intro.state,
+              dueAt: intro.dueAt,
+              stability: intro.stability,
+              difficulty: intro.difficulty,
+              elapsedDays: intro.elapsedDays,
+              scheduledDays: intro.scheduledDays,
+              learningSteps: intro.learningSteps,
+              reps: 0,
+              lapses: 0,
+              lastReviewAt: null,
+              harakatStage: 0,
+              correctStreak: 0,
+              totalCorrect: 0,
+              totalWrong: 0,
+              rawCard: intro.rawCard,
+            })
+            .returning({ id: schema.userFsrsCards.id });
+          cardId = inserted?.id ?? null;
+          isNewCard = true;
+        }
       } else {
-        const [inserted] = await db
-          .insert(schema.userFsrsCards)
-          .values({
-            userId: user.id,
-            dialectId: p.dialectId,
-            lexemeId: p.lexemeId,
-            skill: p.skill,
-            state: fsrsResult.state,
-            dueAt: fsrsResult.dueAt,
-            stability: fsrsResult.stability,
-            difficulty: fsrsResult.difficulty,
-            elapsedDays: fsrsResult.elapsedDays,
-            scheduledDays: fsrsResult.scheduledDays,
-            learningSteps: fsrsResult.learningSteps,
-            reps: fsrsResult.reps,
-            lapses: fsrsResult.lapses,
-            lastReviewAt: fsrsResult.lastReviewAt,
-            harakatStage: fsrsResult.harakatStage,
-            correctStreak: wasCorrect ? 1 : 0,
-            totalCorrect: wasCorrect ? 1 : 0,
-            totalWrong: wasCorrect ? 0 : 1,
-            rawCard: fsrsResult.rawCard,
-          })
-          .returning({ id: schema.userFsrsCards.id });
-        cardId = inserted?.id ?? null;
-      }
+        const grade =
+          p.exerciseKind === "teach_card" && p.alreadyKnown
+            ? Rating.Good
+            : verdict === "almost"
+              ? Rating.Hard
+              : ratingFromOutcome({
+                  wasCorrect,
+                  usedHint: p.usedHint,
+                  responseMs: p.responseMs,
+                  isRecognitionMc,
+                });
+        gradeNum = Number(grade);
+        isNewCard = !existing || existing.reps === 0;
 
-      await db.insert(schema.reviewLogs).values({
-        userId: user.id,
-        dialectId: p.dialectId,
-        cardId,
-        lexemeId: p.lexemeId,
-        skill: p.skill,
-        exerciseType: p.exerciseKind,
-        rating: Number(grade),
-        wasCorrect,
-        userInput: p.userInput.slice(0, 200),
-        expected: p.expectedArabic.slice(0, 200),
-        responseMs: p.responseMs,
-        errorTag: diagnosis?.tag ?? null,
-        fsrsLog: fsrsResult.fsrsLog,
-      });
+        const fsrsResult = await scheduleFsrsReview({
+          existingRawCard: existing?.reps ? existing.rawCard ?? null : null,
+          previousHarakatStage: existing?.harakatStage ?? 0,
+          grade,
+        });
+
+        nextDueDays = fsrsResult.scheduledDays;
+        nextHarakatStage = fsrsResult.harakatStage;
+
+        if (existing) {
+          const [updated] = await db
+            .update(schema.userFsrsCards)
+            .set({
+              state: fsrsResult.state,
+              dueAt: fsrsResult.dueAt,
+              stability: fsrsResult.stability,
+              difficulty: fsrsResult.difficulty,
+              elapsedDays: fsrsResult.elapsedDays,
+              scheduledDays: fsrsResult.scheduledDays,
+              learningSteps: fsrsResult.learningSteps,
+              reps: fsrsResult.reps,
+              lapses: fsrsResult.lapses,
+              lastReviewAt: fsrsResult.lastReviewAt,
+              harakatStage: fsrsResult.harakatStage,
+              correctStreak: wasCorrect ? existing.correctStreak + 1 : 0,
+              totalCorrect: existing.totalCorrect + (wasCorrect ? 1 : 0),
+              totalWrong: existing.totalWrong + (wasCorrect ? 0 : 1),
+              rawCard: fsrsResult.rawCard,
+            })
+            .where(eq(schema.userFsrsCards.id, existing.id))
+            .returning({ id: schema.userFsrsCards.id });
+          cardId = updated?.id ?? existing.id;
+        } else {
+          const [inserted] = await db
+            .insert(schema.userFsrsCards)
+            .values({
+              userId: user.id,
+              dialectId: p.dialectId,
+              lexemeId: p.lexemeId,
+              skill: p.skill,
+              state: fsrsResult.state,
+              dueAt: fsrsResult.dueAt,
+              stability: fsrsResult.stability,
+              difficulty: fsrsResult.difficulty,
+              elapsedDays: fsrsResult.elapsedDays,
+              scheduledDays: fsrsResult.scheduledDays,
+              learningSteps: fsrsResult.learningSteps,
+              reps: fsrsResult.reps,
+              lapses: fsrsResult.lapses,
+              lastReviewAt: fsrsResult.lastReviewAt,
+              harakatStage: fsrsResult.harakatStage,
+              correctStreak: wasCorrect ? 1 : 0,
+              totalCorrect: wasCorrect ? 1 : 0,
+              totalWrong: wasCorrect ? 0 : 1,
+              rawCard: fsrsResult.rawCard,
+            })
+            .returning({ id: schema.userFsrsCards.id });
+          cardId = inserted?.id ?? null;
+        }
+
+        await db.insert(schema.reviewLogs).values({
+          userId: user.id,
+          dialectId: p.dialectId,
+          cardId,
+          lexemeId: p.lexemeId,
+          skill: p.skill,
+          exerciseType: p.exerciseKind,
+          rating: gradeNum,
+          wasCorrect,
+          userInput: p.userInput.slice(0, 200),
+          expected: p.expectedArabic.slice(0, 200),
+          responseMs: p.responseMs,
+          errorTag: diagnosis?.tag ?? null,
+          fsrsLog: fsrsResult.fsrsLog,
+        });
+      }
     }
 
-    if (!wasCorrect && diagnosis) {
+    if (!wasCorrect && diagnosis && !isIntroStage) {
       await db.insert(schema.errorEvents).values({
         userId: user.id,
         dialectId: p.dialectId,
-        lexemeId: lexExists[0] ? p.lexemeId : null,
+        lexemeId: lexRow ? p.lexemeId : null,
         errorTag: diagnosis.tag,
         userAnswer: p.userInput.slice(0, 200),
         expectedAnswer: p.expectedArabic.slice(0, 200),
@@ -404,42 +472,47 @@ export async function POST(req: Request) {
       });
     }
 
-    await db
-      .insert(schema.dailyActivity)
-      .values({
-        userId: user.id,
-        dialectId: p.dialectId,
-        date: todayIsoDate(),
-        cardsReviewed: isNewCard ? 0 : 1,
-        newCardsLearned: isNewCard ? 1 : 0,
-        minutesStudied: Math.min(2, p.responseMs / 60000),
-        correctCount: wasCorrect ? 1 : 0,
-        wrongCount: wasCorrect ? 0 : 1,
-      })
-      .onConflictDoUpdate({
-        target: [
-          schema.dailyActivity.userId,
-          schema.dailyActivity.dialectId,
-          schema.dailyActivity.date,
-        ],
-        set: {
-          cardsReviewed: sql`${schema.dailyActivity.cardsReviewed} + ${isNewCard ? 0 : 1}`,
-          newCardsLearned: sql`${schema.dailyActivity.newCardsLearned} + ${isNewCard ? 1 : 0}`,
-          minutesStudied: sql`${schema.dailyActivity.minutesStudied} + ${Math.min(2, p.responseMs / 60000)}`,
-          correctCount: sql`${schema.dailyActivity.correctCount} + ${wasCorrect ? 1 : 0}`,
-          wrongCount: sql`${schema.dailyActivity.wrongCount} + ${wasCorrect ? 0 : 1}`,
-        },
-      });
+    // Only count real recall attempts toward dailyActivity reviewed/newCardsLearned/correct/wrong
+    if (!isTeachIntro && !p.isOverride) {
+      await db
+        .insert(schema.dailyActivity)
+        .values({
+          userId: user.id,
+          dialectId: p.dialectId,
+          date: todayIsoDate(),
+          cardsReviewed: isNewCard ? 0 : 1,
+          newCardsLearned: isNewCard ? 1 : 0,
+          minutesStudied: Math.min(2, p.responseMs / 60000),
+          correctCount: wasCorrect ? 1 : 0,
+          wrongCount: wasCorrect ? 0 : 1,
+        })
+        .onConflictDoUpdate({
+          target: [
+            schema.dailyActivity.userId,
+            schema.dailyActivity.dialectId,
+            schema.dailyActivity.date,
+          ],
+          set: {
+            cardsReviewed: sql`${schema.dailyActivity.cardsReviewed} + ${isNewCard ? 0 : 1}`,
+            newCardsLearned: sql`${schema.dailyActivity.newCardsLearned} + ${isNewCard ? 1 : 0}`,
+            minutesStudied: sql`${schema.dailyActivity.minutesStudied} + ${Math.min(2, p.responseMs / 60000)}`,
+            correctCount: sql`${schema.dailyActivity.correctCount} + ${wasCorrect ? 1 : 0}`,
+            wrongCount: sql`${schema.dailyActivity.wrongCount} + ${wasCorrect ? 0 : 1}`,
+          },
+        });
+    }
 
     return NextResponse.json({
       wasCorrect,
       verdict,
       aiJudged,
+      coachingQuotaBlocked,
+      softNote,
       diagnosis,
       remedialDrill,
       nextDueDays,
       nextHarakatStage,
-      grade: Number(grade),
+      grade: gradeNum,
     });
   } catch (err) {
     console.error("session/answer error:", err);

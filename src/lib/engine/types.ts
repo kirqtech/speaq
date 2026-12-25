@@ -64,6 +64,23 @@ export interface ExerciseItem {
   };
   /** Flags whether this card was injected by spiral review or a remedial rule burst */
   reinforcementSource?: "current" | "spiral_weak" | "tier2_explore" | "remedial_burst" | "ai_custom";
+  literalGloss?: string | null;
+  arabiziLegend?: Array<{ symbol: string; arabic: string; sound: string }>;
+  hintLevels?: { nudge: string; skeleton: string; full: string };
+  grammarRuleIntro?: {
+    kind: string;
+    title: string;
+    summary: string;
+    exampleAr: string;
+    exampleTr: string;
+  };
+  /** Optional wave metadata for multi-part Stage 1 micro-lessons */
+  waveInfo?: {
+    batch: number;
+    totalBatches: number;
+    introducedCount: number;
+    totalInSkill: number;
+  };
   invisibleInkEligible: boolean;
   source: "speaq" | "nateq" | "ai_saved";
   regionNote?: string | null;
@@ -114,6 +131,7 @@ export interface LexemeRow {
   examplePlain: string | null;
   exampleTr: string | null;
   exampleEn: string | null;
+  literalGloss?: string | null;
   notes: string | null;
   frequencyRank: number;
   a1Tier: number;
@@ -124,6 +142,7 @@ export interface LexemeRow {
 export interface VerbRow {
   id: string;
   dialectId: string;
+  unitId: string | null;
   lexemeId: string | null;
   lemmaAr: string;
   lemmaPlain: string;

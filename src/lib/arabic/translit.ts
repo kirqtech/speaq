@@ -72,6 +72,72 @@ export interface MatchResult {
   leftover: string;
   remaining: string;
   solutions: string[];
+  softNote?: string | null;
+}
+
+const SUN_LETTERS = new Set([
+  "ت", "ث", "د", "ذ", "ر", "ز", "س", "ش", "ص", "ض", "ط", "ظ", "ل", "ن",
+]);
+
+export interface ArabiziLegendEntry {
+  symbol: string;
+  arabic: string;
+  sound: string;
+}
+
+const ARABIZI_LEGEND_RULES: Array<{ test: (ar: string, tr: string) => boolean; entry: ArabiziLegendEntry }> = [
+  { test: (ar, tr) => ar.includes("ح") && /7|H/.test(tr), entry: { symbol: "7", arabic: "ح", sound: "sharp breathy h from throat" } },
+  { test: (ar, tr) => ar.includes("ع") && tr.includes("3"), entry: { symbol: "3", arabic: "ع", sound: "deep voiced throat consonant" } },
+  { test: (ar, tr) => /[أإؤئء]/.test(ar) && tr.includes("2"), entry: { symbol: "2", arabic: "ء/ق", sound: "glottal stop (like 'uh-oh')" } },
+  { test: (ar, tr) => ar.includes("ق") && tr.includes("9"), entry: { symbol: "9", arabic: "ق", sound: "deep back k / q (Darja)" } },
+  { test: (ar, tr) => ar.includes("خ") && /(kh|5|7')/i.test(tr), entry: { symbol: "kh / 5", arabic: "خ", sound: "raspy 'ch' like loch / Bach" } },
+  { test: (ar, tr) => ar.includes("غ") && /(gh|3'|8)/i.test(tr), entry: { symbol: "gh", arabic: "غ", sound: "French rolled 'r' in throat" } },
+  { test: (ar, tr) => ar.includes("ص") && /S/.test(tr), entry: { symbol: "S", arabic: "ص", sound: "heavy emphatic s" } },
+  { test: (ar, tr) => ar.includes("ض") && /D/.test(tr), entry: { symbol: "D", arabic: "ض", sound: "heavy emphatic d" } },
+  { test: (ar, tr) => ar.includes("ط") && /T/.test(tr), entry: { symbol: "T", arabic: "ط", sound: "heavy emphatic t" } },
+  { test: (ar, tr) => ar.includes("ظ") && /Z/.test(tr), entry: { symbol: "Z", arabic: "ظ", sound: "heavy emphatic z" } },
+];
+
+export function getArabiziLegend(arabicVoweled: string, translit: string): ArabiziLegendEntry[] {
+  const out: ArabiziLegendEntry[] = [];
+  for (const r of ARABIZI_LEGEND_RULES) {
+    if (r.test(arabicVoweled, translit)) out.push(r.entry);
+  }
+  return out.slice(0, 4);
+}
+
+/**
+ * Generates a 3-step progressive hint ladder so learners get a gentle nudge
+ * before ever seeing the full answer dumped.
+ */
+export function buildProgressiveHints(params: {
+  arabicVoweled: string;
+  translit: string;
+  dialectId: DialectId;
+}): { nudge: string; skeleton: string; full: string } {
+  const full = params.translit.trim();
+  const words = full.split(/\s+/).filter(Boolean);
+  const firstWord = words[0] ?? "";
+  const startChunk = firstWord.slice(0, Math.min(2, firstWord.length));
+  const legend = getArabiziLegend(params.arabicVoweled, full);
+  const specialNote = legend.length > 0 ? ` · uses ${legend.map((l) => `${l.symbol}=${l.arabic}`).join(", ")}` : "";
+  const wordLabel = words.length === 1 ? "1 word" : `${words.length} words`;
+
+  const skeleton = words
+    .map((w) => {
+      if (w.length <= 2) return w[0] + "_".repeat(Math.max(0, w.length - 1));
+      const keepStart = w.slice(0, 1);
+      const keepEnd = w.length >= 4 ? w.slice(-1) : "";
+      const middle = "_".repeat(Math.max(1, w.length - keepStart.length - keepEnd.length));
+      return `${keepStart}${middle}${keepEnd}`;
+    })
+    .join(" ");
+
+  return {
+    nudge: `Starts with "${startChunk}…" · ${wordLabel}${specialNote}`,
+    skeleton,
+    full,
+  };
 }
 
 export function uniqueStrings(list: string[]): string[] {
@@ -322,9 +388,37 @@ export function buildTokens(
       continue;
     }
     if (ch === "\u0627" || ch === "\u0671") {
-      if (i === 0) {
+      const atWordStart = i === 0 || prev === " ";
+      const followedByLam = next === "\u0644";
+      if (atWordStart && followedByLam) {
+        // Definite article (ال): accept il/el/al/l and sun-letter assimilation!
+        const afterLam = chars[i + 2] && DIACRITIC_RE.test(chars[i + 2]!) ? chars[i + 3] ?? "" : chars[i + 2] ?? "";
+        const skipAfterLamIdx = chars[i + 2] && DIACRITIC_RE.test(chars[i + 2]!) ? i + 2 : -1;
+        const isSun = SUN_LETTERS.has(afterLam);
+        const articleVowel = makeToken(["il", "el", "al", "l"], dialect === "algerian" ? "l" : "il", ch + next);
+        if (isSun) {
+          const sunBase = SIMPLE_LETTERS[afterLam] ?? (afterLam === "ش" ? (dialect === "algerian" ? "ch" : "sh") : afterLam);
+          const sunVariants = afterLam === "ش" ? ["sh", "ch"] : [sunBase];
+          const sunToken = makeToken(
+            [
+              ...["i", "e", "a", ""].flatMap((v) => sunVariants.map((sv) => `${v}${sv}-`)),
+              ...["i", "e", "a", ""].flatMap((v) => sunVariants.map((sv) => `${v}${sv}`)),
+              ...articleVowel.variants,
+            ],
+            `i${sunVariants[0]}-`,
+            ch + next
+          );
+          tokens.push(sunToken);
+        } else {
+          tokens.push(makeToken([...articleVowel.variants, "il-", "el-", "al-"], dialect === "algerian" ? "l-" : "il-", ch + next));
+        }
+        skipped.add(i + 1);
+        if (skipAfterLamIdx >= 0) skipped.add(skipAfterLamIdx);
+        continue;
+      }
+      if (atWordStart) {
         if (isShortVowel(next)) continue;
-        pushLetter(makeToken(["a", "aa", "e"], "a", ch));
+        pushLetter(makeToken(["a", "aa", "e", "i"], "a", ch));
       } else {
         pushLetter(makeToken(["aa", "a"], "aa", ch));
       }
@@ -502,15 +596,68 @@ export function buildAcceptedArabizi(
   const cleanedCurated = curatedTranslit.map((s) => normalizeSpaces(s).trim()).filter(Boolean);
   const expanded: string[] = [];
   for (const sol of cleanedCurated.slice(0, 6)) {
-    expanded.push(...expandSolution(sol, 80));
+    expanded.push(...expandSolution(sol, 120));
   }
-  const tokens = buildTokens(arabicVoweled, settings, dialect);
-  const generated = generateTokenSolutions(tokens, 120);
-  // Also accept single-consonant casual Arabizi (e.g. "badi" for "baddi", "hala2" for "halla2")
-  const undoubled = [...cleanedCurated, ...generated.slice(0, 20)]
+  // Word-by-word generation avoids left-to-right DFS cap truncation on multi-word phrases
+  const arWords = arabicVoweled.replace(/[،؛؟.!?—–]/g, "").trim().split(/\s+/).filter(Boolean);
+  let generated: string[] = [];
+  if (arWords.length > 1) {
+    let combined = [""];
+    for (const w of arWords) {
+      const wTokens = buildTokens(w, settings, dialect);
+      const wSols = generateTokenSolutions(wTokens, 8);
+      const next: string[] = [];
+      for (const prefix of combined) {
+        for (const ws of wSols) {
+          next.push(prefix ? `${prefix} ${ws}` : ws);
+          if (next.length >= 160) break;
+        }
+        if (next.length >= 160) break;
+      }
+      combined = next.length ? next : combined;
+    }
+    generated = uniqueStrings(combined);
+  } else {
+    const tokens = buildTokens(arabicVoweled, settings, dialect);
+    generated = generateTokenSolutions(tokens, 160);
+  }
+
+  // Also accept single-consonant casual Arabizi (e.g. "badi" for "baddi")
+  const undoubled = [...cleanedCurated, ...generated.slice(0, 24)]
     .map((s) => s.replace(/([bcdfghjklmnpqrstvwxzDHSTZ])\1+/gi, "$1"))
     .filter(Boolean);
   return uniqueStrings([...cleanedCurated, ...expanded, ...generated, ...undoubled]);
+}
+
+function computeSoftNote(params: {
+  canonical: string;
+  typed: string;
+  arabicVoweled: string;
+}): string | null {
+  const { canonical, typed } = params;
+  if (!canonical || !typed) return null;
+  const trimmed = typed.trim();
+  if (trimmed === canonical) return null;
+
+  // Check if user dropped an emphatic uppercase contrast (S/D/T/Z/H)
+  const emphatics = ["S", "D", "T", "Z"].filter((ch) => canonical.includes(ch));
+  if (emphatics.length > 0 && trimmed.toLowerCase() === canonical.toLowerCase()) {
+    const missing = emphatics.find((ch) => !trimmed.includes(ch));
+    if (missing) {
+      return `Accepted — tip: "${missing}" marks the heavy emphatic sound here (${canonical}).`;
+    }
+  }
+
+  // Check if user dropped a doubled consonant (shadda)
+  const collapse = (s: string) => s.toLowerCase().replace(/([bcdfghjklmnpqrstvwxz])\1+/g, "$1");
+  if (
+    canonical.toLowerCase() !== trimmed.toLowerCase() &&
+    collapse(canonical) === collapse(trimmed) &&
+    canonical.replace(/[^a-zA-Z0-9]/g, "").length > trimmed.replace(/[^a-zA-Z0-9]/g, "").length
+  ) {
+    return `Accepted — watch the doubled consonant (shadda): ${canonical}.`;
+  }
+  return null;
 }
 
 export function matchArabiziInput(
@@ -557,6 +704,9 @@ export function matchArabiziInput(
         allowCaseInsensitive ? target.toLowerCase() : target,
         cmpPrefix
       );
+  const softNote = exact
+    ? computeSoftNote({ canonical: curatedTranslit[0] ?? target, typed: trimmed, arabicVoweled })
+    : null;
 
   return {
     input,
@@ -567,6 +717,7 @@ export function matchArabiziInput(
     leftover: validPrefix ? "" : normTyped.slice(matched),
     remaining: validPrefix ? target.slice(normTyped.length) : target.slice(matched),
     solutions: solutions.slice(0, 12),
+    softNote,
   };
 }
 

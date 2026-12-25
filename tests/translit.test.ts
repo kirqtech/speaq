@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   applyHarakatStage,
+  buildProgressiveHints,
+  getArabiziLegend,
   matchArabiziInput,
   matchArabicScript,
   stripArabicDiacritics,
 } from "@/lib/arabic/translit";
 
-describe("Nateq transliteration & matching port", () => {
+describe("Nateq transliteration, sun-letter & hint engine", () => {
   it("strips harakat and tatweel cleanly", () => {
     expect(stripArabicDiacritics("بِدِّي هَلَّق")).toBe("بدي هلق");
     expect(stripArabicDiacritics("مَا نَعْرَفْش")).toBe("ما نعرفش");
@@ -22,11 +24,35 @@ describe("Nateq transliteration & matching port", () => {
     expect(applyHarakatStage(vow, plain, 0, "plain")).toBe(plain);
   });
 
-  it("accepts flexible Shami Arabizi spellings", () => {
+  it("accepts flexible Shami Arabizi spellings and notes soft folds", () => {
     expect(matchArabiziInput("بِدِّي", ["baddi", "beddi"], "baddi", "shami").complete).toBe(true);
-    expect(matchArabiziInput("بِدِّي", ["baddi", "beddi"], "badi", "shami").complete).toBe(true);
+    const undoubled = matchArabiziInput("بِدِّي", ["baddi", "beddi"], "badi", "shami");
+    expect(undoubled.complete).toBe(true);
+    expect(undoubled.softNote).toContain("doubled consonant");
+
+    const emphatic = matchArabiziInput("صَبَاح", ["Sabaa7"], "sabaa7", "shami");
+    expect(emphatic.complete).toBe(true);
+    expect(emphatic.softNote).toContain("S");
+
     expect(matchArabiziInput("هَلَّق", ["halla2", "halla'"], "halla2", "shami").complete).toBe(true);
     expect(matchArabiziInput("هَلَّق", ["halla2", "halla'"], "hala", "shami").validPrefix).toBe(true);
+  });
+
+  it("handles sun-letter assimilation and multi-word phrases without DFS truncation", () => {
+    expect(matchArabiziInput("الشَّمْس", ["ish-shams", "ash-shams"], "ish-shams", "shami").complete).toBe(true);
+    expect(matchArabiziInput("النُّور", ["in-noor"], "in-noor", "shami").complete).toBe(true);
+    expect(matchArabiziInput("صَبَاح النُّور", ["Sabaa7 in-noor"], "sabaa7 in-noor", "shami").complete).toBe(true);
+  });
+
+  it("builds progressive hints and targeted Arabizi digit legends", () => {
+    const hints = buildProgressiveHints({ arabicVoweled: "صَبَاح النُّور", translit: "Sabaa7 in-noor", dialectId: "shami" });
+    expect(hints.nudge).toContain("Sa");
+    expect(hints.nudge).toContain("2 words");
+    expect(hints.skeleton).not.toBe(hints.full);
+
+    const legend = getArabiziLegend("صَبَاح الْخَيْر", "Sabaa7 il-kheer");
+    expect(legend.some((e) => e.symbol === "7")).toBe(true);
+    expect(legend.some((e) => e.symbol === "S")).toBe(true);
   });
 
   it("accepts Algerian Arabizi conventions (ch, ou, 9, g)", () => {
