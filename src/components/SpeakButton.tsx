@@ -163,7 +163,7 @@ export function SpeakButton({
         aria-label={titleText}
         className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition ${
           status === "playing"
-            ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)] shadow-[0_0_14px_-3px_var(--accent-glow)]"
+            ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)] shadow-[0_0_10px_-3px_var(--accent-glow)]"
             : status === "error"
               ? "border-[var(--error-line)] bg-[var(--error-soft)] text-[var(--error-strong)]"
               : "border-[var(--border-glass)] bg-white/[0.03] text-[var(--muted)] hover:border-[var(--accent-line)] hover:text-[var(--accent-strong)]"
@@ -185,7 +185,7 @@ export function SpeakButton({
       aria-label={titleText}
       className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] transition ${
         status === "playing"
-          ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)] shadow-[0_0_16px_-3px_var(--accent-glow)]"
+          ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)] shadow-[0_0_12px_-4px_var(--accent-glow)]"
           : status === "error"
             ? "border-[var(--error-line)] bg-[var(--error-soft)] text-[var(--error-strong)]"
             : "border-[var(--border-glass)] bg-white/[0.04] text-[var(--text-soft)] hover:border-[var(--accent-line)] hover:text-[var(--accent-strong)]"

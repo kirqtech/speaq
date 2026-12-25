@@ -96,6 +96,8 @@ interface SkillDTO {
   bestAccuracy: number;
   crownLevel: number;
   testedOut: boolean;
+  introducedCount?: number;
+  tier1Count?: number;
   grammarNote: GrammarNoteDTO | null;
 }
 
@@ -162,6 +164,13 @@ interface ActiveSession {
   stageNumber?: number;
   exercises: ExerciseItem[];
   grammarNote?: GrammarNoteDTO | null;
+  waveInfo?: {
+    batch: number;
+    totalBatches: number;
+    introducedCount: number;
+    totalInSkill: number;
+    completesSkillStage1: boolean;
+  } | null;
 }
 
 export function SpeaqApp() {
@@ -190,10 +199,16 @@ export function SpeaqApp() {
     setTimeout(() => setToast(null), 2600);
   }, []);
 
-  // Sync HTML data attributes for 1:1 Nateq font / size / dialect accent
+  // Sync HTML data attributes for flash-free dialect theme, font & responsive Arabic size
   useEffect(() => {
     const html = document.documentElement;
     html.setAttribute("data-dialect", prefs.activeDialect);
+    try {
+      localStorage.setItem("speaq_dialect", prefs.activeDialect);
+      document.cookie = `speaq_dialect=${prefs.activeDialect}; max-age=31536000; path=/; samesite=lax`;
+    } catch {
+      // ignore storage errors in private browsing
+    }
     html.classList.remove("font-modern", "font-classical", "font-display");
     html.classList.add(`font-${prefs.arabicFont}`);
     const sz = ARABIC_SIZE_MAP[prefs.arabicSize] ?? ARABIC_SIZE_MAP.M!;
@@ -468,7 +483,7 @@ export function SpeaqApp() {
                 <Icon className="h-3.5 w-3.5" />
                 {label}
                 {id === "practice" && (summary?.dueCount ?? 0) > 0 && (
-                  <span className="rounded-full bg-[var(--accent)] px-1.5 py-0.2 font-mono text-[10px] font-semibold text-black">
+                  <span className="rounded-full bg-[var(--accent)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-black">
                     {summary?.dueCount}
                   </span>
                 )}
@@ -524,6 +539,7 @@ export function SpeaqApp() {
               stageNumber={activeSession.stageNumber}
               exercises={activeSession.exercises}
               grammarNote={activeSession.grammarNote}
+              waveInfo={activeSession.waveInfo}
               prefs={prefs}
               onExit={() => setActiveSession(null)}
               onCompleted={() => void loadCurriculum(prefs.activeDialect)}
@@ -719,7 +735,7 @@ export function SpeaqApp() {
                 </p>
               </div>
             ) : (
-              /* 12-Unit Long-Horizon Path */
+              /* Long-Horizon Path */
               <div className="flex flex-col gap-3">
                 {curriculum?.units.map((unit) => {
                   const open = expandedUnitId === unit.id;
@@ -745,7 +761,7 @@ export function SpeaqApp() {
                               </span>
                             )}
                             {unit.progressPct === 100 && (
-                              <CheckCircle2 className="h-3.5 w-3.5 text-[var(--correct)]" />
+                              <CheckCircle2 className="h-3.5 w-3.5 text-[var(--accent)]" />
                             )}
                           </div>
                           <h2 className="m-0 mt-1 text-[1.1rem] font-semibold tracking-tight text-[var(--text)]">
@@ -809,6 +825,10 @@ export function SpeaqApp() {
                               const nextStage = Math.min(skill.stageCount, skill.stageCompleted + 1);
                               const done = skill.stageCompleted >= skill.stageCount;
                               const isLoading = startingMode === skill.id;
+                              const hasMoreWaves =
+                                nextStage === 1 &&
+                                (skill.tier1Count ?? 0) > 0 &&
+                                (skill.introducedCount ?? 0) < (skill.tier1Count ?? 0);
                               return (
                                 <div
                                   key={skill.id}
@@ -822,16 +842,34 @@ export function SpeaqApp() {
                                         {skill.skillType}
                                       </span>
                                       <div className="flex items-center gap-1">
-                                        {Array.from({ length: skill.stageCount }, (_, i) => (
-                                          <span
-                                            key={i}
-                                            className={`h-1.5 w-4 rounded-full ${
-                                              i < skill.stageCompleted
-                                                ? "bg-[var(--accent)]"
-                                                : "bg-white/10"
-                                            }`}
-                                          />
-                                        ))}
+                                        {Array.from({ length: skill.stageCount }, (_, i) => {
+                                          const st = i + 1;
+                                          const cleared = i < skill.stageCompleted;
+                                          const clickable = !locked && st <= skill.stageCompleted + 1;
+                                          return (
+                                            <button
+                                              key={st}
+                                              type="button"
+                                              disabled={!clickable || Boolean(startingMode)}
+                                              title={`Stage ${st}: ${STAGE_LABELS[st]?.name ?? ""}`}
+                                              onClick={() =>
+                                                void startSession({
+                                                  mode: "lesson",
+                                                  skillId: skill.id,
+                                                  stageNumber: st,
+                                                  count: st === 5 ? 6 : 10,
+                                                })
+                                              }
+                                              className={`h-1.5 w-4 rounded-full border-0 p-0 transition-opacity ${
+                                                cleared
+                                                  ? "bg-[var(--accent)]"
+                                                  : clickable
+                                                    ? "bg-white/25 hover:bg-white/40"
+                                                    : "bg-white/10"
+                                              } ${clickable ? "cursor-pointer" : "cursor-default"}`}
+                                            />
+                                          );
+                                        })}
                                       </div>
                                     </div>
                                     <h3 className="m-0 mt-2 text-[0.95rem] font-semibold text-[var(--text)]">
@@ -844,38 +882,42 @@ export function SpeaqApp() {
 
                                   <div className="flex flex-wrap items-center justify-between gap-2">
                                     <span className="font-mono text-[10.5px] text-[var(--muted)]">
-                                      {STAGE_LABELS[nextStage]?.short ?? `Stage ${nextStage}`} · {skill.stageCompleted}/{skill.stageCount}
+                                      {hasMoreWaves && (skill.introducedCount ?? 0) > 0
+                                        ? `${skill.introducedCount}/${skill.tier1Count} words`
+                                        : `${STAGE_LABELS[nextStage]?.short ?? `Stage ${nextStage}`} · ${skill.stageCompleted}/${skill.stageCount}`}
                                       {skill.bestAccuracy > 0 ? ` · ${Math.round(skill.bestAccuracy)}%` : ""}
                                     </span>
-                                    <button
-                                      type="button"
-                                      disabled={Boolean(startingMode) || locked}
-                                      onClick={() =>
-                                        void startSession({
-                                          mode: "lesson",
-                                          skillId: skill.id,
-                                          stageNumber: nextStage,
-                                          count: nextStage === 5 ? 6 : 10,
-                                        })
-                                      }
-                                      className={`button button--small ${
-                                        locked ? "button--ghost opacity-50" : done ? "button--ghost" : "button--primary"
-                                      }`}
-                                      title={STAGE_LABELS[nextStage]?.focus}
-                                    >
-                                      {isLoading ? (
-                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                      ) : locked ? (
-                                        <>
-                                          <Lock className="h-3 w-3" /> Test out
-                                        </>
-                                      ) : (
-                                        <>
-                                          <Play className="h-3 w-3 fill-current" />
-                                          {done ? "Review" : `${STAGE_LABELS[nextStage]?.short ?? `S${nextStage}`}`}
-                                        </>
-                                      )}
-                                    </button>
+                                    {!locked && (
+                                      <button
+                                        type="button"
+                                        disabled={Boolean(startingMode)}
+                                        onClick={() =>
+                                          void startSession({
+                                            mode: "lesson",
+                                            skillId: skill.id,
+                                            stageNumber: nextStage,
+                                            count: nextStage === 5 ? 6 : 10,
+                                          })
+                                        }
+                                        className={`button button--small ${
+                                          done ? "button--ghost" : "button--primary"
+                                        }`}
+                                        title={STAGE_LABELS[nextStage]?.focus}
+                                      >
+                                        {isLoading ? (
+                                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                        ) : (
+                                          <>
+                                            <Play className="h-3 w-3 fill-current" />
+                                            {done
+                                              ? "Review"
+                                              : hasMoreWaves && (skill.introducedCount ?? 0) > 0
+                                                ? "Continue"
+                                                : `${STAGE_LABELS[nextStage]?.short ?? `S${nextStage}`}`}
+                                          </>
+                                        )}
+                                      </button>
+                                    )}
                                   </div>
                                 </div>
                               );
@@ -897,7 +939,7 @@ export function SpeaqApp() {
                   key: "ai_custom",
                   title: "AI Targeted Repair",
                   desc: "Synthesizes a brand-new 6-sentence lesson attacking your exact weak words & active error tags.",
-                  badge: "gemini 3.5",
+                  badge: "ai coach",
                   icon: Sparkles,
                   action: () => startAiAdaptiveLesson(),
                 },
@@ -1188,7 +1230,7 @@ export function SpeaqApp() {
 
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-full border border-[var(--accent-line)] bg-[#0a0c0d]/95 px-4 py-1.5 font-mono text-[12px] text-[var(--accent-strong)] shadow-xl sm:bottom-6 animate-fade-up">
+        <div className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-full border border-[var(--accent-line)] bg-[var(--bg-elevated)]/95 px-4 py-1.5 font-mono text-[12px] text-[var(--text)] shadow-xl sm:bottom-6 animate-fade-up">
           {toast}
         </div>
       )}

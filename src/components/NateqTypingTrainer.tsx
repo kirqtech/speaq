@@ -587,7 +587,7 @@ export function NateqTypingTrainer({
       const entry: ReviewEntry = {
         exercise: item,
         userAnswer: submittedInput,
-        wasCorrect,
+        wasCorrect: wasCorrect && !wordHadErrorRef.current,
         hadError,
         responseMs,
         accepted:
@@ -596,10 +596,11 @@ export function NateqTypingTrainer({
             : acceptedSolutions,
       };
 
+      const cleanFirstTry = wasCorrect && !wordHadErrorRef.current;
       const nextLog = [...reviewLog, entry];
       const nextCompleted = completedCount + 1;
-      const nextCorrectWords = correctWords + (wasCorrect ? 1 : 0);
-      const nextStreak = wasCorrect ? streak + 1 : 0;
+      const nextCorrectWords = correctWords + (cleanFirstTry ? 1 : 0);
+      const nextStreak = cleanFirstTry ? streak + 1 : 0;
       const nextBestStreak = Math.max(bestStreak, nextStreak);
 
       setReviewLog(nextLog);
@@ -1253,7 +1254,12 @@ export function NateqTypingTrainer({
             }
             if (e.key === "Tab") {
               e.preventDefault();
-              restartWith(initialExercises, true);
+              // Avoid accidental full-round wipe on stray Tab; use Restart button or Shift+Tab
+              if (e.shiftKey) {
+                restartWith(initialExercises, true);
+              } else {
+                showHint(false);
+              }
             }
           }}
           onFocus={() => setIsFocused(true)}
@@ -1324,7 +1330,7 @@ export function NateqTypingTrainer({
           >
             <span
               className="block text-center font-semibold tracking-normal"
-              style={{ fontSize: "clamp(2.6rem, 1.55rem + 3.2vw, 4rem)", lineHeight: 1.6 }}
+              style={{ fontSize: "var(--arabic-sample-size, clamp(2.4rem, 1.5rem + 2.8vw, 3.6rem))", lineHeight: 1.65 }}
             >
               {displayedArabic}
             </span>
@@ -1415,7 +1421,7 @@ export function NateqTypingTrainer({
             </span>
             <span>target:</span>
             <code
-              className={reviewLine.isArabic ? "arabic-inline text-base text-[var(--correct)]" : ""}
+              className={reviewLine.isArabic ? "arabic-inline text-base text-[var(--text)]" : ""}
               dir={reviewLine.isArabic ? "rtl" : "ltr"}
             >
               {reviewLine.target}
@@ -1645,11 +1651,11 @@ export function NateqTypingTrainer({
                             )}
                             <span className="font-mono text-xs text-[var(--faint)]">→</span>
                             {isMissed && entry.userAnswer && entry.userAnswer !== entry.accepted[0] && (
-                              <span className="rounded bg-[rgba(244,63,94,0.1)] px-1.5 py-0.5 font-mono text-xs text-[var(--error)] line-through decoration-[rgba(244,63,94,0.55)]">
+                              <span className="rounded bg-[var(--error-soft)] px-1.5 py-0.5 font-mono text-xs text-[var(--error)] line-through decoration-[var(--error-line)]">
                                 {entry.userAnswer}
                               </span>
                             )}
-                            <code className="rounded border border-[var(--accent-line)] bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-xs text-[var(--accent-strong)]">
+                            <code className="rounded border border-[var(--border)] bg-white/[0.04] px-1.5 py-0.5 font-mono text-xs text-[var(--text-soft)]">
                               {entry.accepted[0] || entry.exercise.expectedTranslit[0] || entry.exercise.expectedPlain}
                             </code>
                           </div>

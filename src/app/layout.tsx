@@ -70,10 +70,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      data-dialect="shami"
       className={`font-modern ${spaceGrotesk.variable} ${ibmPlexArabic.variable} ${amiri.variable} ${readexPro.variable} ${ibmPlexMono.variable}`}
       suppressHydrationWarning
     >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var d=localStorage.getItem('speaq_dialect');if(!d){var m=document.cookie.match(/(?:^|; )speaq_dialect=([^;]*)/);if(m)d=decodeURIComponent(m[1]);}document.documentElement.dataset.dialect=d==='algerian'?'algerian':'shami';}catch(e){document.documentElement.dataset.dialect='shami';}})();`,
+          }}
+        />
+      </head>
       <body className="antialiased">
         {children}
         <script

@@ -21,7 +21,7 @@ export function DailyRing({ count, goal, size = 24, onClick }: DailyRingProps) {
       onClick={onClick}
       aria-label={`Daily goal: ${count} of ${safeGoal} cards`}
       title={`Daily goal: ${count} / ${safeGoal}`}
-      className={`group relative inline-flex items-center justify-center rounded-full border border-[var(--mid-border)] bg-[var(--mid-surface)] p-0 transition-transform hover:-translate-y-0.5 active:scale-95 ${
+      className={`group relative inline-flex items-center justify-center rounded-full border border-[var(--mid-border)] bg-[var(--mid-surface)] p-0 transition-colors hover:border-[var(--border-hover)] active:scale-95 ${
         reached ? "is-goal-reached border-[var(--accent-line)]" : ""
       }`}
       style={{ width: "2.25rem", height: "2.25rem", boxShadow: "var(--mid-shadow)" }}
@@ -43,7 +43,7 @@ export function DailyRing({ count, goal, size = 24, onClick }: DailyRingProps) {
           strokeDashoffset={offset.toFixed(2)}
         />
       </svg>
-      <span className="pointer-events-none absolute top-[calc(100%+6px)] left-1/2 z-40 -translate-x-1/2 rounded-full border border-[var(--border-glass)] bg-[#0a0c0d]/95 px-2 py-0.5 font-mono text-[10px] tabular-nums text-[var(--text)] opacity-0 shadow-lg transition-opacity group-hover:opacity-100 whitespace-nowrap">
+      <span className="pointer-events-none absolute top-[calc(100%+6px)] left-1/2 z-40 -translate-x-1/2 rounded-full border border-[var(--border-glass)] bg-[var(--bg-elevated)]/95 px-2 py-0.5 font-mono text-[10px] tabular-nums text-[var(--text)] opacity-0 shadow-lg transition-opacity group-hover:opacity-100 whitespace-nowrap">
         {count} / {safeGoal}
       </span>
     </button>

@@ -20,24 +20,27 @@
   --muted: #8e8e93;
   --faint: #8e8e93;
 
-  /* Shami default (exact Nateq emerald) */
+  /* Shami default (calm OLED emerald) */
   --accent: #10b981;
   --accent-strong: #34d399;
-  --accent-soft: rgba(16, 185, 129, 0.11);
-  --accent-line: rgba(16, 185, 129, 0.32);
-  --accent-glow: rgba(16, 185, 129, 0.35);
+  --accent-soft: rgba(16, 185, 129, 0.085);
+  --accent-line: rgba(16, 185, 129, 0.26);
+  --accent-glow: rgba(16, 185, 129, 0.18);
   --accent-rgb: 16, 185, 129;
 
-  --correct: #10b981;
-  --correct-strong: #34d399;
+  --correct: #34d399;
+  --correct-strong: #6ee7b7;
+  --correct-soft: rgba(16, 185, 129, 0.08);
+  --correct-line: rgba(52, 211, 153, 0.3);
+  --correct-glow: rgba(16, 185, 129, 0.18);
   --error: #f43f5e;
   --error-strong: #fb7185;
-  --error-soft: rgba(244, 63, 94, 0.09);
-  --error-line: rgba(244, 63, 94, 0.28);
-  --error-glow: rgba(244, 63, 94, 0.35);
+  --error-soft: rgba(244, 63, 94, 0.08);
+  --error-line: rgba(244, 63, 94, 0.26);
+  --error-glow: rgba(244, 63, 94, 0.22);
   --warn: #f59e0b;
-  --warn-soft: rgba(245, 158, 11, 0.11);
-  --warn-line: rgba(245, 158, 11, 0.32);
+  --warn-soft: rgba(245, 158, 11, 0.08);
+  --warn-line: rgba(245, 158, 11, 0.26);
 
   --next: rgba(255, 255, 255, 0.22);
 
@@ -88,14 +91,20 @@
   --content-width: 1120px;
 }
 
-/* Algerian Darja track gets crisp OLED sky accent so switching dialects resets mental mode */
+/* Algerian Darja track gets a serene OLED sky palette with harmonized --correct tokens */
 html[data-dialect="algerian"] {
   --accent: #38bdf8;
   --accent-strong: #7dd3fc;
-  --accent-soft: rgba(56, 189, 248, 0.12);
-  --accent-line: rgba(56, 189, 248, 0.36);
-  --accent-glow: rgba(56, 189, 248, 0.38);
+  --accent-soft: rgba(56, 189, 248, 0.08);
+  --accent-line: rgba(56, 189, 248, 0.25);
+  --accent-glow: rgba(56, 189, 248, 0.16);
   --accent-rgb: 56, 189, 248;
+
+  --correct: #56b6f5;
+  --correct-strong: #7dd3fc;
+  --correct-soft: rgba(56, 189, 248, 0.08);
+  --correct-line: rgba(125, 211, 252, 0.3);
+  --correct-glow: rgba(56, 189, 248, 0.16);
 }
 
 html.font-modern {
@@ -126,10 +135,8 @@ html.font-display {
     margin: 0;
     overflow-x: hidden;
     background:
-      radial-gradient(circle at 50% -15%, rgba(var(--accent-rgb), 0.065) 0%, transparent 55%),
-      radial-gradient(circle at 80% 120%, rgba(244, 63, 94, 0.025) 0%, transparent 45%),
+      radial-gradient(circle at 50% -15%, rgba(var(--accent-rgb), 0.055) 0%, transparent 52%),
       var(--bg);
-    background-attachment: fixed;
     color: var(--text);
     font-family: var(--font-ui);
     font-size: 16px;
@@ -228,9 +235,7 @@ html.font-display {
   font-size: 1.85rem;
   font-weight: 700;
   letter-spacing: 0;
-  line-height: 1;
-  transform: translateY(-1px);
-  text-shadow: 0 0 24px rgba(var(--accent-rgb), 0.35);
+  line-height: 1.35;
 }
 
 .brand-text {
@@ -275,8 +280,6 @@ html.font-display {
   border-radius: 999px;
   background: var(--mid-surface);
   box-shadow: var(--specular-rim);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
   color: var(--text-soft);
   font-size: 0.78rem;
   font-weight: 500;
@@ -294,7 +297,6 @@ html.font-display {
   border-color: var(--border-hover);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.02) 100%);
   box-shadow: var(--specular-rim-hover);
-  transform: translateY(-1px);
 }
 
 .glass-pill:active {
@@ -312,8 +314,6 @@ html.font-display {
   background: var(--mid-surface);
   color: var(--muted);
   box-shadow: var(--mid-shadow);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
   transition:
     color 150ms ease,
     border-color 150ms ease,
@@ -325,7 +325,6 @@ html.font-display {
   border-color: var(--border-hover);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.02) 100%);
   color: var(--text);
-  transform: translateY(-1px);
 }
 
 .icon-button:active {
@@ -391,13 +390,11 @@ html.font-display {
   border: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: 24px;
   background:
-    radial-gradient(circle 300px at 50% 35%, rgba(var(--accent-rgb), 0.045) 0%, transparent 80%),
+    radial-gradient(circle 300px at 50% 35%, rgba(var(--accent-rgb), 0.03) 0%, transparent 80%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.024) 0%, rgba(255, 255, 255, 0.006) 100%);
   box-shadow:
     0 30px 80px -20px rgba(0, 0, 0, 0.9),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
 }
 
 .nateq-card {
@@ -407,22 +404,18 @@ html.font-display {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   transition:
     border-color 160ms ease,
-    background-color 160ms ease,
-    transform 120ms var(--ease-out-expo);
+    background-color 160ms ease;
 }
 
 .nateq-card-hover:hover {
   border-color: var(--border-hover);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.02) 100%);
-  transform: translateY(-1px);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.018) 100%);
 }
 
 .nateq-card-active {
   border-color: var(--accent-line);
-  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.11) 0%, rgba(var(--accent-rgb), 0.025) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.09),
-    0 12px 30px -20px var(--accent-glow);
+  background: var(--accent-soft);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
 /* Nateq Stats Bar */
@@ -463,10 +456,6 @@ html.font-display {
     transform 120ms var(--ease-out-expo);
 }
 
-.button:hover:not(:disabled) {
-  transform: translateY(-1px);
-}
-
 .button:active:not(:disabled) {
   transform: scale(0.985);
 }
@@ -477,15 +466,15 @@ html.font-display {
 }
 
 .button--primary {
-  border-color: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.12);
   background: linear-gradient(180deg, var(--accent-strong) 0%, var(--accent) 100%);
   color: #000000;
   font-weight: 600;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 4px 16px -6px var(--accent-glow);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 
 .button--primary:hover:not(:disabled) {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36), 0 6px 22px -6px var(--accent-glow);
+  filter: brightness(1.04);
 }
 
 .button--ghost {
@@ -503,9 +492,13 @@ html.font-display {
 
 .button--accent {
   border-color: var(--accent-line);
-  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.16) 0%, rgba(var(--accent-rgb), 0.08) 100%);
+  background: var(--accent-soft);
   color: var(--accent-strong);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 24px -10px var(--accent-glow);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.button--accent:hover:not(:disabled) {
+  background: rgba(var(--accent-rgb), 0.13);
 }
 
 .button--danger {
@@ -534,7 +527,6 @@ html.font-display {
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, var(--accent) 0%, var(--accent-strong) 100%);
-  box-shadow: 0 0 12px var(--accent-glow);
   transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -546,7 +538,6 @@ html.font-display {
   font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
   direction: rtl;
   unicode-bidi: isolate;
-  text-shadow: 0 0 42px rgba(245, 245, 247, 0.08);
   transition: opacity 0.18s ease-out, filter 0.18s ease-out;
 }
 
@@ -557,9 +548,37 @@ html.font-display {
 
 .arabic-inline {
   font-family: var(--font-arabic);
+  line-height: 1.65;
   font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
   direction: rtl;
   unicode-bidi: isolate;
+}
+
+.arabic-reading {
+  font-family: var(--font-arabic);
+  line-height: 1.75;
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+  direction: rtl;
+  unicode-bidi: isolate;
+}
+
+/* Semantic feedback panels (calm neutral-dark base with dialect-harmonized borders) */
+.feedback-panel-ok {
+  border: 1px solid var(--correct-line);
+  background: linear-gradient(var(--correct-soft), var(--correct-soft)), var(--bg-elevated);
+  color: var(--text);
+}
+
+.feedback-panel-warn {
+  border: 1px solid var(--warn-line);
+  background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--bg-elevated);
+  color: var(--text);
+}
+
+.feedback-panel-err {
+  border: 1px solid var(--error-line);
+  background: linear-gradient(var(--error-soft), var(--error-soft)), var(--bg-elevated);
+  color: var(--text);
 }
 
 /* Daily activity ring */
@@ -578,9 +597,6 @@ html.font-display {
   stroke-width: 2.5;
   stroke-linecap: round;
   transition: stroke-dashoffset 280ms var(--ease-out-expo);
-}
-.is-goal-reached .daily-ring-svg {
-  filter: drop-shadow(0 0 6px var(--accent-glow));
 }
 
 /* Invisible ink canvas */
@@ -734,7 +750,7 @@ html.font-display {
 .latin-error {
   color: var(--error);
   text-decoration: none;
-  text-shadow: 0 0 10px rgba(244, 63, 94, 0.45);
+  text-shadow: 0 0 8px var(--error-glow);
   transition: color 120ms ease, text-shadow 120ms ease;
 }
 
@@ -771,7 +787,7 @@ html.font-display {
 .arabic-letter.is-extra {
   color: var(--error);
   text-decoration: none;
-  text-shadow: 0 0 10px rgba(244, 63, 94, 0.45);
+  text-shadow: 0 0 8px var(--error-glow);
 }
 
 .arabic-letter.is-space {
@@ -799,8 +815,6 @@ html.font-display {
   opacity: 0;
   pointer-events: none;
   box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.04);
-  backdrop-filter: blur(20px) saturate(170%);
-  -webkit-backdrop-filter: blur(20px) saturate(170%);
   transition: opacity 140ms ease, transform 140ms ease;
   white-space: nowrap;
 }
@@ -825,11 +839,14 @@ html.font-display {
 
 .prompt-hint.is-auto {
   border-color: var(--accent-line);
-  color: var(--correct-strong);
+  background: var(--bg-elevated);
+  color: var(--text);
 }
 
 .prompt-hint.is-auto::after {
-  border-color: var(--accent-line);
+  border-right-color: var(--accent-line);
+  border-bottom-color: var(--accent-line);
+  background: var(--bg-elevated);
 }
 
 .prompt-hint.is-arabic {
@@ -892,7 +909,7 @@ html.font-display {
   padding: 0.42rem 0.85rem;
   border: 1px solid var(--error-line);
   border-radius: 999px;
-  background: linear-gradient(180deg, rgba(244, 63, 94, 0.09) 0%, rgba(244, 63, 94, 0.03) 100%);
+  background: var(--error-soft);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   color: var(--muted);
   font-size: 0.74rem;
@@ -916,8 +933,6 @@ html.font-display {
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 9999px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.015) 100%);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
   box-shadow:
     0 4px 14px rgba(0, 0, 0, 0.45),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);

@@ -58,8 +58,10 @@ export function InvisibleInk({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const sparkColor =
-      dialect === "algerian" ? "rgba(56, 189, 248, 0.88)" : "rgba(16, 185, 129, 0.88)";
+    const accentRgb =
+      window.getComputedStyle(document.documentElement).getPropertyValue("--accent-rgb").trim() ||
+      "255, 255, 255";
+    const sparkColor = `rgba(${accentRgb}, 0.82)`;
 
     const palette = [
       { color: "rgba(255, 255, 255, 0.78)", weight: 0.62, spark: false },

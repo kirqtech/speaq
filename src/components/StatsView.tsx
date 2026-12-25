@@ -32,9 +32,27 @@ interface StatsPayload {
     wpm: number | null;
     startedAt: string;
   }>;
-  aiQuota: {
-    limits: { flashCalls: number; decisionCalls: number; liveSessions: number; totalTokens: number };
-    usage: { flashCalls: number; decisionCalls: number; liveSessions: number; flashCached: number; decisionCached: number; totalTokens: number };
+  aiQuota?: {
+    date?: string;
+    limits: {
+      flashCalls: number;
+      decisionCalls: number;
+      liveSessions: number | null;
+      ttsCalls?: number;
+      totalTokens: number;
+    };
+    usage: {
+      flashCalls: number;
+      decisionCalls: number;
+      liveSessions: number;
+      flashCached: number;
+      decisionCached: number;
+      ttsCalls?: number;
+      ttsCached?: number;
+      ttsFlashFallbacks?: number;
+      totalTokens: number;
+    };
+    configured?: boolean;
   };
 }
 
@@ -79,16 +97,20 @@ export function StatsView({
       {/* Top metrics */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          { label: "Streak", val: `${stats.streak}d`, sub: "active days", icon: Flame },
-          { label: "Retention", val: `${stats.retentionPct}%`, sub: `${stats.cards.totalCorrect + stats.cards.totalWrong} reviews`, icon: TrendingUp },
-          { label: "Tier-1 Mastered", val: `${stats.cards.mastered}`, sub: `of ${stats.lexTotals.tier1} core`, icon: ShieldCheck },
-          { label: "Avg Stability", val: `${stats.cards.avgStability.toFixed(1)}d`, sub: `${stats.lexTotals.total} total pool`, icon: TrendingUp },
+          { label: "Streak", val: `${stats.streak}d`, sub: "active days", icon: Flame, primary: false },
+          { label: "Retention", val: `${stats.retentionPct}%`, sub: `${stats.cards.totalCorrect + stats.cards.totalWrong} reviews`, icon: TrendingUp, primary: false },
+          { label: "Tier-1 Mastered", val: `${stats.cards.mastered}`, sub: `of ${stats.lexTotals.tier1} core`, icon: ShieldCheck, primary: true },
+          { label: "Avg Stability", val: `${stats.cards.avgStability.toFixed(1)}d`, sub: `${stats.lexTotals.total} total pool`, icon: TrendingUp, primary: false },
         ].map((k) => (
           <div key={k.label} className="nateq-card flex flex-col gap-1 p-4">
             <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
               {k.label}
             </span>
-            <strong className="font-mono text-[1.65rem] font-medium leading-tight tabular-nums text-[var(--accent)]">
+            <strong
+              className={`font-mono text-[1.65rem] font-medium leading-tight tabular-nums ${
+                k.primary ? "text-[var(--accent)]" : "text-[var(--text)]"
+              }`}
+            >
               {k.val}
             </strong>
             <span className="font-mono text-[11px] text-[var(--muted)]">{k.sub}</span>
@@ -170,7 +192,7 @@ export function StatsView({
               {stats.forecast.slice(0, 14).map((f) => (
                 <div key={f.day} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
                   <div
-                    className="w-full max-w-[2.2rem] rounded-t-md bg-[var(--accent)]/85 shadow-[0_0_12px_var(--accent-glow)]"
+                    className="w-full max-w-[2.2rem] rounded-t-md bg-[var(--accent)]/60"
                     style={{ height: `${Math.max(12, Math.round((f.count / maxForecast) * 84))}%` }}
                     title={`${f.day}: ${f.count} due`}
                   />

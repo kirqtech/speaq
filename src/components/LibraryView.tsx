@@ -207,7 +207,7 @@ export function LibraryView({
                       const right = oi === q.correctIndex;
                       let cls = "border-[var(--border)] bg-black/40 hover:border-[var(--border-hover)]";
                       if (submittedQuiz) {
-                        if (right) cls = "border-[var(--correct)] bg-[rgba(16,185,129,0.14)]";
+                        if (right) cls = "border-[var(--correct-line)] bg-[var(--correct-soft)]";
                         else if (picked) cls = "border-[var(--error)] bg-[var(--error-soft)]";
                       } else if (picked) {
                         cls = "border-[var(--accent-line)] bg-[var(--accent-soft)]";
@@ -303,10 +303,10 @@ export function LibraryView({
             >
               <div>
                 <div className="mb-1.5 flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider">
-                  <span className="text-[var(--accent)]">{p.format} · {p.cefrBand}</span>
+                  <span className="text-[var(--muted)]">{p.format} · {p.cefrBand}</span>
                   {p.progress?.completedPlain && (
-                    <span className="inline-flex items-center gap-1 text-[var(--correct)]">
-                      <CheckCircle2 className="h-3 w-3" /> plain
+                    <span className="inline-flex items-center gap-1 text-[var(--text-soft)]">
+                      <CheckCircle2 className="h-3 w-3 text-[var(--accent)]" /> plain
                     </span>
                   )}
                 </div>
@@ -449,13 +449,19 @@ export function LibraryView({
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-center">
-                  <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/[0.06] p-2">
-                    <div className="font-mono text-[9px] uppercase text-emerald-400">Shami</div>
+                  <div className="rounded-lg border border-white/[0.08] bg-white/[0.025] p-2">
+                    <div className="flex items-center justify-center gap-1.5 font-mono text-[9px] uppercase text-[var(--muted)]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                      Shami
+                    </div>
                     <div className="arabic-inline text-[1.2rem] font-semibold" lang="ar">{c.shamiAr}</div>
                     <div className="font-mono text-[10px] text-[var(--muted)]">{c.shamiTr}</div>
                   </div>
-                  <div className="rounded-lg border border-sky-500/20 bg-sky-500/[0.06] p-2">
-                    <div className="font-mono text-[9px] uppercase text-sky-400">Darja</div>
+                  <div className="rounded-lg border border-white/[0.08] bg-white/[0.025] p-2">
+                    <div className="flex items-center justify-center gap-1.5 font-mono text-[9px] uppercase text-[var(--muted)]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
+                      Darja
+                    </div>
                     <div className="arabic-inline text-[1.2rem] font-semibold" lang="ar">{c.algerianAr}</div>
                     <div className="font-mono text-[10px] text-[var(--muted)]">{c.algerianTr}</div>
                   </div>

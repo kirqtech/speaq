@@ -172,7 +172,7 @@ export function WordInspector({
                 {data.primary.exampleAr && (
                   <div className="mt-2.5 border-t border-white/5 pt-2.5">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="arabic-inline text-[1.15rem] text-[var(--text)]" lang="ar">
+                      <div className="arabic-inline text-[1.15rem] leading-[1.7] text-[var(--text)]" lang="ar">
                         {data.primary.exampleAr}
                       </div>
                       <SpeakButton
@@ -274,16 +274,22 @@ export function WordInspector({
 
               {/* Cross-dialect mirror */}
               {data.contrasts.length > 0 && (
-                <div className="nateq-card border-[var(--warn-line)] p-4">
-                  <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-300">
+                <div className="nateq-card p-4">
+                  <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
                     Shami ↔ Darja Mirror
                   </div>
                   {data.contrasts.map((c, i) => (
                     <div key={i} className="text-[0.76rem]">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="arabic-inline text-[1.05rem] text-emerald-400" lang="ar">{c.shamiAr}</span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+                          <span className="arabic-inline text-[1.05rem] text-[var(--text)]" lang="ar">{c.shamiAr}</span>
+                        </span>
                         <span className="text-[var(--muted)]">↔</span>
-                        <span className="arabic-inline text-[1.05rem] text-sky-400" lang="ar">{c.algerianAr}</span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="arabic-inline text-[1.05rem] text-[var(--text)]" lang="ar">{c.algerianAr}</span>
+                          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-sky-400" />
+                        </span>
                       </div>
                       <p className="m-0 mt-1 text-[var(--muted)]">{c.trapNote}</p>
                     </div>

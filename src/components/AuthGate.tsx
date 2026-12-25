@@ -48,7 +48,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
     <div className="flex min-h-[100dvh] items-center justify-center p-4">
       <div className="nateq-stage animate-fade-up w-full max-w-[28rem] p-7 sm:p-9">
         <div className="mb-6 text-center">
-          <div className="arabic-inline mb-2 block text-[2.4rem] font-bold leading-none text-[var(--accent)]" lang="ar" dir="rtl" style={{ textShadow: "0 0 28px var(--accent-glow)" }}>
+          <div className="arabic-inline mb-2 block text-[2.4rem] font-bold leading-[1.45] text-[var(--accent)]" lang="ar" dir="rtl">
             أَهْلًا وَسَهْلًا
           </div>
           <div className="mb-2 inline-flex items-center gap-2">

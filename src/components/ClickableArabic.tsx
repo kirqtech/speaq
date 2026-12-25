@@ -29,7 +29,7 @@ export function ClickableArabic({
               onInspect(clean);
             }}
             title="Inspect root, conjugation & mirror"
-            className="inline border-0 bg-transparent p-0 font-inherit text-inherit transition-colors hover:text-[var(--accent-strong)] hover:underline decoration-[var(--accent-line)] underline-offset-4 cursor-pointer"
+            className="inline border-0 bg-transparent p-0 text-inherit transition-colors hover:text-[var(--accent-strong)] hover:underline decoration-[var(--accent-line)] underline-offset-4 cursor-pointer"
           >
             {tok}
           </button>

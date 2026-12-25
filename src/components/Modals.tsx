@@ -82,8 +82,11 @@ export function DialectModal({
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
                     <span
-                      className="h-2.5 w-2.5 rounded-full"
-                      style={{ background: m.accent, boxShadow: `0 0 10px ${m.accent}` }}
+                      className="h-2 w-2 rounded-full"
+                      style={{
+                        background: active ? "var(--accent)" : m.accent,
+                        opacity: active ? 1 : 0.72,
+                      }}
                     />
                     <span className="text-[0.98rem] font-semibold text-[var(--text)]">{m.name}</span>
                     <span className="arabic-inline text-[1.05rem] text-[var(--muted)]" lang="ar" dir="rtl">
