@@ -253,6 +253,7 @@ export const lexemes = pgTable(
     examplePlain: text("example_plain"),
     exampleTr: text("example_tr"),
     exampleEn: text("example_en"),
+    literalGloss: text("literal_gloss"),
     notes: text("notes"),
     frequencyRank: integer("frequency_rank").notNull().default(500),
     a1Tier: integer("a1_tier").notNull().default(1), // 1 core A1, 2 A1+/A2, 3 extended pool

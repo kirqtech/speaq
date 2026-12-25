@@ -23,10 +23,10 @@ export interface AuthUserDTO {
 }
 
 export const ARABIC_SIZE_MAP: Record<string, string> = {
-  S: "1.9rem",
-  M: "2.5rem",
-  L: "3.15rem",
-  XL: "3.8rem",
+  S: "clamp(1.6rem, 4.2vw, 2.2rem)",
+  M: "clamp(1.9rem, 5vw, 2.75rem)",
+  L: "clamp(2.25rem, 5.8vw, 3.25rem)",
+  XL: "clamp(2.6rem, 6.6vw, 3.85rem)",
 };
 
 export const DEFAULT_PREFS: UserPrefsDTO = {
@@ -34,7 +34,7 @@ export const DEFAULT_PREFS: UserPrefsDTO = {
   arabicFont: "modern",
   arabicSize: "M",
   harakatMode: "adaptive",
-  showGermanHints: true,
+  showGermanHints: false,
   showArabiziHint: false,
   dailyGoalCards: 40,
   invisibleInkDefault: false,

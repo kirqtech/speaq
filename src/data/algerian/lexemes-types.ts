@@ -20,6 +20,7 @@ export type RawLexeme = {
   exAr?: string;
   exTr?: string;
   exEn?: string;
+  literalGloss?: string;
   notes?: string;
 };
 
@@ -48,6 +49,7 @@ export function expandLexemes(items: RawLexeme[], startRank = 1): LexemeInsert[]
       examplePlain: item.exAr ? stripArabicDiacritics(item.exAr) : null,
       exampleTr: item.exTr ?? null,
       exampleEn: item.exEn ?? null,
+      literalGloss: item.literalGloss ?? null,
       notes: item.notes ?? null,
       frequencyRank: Math.min(600, startRank + idx),
       a1Tier: item.tier ?? 1,
