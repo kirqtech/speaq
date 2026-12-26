@@ -1,5 +1,11 @@
 import type { DialectId } from "@/db/schema";
 import { normalizeArabicForComparison } from "./translit";
+import {
+  ALGERIAN_EXCLUSIVE,
+  FUSHA_MARKERS,
+  SHAMI_EXCLUSIVE,
+  hasWholeArabicPhrase,
+} from "./phonology";
 
 export type ErrorTag =
   | "negation_sh_drop"
@@ -20,7 +26,6 @@ export interface ErrorDiagnosis {
   tag: ErrorTag;
   title: string;
   explanation: string;
-  germanTip?: string;
 }
 
 /**
@@ -63,20 +68,6 @@ export function errorTagsForGrammarTag(grammarTag: string | null | undefined): E
   return [];
 }
 
-const FUSHA_MARKERS: Record<string, string> = {
-  هل: "Use intonation (or شُو / وَاش) instead of Fusha هَلْ.",
-  ماذا: "Use شُو (Shami) or وَاش (Algerian), never Fusha مَاذَا.",
-  لماذا: "Use لِيش (Shami) or عْلَاش (Algerian), never Fusha لِمَاذَا.",
-  سوف: "Use رَح (Shami) or رَاح/غَادِي (Algerian), never Fusha سَوْفَ.",
-  ليس: "Use مِش/مُو (Shami) or مَاشِي (Algerian), never Fusha لَيْسَ.",
-  اريد: "Use بِدِّي (Shami) or حَبِّيت/نَحَبّ (Algerian), never Fusha أُرِيدُ.",
-  اين: "Use وِين in both Shami and Algerian instead of Fusha أَيْنَ.",
-  "كيف حالك": "Say كِيفَك/كِيفِك (Shami) or وَاش رَاك / لَابَاس (Algerian).",
-};
-
-const SHAMI_EXCLUSIVE = ["بدي", "بدك", "هلق", "هلا", "شو", "ليش", "منيح", "كتير", "عم", "مش", "اديش", "ايمتى"];
-const ALGERIAN_EXCLUSIVE = ["راني", "راك", "راهو", "راها", "بزاف", "واش", "علاش", "شحال", "وقتاش", "ماشي", "تاع", "دروك", "درك", "دركا", "كاين", "ماكاينش"];
-
 export function classifyAnswerError(params: {
   dialectId: DialectId;
   userAnswer: string;
@@ -91,9 +82,9 @@ export function classifyAnswerError(params: {
   const userLower = rawUser.toLowerCase();
   const expLower = (expectedTranslit ?? "").toLowerCase();
 
-  // 1. Fusha leak check
+  // 1. Fusha leak check (whole-token / phrase boundary matching avoids false positives like اين in كاين or هل in اهلا)
   for (const [marker, tip] of Object.entries(FUSHA_MARKERS)) {
-    if (normUser.includes(marker) && !normExp.includes(marker)) {
+    if (hasWholeArabicPhrase(normUser, marker) && !hasWholeArabicPhrase(normExp, marker)) {
       return {
         tag: "fusha_leak",
         title: "Fusha leak detected",
@@ -102,9 +93,11 @@ export function classifyAnswerError(params: {
     }
   }
 
-  // 2. Cross-dialect leak check (Shami ↔ Algerian)
+  // 2. Cross-dialect leak check (Shami ↔ Algerian; shared words like راح are never flagged)
   if (dialectId === "shami") {
-    const leaked = ALGERIAN_EXCLUSIVE.find((w) => normUser.split(" ").includes(w) && !normExp.includes(w));
+    const leaked = ALGERIAN_EXCLUSIVE.find(
+      (w) => hasWholeArabicPhrase(normUser, w) && !hasWholeArabicPhrase(normExp, w)
+    );
     if (leaked) {
       return {
         tag: "dialect_leak",
@@ -113,7 +106,9 @@ export function classifyAnswerError(params: {
       };
     }
   } else {
-    const leaked = SHAMI_EXCLUSIVE.find((w) => normUser.split(" ").includes(w) && !normExp.includes(w));
+    const leaked = SHAMI_EXCLUSIVE.find(
+      (w) => hasWholeArabicPhrase(normUser, w) && !hasWholeArabicPhrase(normExp, w)
+    );
     if (leaked) {
       return {
         tag: "dialect_leak",
@@ -201,7 +196,26 @@ export function classifyAnswerError(params: {
     }
   }
 
-  // 7. Arabizi guttural, doubled consonant, vowel length & gender hints
+  // 7. Gender / pronoun suffix hints BEFORE Arabizi vowel_length (otherwise
+  //    biddak/biddik, 3andak/3andik, keefak/keefik collapse to vowel_length!)
+  const genderSwap =
+    (expLower.includes("ik") && userLower.includes("ak") && expLower.replace("ik", "ak") === userLower) ||
+    (expLower.includes("ak") && userLower.includes("ik") && expLower.replace("ak", "ik") === userLower) ||
+    (/\benti\b/.test(expLower) && /\benta\b/.test(userLower)) ||
+    (/\benta\b/.test(expLower) && /\benti\b/.test(userLower)) ||
+    (/\braki\b/.test(expLower) && /\brak\b/.test(userLower)) ||
+    (/\brak\b/.test(expLower) && /\braki\b/.test(userLower)) ||
+    (normExp.endsWith("ها") && (normUser.endsWith("ه") || normUser.endsWith("و"))) ||
+    (normExp.endsWith("ي") && normUser.endsWith("ك"));
+  if (genderSwap) {
+    return {
+      tag: "gender_flip",
+      title: "Gender / pronoun suffix mismatch",
+      explanation: "Check who you're talking to or about (masculine -ak/-o vs feminine -ik/-ha).",
+    };
+  }
+
+  // 8. Arabizi guttural, vowel length & doubled consonant hints
   if (scriptMode === "latin" && expLower && userLower) {
     if (
       (expLower.includes("7") && userLower.includes("h") && expLower.replaceAll("7", "h") === userLower) ||
@@ -230,22 +244,6 @@ export function classifyAnswerError(params: {
         explanation: `A doubled consonant changes rhythm and meaning. Target: ${expectedTranslit}.`,
       };
     }
-  }
-
-  // 8. Gender suffix hints (e.g., -ak/-ik inside phrases, enta/enti, rak/raki, -o/-ha)
-  const genderSwap =
-    (expLower.includes("ik") && userLower.includes("ak") && expLower.replace("ik", "ak") === userLower) ||
-    (expLower.includes("ak") && userLower.includes("ik") && expLower.replace("ak", "ik") === userLower) ||
-    (expLower.includes("enti") && userLower.includes("enta")) ||
-    (expLower.includes("raki") && userLower.includes("rak")) ||
-    (normExp.endsWith("ها") && (normUser.endsWith("ه") || normUser.endsWith("و"))) ||
-    (normExp.endsWith("ي") && normUser.endsWith("ك"));
-  if (genderSwap) {
-    return {
-      tag: "gender_flip",
-      title: "Gender / pronoun suffix mismatch",
-      explanation: "Check who you're talking to or about (masculine -ak/-o vs feminine -ik/-ha).",
-    };
   }
 
   return {

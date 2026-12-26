@@ -5,18 +5,111 @@ import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
 import {
   allowedVerbTensesForUnit,
+  buildAudioFirstExercise,
+  buildCliticSurgeryExercise,
+  buildDictationExercise,
   buildFreeTranslateExercise,
   buildGuidedZeroStage1Sequence,
   buildLexemeExercise,
+  buildMinimalPairExercise,
   buildMorphologyExercise,
+  buildRegisterSwapExercise,
   buildTeachCard,
   buildVerbDrillExercise,
+  type ContrastPairRow,
 } from "@/lib/engine/exercise-generator";
+import {
+  getMinimalPairsForDialect,
+  pickMinimalPairForError,
+  type MinimalPairItem,
+} from "@/lib/arabic/minimal-pairs";
+import { getCliticTemplatesForDialect } from "@/lib/arabic/morphology-engine";
 import {
   computeAdaptivePriority,
   type FsrsSnapshot,
 } from "@/lib/engine/adaptive-policy";
 import type { ExerciseItem, LexemeRow, MorphologyRow, VerbRow } from "@/lib/engine/types";
+
+const PHONOLOGICAL_ERROR_TAGS = new Set([
+  "guttural_mix",
+  "emphatic_mix",
+  "shadda_miss",
+  "vowel_length",
+]);
+
+const CLITIC_ERROR_TAGS = new Set(["negation_sh_drop", "suffix_pronoun", "prefix_verb"]);
+
+const VERIFIED_FUSHA_SWAPS: Array<{
+  id: string;
+  english: string;
+  fushaAr: string;
+  fushaPlain: string;
+  fushaTr: string;
+  shamiAr: string;
+  shamiPlain: string;
+  shamiTr: string;
+  algerianAr: string;
+  algerianPlain: string;
+  algerianTr: string;
+  trapNote: string;
+}> = [
+  {
+    id: "fusha-what",
+    english: "what?",
+    fushaAr: "مَاذَا؟",
+    fushaPlain: "ماذا",
+    fushaTr: "madha",
+    shamiAr: "شُو؟",
+    shamiPlain: "شو",
+    shamiTr: "shu",
+    algerianAr: "وَاش؟",
+    algerianPlain: "واش",
+    algerianTr: "wach",
+    trapNote: "Drop formal مَاذَا in everyday conversation.",
+  },
+  {
+    id: "fusha-why",
+    english: "why?",
+    fushaAr: "لِمَاذَا؟",
+    fushaPlain: "لماذا",
+    fushaTr: "limadha",
+    shamiAr: "لِيش؟",
+    shamiPlain: "ليش",
+    shamiTr: "lesh",
+    algerianAr: "عْلَاش؟",
+    algerianPlain: "علاش",
+    algerianTr: "3lach",
+    trapNote: "Drop formal لِمَاذَا in spoken speech.",
+  },
+  {
+    id: "fusha-want",
+    english: "I want",
+    fushaAr: "أُرِيدُ",
+    fushaPlain: "اريد",
+    fushaTr: "uridu",
+    shamiAr: "بِدِّي",
+    shamiPlain: "بدي",
+    shamiTr: "biddi",
+    algerianAr: "نَحَبّ",
+    algerianPlain: "نحب",
+    algerianTr: "n7abb",
+    trapNote: "Never say Fusha أُرِيدُ in casual street speech.",
+  },
+  {
+    id: "fusha-not",
+    english: "not (noun/adjective)",
+    fushaAr: "لَيْسَ",
+    fushaPlain: "ليس",
+    fushaTr: "laysa",
+    shamiAr: "مِش",
+    shamiPlain: "مش",
+    shamiTr: "mish",
+    algerianAr: "مَاشِي",
+    algerianPlain: "ماشي",
+    algerianTr: "machi",
+    trapNote: "Replace formal لَيْسَ with the spoken negator.",
+  },
+];
 
 const startSchema = z.object({
   mode: z.enum([
@@ -30,6 +123,8 @@ const startSchema = z.object({
     "placement",
     "mistakes",
     "morphology",
+    "listening",
+    "ear_pairs",
   ]),
   dialectId: z.enum(["shami", "algerian"]).optional(),
   skillId: z.string().optional(),
@@ -271,8 +366,17 @@ export async function POST(req: Request) {
       }
       sessionTitle = `${dialectId === "shami" ? "Shami" : "Darja"} Verb Lab`;
     } else if (mode === "contrast") {
-      const pairs = shuffle(await db.select().from(schema.contrastPairs)).slice(0, targetCount);
-      exercises = pairs.map((p, idx) => {
+      const pairs = shuffle(await db.select().from(schema.contrastPairs)) as ContrastPairRow[];
+      const selected = pairs.slice(0, targetCount);
+      exercises = selected.map((p, idx) => {
+        if (idx % 2 === 1) {
+          return buildRegisterSwapExercise({
+            pair: p,
+            distractorPairs: pairs,
+            dialectId,
+            index: idx,
+          });
+        }
         const targetIsShami = dialectId === "shami";
         const correctAr = targetIsShami ? p.shamiAr : p.algerianAr;
         const correctPlain = targetIsShami ? p.shamiPlain : p.algerianPlain;
@@ -327,6 +431,114 @@ export async function POST(req: Request) {
         };
       });
       sessionTitle = "Shami ↔ Darja Contrast Trainer";
+    } else if (mode === "listening" || mode === "ear_pairs") {
+      const dialectLabel = dialectId === "shami" ? "Shami" : "Darja";
+      const activePhonoTags = Array.from(activeErrorTags).filter((t) =>
+        PHONOLOGICAL_ERROR_TAGS.has(t)
+      );
+      const pairItems: MinimalPairItem[] = [];
+      const usedPairIds = new Set<string>();
+      for (let i = 0; i < activePhonoTags.length; i += 1) {
+        const picked = pickMinimalPairForError(dialectId, activePhonoTags[i]!, i);
+        if (picked && !usedPairIds.has(picked.id)) {
+          usedPairIds.add(picked.id);
+          pairItems.push(picked);
+        }
+      }
+      for (const mp of shuffle(getMinimalPairsForDialect(dialectId))) {
+        if (pairItems.length >= targetCount) break;
+        if (!usedPairIds.has(mp.id)) {
+          usedPairIds.add(mp.id);
+          pairItems.push(mp);
+        }
+      }
+
+      if (seenTier1Pool.length === 0) {
+        // Strict zero-untaught: introduce first 4 Unit 0/1 words before testing audio_first_pick
+        const starter = [...allTier1]
+          .sort((a, b) => {
+            const au = a.unitId ? unitNumberMap.get(a.unitId) ?? 99 : 99;
+            const bu = b.unitId ? unitNumberMap.get(b.unitId) ?? 99 : 99;
+            return au - bu || a.frequencyRank - b.frequencyRank;
+          })
+          .slice(0, 4);
+        const startPool = buildSafePool(starter);
+        const pairCount = mode === "ear_pairs" ? Math.min(4, pairItems.length) : Math.min(2, pairItems.length);
+        exercises = [
+          ...pairItems.slice(0, pairCount).map((pair, idx) =>
+            buildMinimalPairExercise({ pair, dialectId, index: idx })
+          ),
+          ...starter.flatMap((item, idx) => [
+            buildTeachCard({ item, dialectId, index: idx }),
+            buildAudioFirstExercise({
+              item,
+              pool: startPool,
+              dialectId,
+              harakatStage: 0,
+              harakatMode: "full",
+              index: idx + 10,
+            }),
+          ]),
+        ];
+      } else {
+        const seenRanked = rankByAdaptivePriority(seenTier1Pool);
+        const safePool = buildSafePool(seenRanked);
+        const pairRatio = mode === "ear_pairs" ? 0.6 : 0.3;
+        const audioRatio = mode === "ear_pairs" ? 0.25 : 0.45;
+        const pairBudget = Math.min(pairItems.length, Math.max(2, Math.round(targetCount * pairRatio)));
+        const audioBudget = Math.min(seenRanked.length, Math.max(2, Math.round(targetCount * audioRatio)));
+        const dictBudget = Math.max(0, targetCount - pairBudget - audioBudget);
+
+        const pairDrills = pairItems.slice(0, pairBudget).map((pair, idx) =>
+          buildMinimalPairExercise({
+            pair,
+            dialectId,
+            index: idx,
+            reinforcementSource: activeErrorTags.has(pair.errorTag) ? "remedial_burst" : "current",
+          })
+        );
+        const audioDrills = seenRanked.slice(0, audioBudget).map((item, idx) =>
+          buildAudioFirstExercise({
+            item,
+            pool: safePool,
+            dialectId,
+            harakatStage: harakatMap.get(item.id) ?? 0,
+            harakatMode,
+            index: idx,
+          })
+        );
+        const dictOffset = seenRanked.length > audioBudget ? audioBudget : 0;
+        const dictDrills = seenRanked
+          .slice(dictOffset, dictOffset + dictBudget)
+          .map((item, idx) =>
+            buildDictationExercise({
+              item,
+              dialectId,
+              index: idx,
+              harakatStage: harakatMap.get(item.id) ?? 0,
+            })
+          );
+
+        // Interleave drills calmly for varied ear training
+        const maxLen = Math.max(pairDrills.length, audioDrills.length, dictDrills.length);
+        for (let i = 0; i < maxLen; i += 1) {
+          if (mode === "ear_pairs") {
+            if (pairDrills[i]) exercises.push(pairDrills[i]!);
+            if (audioDrills[i]) exercises.push(audioDrills[i]!);
+            if (dictDrills[i]) exercises.push(dictDrills[i]!);
+          } else {
+            if (audioDrills[i]) exercises.push(audioDrills[i]!);
+            if (pairDrills[i]) exercises.push(pairDrills[i]!);
+            if (dictDrills[i]) exercises.push(dictDrills[i]!);
+          }
+        }
+        exercises = exercises.slice(0, targetCount);
+      }
+
+      sessionTitle =
+        mode === "ear_pairs"
+          ? `${dialectLabel} Ear Pairs (HVPT)`
+          : `${dialectLabel} Listening Lab`;
     } else if (mode === "lesson" && parsed.data.skillId) {
       const stage = parsed.data.stageNumber ?? 1;
       const [skill] = await db
@@ -460,7 +672,24 @@ export async function POST(req: Request) {
           });
         });
 
-        exercises = [...buildExercises, ...morphExercises, ...verbExercises];
+        const cliticTemplates = getCliticTemplatesForDialect(dialectId, {
+          maxUnit: currentUnitNumber,
+        });
+        const cliticExercise = cliticTemplates[0]
+          ? buildCliticSurgeryExercise({
+              template: cliticTemplates[0],
+              dialectId,
+              index: 0,
+              includeRuleIntro: true,
+            })
+          : null;
+
+        exercises = [
+          ...buildExercises,
+          ...morphExercises,
+          ...(cliticExercise ? [cliticExercise] : []),
+          ...verbExercises,
+        ];
       } else if (stage === 3) {
         // Stage 3 — TRUE SPIRAL:
         // 55% current skill + 35% ONLY already-reviewed prior items + 10% introduced Tier-2 (teach_card first!)
@@ -558,6 +787,35 @@ export async function POST(req: Request) {
             reinforcementSource: "tier2_explore" as const,
           });
         }
+        // Stage 3 — gently weave 1 ear-first pick (strictly from already-seen currentSlice!) + 1 minimal pair
+        const seenCurrent = currentSlice.filter((it) => seenLexIds.has(it.id));
+        if (seenCurrent[0]) {
+          stage3Items.push(
+            buildAudioFirstExercise({
+              item: seenCurrent[0],
+              pool: safePool,
+              dialectId,
+              harakatStage: harakatMap.get(seenCurrent[0].id) ?? 0,
+              harakatMode,
+              index: 30,
+            })
+          );
+        }
+        const phonoTag = Array.from(activeErrorTags).find((t) => PHONOLOGICAL_ERROR_TAGS.has(t));
+        const stage3Pair = phonoTag
+          ? pickMinimalPairForError(dialectId, phonoTag, currentUnitNumber)
+          : getMinimalPairsForDialect(dialectId)[currentUnitNumber % Math.max(1, getMinimalPairsForDialect(dialectId).length)];
+        if (stage3Pair) {
+          stage3Items.push(
+            buildMinimalPairExercise({
+              pair: stage3Pair,
+              dialectId,
+              index: 31,
+              reinforcementSource: phonoTag ? "remedial_burst" : "current",
+            })
+          );
+        }
+
         exercises = stage3Items;
       } else if (stage === 4) {
         // Stage 4 — Street Reading: partial harakat in Units 0–2, plain unvoweled in Unit 3+!
@@ -584,6 +842,32 @@ export async function POST(req: Request) {
             reinforcementSource: "current" as const,
           });
         }
+        const seenStage4 = pick.filter((it) => seenLexIds.has(it.id));
+        if (seenStage4[0]) {
+          stage4Items.push(
+            buildAudioFirstExercise({
+              item: seenStage4[0],
+              pool: safePool,
+              dialectId,
+              harakatStage: stage4Harakat,
+              harakatMode: stage4Mode,
+              index: 30,
+            })
+          );
+        }
+        const stage4Clitics = getCliticTemplatesForDialect(dialectId, {
+          maxUnit: currentUnitNumber,
+        });
+        if (stage4Clitics.length > 0) {
+          stage4Items.push(
+            buildCliticSurgeryExercise({
+              template: stage4Clitics[currentUnitNumber % stage4Clitics.length]!,
+              dialectId,
+              index: 31,
+            })
+          );
+        }
+
         exercises = stage4Items;
       } else {
         // Stage 5 — Real Production (uses real unitNumber from units table!)
@@ -636,6 +920,23 @@ export async function POST(req: Request) {
         .map((dc, idx) => {
           const item = lexById.get(dc.lexemeId);
           if (!item) return null;
+          if (dc.skill === "listening") {
+            return idx % 2 === 0
+              ? buildAudioFirstExercise({
+                  item,
+                  pool: safePool,
+                  dialectId,
+                  harakatStage: harakatMap.get(item.id) ?? 0,
+                  harakatMode,
+                  index: idx,
+                })
+              : buildDictationExercise({
+                  item,
+                  dialectId,
+                  index: idx,
+                  harakatStage: harakatMap.get(item.id) ?? 0,
+                });
+          }
           const words = item.arabicVoweled.split(/\s+/).length;
           const forceKind =
             dc.skill === "reading_plain"
@@ -731,8 +1032,95 @@ export async function POST(req: Request) {
             .where(inArray(schema.lexemes.id, ids))) as LexemeRow[])
         : rankByAdaptivePriority(seenTier1Pool).slice(0, Math.min(8, targetCount));
 
+      // Targeted remedial drills for phonological, clitic, and register errors
+      const targetedExtras: ExerciseItem[] = [];
+      const activePhonoTags = Array.from(activeErrorTags).filter((t) =>
+        PHONOLOGICAL_ERROR_TAGS.has(t)
+      );
+      for (let i = 0; i < Math.min(2, activePhonoTags.length); i += 1) {
+        const pair = pickMinimalPairForError(dialectId, activePhonoTags[i]!, i);
+        if (!pair) continue;
+        targetedExtras.push(
+          buildMinimalPairExercise({
+            pair,
+            dialectId,
+            index: 80 + i,
+            reinforcementSource: "remedial_burst",
+          })
+        );
+      }
+
+      const activeCliticTags = Array.from(activeErrorTags).filter((t) =>
+        CLITIC_ERROR_TAGS.has(t)
+      );
+      if (activeCliticTags.length > 0) {
+        const cliticPool = getCliticTemplatesForDialect(dialectId, {
+          maxUnit: Math.max(3, maxStartedUnitNumber + 1),
+        });
+        const matchingClitics = cliticPool.filter((c) => activeErrorTags.has(c.errorTagTarget));
+        for (let i = 0; i < Math.min(2, matchingClitics.length); i += 1) {
+          targetedExtras.push(
+            buildCliticSurgeryExercise({
+              template: matchingClitics[i]!,
+              dialectId,
+              index: 85 + i,
+              reinforcementSource: "remedial_burst",
+              includeRuleIntro: i === 0,
+            })
+          );
+        }
+      }
+
+      if (activeErrorTags.has("fusha_leak") || activeErrorTags.has("dialect_leak")) {
+        const cpRows = shuffle(await db.select().from(schema.contrastPairs)) as ContrastPairRow[];
+        if (activeErrorTags.has("fusha_leak")) {
+          const fushaSwap = shuffle(VERIFIED_FUSHA_SWAPS)[0];
+          if (fushaSwap) {
+            targetedExtras.push(
+              buildRegisterSwapExercise({
+                pair: {
+                  id: fushaSwap.id,
+                  concept: fushaSwap.english,
+                  category: "fusha",
+                  shamiAr: fushaSwap.shamiAr,
+                  shamiPlain: fushaSwap.shamiPlain,
+                  shamiTr: fushaSwap.shamiTr,
+                  algerianAr: fushaSwap.algerianAr,
+                  algerianPlain: fushaSwap.algerianPlain,
+                  algerianTr: fushaSwap.algerianTr,
+                  english: fushaSwap.english,
+                  trapNote: fushaSwap.trapNote,
+                },
+                distractorPairs: cpRows,
+                dialectId,
+                index: 90,
+                sourceOverride: {
+                  sourceRegister: "fusha",
+                  sourceLabel: "Fusha (MSA)",
+                  sourceAr: fushaSwap.fushaAr,
+                  sourcePlain: fushaSwap.fushaPlain,
+                  sourceTr: fushaSwap.fushaTr,
+                },
+                reinforcementSource: "remedial_burst",
+              })
+            );
+          }
+        }
+        if (activeErrorTags.has("dialect_leak") && cpRows[0]) {
+          targetedExtras.push(
+            buildRegisterSwapExercise({
+              pair: cpRows[0],
+              distractorPairs: cpRows.slice(1),
+              dialectId,
+              index: 91,
+              reinforcementSource: "remedial_burst",
+            })
+          );
+        }
+      }
+
       const safePool = buildSafePool(items);
-      if (items.length === 0 && morphRepair.length === 0) {
+      if (items.length === 0 && morphRepair.length === 0 && targetedExtras.length === 0) {
         // Brand-new learner with zero mistakes yet — teach first Unit 0/1 words gently!
         const starter = allTier1
           .sort((a, b) => {
@@ -758,6 +1146,7 @@ export async function POST(req: Request) {
       } else {
         const seenKinds = new Set<string>();
         exercises = [
+          ...targetedExtras,
           ...items.map((item, idx) => ({
             ...buildLexemeExercise({
               item,

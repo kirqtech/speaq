@@ -35,8 +35,14 @@ const answerSchema = z.object({
     "contrast_pick",
     "morphology_snap",
     "free_translate",
+    "audio_first_pick",
+    "minimal_pair_snipe",
+    "dictation_arabizi",
+    "clitic_surgery",
+    "dialogue_sprint",
+    "register_swap",
   ]),
-  skill: z.enum(["recognition", "production", "reading_plain"]),
+  skill: z.enum(["recognition", "production", "reading_plain", "listening"]),
   userInput: z.string(),
   selectedOptionCorrect: z.boolean().optional(),
   selectedTrapReason: z.string().optional(),
@@ -85,11 +91,20 @@ export async function POST(req: Request) {
       p.exerciseKind === "arabic_choice" ||
       p.exerciseKind === "cloze" ||
       p.exerciseKind === "verb_drill" ||
-      p.exerciseKind === "contrast_pick"
+      p.exerciseKind === "contrast_pick" ||
+      p.exerciseKind === "audio_first_pick" ||
+      p.exerciseKind === "minimal_pair_snipe" ||
+      p.exerciseKind === "dialogue_sprint"
     ) {
       wasCorrect = Boolean(p.selectedOptionCorrect);
       verdict = wasCorrect ? "correct" : "wrong";
-    } else if (p.exerciseKind === "morphology_snap") {
+    } else if (p.exerciseKind === "register_swap" && p.selectedOptionCorrect !== undefined) {
+      wasCorrect = Boolean(p.selectedOptionCorrect);
+      verdict = wasCorrect ? "correct" : "wrong";
+    } else if (
+      p.exerciseKind === "morphology_snap" ||
+      p.exerciseKind === "clitic_surgery"
+    ) {
       scriptMode = "tiles";
       const expectedSeq = (p.expectedTileOrder ?? []).join("|");
       wasCorrect = expectedSeq
@@ -174,7 +189,9 @@ export async function POST(req: Request) {
       p.allowAiJudge &&
       (p.exerciseKind === "type_arabizi" ||
         p.exerciseKind === "type_arabic" ||
-        p.exerciseKind === "tile_build") &&
+        p.exerciseKind === "tile_build" ||
+        p.exerciseKind === "dictation_arabizi" ||
+        (p.exerciseKind === "register_swap" && p.selectedOptionCorrect === undefined)) &&
       p.userInput.trim().length >= 2
     ) {
       const judge = await judgeAnswerWithDecisionModel({
@@ -192,12 +209,17 @@ export async function POST(req: Request) {
       }
     }
 
-    const diagnosis = wasCorrect
+    const rawDiagnosis = wasCorrect
       ? null
       : p.selectedTrapReason
         ? {
-            tag: "dialect_leak" as const,
-            title: "Dialect trap",
+            tag: (p.errorTagTarget || "dialect_leak") as string,
+            title:
+              p.exerciseKind === "minimal_pair_snipe"
+                ? "Minimal pair mixup"
+                : p.exerciseKind === "register_swap"
+                  ? "Register trap"
+                  : "Dialect trap",
             explanation: p.selectedTrapReason,
           }
         : aiExplanation
@@ -222,6 +244,17 @@ export async function POST(req: Request) {
               expectedTranslit: p.expectedTranslit[0],
               scriptMode,
             });
+
+    // Preserve targeted error tags on minimal_pair_snipe & clitic_surgery misses
+    const diagnosis =
+      rawDiagnosis &&
+      p.errorTagTarget &&
+      rawDiagnosis.tag === "vocab_recall" &&
+      (p.exerciseKind === "minimal_pair_snipe" ||
+        p.exerciseKind === "clitic_surgery" ||
+        p.exerciseKind === "register_swap")
+        ? { ...rawDiagnosis, tag: p.errorTagTarget }
+        : rawDiagnosis;
 
     const db = getDb();
 
@@ -314,7 +347,11 @@ export async function POST(req: Request) {
       p.exerciseKind === "arabic_choice" ||
       p.exerciseKind === "cloze" ||
       p.exerciseKind === "verb_drill" ||
-      p.exerciseKind === "contrast_pick";
+      p.exerciseKind === "contrast_pick" ||
+      p.exerciseKind === "audio_first_pick" ||
+      p.exerciseKind === "minimal_pair_snipe" ||
+      p.exerciseKind === "dialogue_sprint" ||
+      (p.exerciseKind === "register_swap" && p.selectedOptionCorrect !== undefined);
 
     let nextDueDays = 0;
     let nextHarakatStage = 0;

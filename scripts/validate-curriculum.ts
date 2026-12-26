@@ -190,7 +190,7 @@ const ALLOWED_TENSE_KEYS = new Set([
   "participle",
 ]);
 
-const STANDARD_PRONOUN_KEYS = new Set([
+const REQUIRED_VERB_PRONOUN_KEYS = [
   "ana",
   "enta",
   "enti",
@@ -199,7 +199,9 @@ const STANDARD_PRONOUN_KEYS = new Set([
   "ehna",
   "entu",
   "hunne",
-]);
+] as const;
+
+const STANDARD_PRONOUN_KEYS = new Set<string>(REQUIRED_VERB_PRONOUN_KEYS);
 
 const IMPERATIVE_KEYS = new Set(["enta", "enti", "entu", "m", "f", "pl", "ms", "fs", "mp"]);
 const PARTICIPLE_KEYS = new Set([
@@ -370,11 +372,233 @@ function checkUniqueIds(scope: string, label: string, items: Array<{ id: string 
   return seen;
 }
 
+interface PassageCoverageStat {
+  id: string;
+  dialectId: string;
+  unitId: string | null;
+  unitNumber: number | null;
+  totalTokens: number;
+  knownTokens: number;
+  glossedTokens: number;
+  untaughtTokens: number;
+  coveragePct: number;
+  untaughtPct: number;
+  sampleUntaught: string[];
+}
+
+interface MorphTipTelemetry {
+  total: number;
+  withMemoryTip: number;
+  withGermanTipOnly: number;
+  withBoth: number;
+  withNeither: number;
+  byDialect: Record<
+    string,
+    {
+      total: number;
+      withMemoryTip: number;
+      withGermanTipOnly: number;
+      withBoth: number;
+      withNeither: number;
+    }
+  >;
+}
+
+interface VerbCompletenessStat {
+  dialectId: string;
+  totalVerbs: number;
+  completePresentAndPast: number;
+  incompleteVerbIds: string[];
+}
+
+function tokenizeNormalizedArabic(text: string): string[] {
+  return normalizeArabicForComparison(text).split(/\s+/).filter(Boolean);
+}
+
+function extractInlineGlossedTokens(passage: {
+  culturalNote?: string | null;
+  germanNote?: string | null;
+  glossary?: Array<{ ar?: string; plain?: string }> | null;
+  inlineGlosses?: Array<{ ar?: string; plain?: string }> | null;
+  lines: Array<{
+    ar: string;
+    plain: string;
+    glossary?: Array<{ ar?: string; plain?: string }> | null;
+    glosses?: Array<{ ar?: string; plain?: string }> | null;
+  }>;
+}): Set<string> {
+  const glossed = new Set<string>();
+  const addText = (text: string | null | undefined) => {
+    if (!text) return;
+    const arabicSpans = text.match(ARABIC_WORD_RE) ?? [];
+    for (const span of arabicSpans) {
+      for (const tok of tokenizeNormalizedArabic(span)) {
+        glossed.add(tok);
+      }
+    }
+  };
+
+  addText(passage.culturalNote);
+  addText(passage.germanNote);
+
+  for (const list of [passage.glossary, passage.inlineGlosses]) {
+    if (!Array.isArray(list)) continue;
+    for (const entry of list) {
+      addText(entry.plain ?? entry.ar);
+    }
+  }
+
+  for (const line of passage.lines) {
+    for (const list of [line.glossary, line.glosses]) {
+      if (!Array.isArray(list)) continue;
+      for (const entry of list) {
+        addText(entry.plain ?? entry.ar);
+      }
+    }
+  }
+
+  return glossed;
+}
+
+function auditPassageCoverage(bundles: DialectBundle[]): PassageCoverageStat[] {
+  const stats: PassageCoverageStat[] = [];
+
+  for (const bundle of bundles) {
+    const unitNumberById = new Map<string, number>();
+    const vocabByUnit = new Map<number, Set<string>>();
+
+    for (const unit of bundle.units) {
+      unitNumberById.set(unit.id, unit.unitNumber);
+      vocabByUnit.set(unit.unitNumber, new Set<string>());
+    }
+
+    for (const lex of bundle.lexemes) {
+      if (!lex.unitId) continue;
+      const uNum = unitNumberById.get(lex.unitId);
+      if (uNum === undefined) continue;
+      const bucket = vocabByUnit.get(uNum);
+      if (!bucket) continue;
+      for (const tok of tokenizeNormalizedArabic(lex.arabicPlain)) {
+        bucket.add(tok);
+      }
+    }
+
+    const cumulativeByUnit = new Map<number, Set<string>>();
+    const running = new Set<string>();
+    const sortedUnitNumbers = [...vocabByUnit.keys()].sort((a, b) => a - b);
+    for (const uNum of sortedUnitNumbers) {
+      for (const tok of vocabByUnit.get(uNum)!) {
+        running.add(tok);
+      }
+      cumulativeByUnit.set(uNum, new Set<string>(running));
+    }
+
+    const passages = READING_PASSAGES.filter((p) => p.dialectId === bundle.dialectId);
+    for (const p of passages) {
+      const uNum = p.unitId ? (unitNumberById.get(p.unitId) ?? null) : null;
+      const knownSet = uNum !== null ? (cumulativeByUnit.get(uNum) ?? new Set<string>()) : new Set<string>();
+      const glossedSet = extractInlineGlossedTokens(
+        p as Parameters<typeof extractInlineGlossedTokens>[0]
+      );
+
+      let totalTokens = 0;
+      let knownTokens = 0;
+      let glossedTokens = 0;
+      const untaughtSet = new Set<string>();
+
+      for (const line of p.lines) {
+        const tokens = tokenizeNormalizedArabic(line.plain);
+        for (const tok of tokens) {
+          totalTokens += 1;
+          if (knownSet.has(tok)) {
+            knownTokens += 1;
+          } else if (glossedSet.has(tok)) {
+            glossedTokens += 1;
+          } else {
+            untaughtSet.add(tok);
+          }
+        }
+      }
+
+      const untaughtTokens = totalTokens - knownTokens - glossedTokens;
+      const coveragePct =
+        totalTokens > 0 ? Number((((knownTokens + glossedTokens) / totalTokens) * 100).toFixed(1)) : 0;
+      const untaughtPct = totalTokens > 0 ? Number(((untaughtTokens / totalTokens) * 100).toFixed(1)) : 0;
+      const sampleUntaught = [...untaughtSet].slice(0, 8);
+
+      stats.push({
+        id: p.id,
+        dialectId: p.dialectId,
+        unitId: p.unitId ?? null,
+        unitNumber: uNum,
+        totalTokens,
+        knownTokens,
+        glossedTokens,
+        untaughtTokens,
+        coveragePct,
+        untaughtPct,
+        sampleUntaught,
+      });
+
+      if (untaughtPct > 25) {
+        addWarning(
+          "passages",
+          "i_plus_1_coverage",
+          p.id,
+          `Unit ${uNum ?? "?"} passage has ${untaughtPct}% untaught tokens (${knownTokens} known + ${glossedTokens} glossed / ${totalTokens} total, ${coveragePct}% covered). Sample: ${sampleUntaught.slice(0, 5).join(", ")}`
+        );
+      }
+    }
+  }
+
+  return stats;
+}
+
+function collectMorphTipTelemetry(): MorphTipTelemetry {
+  const emptyBucket = () => ({
+    total: 0,
+    withMemoryTip: 0,
+    withGermanTipOnly: 0,
+    withBoth: 0,
+    withNeither: 0,
+  });
+
+  const telemetry: MorphTipTelemetry = {
+    ...emptyBucket(),
+    byDialect: {},
+  };
+
+  for (const d of MORPHOLOGY_DRILLS) {
+    const hasMemory = isNonEmpty(d.memoryTip);
+    const hasGerman = isNonEmpty(d.germanTip);
+    const bucket = (telemetry.byDialect[d.dialectId] ??= emptyBucket());
+
+    telemetry.total += 1;
+    bucket.total += 1;
+    if (hasMemory) {
+      telemetry.withMemoryTip += 1;
+      bucket.withMemoryTip += 1;
+    }
+    if (hasMemory && hasGerman) {
+      telemetry.withBoth += 1;
+      bucket.withBoth += 1;
+    } else if (!hasMemory && hasGerman) {
+      telemetry.withGermanTipOnly += 1;
+      bucket.withGermanTipOnly += 1;
+    } else if (!hasMemory && !hasGerman) {
+      telemetry.withNeither += 1;
+      bucket.withNeither += 1;
+    }
+  }
+
+  return telemetry;
+}
+
 // ---------------------------------------------------------------------------
 // Dialect validator
 // ---------------------------------------------------------------------------
 
-function validateDialect(bundle: DialectBundle): void {
+function validateDialect(bundle: DialectBundle): VerbCompletenessStat {
   const { dialectId, units, grammarNotes, skills, lexemes, verbs, scenarios } = bundle;
   const scope = dialectId;
 
@@ -482,6 +706,7 @@ function validateDialect(bundle: DialectBundle): void {
 
   // Lexemes
   const seenPlain = new Map<string, string>();
+  const seenNormalizedLexeme = new Map<string, string>();
   for (const lex of lexemes) {
     if (lex.dialectId !== dialectId) {
       addError(scope, "dialect_mismatch", lex.id, `Lexeme dialectId "${lex.dialectId}" != "${dialectId}"`);
@@ -542,6 +767,24 @@ function validateDialect(bundle: DialectBundle): void {
         );
       } else {
         seenPlain.set(plainKey, lex.id);
+      }
+    }
+
+    // Normalized duplicate lexeme detector (same normalized arabicPlain + lowercase translationEn)
+    const normPlain = normalizeArabicForComparison(lex.arabicPlain);
+    const normTranslation = isNonEmpty(lex.translationEn) ? lex.translationEn.trim().toLowerCase() : "";
+    if (normPlain && normTranslation) {
+      const dupKey = `${normPlain}||${normTranslation}`;
+      const prevLex = seenNormalizedLexeme.get(dupKey);
+      if (prevLex) {
+        addError(
+          scope,
+          "duplicate_lexeme",
+          lex.id,
+          `Duplicate normalized lexeme "${normPlain}" + "${normTranslation}" (already used by "${prevLex}")`
+        );
+      } else {
+        seenNormalizedLexeme.set(dupKey, lex.id);
       }
     }
 
@@ -628,6 +871,9 @@ function validateDialect(bundle: DialectBundle): void {
   }
 
   // Verbs
+  let completePresentAndPast = 0;
+  const incompleteVerbIds: string[] = [];
+
   for (const verb of verbs) {
     if (verb.dialectId !== dialectId) {
       addError(scope, "dialect_mismatch", verb.id, `Verb dialectId "${verb.dialectId}" != "${dialectId}"`);
@@ -673,23 +919,36 @@ function validateDialect(bundle: DialectBundle): void {
       continue;
     }
 
+    let verbParadigmComplete = true;
     for (const requiredTense of ["present", "past"] as const) {
       const table = conjugations[requiredTense];
       if (!table || Object.keys(table).length === 0) {
+        verbParadigmComplete = false;
         addError(
           scope,
           "verb_conjugation",
           verb.id,
           `Missing or empty required conjugation tense "${requiredTense}"`
         );
-      } else if (Object.keys(table).length < 8) {
-        addWarning(
-          scope,
-          "verb_conjugation_incomplete",
-          verb.id,
-          `Tense "${requiredTense}" has ${Object.keys(table).length}/8 pronoun forms`
+      } else {
+        const missingKeys = REQUIRED_VERB_PRONOUN_KEYS.filter(
+          (pronounKey) => !(pronounKey in table) || !table[pronounKey]
         );
+        if (missingKeys.length > 0) {
+          verbParadigmComplete = false;
+          addError(
+            scope,
+            "verb_paradigm_incomplete",
+            verb.id,
+            `Tense "${requiredTense}" is missing required pronoun key(s): ${missingKeys.join(", ")}`
+          );
+        }
       }
+    }
+    if (verbParadigmComplete) {
+      completePresentAndPast += 1;
+    } else {
+      incompleteVerbIds.push(verb.id);
     }
 
     for (const [tense, table] of Object.entries(conjugations)) {
@@ -833,6 +1092,13 @@ function validateDialect(bundle: DialectBundle): void {
       }
     }
   }
+
+  return {
+    dialectId,
+    totalVerbs: verbs.length,
+    completePresentAndPast,
+    incompleteVerbIds,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -998,6 +1264,10 @@ function validateNateqCorpus(): { total: number; uniqueIds: number } {
 }
 
 function checkUnitContiguous(scope: string, unitList: UnitLike[]): void {
+  if (unitList.length === 0) {
+    addError(scope, "unit_order", scope, "Unit list is empty; expected contiguous units 0..N");
+    return;
+  }
   const nums = unitList.map((u) => u.unitNumber).sort((a, b) => a - b);
   for (let i = 0; i < nums.length; i += 1) {
     if (nums[i] !== i) {
@@ -1008,6 +1278,8 @@ function checkUnitContiguous(scope: string, unitList: UnitLike[]): void {
 }
 
 function main(): void {
+  const jsonOutput = process.argv.includes("--json");
+
   const shami: DialectBundle = {
     dialectId: "shami",
     units: SHAMI_UNITS,
@@ -1028,34 +1300,88 @@ function main(): void {
     scenarios: ALGERIAN_SCENARIOS,
   };
 
+  const bundles = [shami, algerian];
   checkUnitContiguous("shami", shami.units);
   checkUnitContiguous("algerian", algerian.units);
-  validateDialect(shami);
-  validateDialect(algerian);
+  const verbStats: Record<string, VerbCompletenessStat> = {
+    shami: validateDialect(shami),
+    algerian: validateDialect(algerian),
+  };
   const contrastCats = validateContrastPairs(CONTRAST_PAIRS);
   const allUnitIds = new Set([...shami.units, ...algerian.units].map((u) => u.id));
   const allSkillIds = new Set([...shami.skills, ...algerian.skills].map((s) => s.id));
   validateMorphologyAndPassages(allUnitIds, allSkillIds);
+  const passageCoverage = auditPassageCoverage(bundles);
+  const morphTips = collectMorphTipTelemetry();
   const nateqStats = validateNateqCorpus();
 
-  const countTiers = (items: LexemeLike[]) => {
-    const tiers = new Map<number, number>();
+  const getTierMap = (items: LexemeLike[]) => {
+    const tiers: Record<string, number> = {};
     for (const l of items) {
-      const t = l.a1Tier ?? 0;
-      tiers.set(t, (tiers.get(t) ?? 0) + 1);
+      const t = `T${l.a1Tier ?? 0}`;
+      tiers[t] = (tiers[t] ?? 0) + 1;
     }
-    return [...tiers.entries()]
-      .sort((a, b) => a[0] - b[0])
-      .map(([t, n]) => `T${t}:${n}`)
-      .join(" ");
+    return tiers;
   };
 
-  console.log("=== Speaq Curriculum Validation Report ===");
-  for (const d of [shami, algerian]) {
+  const countTiers = (items: LexemeLike[]) =>
+    Object.entries(getTierMap(items))
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([t, n]) => `${t}:${n}`)
+      .join(" ");
+
+  const dialectSummaries = bundles.map((d) => {
     const morphN = MORPHOLOGY_DRILLS.filter((m) => m.dialectId === d.dialectId).length;
-    const passN = READING_PASSAGES.filter((p) => p.dialectId === d.dialectId).length;
+    const pStats = passageCoverage.filter((p) => p.dialectId === d.dialectId);
+    const avgCoveragePct =
+      pStats.length > 0
+        ? Number((pStats.reduce((sum, p) => sum + p.coveragePct, 0) / pStats.length).toFixed(1))
+        : 0;
+    const maxUnitNumber = d.units.length > 0 ? Math.max(...d.units.map((u) => u.unitNumber)) : -1;
+    return {
+      dialectId: d.dialectId,
+      units: d.units.length,
+      unitRange: d.units.length > 0 ? `0..${maxUnitNumber}` : "empty",
+      grammarNotes: d.grammarNotes.length,
+      skills: d.skills.length,
+      lexemes: d.lexemes.length,
+      tiers: getTierMap(d.lexemes),
+      verbs: d.verbs.length,
+      verbParadigmsComplete: verbStats[d.dialectId]?.completePresentAndPast ?? 0,
+      verbParadigmsIncomplete: verbStats[d.dialectId]?.incompleteVerbIds ?? [],
+      scenarios: d.scenarios.length,
+      morphologyDrills: morphN,
+      passages: pStats.length,
+      passageAvgCoveragePct: avgCoveragePct,
+      passagesAbove25PctUntaught: pStats.filter((p) => p.untaughtPct > 25).length,
+    };
+  });
+
+  if (jsonOutput) {
+    const report = {
+      validatorVersion: 2,
+      ok: errors.length === 0,
+      errorCount: errors.length,
+      warningCount: warnings.length,
+      dialects: dialectSummaries,
+      nateq: nateqStats,
+      contrastPairs: { total: CONTRAST_PAIRS.length, categories: contrastCats },
+      morphologyTips: morphTips,
+      verbCompleteness: verbStats,
+      passageCoverage,
+      warnings,
+      errors,
+    };
+    console.log(JSON.stringify(report, null, 2));
+    if (errors.length > 0) process.exit(1);
+    return;
+  }
+
+  console.log("=== Speaq Curriculum Validation Report (v2) ===");
+  for (const d of bundles) {
+    const summary = dialectSummaries.find((s) => s.dialectId === d.dialectId)!;
     console.log(
-      `${d.dialectId.toUpperCase().padEnd(9)} | units=${d.units.length} grammar=${d.grammarNotes.length} skills=${d.skills.length} lexemes=${d.lexemes.length} (${countTiers(d.lexemes)}) verbs=${d.verbs.length} scenarios=${d.scenarios.length} morph=${morphN} passages=${passN}`
+      `${d.dialectId.toUpperCase().padEnd(9)} | units=${summary.units} (${summary.unitRange}) grammar=${summary.grammarNotes} skills=${summary.skills} lexemes=${summary.lexemes} (${countTiers(d.lexemes)}) verbs=${summary.verbs} (8/8:${summary.verbParadigmsComplete}/${summary.verbs}) scenarios=${summary.scenarios} morph=${summary.morphologyDrills} passages=${summary.passages} (i+1 avg:${summary.passageAvgCoveragePct}%)`
     );
   }
   console.log(`NATEQ     | total=${nateqStats.total} uniqueIds=${nateqStats.uniqueIds}`);
@@ -1064,6 +1390,21 @@ function main(): void {
     .map(([k, n]) => `${k}:${n}`)
     .join(" ");
   console.log(`CONTRAST  | pairs=${CONTRAST_PAIRS.length} (${catSummary})`);
+  console.log(
+    `MORPH TIP | total=${morphTips.total} memoryTip=${morphTips.withMemoryTip} germanTipOnly=${morphTips.withGermanTipOnly} both=${morphTips.withBoth} neither=${morphTips.withNeither}`
+  );
+  console.log("\nPASSAGE i+1 CUMULATIVE VOCAB AUDIT:");
+  for (const d of bundles) {
+    const rows = passageCoverage
+      .filter((p) => p.dialectId === d.dialectId)
+      .sort((a, b) => (a.unitNumber ?? 999) - (b.unitNumber ?? 999) || a.id.localeCompare(b.id));
+    for (const r of rows) {
+      const flag = r.untaughtPct > 25 ? "WARN" : "OK  ";
+      console.log(
+        `  [${flag}] ${r.id.padEnd(14)} u${String(r.unitNumber ?? "?").padStart(2, "0")} | known=${String(r.knownTokens).padStart(2)} glossed=${String(r.glossedTokens).padStart(2)} untaught=${String(r.untaughtTokens).padStart(2)} / ${String(r.totalTokens).padStart(3)} | covered=${r.coveragePct.toFixed(1)}% untaught=${r.untaughtPct.toFixed(1)}%`
+      );
+    }
+  }
 
   formatIssueList("WARNINGS", warnings, 40);
   formatIssueList("ERRORS", errors, 80);

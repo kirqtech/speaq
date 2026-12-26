@@ -9,9 +9,15 @@ import {
 } from "@/lib/engine/adaptive-policy";
 import {
   allowedVerbTensesForUnit,
+  buildAudioFirstExercise,
+  buildCliticSurgeryExercise,
+  buildDialogueSprintExercise,
+  buildDictationExercise,
   buildFreeTranslateExercise,
   buildGuidedZeroStage1Sequence,
   buildLexemeExercise,
+  buildMinimalPairExercise,
+  buildRegisterSwapExercise,
 } from "@/lib/engine/exercise-generator";
 import type { LexemeRow } from "@/lib/engine/types";
 
@@ -237,12 +243,19 @@ describe("Adaptive reinforcement & zero-to-A1 mastery policy", () => {
     }
   });
 
-  it("gates verb tenses strictly by unit number", () => {
+  it("gates verb tenses strictly by unit number across Units 0..23", () => {
+    expect(allowedVerbTensesForUnit(0)).toEqual(["present"]);
     expect(allowedVerbTensesForUnit(1)).toEqual(["present"]);
+    expect(allowedVerbTensesForUnit(2)).toEqual(["present"]);
     expect(allowedVerbTensesForUnit(3)).toEqual(["present", "negatedPresent"]);
+    expect(allowedVerbTensesForUnit(9)).toEqual(["present", "negatedPresent"]);
     expect(allowedVerbTensesForUnit(10)).toContain("past");
+    expect(allowedVerbTensesForUnit(10)).toContain("negatedPast");
     expect(allowedVerbTensesForUnit(10)).not.toContain("imperative");
     expect(allowedVerbTensesForUnit(11)).toContain("imperative");
+    expect(allowedVerbTensesForUnit(11)).toContain("participle");
+    expect(allowedVerbTensesForUnit(16)).toHaveLength(6);
+    expect(allowedVerbTensesForUnit(23)).toHaveLength(6);
   });
 
   it("scopes option IDs per exercise, removes POS spoilers, and fixes cloze target metadata", () => {
@@ -325,5 +338,200 @@ describe("Adaptive reinforcement & zero-to-A1 mastery policy", () => {
 
     const tooLong = buildFreeTranslateExercise({ item: longExItem, dialectId: "algerian", index: 0, unitNumber: 5 });
     expect(tooLong.promptEn).toBe("well / in good shape");
+  });
+
+  it("never duplicates option IDs, labels, or Arabic plains even on tiny duplicate pools", () => {
+    const dupPool = [
+      mkLex(1, { arabicVoweled: "بَزَّاف", arabicPlain: "بزاف", translationEn: "a lot" }),
+      mkLex(2, { arabicVoweled: "بَزَّاف", arabicPlain: "بزاف", translationEn: "a lot" }),
+      mkLex(3, { arabicVoweled: "شْوِيَّة", arabicPlain: "شوية", translationEn: "a little" }),
+    ];
+
+    const meaning = buildLexemeExercise({
+      item: dupPool[0]!,
+      pool: dupPool,
+      dialectId: "algerian",
+      harakatStage: 0,
+      harakatMode: "full",
+      forceKind: "meaning_choice",
+      index: 0,
+    });
+    const meaningLabels = (meaning.options ?? []).map((o) => o.label);
+    expect(new Set(meaningLabels).size).toBe(meaningLabels.length);
+    expect(meaningLabels).toHaveLength(2);
+
+    const arabic = buildLexemeExercise({
+      item: dupPool[0]!,
+      pool: dupPool,
+      dialectId: "algerian",
+      harakatStage: 0,
+      harakatMode: "full",
+      forceKind: "arabic_choice",
+      index: 1,
+    });
+    const arabicPlains = (arabic.options ?? []).map((o) => o.arabicPlain);
+    expect(new Set(arabicPlains).size).toBe(arabicPlains.length);
+    expect(arabicPlains).toHaveLength(2);
+  });
+
+  it("builds all 6 Speaq 2.0 exercise kinds with exact UI & grading contracts", () => {
+    const pool = [
+      mkLex(1, { dialectId: "algerian", arabicVoweled: "بَزَّاف", arabicPlain: "بزاف", translit: ["bzzaf"], translationEn: "a lot" }),
+      mkLex(2, { dialectId: "algerian", arabicVoweled: "شْوِيَّة", arabicPlain: "شوية", translit: ["chwiya"], translationEn: "a little" }),
+      mkLex(3, { dialectId: "algerian", arabicVoweled: "دُرْكَا", arabicPlain: "دركا", translit: ["durka"], translationEn: "now" }),
+      mkLex(4, { dialectId: "algerian", arabicVoweled: "مَلِيح", arabicPlain: "مليح", translit: ["mli7"], translationEn: "good" }),
+    ];
+
+    const audio = buildAudioFirstExercise({
+      item: pool[0]!,
+      pool,
+      dialectId: "algerian",
+      index: 0,
+    });
+    expect(audio.kind).toBe("audio_first_pick");
+    expect(audio.skill).toBe("listening");
+    expect(audio.audioOnly).toBe(true);
+    expect(audio.promptArabic).toBe("بَزَّاف");
+    expect(audio.promptArabicPlain).toBe("بزاف");
+    expect(audio.options).toHaveLength(4);
+    expect((audio.options ?? []).every((o) => o.arabic === undefined)).toBe(true);
+
+    const mp = buildMinimalPairExercise({
+      pair: {
+        id: "mp-alg-1",
+        dialectId: "algerian",
+        errorTag: "guttural_mix",
+        contrastLabel: "ح vs ه",
+        focusRule: "ح ≠ ه",
+        pairHint: "ح is sharp throat friction; ه is soft breath.",
+        a: { ar: "حَال", plain: "حال", tr: "7al", en: "state / weather" },
+        b: { ar: "هَال", plain: "هال", tr: "hal", en: "cardamom" },
+      },
+      dialectId: "algerian",
+      index: 0,
+      pickTarget: "a",
+    });
+    expect(mp.kind).toBe("minimal_pair_snipe");
+    expect(mp.skill).toBe("listening");
+    expect(mp.audioOnly).toBe(true);
+    expect(mp.minimalPairMeta?.contrastTag).toBe("guttural_mix");
+    expect(mp.morphMeta?.errorTagTarget).toBe("guttural_mix");
+    expect(mp.options).toHaveLength(2);
+    expect((mp.options ?? []).find((o) => o.isCorrect)?.sublabel).toBe("7al");
+    expect((mp.options ?? []).find((o) => o.isCorrect)?.label).toBe("state / weather");
+
+    const dict = buildDictationExercise({
+      item: pool[3]!,
+      dialectId: "algerian",
+      index: 1,
+    });
+    expect(dict.kind).toBe("dictation_arabizi");
+    expect(dict.skill).toBe("listening");
+    expect(dict.audioOnly).toBe(true);
+    expect(dict.hintLevels?.full).toBeTruthy();
+
+    const clitic = buildCliticSurgeryExercise({
+      template: {
+        id: "cl-alg-neg-1",
+        dialectId: "algerian",
+        promptEn: "I don't know it",
+        resultAr: "مَا نَعْرَفُوش",
+        resultPlain: "ما نعرفوش",
+        resultTr: "ma na3refuch",
+        explanation: "Wrap with ma ... ch around prefix + stem + object.",
+        errorTagTarget: "negation_sh_drop",
+        slots: [
+          { id: "c_open", label: "neg open", slotRole: "neg_open", text: "مَا" },
+          { id: "c_pref", label: "prefix", slotRole: "prefix", text: "نَ-" },
+          { id: "c_stem", label: "stem", slotRole: "stem", text: "عْرَف" },
+          { id: "c_obj", label: "object", slotRole: "object", text: "-و" },
+          { id: "c_close", label: "neg close", slotRole: "neg_close", text: "-ش" },
+          { id: "c_dist", label: "distractor", slotRole: "prefix", text: "بِ-", isDistractor: true },
+        ],
+        // Deliberately unsorted to verify canonical RTL ordering!
+        expectedOrder: ["c_close", "c_stem", "c_open", "c_obj", "c_pref"],
+        unitMin: 3,
+      },
+      dialectId: "algerian",
+      index: 2,
+      includeRuleIntro: true,
+    });
+    expect(clitic.kind).toBe("clitic_surgery");
+    expect(clitic.skill).toBe("production");
+    expect(clitic.expectedCliticOrder).toEqual(["c_open", "c_pref", "c_stem", "c_obj", "c_close"]);
+    expect(clitic.expectedTileOrder).toEqual(["مَا", "نَ-", "عْرَف", "-و", "-ش"]);
+    expect(clitic.morphMeta?.errorTagTarget).toBe("negation_sh_drop");
+    expect(clitic.memoryTip).toContain("ma ... ch");
+
+    const sprint = buildDialogueSprintExercise({
+      scenario: {
+        id: "sc-cafe",
+        dialectId: "shami",
+        unitId: "shami-u02",
+        title: "At the Cafe",
+        setting: "Cafe",
+        turns: [
+          { id: "t1", speaker: "npc", speakerName: "Waiter", ar: "شُو بِدَّك؟", plain: "شو بدك", tr: "shu biddak?", en: "What do you want?" },
+          {
+            id: "t2",
+            speaker: "user",
+            speakerName: "You",
+            ar: "بِدِّي قَهْوَة",
+            plain: "بدي قهوة",
+            tr: "biddi ahwe",
+            en: "I want coffee",
+            choices: [
+              { id: "ok", ar: "بِدِّي قَهْوَة", plain: "بدي قهوة", tr: "biddi ahwe", en: "I want coffee", isBest: true, feedback: "Natural!" },
+              { id: "bad", ar: "أُرِيدُ قَهْوَةً", plain: "اريد قهوة", tr: "uridu qahwa", en: "I desire coffee", isBest: false, feedback: "Too formal!" },
+            ],
+          },
+        ],
+      },
+      dialectId: "shami",
+      index: 0,
+    });
+    expect(sprint?.kind).toBe("dialogue_sprint");
+    expect(sprint?.skill).toBe("production");
+    expect(sprint?.dialogueTurns).toHaveLength(2);
+    expect(sprint?.dialogueTurns?.[1]?.options).toHaveLength(2);
+
+    const swap = buildRegisterSwapExercise({
+      pair: {
+        id: "cp-want",
+        concept: "want",
+        category: "vocab",
+        shamiAr: "بِدِّي",
+        shamiPlain: "بدي",
+        shamiTr: "biddi",
+        algerianAr: "نَحَبّ",
+        algerianPlain: "نحب",
+        algerianTr: "n7abb",
+        english: "I want",
+        trapNote: "Use biddi in Shami and n7abb in Darja.",
+      },
+      distractorPairs: [
+        {
+          id: "cp-now",
+          concept: "now",
+          category: "vocab",
+          shamiAr: "هَلَّق",
+          shamiPlain: "هلق",
+          shamiTr: "halla2",
+          algerianAr: "دُرْكَا",
+          algerianPlain: "دركا",
+          algerianTr: "durka",
+          english: "now",
+          trapNote: "Time adverb.",
+        },
+      ],
+      dialectId: "shami",
+      index: 0,
+    });
+    expect(swap.kind).toBe("register_swap");
+    expect(swap.skill).toBe("production");
+    expect(swap.registerMeta?.sourceRegister).toBe("other_dialect");
+    expect(swap.promptArabic).toBe("نَحَبّ");
+    expect(swap.expectedPlain).toBe("بدي");
+    expect(swap.options?.find((o) => o.isCorrect)?.arabicPlain).toBe("بدي");
   });
 });

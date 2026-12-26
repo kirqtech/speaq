@@ -1,5 +1,14 @@
 import type { DialectId } from "@/db/schema";
 import {
+  getMinimalPairsForDialect,
+  pickMinimalPairForError,
+  type MinimalPairItem,
+} from "@/lib/arabic/minimal-pairs";
+import {
+  getCliticTemplatesForDialect,
+  type CliticSurgeryTemplate,
+} from "@/lib/arabic/morphology-engine";
+import {
   applyHarakatStage,
   buildProgressiveHints,
   buildTokens,
@@ -17,6 +26,49 @@ import type {
   VerbRow,
 } from "./types";
 
+export interface ScenarioRow {
+  id: string;
+  dialectId: string;
+  unitId: string | null;
+  title: string;
+  setting: string;
+  turns: Array<{
+    id: string;
+    speaker: "npc" | "user";
+    speakerName: string;
+    ar: string;
+    plain: string;
+    tr: string;
+    en: string;
+    hint?: string;
+    choices?: Array<{
+      id: string;
+      ar: string;
+      plain: string;
+      tr: string;
+      en: string;
+      isBest: boolean;
+      feedback: string;
+    }>;
+  }>;
+}
+
+export interface ContrastPairRow {
+  id: string;
+  concept: string;
+  category: string;
+  shamiAr: string;
+  shamiPlain: string;
+  shamiTr: string;
+  algerianAr: string;
+  algerianPlain: string;
+  algerianTr: string;
+  english: string;
+  trapNote: string;
+}
+
+export { getMinimalPairsForDialect, pickMinimalPairForError, getCliticTemplatesForDialect };
+
 function shuffle<T>(arr: T[]): T[] {
   const out = [...arr];
   for (let i = out.length - 1; i > 0; i -= 1) {
@@ -31,19 +83,26 @@ function pickDistractors<T extends { id: string }>(
   excludeId: string,
   count: number,
   filterFn?: (item: T) => boolean,
-  dedupeKeyFn?: (item: T) => string,
+  dedupeKeyFn?: (item: T) => string | string[],
   excludeKeys?: Set<string>
 ): T[] {
   const seenIds = new Set<string>([excludeId]);
   const seenKeys = new Set<string>(excludeKeys ?? []);
+  const toKeys = (item: T): string[] => {
+    if (!dedupeKeyFn) return [];
+    const raw = dedupeKeyFn(item);
+    return (Array.isArray(raw) ? raw : [raw])
+      .map((k) => k.trim().toLowerCase())
+      .filter(Boolean);
+  };
   const pickFrom = (items: T[], target: T[]) => {
     for (const item of shuffle(items)) {
       if (target.length >= count) break;
       if (seenIds.has(item.id)) continue;
-      const key = dedupeKeyFn ? dedupeKeyFn(item).trim().toLowerCase() : "";
-      if (key && seenKeys.has(key)) continue;
+      const keys = toKeys(item);
+      if (keys.some((k) => seenKeys.has(k))) continue;
       seenIds.add(item.id);
-      if (key) seenKeys.add(key);
+      for (const k of keys) seenKeys.add(k);
       target.push(item);
     }
   };
@@ -57,6 +116,25 @@ function pickDistractors<T extends { id: string }>(
     pickFrom(pool, picked);
   }
   return picked;
+}
+
+const CLITIC_ROLE_RANK: Record<
+  "neg_open" | "prefix" | "stem" | "object" | "indirect" | "neg_close",
+  number
+> = {
+  neg_open: 0,
+  prefix: 1,
+  stem: 2,
+  object: 3,
+  indirect: 4,
+  neg_close: 5,
+};
+
+function lexemeDedupeKeys(item: LexemeRow): string[] {
+  return [
+    `en:${item.translationEn.trim().toLowerCase()}`,
+    `ar:${stripArabicDiacritics(item.arabicPlain).trim().toLowerCase()}`,
+  ];
 }
 
 const PRONOUN_LABELS: Record<string, string> = {
@@ -109,12 +187,20 @@ const MORPH_RULE_INTROS: Record<
   },
 };
 
+/**
+ * Unit-gated verb tense progression spanning Units 0..23:
+ *  - Units 0–2: present only
+ *  - Units 3–9: present + negatedPresent
+ *  - Unit 10: + past + negatedPast
+ *  - Units 11–23: all 6 tenses (adds imperative + participle)
+ */
 export function allowedVerbTensesForUnit(
   unitNumber: number
 ): Array<"present" | "past" | "negatedPresent" | "negatedPast" | "imperative" | "participle"> {
-  if (unitNumber <= 2) return ["present"];
-  if (unitNumber <= 9) return ["present", "negatedPresent"];
-  if (unitNumber <= 10) return ["present", "negatedPresent", "past", "negatedPast"];
+  const u = Number.isFinite(unitNumber) ? Math.max(0, Math.min(23, Math.floor(unitNumber))) : 0;
+  if (u <= 2) return ["present"];
+  if (u <= 9) return ["present", "negatedPresent"];
+  if (u <= 10) return ["present", "negatedPresent", "past", "negatedPast"];
   return ["present", "negatedPresent", "past", "negatedPast", "imperative", "participle"];
 }
 
@@ -209,8 +295,8 @@ export function buildLexemeExercise(params: {
       item.id,
       3,
       (c) => c.pos === item.pos,
-      (c) => c.translationEn,
-      new Set([item.translationEn.trim().toLowerCase()])
+      lexemeDedupeKeys,
+      new Set(lexemeDedupeKeys(item))
     );
     const options: ExerciseOption[] = shuffle([item, ...distractors]).map((c, optIdx) => ({
       id: `${baseId}:opt:${optIdx}:${c.id}`,
@@ -253,8 +339,8 @@ export function buildLexemeExercise(params: {
       item.id,
       3,
       (c) => c.kind === item.kind,
-      (c) => stripArabicDiacritics(c.arabicPlain),
-      new Set([itemPlainClean.toLowerCase()])
+      lexemeDedupeKeys,
+      new Set(lexemeDedupeKeys(item))
     );
     const options: ExerciseOption[] = shuffle([item, ...distractors]).map((c, optIdx) => ({
       id: `${baseId}:opt:${optIdx}:${c.id}`,
@@ -294,12 +380,18 @@ export function buildLexemeExercise(params: {
     const expectedOrder = words.map((w) =>
       applyHarakatStage(w, stripArabicDiacritics(w), effectiveStage, harakatMode)
     );
-    const distractorWords = shuffle(
-      pool
-        .filter((c) => c.id !== item.id && tokenizeArabicSentence(c.arabicVoweled).length === 1)
-        .map((c) => makeDisplayArabic(c, effectiveStage, harakatMode))
-        .filter((w) => !expectedOrder.includes(w))
-    ).slice(0, 3);
+    const seenTilePlain = new Set(expectedOrder.map((w) => stripArabicDiacritics(w).trim().toLowerCase()));
+    const distractorWords: string[] = [];
+    for (const cand of shuffle(pool)) {
+      if (distractorWords.length >= 3) break;
+      if (cand.id === item.id) continue;
+      if (tokenizeArabicSentence(cand.arabicVoweled).length !== 1) continue;
+      const disp = makeDisplayArabic(cand, effectiveStage, harakatMode);
+      const plainKey = stripArabicDiacritics(cand.arabicPlain).trim().toLowerCase();
+      if (!plainKey || seenTilePlain.has(plainKey)) continue;
+      seenTilePlain.add(plainKey);
+      distractorWords.push(disp);
+    }
 
     const tiles = shuffle([
       ...expectedOrder.map((text, idx) => ({ id: `t-${idx}`, text, isDistractor: false })),
@@ -361,8 +453,11 @@ export function buildLexemeExercise(params: {
       item.id,
       3,
       (c) => c.pos === item.pos && tokenizeArabicSentence(c.arabicVoweled).length === 1,
-      (c) => stripArabicDiacritics(c.arabicPlain),
-      new Set([blankPlain.toLowerCase(), itemPlainClean.toLowerCase()])
+      lexemeDedupeKeys,
+      new Set([
+        `ar:${blankPlain.toLowerCase()}`,
+        ...lexemeDedupeKeys(item),
+      ])
     ).map((c, optIdx) => ({
       id: `${baseId}:opt:d:${optIdx}:${c.id}`,
       label: c.translationEn,
@@ -849,4 +944,508 @@ export function buildGuidedZeroStage1Sequence(params: {
   }
 
   return { exercises: out, waveInfo };
+}
+
+/**
+ * Ear-first meaning pick: plays full voweled TTS audio with script hidden behind
+ * a curtain, forcing comprehension from sound before showing text.
+ */
+export function buildAudioFirstExercise(params: {
+  item: LexemeRow;
+  pool: LexemeRow[];
+  dialectId: DialectId;
+  harakatStage?: number;
+  harakatMode?: "adaptive" | "full" | "plain";
+  index: number;
+  reinforcementSource?: ExerciseItem["reinforcementSource"];
+}): ExerciseItem {
+  const {
+    item,
+    pool,
+    dialectId,
+    harakatStage = 0,
+    harakatMode = "full",
+    index,
+    reinforcementSource = "current",
+  } = params;
+  const baseId = `audio:${item.id}:${index}:${Date.now().toString(36).slice(-4)}`;
+  const distractors = pickDistractors(
+    pool,
+    item.id,
+    3,
+    (c) => c.pos === item.pos,
+    lexemeDedupeKeys,
+    new Set(lexemeDedupeKeys(item))
+  );
+  const options: ExerciseOption[] = shuffle([item, ...distractors]).map((c, optIdx) => ({
+    id: `${baseId}:opt:${optIdx}:${c.id}`,
+    label: c.translationEn,
+    isCorrect: c.id === item.id,
+  }));
+  const displayAr = applyHarakatStage(
+    item.arabicVoweled,
+    item.arabicPlain,
+    harakatStage,
+    harakatMode
+  );
+
+  return {
+    id: baseId,
+    kind: "audio_first_pick",
+    skill: "listening",
+    dialectId,
+    lexemeId: item.id,
+    promptBadge: "Ear Pick",
+    promptQuestion: "Listen first, then choose the meaning:",
+    promptArabic: item.arabicVoweled,
+    promptArabicPlain: item.arabicPlain,
+    promptArabicFull: item.arabicVoweled,
+    promptTranslit: item.translit[0],
+    grammarNote: item.notes ?? undefined,
+    literalGloss: item.literalGloss ?? null,
+    harakatStage,
+    audioOnly: true,
+    expectedArabic: item.arabicVoweled,
+    expectedPlain: item.arabicPlain,
+    expectedTranslit: item.translit,
+    expectedEn: item.translationEn,
+    options,
+    ...makeHintMeta(item.arabicVoweled, item.translit[0], dialectId),
+    reinforcementSource,
+    invisibleInkEligible: false,
+    source: (item.source as ExerciseItem["source"]) ?? "speaq",
+    regionNote: item.regionNote,
+    exampleAr: item.exampleAr,
+    exampleTr: item.exampleTr,
+    exampleEn: item.exampleEn,
+    memoryTip: displayAr !== item.arabicVoweled ? `Plain form: ${displayAr}` : null,
+  };
+}
+
+/**
+ * HVPT minimal-pair discrimination drill targeting high-value phonological contrasts
+ * (gutturals, emphatics, shadda, vowel length) with 2 crisp audio-paired options.
+ */
+export function buildMinimalPairExercise(params: {
+  pair: MinimalPairItem;
+  dialectId: DialectId;
+  index: number;
+  pickTarget?: "a" | "b";
+  reinforcementSource?: ExerciseItem["reinforcementSource"];
+}): ExerciseItem {
+  const { pair, dialectId, index, reinforcementSource = "current" } = params;
+  const chosenSide = params.pickTarget ?? (index % 2 === 0 ? "a" : "b");
+  const target = chosenSide === "a" ? pair.a : pair.b;
+  const baseId = `pair:${pair.id}:${chosenSide}:${index}:${Date.now().toString(36).slice(-4)}`;
+
+  const options: ExerciseOption[] = shuffle([
+    { side: "a" as const, data: pair.a },
+    { side: "b" as const, data: pair.b },
+  ]).map(({ side, data }) => ({
+    id: `${baseId}:opt:${side}`,
+    label: data.en,
+    arabic: data.ar,
+    arabicPlain: data.plain,
+    sublabel: data.tr,
+    isCorrect: side === chosenSide,
+    trapReason: side !== chosenSide ? pair.pairHint : undefined,
+  }));
+
+  return {
+    id: baseId,
+    kind: "minimal_pair_snipe",
+    skill: "listening",
+    dialectId,
+    lexemeId: pair.id,
+    promptBadge:
+      reinforcementSource === "remedial_burst"
+        ? `Ear Repair · ${pair.contrastLabel}`
+        : `Ear Pair · ${pair.contrastLabel}`,
+    promptQuestion: "Which sound did you hear?",
+    promptArabic: target.ar,
+    promptArabicPlain: target.plain,
+    promptArabicFull: target.ar,
+    promptTranslit: target.tr,
+    promptEn: target.en,
+    harakatStage: 0,
+    audioOnly: true,
+    minimalPairMeta: {
+      contrastTag: pair.errorTag,
+      focusRule: pair.focusRule,
+      pairHint: pair.pairHint,
+    },
+    morphMeta: {
+      drillKind: "minimal_pair",
+      stemAr: target.ar,
+      explanation: pair.pairHint,
+      errorTagTarget: pair.errorTag,
+    },
+    expectedArabic: target.ar,
+    expectedPlain: target.plain,
+    expectedTranslit: [target.tr],
+    expectedEn: target.en,
+    options,
+    ...makeHintMeta(target.ar, target.tr, dialectId),
+    reinforcementSource,
+    invisibleInkEligible: false,
+    source: "speaq",
+    memoryTip: pair.pairHint,
+  };
+}
+
+/**
+ * Ear-first Arabizi dictation: learners listen to spoken dialect audio and
+ * transcribe what they heard with progressive nudge -> shape -> reveal hints.
+ */
+export function buildDictationExercise(params: {
+  item: LexemeRow;
+  dialectId: DialectId;
+  index: number;
+  harakatStage?: number;
+  reinforcementSource?: ExerciseItem["reinforcementSource"];
+}): ExerciseItem {
+  const {
+    item,
+    dialectId,
+    index,
+    harakatStage = 0,
+    reinforcementSource = "current",
+  } = params;
+  const baseId = `dict:${item.id}:${index}:${Date.now().toString(36).slice(-4)}`;
+
+  return {
+    id: baseId,
+    kind: "dictation_arabizi",
+    skill: "listening",
+    dialectId,
+    lexemeId: item.id,
+    promptBadge: "Dictation",
+    promptQuestion: "Listen and transcribe what you hear in Arabizi:",
+    promptArabic: item.arabicVoweled,
+    promptArabicPlain: item.arabicPlain,
+    promptArabicFull: item.arabicVoweled,
+    promptTranslit: item.translit[0],
+    promptEn: item.translationEn,
+    grammarNote: item.notes ?? undefined,
+    literalGloss: item.literalGloss ?? null,
+    harakatStage,
+    audioOnly: true,
+    expectedArabic: item.arabicVoweled,
+    expectedPlain: item.arabicPlain,
+    expectedTranslit: item.translit,
+    expectedEn: item.translationEn,
+    ...makeHintMeta(item.arabicVoweled, item.translit[0], dialectId),
+    reinforcementSource,
+    invisibleInkEligible: false,
+    source: (item.source as ExerciseItem["source"]) ?? "speaq",
+    regionNote: item.regionNote,
+    exampleAr: item.exampleAr,
+    exampleTr: item.exampleTr,
+    exampleEn: item.exampleEn,
+  };
+}
+
+/**
+ * Visual RTL slot-based clitic surgery (neg_open / prefix / stem / object / indirect / neg_close).
+ * `expectedTileOrder` mirrors `expectedCliticOrder` as resolved morpheme text in canonical RTL order
+ * so both slot rendering and backend `|`-joined grading stay strictly aligned.
+ */
+export function buildCliticSurgeryExercise(params: {
+  template: CliticSurgeryTemplate;
+  dialectId: DialectId;
+  index: number;
+  reinforcementSource?: ExerciseItem["reinforcementSource"];
+  includeRuleIntro?: boolean;
+}): ExerciseItem {
+  const {
+    template,
+    dialectId,
+    index,
+    reinforcementSource = "current",
+    includeRuleIntro = false,
+  } = params;
+  const baseId = `clitic:${template.id}:${index}:${Date.now().toString(36).slice(-4)}`;
+  const slotById = new Map(template.slots.map((s) => [s.id, s]));
+
+  const orderedIds = [...template.expectedOrder].sort((a, b) => {
+    const ra = slotById.get(a) ? CLITIC_ROLE_RANK[slotById.get(a)!.slotRole] : 99;
+    const rb = slotById.get(b) ? CLITIC_ROLE_RANK[slotById.get(b)!.slotRole] : 99;
+    return ra - rb;
+  });
+  const expectedTexts = orderedIds.map((entry) => slotById.get(entry)?.text ?? entry);
+  const stemSlot = template.slots.find((s) => s.slotRole === "stem" && !s.isDistractor);
+  const ruleDef = MORPH_RULE_INTROS.negation_wrap;
+  const exPair = dialectId === "shami" ? ruleDef?.shamiEx : ruleDef?.algEx;
+
+  return {
+    id: baseId,
+    kind: "clitic_surgery",
+    skill: "production",
+    dialectId,
+    lexemeId: template.id,
+    promptBadge:
+      reinforcementSource === "remedial_burst" ? "Repair · Clitics" : "Clitic Surgery",
+    promptQuestion: "Snap each piece into its right-to-left slot:",
+    promptEn: template.promptEn,
+    grammarNote: template.explanation,
+    memoryTip: template.explanation,
+    harakatStage: 0,
+    expectedArabic: template.resultAr,
+    expectedPlain: template.resultPlain,
+    expectedTranslit: [template.resultTr],
+    expectedEn: template.promptEn,
+    cliticSlots: shuffle(template.slots.map((s) => ({ ...s }))),
+    expectedCliticOrder: orderedIds,
+    expectedTileOrder: expectedTexts,
+    ...makeHintMeta(template.resultAr, template.resultTr, dialectId),
+    grammarRuleIntro:
+      includeRuleIntro && exPair
+        ? {
+            kind: "clitic_surgery",
+            title: "Clitic Slot Order",
+            summary:
+              dialectId === "algerian"
+                ? "Arabic glues prefixes, objects, indirect pronouns, and مَا ... ش around the verb stem from right to left."
+                : "Arabic glues prefixes, objects, and indirect pronouns directly around the verb stem from right to left.",
+            exampleAr: exPair[0],
+            exampleTr: exPair[1],
+          }
+        : undefined,
+    morphMeta: {
+      drillKind: "clitic_surgery",
+      stemAr: stemSlot?.text ?? template.resultAr,
+      explanation: template.explanation,
+      errorTagTarget: template.errorTagTarget,
+    },
+    reinforcementSource,
+    invisibleInkEligible: false,
+    source: "speaq",
+  };
+}
+
+/**
+ * Rapid multi-turn street dialogue sprint built directly from real scenario turns
+ * with multiple-choice replies (up to `maxUserTurns` interactive user decisions).
+ */
+export function buildDialogueSprintExercise(params: {
+  scenario: ScenarioRow;
+  dialectId: DialectId;
+  index: number;
+  maxUserTurns?: number;
+  reinforcementSource?: ExerciseItem["reinforcementSource"];
+}): ExerciseItem | null {
+  const {
+    scenario,
+    dialectId,
+    index,
+    maxUserTurns = 3,
+    reinforcementSource = "current",
+  } = params;
+  const baseId = `sprint:${scenario.id}:${index}:${Date.now().toString(36).slice(-4)}`;
+
+  const builtTurns: NonNullable<ExerciseItem["dialogueTurns"]> = [];
+  let userDecisions = 0;
+  let lastBestUserTurn: ScenarioRow["turns"][number] | null = null;
+
+  for (let tIdx = 0; tIdx < scenario.turns.length; tIdx += 1) {
+    const turn = scenario.turns[tIdx]!;
+    if (turn.speaker === "user" && turn.choices && turn.choices.length >= 2) {
+      if (userDecisions >= maxUserTurns) break;
+      const hasBest = turn.choices.some((c) => c.isBest);
+      const targetPlain = stripArabicDiacritics(turn.plain).trim();
+      const options: ExerciseOption[] = shuffle(turn.choices).map((choice, cIdx) => {
+        const isCorrect = hasBest
+          ? choice.isBest
+          : stripArabicDiacritics(choice.plain).trim() === targetPlain || cIdx === 0;
+        return {
+          id: `${baseId}:t${tIdx}:c${cIdx}:${choice.id}`,
+          label: choice.en,
+          arabic: choice.ar,
+          arabicPlain: choice.plain,
+          sublabel: choice.tr,
+          isCorrect,
+          trapReason: isCorrect ? undefined : choice.feedback,
+        };
+      });
+      builtTurns.push({
+        speaker: "user",
+        speakerName: turn.speakerName,
+        ar: turn.ar,
+        plain: turn.plain,
+        tr: turn.tr,
+        en: turn.en,
+        options,
+      });
+      userDecisions += 1;
+      lastBestUserTurn = turn;
+    } else if (userDecisions < maxUserTurns) {
+      builtTurns.push({
+        speaker: turn.speaker,
+        speakerName: turn.speakerName,
+        ar: turn.ar,
+        plain: turn.plain,
+        tr: turn.tr,
+        en: turn.en,
+      });
+    }
+  }
+
+  if (userDecisions === 0 || !lastBestUserTurn) return null;
+
+  return {
+    id: baseId,
+    kind: "dialogue_sprint",
+    skill: "production",
+    dialectId,
+    lexemeId: scenario.id,
+    promptBadge: `Sprint · ${scenario.setting}`,
+    promptQuestion: `Quick exchange: ${scenario.title}`,
+    promptEn: scenario.title,
+    harakatStage: 0,
+    dialogueTurns: builtTurns,
+    expectedArabic: lastBestUserTurn.ar,
+    expectedPlain: lastBestUserTurn.plain,
+    expectedTranslit: [lastBestUserTurn.tr],
+    expectedEn: lastBestUserTurn.en,
+    ...makeHintMeta(lastBestUserTurn.ar, lastBestUserTurn.tr, dialectId),
+    reinforcementSource,
+    invisibleInkEligible: false,
+    source: "speaq",
+  };
+}
+
+/**
+ * Register-swap drill converting Fusha / other-dialect / formal input into
+ * natural spoken target dialect (MCQ options deduped by plain Arabic).
+ */
+export function buildRegisterSwapExercise(params: {
+  pair: ContrastPairRow;
+  distractorPairs: ContrastPairRow[];
+  dialectId: DialectId;
+  index: number;
+  sourceOverride?: {
+    sourceRegister: "fusha" | "other_dialect" | "formal";
+    sourceLabel: string;
+    sourceAr: string;
+    sourcePlain: string;
+    sourceTr: string;
+  };
+  reinforcementSource?: ExerciseItem["reinforcementSource"];
+}): ExerciseItem {
+  const {
+    pair,
+    distractorPairs,
+    dialectId,
+    index,
+    sourceOverride,
+    reinforcementSource = "current",
+  } = params;
+  const targetIsShami = dialectId === "shami";
+  const targetLabel = targetIsShami ? "Urban Shami" : "Algerian Darja";
+  const correctAr = targetIsShami ? pair.shamiAr : pair.algerianAr;
+  const correctPlain = targetIsShami ? pair.shamiPlain : pair.algerianPlain;
+  const correctTr = targetIsShami ? pair.shamiTr : pair.algerianTr;
+
+  const sourceRegister = sourceOverride?.sourceRegister ?? "other_dialect";
+  const sourceLabel =
+    sourceOverride?.sourceLabel ?? (targetIsShami ? "Algerian Darja" : "Shami");
+  const sourceAr =
+    sourceOverride?.sourceAr ?? (targetIsShami ? pair.algerianAr : pair.shamiAr);
+  const sourcePlain =
+    sourceOverride?.sourcePlain ?? (targetIsShami ? pair.algerianPlain : pair.shamiPlain);
+  const sourceTr =
+    sourceOverride?.sourceTr ?? (targetIsShami ? pair.algerianTr : pair.shamiTr);
+
+  const baseId = `regswap:${pair.id}:${sourceRegister}:${index}:${Date.now().toString(36).slice(-4)}`;
+  const seenPlains = new Set<string>([
+    stripArabicDiacritics(correctPlain).trim().toLowerCase(),
+    stripArabicDiacritics(sourcePlain).trim().toLowerCase(),
+  ]);
+
+  const extras: ExerciseOption[] = [];
+  for (const d of shuffle(distractorPairs)) {
+    if (extras.length >= 2) break;
+    if (d.id === pair.id) continue;
+    const dAr = targetIsShami ? d.shamiAr : d.algerianAr;
+    const dPlain = targetIsShami ? d.shamiPlain : d.algerianPlain;
+    const dTr = targetIsShami ? d.shamiTr : d.algerianTr;
+    const key = stripArabicDiacritics(dPlain).trim().toLowerCase();
+    if (!key || seenPlains.has(key)) continue;
+    seenPlains.add(key);
+    extras.push({
+      id: `${baseId}:opt:d:${extras.length}:${d.id}`,
+      label: d.english,
+      arabic: dAr,
+      arabicPlain: dPlain,
+      sublabel: dTr,
+      isCorrect: false,
+    });
+  }
+
+  const options: ExerciseOption[] = shuffle([
+    {
+      id: `${baseId}:opt:correct`,
+      label: targetLabel,
+      arabic: correctAr,
+      arabicPlain: correctPlain,
+      sublabel: correctTr,
+      isCorrect: true,
+    },
+    {
+      id: `${baseId}:opt:source`,
+      label: sourceLabel,
+      arabic: sourceAr,
+      arabicPlain: sourcePlain,
+      sublabel: sourceTr,
+      isCorrect: false,
+      trapReason:
+        sourceRegister === "fusha"
+          ? `That's formal ${sourceLabel}! ${pair.trapNote}`
+          : `That's ${sourceLabel}, not ${targetLabel}! ${pair.trapNote}`,
+    },
+    ...extras,
+  ]);
+
+  return {
+    id: baseId,
+    kind: "register_swap",
+    skill: "production",
+    dialectId,
+    lexemeId: pair.id,
+    promptBadge:
+      sourceRegister === "fusha"
+        ? "Swap · Fusha → Spoken"
+        : sourceRegister === "formal"
+          ? "Swap · Formal → Street"
+          : "Swap · Dialect",
+    promptQuestion: `Switch this from ${sourceLabel} to natural ${targetLabel}:`,
+    promptArabic: sourceAr,
+    promptArabicPlain: sourcePlain,
+    promptArabicFull: sourceAr,
+    promptTranslit: sourceTr,
+    promptEn: pair.english,
+    grammarNote: pair.trapNote,
+    memoryTip: pair.trapNote,
+    harakatStage: 0,
+    registerMeta: {
+      sourceRegister,
+      sourceLabel,
+      targetLabel,
+    },
+    morphMeta: {
+      drillKind: "register_swap",
+      stemAr: correctAr,
+      explanation: pair.trapNote,
+      errorTagTarget: sourceRegister === "fusha" ? "fusha_leak" : "dialect_leak",
+    },
+    expectedArabic: correctAr,
+    expectedPlain: correctPlain,
+    expectedTranslit: [correctTr],
+    expectedEn: pair.english,
+    options,
+    ...makeHintMeta(correctAr, correctTr, dialectId),
+    reinforcementSource,
+    invisibleInkEligible: false,
+    source: "speaq",
+  };
 }
