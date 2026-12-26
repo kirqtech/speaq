@@ -626,11 +626,11 @@ export function PathView({
                             <BidiText text={unit.goalSummary} />
                           </p>
 
-                          <div className="flex flex-wrap items-center gap-3 shrink-0">
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
                             <button
                               type="button"
                               onClick={() => onStartBossCall(unit.id)}
-                              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold transition-opacity hover:opacity-90"
+                              className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold transition-opacity hover:opacity-90"
                               style={{
                                 border: "1px solid var(--voice-line)",
                                 background: "var(--voice-soft)",
@@ -646,7 +646,7 @@ export function PathView({
                                 type="button"
                                 onClick={() => toggleGrammar(unit.id)}
                                 aria-expanded={grammarOpen}
-                                className="inline-flex min-h-[40px] items-center gap-1.5 bg-transparent px-1 text-[12.5px] font-medium transition-opacity hover:opacity-80"
+                                className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border border-[var(--border)] bg-white/[0.02] px-3.5 text-[12.5px] font-medium transition-colors hover:bg-white/[0.05]"
                                 style={{ color: "var(--note)" }}
                               >
                                 <BookOpen className="h-3.5 w-3.5" />
@@ -661,7 +661,7 @@ export function PathView({
                                 onClick={() =>
                                   onStartSession({ mode: "placement", unitId: unit.id, count: 14 })
                                 }
-                                className="inline-flex min-h-[40px] items-center gap-1.5 bg-transparent px-1 text-[12.5px] font-medium text-[var(--muted)] transition-colors hover:text-[var(--text)] disabled:opacity-50"
+                                className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border border-[var(--border)] bg-white/[0.02] px-3.5 text-[12.5px] font-medium text-[var(--muted)] transition-colors hover:bg-white/[0.05] hover:text-[var(--text)] disabled:opacity-50"
                               >
                                 {startingMode === unit.id ? (
                                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -756,6 +756,10 @@ export function PathView({
                                     const st = i + 1;
                                     const cleared = i < skill.stageCompleted;
                                     const isNext = !locked && st === skill.stageCompleted + 1;
+                                    const isUntouchedFirst =
+                                      st === 1 &&
+                                      skill.stageCompleted === 0 &&
+                                      (skill.introducedCount ?? 0) === 0;
                                     const clickable = !locked && st <= skill.stageCompleted + 1;
                                     return (
                                       <button
@@ -778,13 +782,18 @@ export function PathView({
                                       >
                                         <span
                                           className="block h-2 w-2 rounded-full transition-colors"
-                                          style={{
-                                            background: cleared
-                                              ? "var(--correct)"
-                                              : isNext
-                                                ? "var(--accent)"
-                                                : "rgba(245, 241, 234, 0.16)",
-                                          }}
+                                          style={
+                                            cleared
+                                              ? { background: "var(--correct)" }
+                                              : isNext && isUntouchedFirst
+                                                ? {
+                                                    border: "1.5px solid var(--accent)",
+                                                    background: "transparent",
+                                                  }
+                                                : isNext
+                                                  ? { background: "var(--accent)" }
+                                                  : { background: "rgba(245, 241, 234, 0.16)" }
+                                          }
                                         />
                                       </button>
                                     );

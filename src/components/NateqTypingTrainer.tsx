@@ -1044,6 +1044,7 @@ export function NateqTypingTrainer({
   const latinRemaining = liveMatch?.remaining ?? "";
 
   const visibleReviewItems = reviewTab === "mistakes" ? missedEntries : reviewLog;
+  const hasStartedTyping = status !== "ready" || typedInput.length > 0 || completedCount > 0;
 
   return (
     <div className="mx-auto flex w-full max-w-[54rem] flex-col gap-3.5 py-2 animate-fade-up">
@@ -1246,7 +1247,7 @@ export function NateqTypingTrainer({
       {/* Live Stats Pill Bar + 1.5px Glowing Hairline Progress Bar */}
       <div className="stats-pill-bar overflow-hidden">
         <div className="grid grid-cols-4 items-center gap-3 px-4 py-2.5 sm:grid-cols-[repeat(4,minmax(3.5rem,auto))_minmax(8rem,1fr)] sm:gap-6 sm:px-5">
-          <div className="flex flex-col">
+          <div className={`flex flex-col transition-opacity duration-200 ${hasStartedTyping ? "" : "opacity-55"}`}>
             <span
               className={`font-mono text-lg font-medium tabular-nums leading-tight ${
                 liveWpm != null ? "text-[var(--accent)] drop-shadow-[0_0_14px_var(--accent-glow)]" : "text-[var(--text-soft)]"
@@ -1259,7 +1260,7 @@ export function NateqTypingTrainer({
             </span>
           </div>
 
-          <div className="flex flex-col">
+          <div className={`flex flex-col transition-opacity duration-200 ${hasStartedTyping ? "" : "opacity-55"}`}>
             <span
               className={`font-mono text-lg font-medium tabular-nums leading-tight ${
                 liveAccuracy == null
@@ -1276,7 +1277,7 @@ export function NateqTypingTrainer({
             </span>
           </div>
 
-          <div className="flex flex-col">
+          <div className={`flex flex-col transition-opacity duration-200 ${hasStartedTyping ? "" : "opacity-55"}`}>
             <span
               className={`font-mono text-lg font-medium tabular-nums leading-tight ${
                 streak > 0 ? "text-[var(--text)]" : "text-[var(--text-soft)]"
@@ -1289,7 +1290,7 @@ export function NateqTypingTrainer({
             </span>
           </div>
 
-          <div className="flex flex-col">
+          <div className={`flex flex-col transition-opacity duration-200 ${hasStartedTyping ? "" : "opacity-55"}`}>
             <span className="font-mono text-lg font-medium tabular-nums leading-tight text-[var(--text-soft)]">
               {status === "ready" ? "-" : formatLiveTime(elapsedMs)}
             </span>
@@ -1580,22 +1581,34 @@ export function NateqTypingTrainer({
 
         {/* Blurred RTL "up next" Word Queue */}
         {upcomingWords.length > 0 && (
-          <div className="queue-wrap">
-            <span className="shrink-0 text-[9px] font-medium uppercase tracking-[0.14em] text-[var(--faint)]">
+          <div className="queue-wrap" style={{ flexWrap: "nowrap", overflow: "hidden" }}>
+            <span className="shrink-0 whitespace-nowrap text-[9px] font-medium uppercase tracking-[0.14em] text-[var(--faint)]">
               up next
             </span>
-            <div className="words" dir="rtl" lang="ar">
+            <div
+              className="words min-w-0 flex-1 overflow-hidden whitespace-nowrap"
+              style={{
+                flexWrap: "nowrap",
+                overflow: "hidden",
+                whiteSpace: "nowrap",
+                justifyContent: "flex-start",
+                maskImage: "linear-gradient(90deg, transparent 0%, #000 10%, #000 90%, transparent 100%)",
+                WebkitMaskImage: "linear-gradient(90deg, transparent 0%, #000 10%, #000 90%, transparent 100%)",
+              }}
+              dir="rtl"
+              lang="ar"
+            >
               {upcomingWords.map((item) => (
-                <span key={item.id} className="queue-item" lang="ar" dir="rtl">
+                <span key={item.id} className="queue-item shrink-0 whitespace-nowrap" lang="ar" dir="rtl">
                   {getWordDisplay(item, harakatMode)}
                 </span>
               ))}
-              {roundExercises.length - (index + 1 + upcomingWords.length) > 0 && (
-                <span className="font-mono text-[11px] text-[var(--faint)]" dir="ltr">
-                  +{roundExercises.length - (index + 1 + upcomingWords.length)}
-                </span>
-              )}
             </div>
+            {roundExercises.length - (index + 1 + upcomingWords.length) > 0 && (
+              <span className="shrink-0 whitespace-nowrap font-mono text-[11px] tabular-nums text-[var(--faint)]" dir="ltr">
+                +{roundExercises.length - (index + 1 + upcomingWords.length)}
+              </span>
+            )}
           </div>
         )}
       </div>

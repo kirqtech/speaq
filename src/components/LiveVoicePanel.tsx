@@ -251,7 +251,7 @@ const SCENARIO_PRESETS: ScenarioPreset[] = [
   },
   {
     key: "boss",
-    label: "Unit Boss Call",
+    label: "Boss Call",
     subtitle: "Test active unit goals",
     mode: "boss",
     slugs: {
@@ -344,14 +344,6 @@ function presetIcon(key: PresetKey) {
     case "boss":
       return Trophy;
   }
-}
-
-function findPresetBySlug(slug: string | undefined): PresetKey | null {
-  if (!slug) return null;
-  const hit = SCENARIO_PRESETS.find(
-    (p) => p.slugs.algerian === slug || p.slugs.shami === slug
-  );
-  return hit ? hit.key : null;
 }
 
 function ScoreBar({
@@ -645,8 +637,7 @@ export function LiveVoicePanel({
   activeUnitId,
   units,
   onInspectWord,
-  initialScenarioSlug,
-  bossCallNonce,
+  forceBossCall = false,
 }: {
   dialectId: DialectId;
   liveUsed?: number;
@@ -654,25 +645,15 @@ export function LiveVoicePanel({
   activeUnitId?: string;
   units?: LiveUnitSummary[];
   onInspectWord?: (word: string) => void;
-  initialScenarioSlug?: string;
-  bossCallNonce?: number;
+  forceBossCall?: boolean;
 }) {
-  const [selectedPreset, setSelectedPreset] = useState<PresetKey>(() => {
-    if (typeof bossCallNonce === "number" && bossCallNonce > 0) return "boss";
-    const matched = findPresetBySlug(initialScenarioSlug);
-    if (matched) return matched;
-    return activeUnitId ? "boss" : "cafe";
-  });
-  const [customScenarioSlug, setCustomScenarioSlug] = useState<string | null>(() => {
-    if (typeof bossCallNonce === "number" && bossCallNonce > 0) return null;
-    if (!initialScenarioSlug) return null;
-    return findPresetBySlug(initialScenarioSlug) ? null : initialScenarioSlug;
-  });
+  const [selectedPreset, setSelectedPreset] = useState<PresetKey>(() =>
+    forceBossCall || activeUnitId ? "boss" : "cafe"
+  );
   const [selectedUnitId, setSelectedUnitId] = useState<string>(() => {
     if (activeUnitId) return activeUnitId;
     return units?.[0]?.id ?? "";
   });
-  const prevBossCallNonceRef = useRef<number>(bossCallNonce ?? 0);
   const [registerMode, setRegisterMode] = useState<RegisterMode>("natural");
   const [pace, setPace] = useState<PaceMode>("natural");
 
@@ -757,34 +738,16 @@ export function LiveVoicePanel({
     });
   }, [units, activeUnitId]);
 
-  // Explicitly sync to activeUnitId and Boss Call preset only when Boss Call is triggered.
+  // Explicitly sync to Boss Call preset when triggered.
   useEffect(() => {
-    if (
-      typeof bossCallNonce === "number" &&
-      bossCallNonce > 0 &&
-      bossCallNonce !== prevBossCallNonceRef.current
-    ) {
-      prevBossCallNonceRef.current = bossCallNonce;
-      setCustomScenarioSlug(null);
-      setSelectedPreset("boss");
-      if (activeUnitId) {
-        setSelectedUnitId(activeUnitId);
-      } else if (units?.length) {
-        setSelectedUnitId(units[0]!.id);
-      }
+    if (!forceBossCall) return;
+    setSelectedPreset("boss");
+    if (activeUnitId) {
+      setSelectedUnitId(activeUnitId);
+    } else if (units?.length) {
+      setSelectedUnitId(units[0]!.id);
     }
-  }, [bossCallNonce, activeUnitId, units]);
-
-  useEffect(() => {
-    if (!initialScenarioSlug) return;
-    const matched = findPresetBySlug(initialScenarioSlug);
-    if (matched) {
-      setSelectedPreset(matched);
-      setCustomScenarioSlug(null);
-    } else {
-      setCustomScenarioSlug(initialScenarioSlug);
-    }
-  }, [initialScenarioSlug]);
+  }, [forceBossCall, activeUnitId, units]);
 
   const stopMeterLoop = useCallback(() => {
     if (rafRef.current !== null) {
@@ -1274,11 +1237,9 @@ export function LiveVoicePanel({
       SCENARIO_PRESETS.find((p) => p.key === selectedPreset) ?? SCENARIO_PRESETS[0]!;
     const resolvedUnitId =
       preset.mode === "boss" ? (activeUnit?.id ?? activeUnitId ?? undefined) : undefined;
-    const resolvedSlug = customScenarioSlug
-      ? customScenarioSlug
-      : preset.slugs[dialectId] || undefined;
-    const resolvedContext = customScenarioSlug ? undefined : preset.contexts[dialectId];
-    const resolvedMode: CallMode = customScenarioSlug ? "scenario" : preset.mode;
+    const resolvedSlug = preset.slugs[dialectId] || undefined;
+    const resolvedContext = preset.contexts[dialectId];
+    const resolvedMode: CallMode = preset.mode;
 
     try {
       const tokenPayload: {
@@ -1636,7 +1597,7 @@ export function LiveVoicePanel({
           {/* Top studio bar */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-2 text-[0.8rem] font-medium text-[var(--text-soft)] sm:text-[0.82rem]">
-              <span className="h-2 w-2 rounded-full bg-[var(--correct)]" aria-hidden="true" />
+              <span className="h-2 w-2 rounded-full bg-[var(--accent)] motion-safe:animate-pulse" aria-hidden="true" />
               <span className="text-[var(--text)]">Live Voice Partner</span>
               <span className="font-mono text-[11px] text-[var(--muted)]">
                 Ready · Unlimited
@@ -1694,29 +1655,21 @@ export function LiveVoicePanel({
                   <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
                     Pick a scenario
                   </span>
-                  {customScenarioSlug && (
-                    <span className="font-mono text-[11px] text-[var(--voice)]">
-                      Linked scenario
-                    </span>
-                  )}
                 </div>
                 <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 sm:gap-2">
                   {SCENARIO_PRESETS.map((preset) => {
                     const Icon = presetIcon(preset.key);
-                    const active = !customScenarioSlug && selectedPreset === preset.key;
+                    const active = selectedPreset === preset.key;
                     const subtitle =
                       preset.key === "boss" && activeUnit
-                        ? `Unit ${activeUnit.unitNumber} Boss Call`
+                        ? `Unit ${String(activeUnit.unitNumber).padStart(2, "0")} · ${activeUnit.title}`
                         : preset.subtitle;
                     return (
                       <button
                         key={preset.key}
                         type="button"
                         disabled={phase === "connecting"}
-                        onClick={() => {
-                          setCustomScenarioSlug(null);
-                          setSelectedPreset(preset.key);
-                        }}
+                        onClick={() => setSelectedPreset(preset.key)}
                         className={`flex min-h-[50px] w-full min-w-0 flex-col items-start justify-center gap-0.5 rounded-[13px] border px-2.5 py-2 text-left transition sm:min-h-[58px] sm:gap-1 sm:rounded-[14px] sm:px-3 sm:py-2.5 ${
                           active
                             ? "border-[var(--voice-line)] bg-[var(--voice-soft)] text-[var(--text)]"
@@ -1749,7 +1702,7 @@ export function LiveVoicePanel({
                   >
                     {units.map((u) => (
                       <option key={u.id} value={u.id}>
-                        Unit {u.unitNumber}: {u.title}
+                        Unit {String(u.unitNumber).padStart(2, "0")}: {u.title}
                       </option>
                     ))}
                   </select>
@@ -1823,7 +1776,8 @@ export function LiveVoicePanel({
                 type="button"
                 disabled={phase === "connecting"}
                 onClick={() => void startLive()}
-                className="flex min-h-[50px] w-full items-center justify-center gap-2.5 rounded-[14px] bg-[var(--voice)] px-5 text-[0.96rem] font-semibold text-[#090b0a] transition hover:brightness-105 active:scale-[0.99] disabled:opacity-60 sm:min-h-[54px] sm:rounded-[16px] sm:text-[0.98rem]"
+                className="button button--primary w-full gap-2.5 px-5"
+                style={{ minHeight: "52px", borderRadius: "14px", fontSize: "0.96rem" }}
               >
                 {phase === "connecting" ? (
                   <>
@@ -2133,7 +2087,8 @@ export function LiveVoicePanel({
               <button
                 type="button"
                 onClick={() => void startLive()}
-                className="flex min-h-[48px] items-center justify-center gap-2 rounded-[14px] bg-[var(--voice)] px-4 text-[0.88rem] font-semibold text-[#090b0a] transition hover:brightness-105"
+                className="button button--primary gap-2 px-4"
+                style={{ minHeight: "48px", borderRadius: "14px", fontSize: "0.88rem" }}
               >
                 <Mic className="h-4 w-4" /> Call Again
               </button>

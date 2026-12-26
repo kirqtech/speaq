@@ -67,7 +67,7 @@ export function TeachCardView({
           text={current.expectedArabic}
           dialectId={dialectId}
           slow
-          label="Slow 0.78×"
+          label="Slow"
           className="min-h-[2.5rem] px-4 sm:min-h-[2.25rem]"
         />
       </div>

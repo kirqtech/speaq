@@ -12,21 +12,19 @@ import {
 
 const DIALECT_BRAND: Record<
   DialectId,
-  { color: string; label: string; region: string; description: string; markers: string[] }
+  { color: string; region: string; description: string; markers: string[] }
 > = {
   algerian: {
     color: "#df7d54",
-    label: "Algiers Terracotta",
     region: "Algiers · Central Darja",
     description: "Everyday Algiers spoken Arabic with Maghrebi verbs and split negation.",
-    markers: ["رَانِي", "نـ…ـو", "ما…ش", "تَاع"],
+    markers: ["رَانِي", "تْعَيِّش", "تَاع", "وَاش"],
   },
   shami: {
     color: "#1ea67a",
-    label: "Cedar Emerald",
     region: "Damascus · Beirut · Amman",
-    description: "Urban Levantine spoken Arabic linked to your Nateq corpus (2,500+ entries).",
-    markers: ["بـ…", "عَم", "بِدِّي", "هَلَّق"],
+    description: "Urban Levantine spoken Arabic with 2,500+ everyday phrases.",
+    markers: ["بِدِّي", "عَم", "مُش", "هَلَّق"],
   },
 };
 
@@ -89,8 +87,6 @@ export function DialectModal({
   onSelect: (d: DialectId) => void;
   onClose: () => void;
 }) {
-  const [query, setQuery] = useState("");
-
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -102,15 +98,7 @@ export function DialectModal({
 
   if (!open) return null;
 
-  const list = (["algerian", "shami"] as DialectId[]).filter((id) => {
-    const m = DIALECT_META[id];
-    const b = DIALECT_BRAND[id];
-    const q = query.trim().toLowerCase();
-    if (!q) return true;
-    return `${m.name} ${b.region} ${b.description} ${b.label} ${m.nativeName}`
-      .toLowerCase()
-      .includes(q);
-  });
+  const list: DialectId[] = ["algerian", "shami"];
 
   return (
     <div
@@ -118,7 +106,7 @@ export function DialectModal({
       onClick={onClose}
     >
       <div
-        className="overlay-surface animate-sheet-up sm:animate-fade-up w-full max-w-[32rem] rounded-t-[24px] p-5 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] sm:rounded-[18px] sm:p-6"
+        className="overlay-surface animate-sheet-up sm:animate-fade-up w-full max-w-[32rem] rounded-t-[24px] p-5 pb-[max(1.75rem,env(safe-area-inset-bottom,0px))] sm:rounded-[18px] sm:p-6"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -144,14 +132,6 @@ export function DialectModal({
             <X className="h-4 w-4" />
           </button>
         </div>
-
-        <input
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search Darja or Shami..."
-          className="mb-3 min-h-[48px] w-full rounded-[12px] border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-[16px] text-[var(--text)] placeholder:text-[var(--muted)]/60 focus:border-[var(--accent)] focus:outline-none"
-        />
 
         <div className="flex flex-col gap-2.5">
           {list.map((id) => {
@@ -203,12 +183,8 @@ export function DialectModal({
                     </span>
                   )}
                 </div>
-                <div className="flex items-center gap-2 text-[11.5px] text-[var(--muted)]">
+                <div className="text-[11.5px] text-[var(--muted)]">
                   <span>{b.region}</span>
-                  <span>·</span>
-                  <span className="font-medium" style={{ color: b.color }}>
-                    {b.label}
-                  </span>
                 </div>
                 <p className="m-0 mt-0.5 text-[0.79rem] leading-relaxed text-[var(--text-soft)]/85">
                   {b.description}
@@ -546,7 +522,8 @@ export function ReferenceSheet({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-5 pb-[max(1.75rem,env(safe-area-inset-bottom,0px))]">
+        <div className="relative flex min-h-0 flex-1 flex-col">
+        <div className="flex-1 overflow-y-auto px-5 py-5 pb-[max(2.75rem,env(safe-area-inset-bottom,0px))]">
           {tab === "legend" ? (
             <div className="flex flex-col gap-5 text-[0.82rem]">
               <p className="m-0 leading-relaxed text-[var(--muted)]">
@@ -711,12 +688,9 @@ export function ReferenceSheet({
 
               {/* Arabic Size */}
               <section>
-                <div className="mb-2 flex items-center justify-between">
+                <div className="mb-2">
                   <span className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
                     Arabic Size
-                  </span>
-                  <span className="font-mono text-[11px] text-[var(--accent)]">
-                    {prefs.arabicSize}
                   </span>
                 </div>
                 <div className="grid grid-cols-4 gap-2">
@@ -929,6 +903,14 @@ export function ReferenceSheet({
               </div>
             </div>
           )}
+        </div>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-8"
+          style={{
+            background: "linear-gradient(180deg, transparent 0%, var(--panel) 100%)",
+          }}
+        />
         </div>
       </div>
     </div>

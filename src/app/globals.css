@@ -763,7 +763,7 @@ html.font-display {
   width: 20px;
   height: 20px;
   border-radius: 9999px;
-  background: var(--text);
+  background: var(--muted);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
   transform: translate(0, -50%);
   transition:
@@ -788,7 +788,8 @@ html.font-display {
 .speaq-switch[data-state="checked"]::after,
 .speaq-switch.is-checked::after,
 .speaq-switch.is-on::after {
-  background: var(--ink-on-accent);
+  background: #fff9f2;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
   transform: translate(18px, -50%);
 }
 
@@ -1023,7 +1024,13 @@ html.font-display {
   box-shadow: var(--top-shadow);
 }
 
-/* Mobile bottom nav — 5 crisp destinations (single active pill rendered by component) */
+.button--primary kbd {
+  border-color: rgba(13, 9, 7, 0.28);
+  background: rgba(13, 9, 7, 0.16);
+  color: #0d0907;
+}
+
+/* Mobile bottom nav — opaque dock with soft top fade scrim (zero sliced text bleed) */
 .mobile-tab-bar {
   position: fixed;
   left: 0;
@@ -1032,11 +1039,20 @@ html.font-display {
   z-index: 40;
   min-height: calc(56px + env(safe-area-inset-bottom, 0px));
   padding: 0.42rem 0.5rem max(0.55rem, env(safe-area-inset-bottom, 0px));
-  background: color-mix(in srgb, var(--bg) 98.5%, transparent);
+  background: var(--bg);
   border-top: 1px solid var(--border-strong);
-  box-shadow: 0 -16px 40px -8px rgba(0, 0, 0, 0.96);
-  backdrop-filter: blur(22px) saturate(140%);
-  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  box-shadow: 0 -10px 28px -8px rgba(0, 0, 0, 0.92);
+}
+
+.mobile-tab-bar::before {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 24px;
+  pointer-events: none;
+  content: "";
+  background: linear-gradient(180deg, transparent 0%, var(--bg) 100%);
 }
 
 .mobile-tab-bar > div {

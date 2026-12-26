@@ -781,10 +781,12 @@ export function SessionPlayer({
             <button
               type="button"
               onClick={() => setShowGrammarDrawer((v) => !v)}
-              className="glass-pill min-h-[2.75rem] sm:min-h-[2.15rem]"
+              className={`glass-pill min-h-[2.75rem] border-[var(--note-line)] bg-[var(--note-soft)] text-[var(--text-soft)] hover:text-[var(--text)] sm:min-h-[2.15rem] ${
+                showGrammarDrawer ? "text-[var(--note)]" : ""
+              }`}
               title="Grammar rule (F1)"
             >
-              <BookOpen className="h-3.5 w-3.5 text-[var(--accent)]" />
+              <BookOpen className="h-3.5 w-3.5 text-[var(--note)]" />
               <span className="hidden sm:inline">Rule</span>
             </button>
           )}
@@ -856,10 +858,10 @@ export function SessionPlayer({
       {waveInfo && waveInfo.totalBatches > 1 && (
         <div className="note-pill flex items-center justify-between gap-2 rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-4 py-1.5 font-mono text-[0.72rem] text-[var(--text-soft)]">
           <span className="font-semibold text-[var(--note)]">
-            Wave {waveInfo.batch}/{waveInfo.totalBatches}
+            Wave {waveInfo.batch} of {waveInfo.totalBatches}
           </span>
           <span className="text-[var(--muted)]">
-            {waveInfo.introducedCount}/{waveInfo.totalInSkill} words introduced
+            {waveInfo.introducedCount}/{waveInfo.totalInSkill} words
           </span>
         </div>
       )}
@@ -907,6 +909,7 @@ export function SessionPlayer({
         <StageMetaHeader
           promptBadge={current.promptBadge}
           statusTag={statusTag}
+          hideBadge={current.kind === "teach_card"}
           canToggleVowels={canToggleVowels}
           showFullHarakatPeek={showFullHarakatPeek}
           onToggleVowels={() => {
@@ -919,6 +922,12 @@ export function SessionPlayer({
         />
 
         {current.grammarRuleIntro && !feedback && <RuleIntroBanner intro={current.grammarRuleIntro} />}
+
+        {current.kind === "teach_card" && current.promptBadge && (
+          <span className="mb-2 inline-flex items-center rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--accent-strong)]">
+            {current.promptBadge}
+          </span>
+        )}
 
         <p className="m-0 mb-3 text-center text-[0.9rem] text-[var(--muted)]">
           {current.promptQuestion}
@@ -1061,7 +1070,14 @@ export function SessionPlayer({
                 className="button button--primary min-h-[3rem] w-full flex-1 sm:w-auto sm:flex-initial sm:min-w-[14rem]"
               >
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Got it — practice"}
-                <kbd className="hidden border-black/20 bg-black/15 text-[10px] leading-none text-black/80 sm:inline">
+                <kbd
+                  className="hidden text-[10px] leading-none sm:inline"
+                  style={{
+                    background: "rgba(0, 0, 0, 0.2)",
+                    borderColor: "rgba(0, 0, 0, 0.25)",
+                    color: "#0d0907",
+                  }}
+                >
                   enter
                 </kbd>
                 <ArrowRight className="h-4 w-4" />

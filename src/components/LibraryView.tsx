@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, BookOpen, CheckCircle2, ChevronDown, GitCompare, Loader2, Network, Swords } from "lucide-react";
 import type { DialectId, PassageLine, PassageQuestion } from "@/db/schema";
 import { applyHarakatStage } from "@/lib/arabic/translit";
@@ -70,19 +70,27 @@ function BidiText({ text, className = "" }: { text: string; className?: string }
 }
 
 const HARAKAT_LABELS: Record<0 | 1 | 2, string> = {
-  0: "Vowels: Full",
-  1: "Vowels: Half",
-  2: "Vowels: Off",
+  0: "Full",
+  1: "Half",
+  2: "Off",
+};
+
+const HARAKAT_SHORT_LABELS: Record<0 | 1 | 2, string> = {
+  0: "Vowels",
+  1: "Vowels ½",
+  2: "Vowels Off",
 };
 
 export function LibraryView({
   dialectId,
   onInspectWord,
   initialSubTab,
+  onReadingChange,
 }: {
   dialectId: DialectId;
   onInspectWord: (word: string) => void;
   initialSubTab?: LibrarySubTab;
+  onReadingChange?: (reading: boolean) => void;
 }) {
   const [subTab, setSubTab] = useState<LibrarySubTab>(initialSubTab ?? "passages");
   const [loading, setLoading] = useState(true);
@@ -104,6 +112,20 @@ export function LibraryView({
   const [selectedVerbId, setSelectedVerbId] = useState<string | null>(null);
   const [activeTense, setActiveTense] = useState<string>("present");
   const [contrastQuery, setContrastQuery] = useState("");
+
+  const onReadingChangeRef = useRef(onReadingChange);
+  onReadingChangeRef.current = onReadingChange;
+  const isReading = Boolean(activePassage);
+
+  useEffect(() => {
+    onReadingChangeRef.current?.(isReading);
+  }, [isReading]);
+
+  useEffect(() => {
+    return () => {
+      onReadingChangeRef.current?.(false);
+    };
+  }, []);
 
   useEffect(() => {
     if (initialSubTab) {
@@ -207,72 +229,74 @@ export function LibraryView({
     };
 
     return (
-      <div className="mx-auto flex w-full max-w-[44rem] flex-col gap-5 pb-12 animate-fade-up">
-        <div className="flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => setActivePassage(null)}
-            className="glass-pill min-h-[40px]"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" /> Library
-          </button>
-          <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
-            {friendlyPassageFormat(activePassage.format)} · {activePassage.cefrBand}
-          </span>
-        </div>
-
-        {/* Compact floating reader controls pill */}
+      <div className="mx-auto flex w-full max-w-[44rem] flex-col gap-4 pb-12 animate-fade-up">
+        {/* Single slim sticky reader toolbar */}
         <div
-          className="sticky top-3 z-20 mx-auto inline-flex max-w-full items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[color-mix(in_srgb,var(--panel-raised)_94%,transparent)] p-1 shadow-[0_14px_34px_-12px_rgba(0,0,0,0.85)] backdrop-blur-md"
+          className="sticky top-2 z-20 flex w-full items-center justify-between gap-2 rounded-full border border-[var(--border-strong)] bg-[color-mix(in_srgb,var(--panel-raised)_96%,transparent)] p-1 shadow-[0_14px_34px_-12px_rgba(0,0,0,0.88)] backdrop-blur-xl"
           role="toolbar"
           aria-label="Reading display controls"
         >
           <button
             type="button"
-            onClick={cycleHarakat}
-            aria-label={`Change vowel marks (currently ${HARAKAT_LABELS[harakatStage]})`}
-            className={`min-h-[40px] whitespace-nowrap rounded-full px-3.5 text-[12px] font-medium transition-colors sm:px-4 ${
-              harakatStage === 2
-                ? "bg-[var(--accent-soft)] text-[var(--accent-strong)]"
-                : "text-[var(--text-soft)] hover:bg-[var(--panel-soft)] hover:text-[var(--text)]"
-            }`}
+            onClick={() => setActivePassage(null)}
+            aria-label="Back to library"
+            title="Back to library"
+            className="inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-full text-[var(--text-soft)] transition-colors hover:bg-[var(--panel-soft)] hover:text-[var(--text)]"
           >
-            {HARAKAT_LABELS[harakatStage]}
+            <ArrowLeft className="h-4 w-4" />
           </button>
-          <span aria-hidden="true" className="h-5 w-px bg-[var(--border)]" />
-          <button
-            type="button"
-            onClick={() => setShowTr((v) => !v)}
-            aria-pressed={showTr}
-            className={`min-h-[40px] whitespace-nowrap rounded-full px-3.5 text-[12px] font-medium transition-colors sm:px-4 ${
-              showTr
-                ? "bg-[var(--accent-soft)] text-[var(--accent-strong)]"
-                : "text-[var(--text-soft)] hover:bg-[var(--panel-soft)] hover:text-[var(--text)]"
-            }`}
-          >
-            Arabizi
-          </button>
-          <span aria-hidden="true" className="h-5 w-px bg-[var(--border)]" />
-          <button
-            type="button"
-            onClick={() => setShowEn((v) => !v)}
-            aria-pressed={showEn}
-            className={`min-h-[40px] whitespace-nowrap rounded-full px-3.5 text-[12px] font-medium transition-colors sm:px-4 ${
-              showEn
-                ? "bg-[var(--accent-soft)] text-[var(--accent-strong)]"
-                : "text-[var(--text-soft)] hover:bg-[var(--panel-soft)] hover:text-[var(--text)]"
-            }`}
-          >
-            English
-          </button>
+
+          <div className="flex min-w-0 items-center gap-0.5 sm:gap-1">
+            <button
+              type="button"
+              onClick={cycleHarakat}
+              aria-label={`Change vowel marks (currently ${HARAKAT_LABELS[harakatStage]})`}
+              className={`min-h-[40px] whitespace-nowrap rounded-full px-2.5 text-[12px] font-medium transition-colors sm:px-3.5 ${
+                harakatStage === 2
+                  ? "bg-[var(--accent-soft)] text-[var(--accent-strong)]"
+                  : "text-[var(--text-soft)] hover:bg-[var(--panel-soft)] hover:text-[var(--text)]"
+              }`}
+            >
+              {HARAKAT_SHORT_LABELS[harakatStage]}
+            </button>
+            <span aria-hidden="true" className="h-4 w-px bg-[var(--border)]" />
+            <button
+              type="button"
+              onClick={() => setShowTr((v) => !v)}
+              aria-pressed={showTr}
+              className={`min-h-[40px] whitespace-nowrap rounded-full px-2.5 text-[12px] font-medium transition-colors sm:px-3.5 ${
+                showTr
+                  ? "bg-[var(--accent-soft)] text-[var(--accent-strong)]"
+                  : "text-[var(--text-soft)] hover:bg-[var(--panel-soft)] hover:text-[var(--text)]"
+              }`}
+            >
+              Arabizi
+            </button>
+            <span aria-hidden="true" className="h-4 w-px bg-[var(--border)]" />
+            <button
+              type="button"
+              onClick={() => setShowEn((v) => !v)}
+              aria-pressed={showEn}
+              className={`min-h-[40px] whitespace-nowrap rounded-full px-2.5 text-[12px] font-medium transition-colors sm:px-3.5 ${
+                showEn
+                  ? "bg-[var(--accent-soft)] text-[var(--accent-strong)]"
+                  : "text-[var(--text-soft)] hover:bg-[var(--panel-soft)] hover:text-[var(--text)]"
+              }`}
+            >
+              EN
+            </button>
+          </div>
         </div>
 
         {/* Calm open reading column */}
         {(() => {
           const parsedNote = splitCulturalNote(activePassage.culturalNote);
           return (
-        <article className="px-1 pt-2 sm:px-4">
+        <article className="px-1 pt-1 sm:px-4">
           <header className="mb-6 border-b border-[var(--border)] pb-5">
+            <div className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
+              {friendlyPassageFormat(activePassage.format)} · {activePassage.cefrBand}
+            </div>
             <h2 className="font-display-serif m-0 text-[1.75rem] font-medium leading-[1.15] text-[var(--text)] sm:text-[2.1rem]">
               {activePassage.title}
             </h2>
@@ -298,19 +322,19 @@ export function LibraryView({
                 </button>
                 <div className={`accordion-grid${showKeyWords ? " is-open" : ""}`} aria-hidden={!showKeyWords}>
                   <div>
-                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    <div className="mt-2.5 grid grid-cols-1 divide-y divide-[var(--border)] border-t border-[var(--border)] sm:grid-cols-2 sm:gap-x-6 sm:divide-y-0">
                       {parsedNote.keyWords.map((kw, idx) => (
                         <button
                           key={`${kw.ar}-${idx}`}
                           type="button"
                           dir="ltr"
                           onClick={() => onInspectWord(kw.ar)}
-                          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--panel)] px-2.5 py-1 text-[12px] transition-colors hover:border-[var(--border-hover)]"
+                          className="flex min-h-[40px] w-full items-center justify-between gap-3 py-2 text-left text-[12.5px] transition-colors hover:text-[var(--text)] sm:border-b sm:border-[var(--border)]"
                         >
-                          <bdi dir="rtl" lang="ar" className="arabic-inline font-semibold text-[var(--text)]">
+                          <span className="min-w-0 truncate text-[var(--muted)]">{kw.en}</span>
+                          <bdi dir="rtl" lang="ar" className="arabic-inline shrink-0 text-[1.02rem] font-semibold text-[var(--text)]">
                             {kw.ar}
                           </bdi>
-                          <span className="text-[var(--muted)]">{kw.en}</span>
                         </button>
                       ))}
                     </div>

@@ -124,7 +124,7 @@ export interface ParsedCulturalNote {
  */
 export function splitCulturalNote(raw: string | null | undefined): ParsedCulturalNote {
   if (!raw) return { note: "", keyWords: [] };
-  const marker = /\s*Key words:\s*/i;
+  const marker = /\s*(?:Key words(?:\s+here)?|Useful words|Handy words|Glosses):\s*/i;
   const match = marker.exec(raw);
   if (!match) return { note: raw.trim(), keyWords: [] };
 

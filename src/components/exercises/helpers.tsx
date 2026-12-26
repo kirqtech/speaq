@@ -484,7 +484,7 @@ export function VoiceOrbControls({
           className="voice-pill inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-full border border-[var(--voice-line)] bg-[var(--panel-raised)] px-4 py-2 font-mono text-[0.78rem] font-medium text-[var(--text-soft)] transition hover:border-[var(--voice)] hover:text-[var(--voice)] active:scale-95"
         >
           <Snail className="h-4 w-4 text-[var(--voice)]" />
-          <span>0.78×</span>
+          <span>Slow</span>
         </button>
       </div>
 
@@ -614,6 +614,7 @@ export function RuleIntroBanner({
 export function StageMetaHeader({
   promptBadge,
   statusTag,
+  hideBadge = false,
   canToggleVowels,
   showFullHarakatPeek,
   onToggleVowels,
@@ -623,6 +624,7 @@ export function StageMetaHeader({
 }: {
   promptBadge: string;
   statusTag: string | null;
+  hideBadge?: boolean;
   canToggleVowels: boolean;
   showFullHarakatPeek: boolean;
   onToggleVowels: () => void;
@@ -630,13 +632,22 @@ export function StageMetaHeader({
   hintLevel: 0 | 1 | 2 | 3;
   onAdvanceHint: () => void;
 }) {
+  const showStatusTag = Boolean(
+    statusTag && !promptBadge.toLowerCase().includes(statusTag.toLowerCase())
+  );
+  if (hideBadge && !showStatusTag && !canToggleVowels && !canHint) {
+    return null;
+  }
+
   return (
     <div className="mb-4 flex w-full max-w-[44rem] flex-wrap items-center justify-between gap-2 font-mono text-[0.68rem] text-[var(--muted)]">
       <div className="flex min-w-0 items-center gap-2">
-        <span className="rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--accent-strong)]">
-          {promptBadge}
-        </span>
-        {statusTag && (
+        {!hideBadge && (
+          <span className="rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--accent-strong)]">
+            {promptBadge}
+          </span>
+        )}
+        {showStatusTag && (
           <span className="text-[10px] uppercase tracking-[0.1em] text-[var(--muted)]">
             {statusTag}
           </span>

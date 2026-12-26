@@ -34,7 +34,7 @@ const DIALECT_PREVIEW: Record<
   },
   shami: {
     id: "shami",
-    pillLabel: "Beirut · Damascus",
+    pillLabel: "Damascus · Beirut",
     region: "Levantine",
     dotColor: "#1ea67a",
     sampleAr: "كِيفَكْ اليَوْم؟ كِلّو تَمَام؟",
@@ -135,7 +135,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
 
   return (
     <div
-      className="flex min-h-[100dvh] items-center justify-center px-5 py-6 sm:px-8 lg:px-10 lg:py-8"
+      className="flex min-h-[100dvh] items-center justify-center overflow-x-clip px-5 py-6 sm:px-8 lg:px-10 lg:py-8"
       style={{
         background:
           "radial-gradient(ellipse 60% 48% at 18% 20%, rgba(var(--accent-rgb), 0.10) 0%, transparent 70%), radial-gradient(ellipse 46% 40% at 84% 82%, rgba(var(--voice-rgb), 0.05) 0%, transparent 68%), var(--bg)",
@@ -235,16 +235,16 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
               {mode === "register" ? "Create your profile" : "Welcome back"}
             </h1>
             <p className="mt-1.5 text-[0.82rem] text-[var(--muted)]">
-              Spoken Levantine &amp; Algerian Arabic
+              Pick your dialect to preview
             </p>
             <div className="mt-3.5">{dialectPills(true)}</div>
           </div>
 
           {/* Desktop Right Heading */}
           <div className="mb-6 hidden lg:block">
-            <h2 className="font-display-serif m-0 text-[1.75rem] font-normal leading-[1.15] text-[var(--text)]">
+            <div className="font-display-serif m-0 text-[1.75rem] font-normal leading-[1.15] text-[var(--text)]">
               {mode === "register" ? "Create your profile" : "Welcome back"}
-            </h2>
+            </div>
             <p className="mt-1.5 text-[0.84rem] text-[var(--muted)]">
               Username and password only — progress syncs everywhere.
             </p>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   BookOpen,
   BookmarkCheck,
@@ -49,19 +49,16 @@ export function ChatView({
   onInspectWord,
   activeUnitId,
   units,
-  initialScenarioSlug,
-  bossCallNonce,
+  forceBossCall = false,
 }: {
   dialectId: DialectId;
   scenarios: Array<{ id: string; title: string; setting: string; slug?: string }>;
   onInspectWord: (word: string) => void;
   activeUnitId?: string;
   units?: LiveUnitSummary[];
-  initialScenarioSlug?: string;
-  bossCallNonce?: number;
+  forceBossCall?: boolean;
 }) {
   const [subTab, setSubTab] = useState<"live" | "roleplay" | "story">("live");
-  const prevBossCallNonceRef = useRef<number>(bossCallNonce ?? 0);
   const [sessionId, setSessionId] = useState<string | undefined>();
   const [scenarioId, setScenarioId] = useState<string>("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -89,15 +86,10 @@ export function ChatView({
   }, [dialectId]);
 
   useEffect(() => {
-    if (
-      typeof bossCallNonce === "number" &&
-      bossCallNonce > 0 &&
-      bossCallNonce !== prevBossCallNonceRef.current
-    ) {
-      prevBossCallNonceRef.current = bossCallNonce;
+    if (forceBossCall) {
       setSubTab("live");
     }
-  }, [bossCallNonce]);
+  }, [forceBossCall]);
 
   const sendTurn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -214,9 +206,9 @@ export function ChatView({
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-[54rem] flex-col gap-4 animate-fade-up">
       {/* Unified 3-mode switcher under one crisp neutral raised capsule */}
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col items-center gap-2.5">
         <div
-          className="grid w-full grid-cols-3 gap-1 rounded-[16px] border border-[var(--border)] bg-[var(--bg-elevated)] p-1 sm:inline-grid sm:w-auto"
+          className="grid w-full grid-cols-3 gap-1 rounded-[16px] border border-[var(--border)] bg-[var(--bg-elevated)] p-1 sm:mx-auto sm:inline-grid sm:w-auto"
           role="tablist"
           aria-label="Conversation modes"
         >
@@ -268,7 +260,7 @@ export function ChatView({
         </div>
 
         {savedNotice && (
-          <span className="self-start rounded-full border border-[var(--correct-line)] bg-[var(--correct-soft)] px-3 py-1.5 font-mono text-[11px] text-[var(--correct-strong)] sm:self-auto">
+          <span className="rounded-full border border-[var(--correct-line)] bg-[var(--correct-soft)] px-3 py-1.5 font-mono text-[11px] text-[var(--correct-strong)]">
             {savedNotice}
           </span>
         )}
@@ -292,8 +284,7 @@ export function ChatView({
           activeUnitId={activeUnitId}
           units={units}
           onInspectWord={onInspectWord}
-          initialScenarioSlug={initialScenarioSlug}
-          bossCallNonce={bossCallNonce}
+          forceBossCall={forceBossCall}
         />
       )}
 

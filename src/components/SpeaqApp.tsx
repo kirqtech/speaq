@@ -262,7 +262,11 @@ export function SpeaqApp() {
             data.units[0];
           return firstIncomplete?.id ?? null;
         });
+      } else {
+        showToast("Couldn't load your curriculum right now.");
       }
+    } catch {
+      showToast("Network error loading curriculum.");
     } finally {
       setLoadingCurriculum(false);
     }
@@ -270,13 +274,16 @@ export function SpeaqApp() {
 
   useEffect(() => {
     fetch("/api/auth/me")
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (d.user) {
+        if (d?.user) {
           setUser(d.user);
           if (d.prefs) setPrefs(d.prefs);
           void loadCurriculum(d.prefs?.activeDialect);
         }
+      })
+      .catch(() => {
+        // Leave user signed out when session probe fails
       })
       .finally(() => setAuthChecked(true));
   }, [loadCurriculum]);
@@ -317,11 +324,20 @@ export function SpeaqApp() {
 
   const handleLogout = async () => {
     try {
+      const res = await fetch("/api/auth/logout", { method: "POST" });
+      if (!res.ok) {
+        showToast("Couldn't sign out — try again.");
+        return;
+      }
+    } catch {
+      showToast("Network error signing out — try again.");
+      return;
+    }
+    try {
       navigator.serviceWorker?.controller?.postMessage({ type: "CLEAR_TTS_CACHE" });
     } catch {
       // ignore service worker messaging errors
     }
-    await fetch("/api/auth/logout", { method: "POST" });
     setUser(null);
     setCurriculum(null);
     setSheetOpen(false);
@@ -353,6 +369,8 @@ export function SpeaqApp() {
         unitId: params.unitId ?? null,
         stageNumber: params.stageNumber ?? 1,
       });
+    } catch {
+      showToast("Network error starting session.");
     } finally {
       setStartingMode(null);
     }
@@ -373,6 +391,8 @@ export function SpeaqApp() {
       }
       if (data.coachNote) showToast(data.coachNote);
       setActiveSession(data);
+    } catch {
+      showToast("Network error starting AI lesson.");
     } finally {
       setStartingMode(null);
     }
@@ -488,13 +508,15 @@ export function SpeaqApp() {
             <span className="max-w-[5.4rem] truncate sm:max-w-[7rem]">{meta.shortName}</span>
           </button>
 
-          <DailyRing
-            count={summary?.todayCards ?? 0}
-            goal={summary?.todayGoal ?? prefs.dailyGoalCards}
-            size={21}
-            className="h-10 w-10"
-            onClick={() => navigateTab("progress")}
-          />
+          <span className={activeTab === "today" ? "hidden lg:inline-flex" : "inline-flex"}>
+            <DailyRing
+              count={summary?.todayCards ?? 0}
+              goal={summary?.todayGoal ?? prefs.dailyGoalCards}
+              size={21}
+              className="h-10 w-10"
+              onClick={() => navigateTab("progress")}
+            />
+          </span>
 
           <button
             type="button"
@@ -621,6 +643,7 @@ export function SpeaqApp() {
             dialectId={prefs.activeDialect}
             scenarios={curriculum.scenarios}
             activeUnitId={bossCallIntent?.unitId}
+            forceBossCall={Boolean(bossCallIntent)}
             units={curriculum.units.map((u) => ({
               id: u.id,
               unitNumber: u.unitNumber,

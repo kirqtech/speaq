@@ -119,7 +119,7 @@ export function TodayView({
         "A quick round locks fragile phrases into memory and gradually fades vowel marks.",
       ctaLabel: `Review ${waveSize} Cards`,
       progressLabel: `${summary.todayCards} / ${summary.todayGoal} cards today`,
-      progressPct: Math.min(100, Math.round((summary.todayCards / Math.max(1, summary.todayGoal)) * 100)),
+      progressPct: Math.min(100, Math.round((summary.todayCards * 100) / Math.max(1, summary.todayGoal))),
       loadingKey: "review",
       onStart: () => onStartSession({ mode: "review", count: waveSize }),
       secondary: nextIncompleteSkill
@@ -138,10 +138,10 @@ export function TodayView({
   } else if (summary.seenCount < 25 && firstUnit?.skills[0]) {
     const firstSkill = firstUnit.skills[0];
     hero = {
-      eyebrow: "Unit 01 · Start here · 3 min",
+      eyebrow: `Unit ${String(firstUnit.unitNumber).padStart(2, "0")} · ${firstUnit.cefrBand} · 3 min`,
       title: `Your first ${dialectMeta.shortName} conversation`,
       description:
-        "Every phrase is introduced with audio and meaning first — no alphabet drills or cold quizzes.",
+        "Sounds, audio, and meaning first — gentle guided steps from your first word.",
       ctaLabel: "Start First Lesson",
       progressLabel: `${Math.min(summary.seenCount, 10)} / 10 survival phrases`,
       progressPct: Math.min(100, Math.round((summary.seenCount / 10) * 100)),
@@ -265,19 +265,11 @@ export function TodayView({
     <div className="animate-fade-up flex flex-col gap-6 lg:gap-7">
       {/* Open Canvas Editorial Greeting (no box) */}
       <header className="flex items-end justify-between gap-4 px-0.5 pt-1">
-        <div className="relative min-w-0">
-          <span
-            aria-hidden="true"
-            lang="ar"
-            dir="rtl"
-            className="arabic-inline pointer-events-none absolute -top-3 left-0 select-none text-[2.9rem] font-semibold leading-none text-[var(--text)]/[0.048] sm:-top-4 sm:text-[3.5rem]"
-          >
-            {dialectMeta.nativeName}
-          </span>
-          <p className="relative z-[1] m-0 text-[12px] font-medium text-[var(--muted)]">
+        <div className="min-w-0">
+          <p className="m-0 text-[12px] font-medium text-[var(--muted)]">
             {greeting} · {dialectMeta.shortName}
           </p>
-          <h1 className="font-display-serif relative z-[1] m-0 mt-0.5 text-[2rem] font-medium leading-[1.05] text-[var(--text)] sm:text-[2.45rem]">
+          <h1 className="font-display-serif m-0 mt-0.5 text-[2rem] font-medium leading-[1.05] text-[var(--text)] sm:text-[2.45rem]">
             Marhaba
           </h1>
         </div>
@@ -305,7 +297,7 @@ export function TodayView({
       {/* Asymmetric Desktop Bento / Serene Stacked Mobile */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:items-start lg:gap-8">
         {/* ONE Elevated Hero Focus Surface */}
-        <section className="hero-surface hero-lattice flex flex-col justify-between gap-7 overflow-hidden p-6 sm:p-8 lg:min-h-[372px] lg:p-9">
+        <section className="hero-surface hero-lattice flex flex-col justify-between gap-6 overflow-hidden p-6 sm:p-7 lg:min-h-[328px] lg:p-8">
           <div className="relative z-[1]">
             <p className="m-0 text-[12px] font-medium tracking-[0.02em] text-[var(--accent-strong)]">
               {hero.eyebrow}
@@ -374,6 +366,32 @@ export function TodayView({
                   {hero.secondary.label}
                 </button>
               )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-t border-[var(--border)] pt-3.5 text-[11.5px] tabular-nums text-[var(--muted)]">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                {activeUnit && (
+                  <button
+                    type="button"
+                    onClick={onOpenTabPath}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-white/[0.025] px-2.5 py-0.5 font-medium text-[var(--text-soft)] transition-colors hover:bg-white/[0.05]"
+                  >
+                    Unit {String(activeUnit.unitNumber).padStart(2, "0")} · {activeUnit.cefrBand}
+                  </button>
+                )}
+                <span>
+                  {summary.masteredCount} / {coreWordTotal} core words
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenTabProgress}
+                className="transition-colors hover:text-[var(--text-soft)]"
+              >
+                {summary.dueCount >= 5
+                  ? `${targetCefr} readiness ${readinessPct}%`
+                  : `${summary.todayCards} / ${summary.todayGoal} cards today`}
+              </button>
             </div>
           </div>
         </section>

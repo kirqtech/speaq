@@ -127,10 +127,17 @@ export function LabView({
   onInspectWord: (word: string) => void;
 }) {
   const [section, setSection] = useState<LabSection>(() => sectionForTool(initialTool));
+  const [isReadingPassage, setIsReadingPassage] = useState(false);
 
   useEffect(() => {
     setSection(sectionForTool(initialTool));
   }, [initialTool]);
+
+  useEffect(() => {
+    if (section !== "library") {
+      setIsReadingPassage(false);
+    }
+  }, [section]);
 
   const summary = curriculum.summary;
   const activeErrorCount = summary.activeErrorTagsCount ?? curriculum.activeErrors?.length ?? 0;
@@ -238,32 +245,46 @@ export function LabView({
   return (
     <div className="animate-fade-up flex flex-col gap-5 sm:gap-6">
       {/* Lab Pill Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="mode-tabs" role="tablist" aria-label="Practice lab tools">
-          {(
-            [
-              ["typing", "Practice", Zap],
-              ["scenarios", "Scenarios", MessageSquare],
-              ["library", "Library", BookOpen],
-            ] as Array<[LabSection, string, typeof Zap]>
-          ).map(([id, label, Icon]) => {
-            const active = section === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setSection(id)}
-                className={`mode-tab min-h-[42px] px-4 ${active ? "is-active" : ""}`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                <span>{label}</span>
-              </button>
-            );
-          })}
+      {!(section === "library" && isReadingPassage) && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div
+            className="grid w-full grid-cols-3 items-center gap-[3px] rounded-full border border-[var(--specular-border)] p-[3px] sm:inline-flex sm:w-auto"
+            style={{
+              background: "color-mix(in srgb, var(--bg-elevated) 78%, transparent)",
+              boxShadow: "var(--specular-rim)",
+            }}
+            role="tablist"
+            aria-label="Practice lab tools"
+          >
+            {(
+              [
+                ["typing", "Practice", Zap],
+                ["scenarios", "Scenarios", MessageSquare],
+                ["library", "Library", BookOpen],
+              ] as Array<[LabSection, string, typeof Zap]>
+            ).map(([id, label, Icon]) => {
+              const active = section === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setSection(id)}
+                  className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full border px-2 text-[0.82rem] font-medium transition-colors sm:px-4 ${
+                    active
+                      ? "border-[var(--border-strong)] bg-[var(--panel-raised)] text-[var(--text)] shadow-[0_2px_8px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(245,241,234,0.12)]"
+                      : "border-transparent bg-transparent text-[var(--muted)] hover:bg-[var(--panel-soft)] hover:text-[var(--text-soft)]"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       {section === "typing" && (
         <div className="flex flex-col gap-6">
@@ -321,7 +342,7 @@ export function LabView({
                 aria-hidden="true"
                 lang="ar"
                 dir="rtl"
-                className="arabic-inline pointer-events-none absolute -bottom-2 right-5 select-none text-[3rem] font-semibold leading-none text-[var(--text)]/[0.045] sm:text-[3.7rem]"
+                className="arabic-inline pointer-events-none absolute top-4 right-5 select-none text-[2.2rem] font-semibold leading-none text-[var(--text)]/[0.03] sm:text-[2.6rem]"
               >
                 بدون حركات
               </span>
@@ -412,6 +433,7 @@ export function LabView({
           dialectId={dialectId}
           initialSubTab={libraryInitialSubTab}
           onInspectWord={onInspectWord}
+          onReadingChange={setIsReadingPassage}
         />
       )}
     </div>

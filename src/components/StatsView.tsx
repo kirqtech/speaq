@@ -174,11 +174,11 @@ function ReadinessRadar({
     anchor: "middle" | "start" | "end";
     dy: number;
   }> = [
-    { key: "listening", label: "Listening", value: axes.listening, color: "var(--voice)", angleDeg: -90, anchor: "middle", dy: -8 },
+    { key: "listening", label: "Listening", value: axes.listening, color: "#6ac7da", angleDeg: -90, anchor: "middle", dy: -8 },
     { key: "reading", label: "Reading", value: axes.reading, color: "var(--correct)", angleDeg: -18, anchor: "start", dy: 0 },
     { key: "recall", label: "Recall", value: axes.recall, color: "var(--accent)", angleDeg: 54, anchor: "start", dy: 8 },
     { key: "grammar", label: "Grammar", value: axes.grammar, color: "var(--note)", angleDeg: 126, anchor: "end", dy: 8 },
-    { key: "speaking", label: "Speaking", value: axes.speaking, color: "var(--voice)", angleDeg: 198, anchor: "end", dy: 0 },
+    { key: "speaking", label: "Speaking", value: axes.speaking, color: "#a99ff2", angleDeg: 198, anchor: "end", dy: 0 },
   ];
 
   const pointAt = (angleDeg: number, radius: number) => {
@@ -532,8 +532,13 @@ export function StatsView({
     { label: "Recognition", count: trackMastery.recognition, color: "var(--accent)" },
     { label: "Recall", count: trackMastery.production, color: "var(--note)" },
     { label: "Plain reading", count: trackMastery.reading_plain, color: "var(--correct)" },
-    { label: "Listening", count: trackMastery.listening, color: "var(--voice)" },
+    { label: "Listening", count: trackMastery.listening, color: "#6ac7da" },
   ];
+  const trackDenominator = Math.max(
+    1,
+    stats.lexTotals.tier1,
+    ...trackRows.map((t) => t.count)
+  );
 
   const kpis = [
     {
@@ -579,7 +584,7 @@ export function StatsView({
                   {dialectId === "algerian" ? "Algerian Darja" : "Shami Arabic"}
                 </h2>
                 <p className="m-0 mt-1.5 text-[0.84rem] leading-relaxed text-[var(--muted)]">
-                  Readiness across listening, reading, recall, grammar, and live calls.
+                  Weighted across active words, grammar, and calls.
                 </p>
               </div>
               <div className="shrink-0 text-right">
@@ -587,26 +592,43 @@ export function StatsView({
                   {overallReadiness}%
                 </div>
                 <div className="mt-1 text-[11px] uppercase tracking-[0.1em] text-[var(--muted)]">
-                  Overall
+                  Skill Score
                 </div>
               </div>
             </div>
 
             <div className="divide-y divide-[var(--border)] border-y border-[var(--border)]">
-              {trackRows.map((t) => (
-                <div key={t.label} className="flex items-center justify-between gap-3 py-2.5">
-                  <span className="flex min-w-0 items-center gap-2.5 text-[0.86rem] text-[var(--text-soft)]">
-                    <span
-                      className="h-2 w-2 shrink-0 rounded-full"
-                      style={{ background: t.color }}
-                    />
-                    <span className="truncate">{t.label}</span>
-                  </span>
-                  <span className="text-[0.9rem] font-medium text-[var(--text)] tabular-nums">
-                    {t.count.toLocaleString()}
-                  </span>
-                </div>
-              ))}
+              {trackRows.map((t) => {
+                const barPct = t.count > 0 ? Math.max(2, Math.min(100, (t.count * 100) / trackDenominator)) : 0;
+                return (
+                  <div key={t.label} className="flex flex-col gap-1.5 py-2.5">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="flex min-w-0 items-center gap-2.5 text-[0.86rem] text-[var(--text-soft)]">
+                        <span
+                          className="h-2 w-2 shrink-0 rounded-full"
+                          style={{ background: t.color }}
+                        />
+                        <span className="truncate">{t.label}</span>
+                      </span>
+                      <span className="shrink-0 text-[0.84rem] font-medium text-[var(--text)] tabular-nums">
+                        {t.count.toLocaleString()}{" "}
+                        <span className="text-[11.5px] font-normal text-[var(--muted)]">
+                          {t.count === 1 ? "word" : "words"}
+                        </span>
+                      </span>
+                    </div>
+                    <div className="h-[3px] w-full overflow-hidden rounded-full bg-[rgba(244,242,236,0.065)]">
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{
+                          width: `${barPct}%`,
+                          background: t.color,
+                        }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
 
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[0.78rem] text-[var(--muted)]">
@@ -796,25 +818,34 @@ export function StatsView({
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-3 pt-0.5">
+              <div className="grid grid-cols-3 gap-2.5 pt-0.5 sm:gap-3">
                 {[
                   { label: "Plain", count: stats.cards.plainStage, color: "var(--correct)" },
                   { label: "Partial", count: stats.cards.partialStage, color: "var(--accent)" },
                   { label: "Full", count: stats.cards.fullStage, color: "rgba(244,242,236,0.34)" },
-                ].map((stage) => (
-                  <div key={stage.label}>
-                    <div className="flex items-center gap-1.5 text-[12px] text-[var(--muted)]">
-                      <span
-                        className="h-2 w-2 shrink-0 rounded-full"
-                        style={{ background: stage.color }}
-                      />
-                      {stage.label}
+                ].map((stage) => {
+                  const totalFadeCards =
+                    stats.cards.plainStage + stats.cards.partialStage + stats.cards.fullStage;
+                  const sharePct =
+                    totalFadeCards > 0 ? Math.round((stage.count * 100) / totalFade) : 0;
+                  return (
+                    <div key={stage.label} className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-[12px] text-[var(--muted)]">
+                        <span
+                          className="h-2 w-2 shrink-0 rounded-full"
+                          style={{ background: stage.color }}
+                        />
+                        <span className="truncate">{stage.label}</span>
+                      </div>
+                      <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
+                        <span className="text-[1.1rem] font-medium leading-none text-[var(--text)] sm:text-[1.15rem]">
+                          {stage.count.toLocaleString()}
+                        </span>
+                        <span className="text-[11px] text-[var(--muted)]">{sharePct}%</span>
+                      </div>
                     </div>
-                    <div className="mt-0.5 text-[1.15rem] font-medium text-[var(--text)] tabular-nums">
-                      {stage.count.toLocaleString()}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
