@@ -5,7 +5,7 @@ import { getDb, schema } from "@/db";
 import { getSessionUser } from "@/lib/auth";
 import { todayIsoDate } from "@/lib/ai/models";
 import { getStagePassThreshold } from "@/lib/engine/adaptive-policy";
-import { createIntroducedCardSnapshot } from "@/lib/fsrs/scheduler";
+import { Rating, scheduleFsrsReview } from "@/lib/fsrs/scheduler";
 
 const completeSchema = z.object({
   sessionId: z.string().uuid().nullable().optional(),
@@ -167,32 +167,35 @@ export async function POST(req: Request) {
       }
 
       if (unitLexemes.length > 0) {
-        const intro = await createIntroducedCardSnapshot(new Date());
-        const dueLater = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+        const now = new Date();
+        const seeded = await scheduleFsrsReview({ grade: Rating.Good, now });
+        const seededSkills = ["recognition", "production", "reading_plain"] as const;
         await db
           .insert(schema.userFsrsCards)
           .values(
-            unitLexemes.map((lex) => ({
-              userId: user.id,
-              dialectId: p.dialectId,
-              lexemeId: lex.id,
-              skill: "recognition",
-              state: 2,
-              dueAt: dueLater,
-              stability: 3,
-              difficulty: 5,
-              elapsedDays: 0,
-              scheduledDays: 3,
-              learningSteps: 0,
-              reps: 1,
-              lapses: 0,
-              lastReviewAt: new Date(),
-              harakatStage: 1,
-              correctStreak: 1,
-              totalCorrect: 1,
-              totalWrong: 0,
-              rawCard: intro.rawCard,
-            }))
+            unitLexemes.flatMap((lex) =>
+              seededSkills.map((skill) => ({
+                userId: user.id,
+                dialectId: p.dialectId,
+                lexemeId: lex.id,
+                skill,
+                state: seeded.state,
+                dueAt: seeded.dueAt,
+                stability: seeded.stability,
+                difficulty: seeded.difficulty,
+                elapsedDays: seeded.elapsedDays,
+                scheduledDays: seeded.scheduledDays,
+                learningSteps: seeded.learningSteps,
+                reps: seeded.reps,
+                lapses: seeded.lapses,
+                lastReviewAt: seeded.lastReviewAt,
+                harakatStage: seeded.harakatStage,
+                correctStreak: 1,
+                totalCorrect: 1,
+                totalWrong: 0,
+                rawCard: seeded.rawCard,
+              }))
+            )
           )
           .onConflictDoNothing();
       }

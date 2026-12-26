@@ -691,6 +691,7 @@ export function buildMorphologyExercise(params: {
     promptQuestion: drill.promptEn,
     promptEn: drill.promptEn,
     grammarNote: drill.explanation,
+    memoryTip: drill.memoryTip ?? null,
     harakatStage: 0,
     expectedArabic: drill.resultAr,
     expectedPlain: drill.resultPlain,

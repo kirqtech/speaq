@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
+import { getSessionUser } from "@/lib/auth";
 import { generateDeepExplanation } from "@/lib/ai/gemini";
 
 const coachSchema = z.object({
@@ -23,11 +23,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invalid coach request." }, { status: 400 });
     }
 
-    const prefs = await ensureUserPreferences(user.id);
     const explanation = await generateDeepExplanation({
       userId: user.id,
       ...parsed.data,
-      showGermanHints: prefs.showGermanHints,
     });
 
     if (explanation.quotaBlocked) {

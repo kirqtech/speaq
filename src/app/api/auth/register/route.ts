@@ -2,7 +2,18 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import { createSession, ensureUserPreferences, hashPassword, normalizeUsername } from "@/lib/auth";
+import { createSession, hashPassword, normalizeUsername } from "@/lib/auth";
+
+function readDialectCookie(req: Request): "algerian" | "shami" {
+  const cookieHeader = req.headers.get("cookie") ?? "";
+  for (const part of cookieHeader.split(";")) {
+    const trimmed = part.trim();
+    if (!trimmed.startsWith("speaq_dialect=")) continue;
+    const raw = trimmed.slice("speaq_dialect=".length).trim();
+    return raw === "shami" ? "shami" : "algerian";
+  }
+  return "algerian";
+}
 
 const registerSchema = z.object({
   username: z
@@ -61,7 +72,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Could not create account." }, { status: 500 });
     }
 
-    await ensureUserPreferences(user.id);
+    const activeDialect = readDialectCookie(req);
+    await db
+      .insert(schema.userPreferences)
+      .values({ userId: user.id, activeDialect })
+      .onConflictDoNothing();
     await createSession(user.id, req.headers.get("user-agent"));
 
     return NextResponse.json({ user }, { status: 201 });

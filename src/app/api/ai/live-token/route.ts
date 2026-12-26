@@ -156,7 +156,6 @@ export async function POST(req: Request) {
       userId: user.id,
       dialectId,
       scenarioContext,
-      showGermanHints: prefs.showGermanHints,
       unitTitle,
       unitGoal,
       knownWords,

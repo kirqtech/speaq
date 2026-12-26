@@ -10,6 +10,7 @@ import { ALGERIAN_LEXEMES } from "../src/data/algerian/lexemes";
 import { ALGERIAN_SCENARIOS } from "../src/data/algerian/scenarios";
 import { SHAMI_LEXEMES } from "../src/data/shami/lexemes";
 import { SHAMI_SCENARIOS } from "../src/data/shami/scenarios";
+import { getMinimalPairsForDialect } from "../src/lib/arabic/minimal-pairs";
 import {
   buildTtsCacheKey,
   defaultVoiceForDialect,
@@ -24,6 +25,7 @@ interface CliOptions {
   tier: number | null; // null = all tiers
   includeExamples: boolean;
   includeScenarios: boolean;
+  includeMinimalPairs: boolean;
   limit: number;
   delayMs: number;
   dryRun: boolean;
@@ -34,7 +36,7 @@ interface CandidateClip {
   voiceName: string;
   textArabic: string;
   cacheKey: string;
-  source: "lexeme" | "example" | "scenario";
+  source: "lexeme" | "example" | "scenario" | "minimal_pair";
   label: string;
 }
 
@@ -50,6 +52,7 @@ function parseArgs(argv: string[]): CliOptions {
   let tier: number | null = 1;
   let includeExamples = false;
   let includeScenarios = false;
+  let includeMinimalPairs = false;
   let limit = 25;
   let delayMs = 400;
   let sawRun = false;
@@ -78,6 +81,8 @@ function parseArgs(argv: string[]): CliOptions {
       includeExamples = true;
     } else if (arg === "--include-scenarios") {
       includeScenarios = true;
+    } else if (arg === "--include-minimal-pairs") {
+      includeMinimalPairs = true;
     } else if (arg.startsWith("--limit=")) {
       limit = parsePositiveInt(arg.slice("--limit=".length), 25);
     } else if (arg.startsWith("--delay-ms=")) {
@@ -94,6 +99,7 @@ function parseArgs(argv: string[]): CliOptions {
           "  --tier=1                      (default: 1; use 'all' for every tier)",
           "  --include-examples            (also include lexeme exampleAr sentences)",
           "  --include-scenarios           (also include scenario turn lines)",
+          "  --include-minimal-pairs       (also include minimal-pair a/b sides)",
           "  --limit=25                    (max uncached clips to generate in --run mode)",
           "  --delay-ms=400                (delay between API calls in ms)",
           "  --dry-run                     (default unless --run is explicitly passed)",
@@ -109,7 +115,16 @@ function parseArgs(argv: string[]): CliOptions {
   // Default to dry-run for safety whenever --run is omitted or --dry-run is explicitly set.
   const dryRun = sawDryRun || !sawRun;
 
-  return { dialect, tier, includeExamples, includeScenarios, limit, delayMs, dryRun };
+  return {
+    dialect,
+    tier,
+    includeExamples,
+    includeScenarios,
+    includeMinimalPairs,
+    limit,
+    delayMs,
+    dryRun,
+  };
 }
 
 function collectCandidates(options: CliOptions): CandidateClip[] {
@@ -162,6 +177,13 @@ function collectCandidates(options: CliOptions): CandidateClip[] {
         }
       }
     }
+
+    if (options.includeMinimalPairs) {
+      for (const pair of getMinimalPairsForDialect(dialectId)) {
+        add(dialectId, pair.a.ar, "minimal_pair", `${pair.id}:a`);
+        add(dialectId, pair.b.ar, "minimal_pair", `${pair.id}:b`);
+      }
+    }
   }
 
   return Array.from(byKey.values());
@@ -193,7 +215,7 @@ async function main() {
   const candidates = collectCandidates(options);
 
   console.log(
-    `Prewarm TTS (${options.dryRun ? "DRY RUN" : "LIVE RUN"}) — dialect=${options.dialect} tier=${options.tier ?? "all"} examples=${options.includeExamples} scenarios=${options.includeScenarios} limit=${options.limit} delayMs=${options.delayMs}`
+    `Prewarm TTS (${options.dryRun ? "DRY RUN" : "LIVE RUN"}) — dialect=${options.dialect} tier=${options.tier ?? "all"} examples=${options.includeExamples} scenarios=${options.includeScenarios} minimalPairs=${options.includeMinimalPairs} limit=${options.limit} delayMs=${options.delayMs}`
   );
 
   if (candidates.length === 0) {

@@ -42,7 +42,7 @@ function tpl(
 
 export const CLITIC_SURGERY_TEMPLATES: readonly CliticSurgeryTemplate[] = [
   // =========================================================================
-  // ALGERIAN DARJA — 20 authentic clitic surgery templates
+  // ALGERIAN DARJA — 26 authentic clitic surgery templates (20 A0–A1 + 6 A2)
   // =========================================================================
   tpl({
     id: "dz-cs-ma-na3rafch",
@@ -397,9 +397,125 @@ export const CLITIC_SURGERY_TEMPLATES: readonly CliticSurgeryTemplate[] = [
     ],
     expectedOrder: ["pfx", "stem", "obj", "ind"],
   }),
+  // --- A2 Darja clitic surgery templates (unitMin: 16..20) ---
+  tpl({
+    id: "dz-cs-a2-ma-goultlhoumch",
+    dialectId: "algerian",
+    promptEn: "I didn't tell them",
+    resultAr: "مَا قُلْتْلْهُمْش",
+    resultTr: "ma goultlhoumch",
+    explanation:
+      "Attach the 3rd-person plural indirect clitic -لْهُم ('to them') to قُلْت ('I told'), then wrap the chain in مَا ... ش.",
+    errorTagTarget: "negation_sh_drop",
+    unitMin: 16,
+    slots: [
+      { id: "neg1", label: "neg open", slotRole: "neg_open", text: "مَا" },
+      { id: "stem", label: "I told", slotRole: "stem", text: "قُلْت" },
+      { id: "ind", label: "to them", slotRole: "indirect", text: "ـلْهُم" },
+      { id: "neg2", label: "neg close", slotRole: "neg_close", text: "ـش" },
+      { id: "d1", label: "to you", slotRole: "indirect", text: "ـلَك", isDistractor: true },
+    ],
+    expectedOrder: ["neg1", "stem", "ind", "neg2"],
+  }),
+  tpl({
+    id: "dz-cs-a2-ma-n9adrouch",
+    dialectId: "algerian",
+    promptEn: "We can't",
+    resultAr: "مَا نَقَدْرُوش",
+    resultTr: "ma n9adrouch",
+    explanation:
+      "Algiers Darja marks 'we' with نَـ plus plural -و around قَدْر ('be able'), then clamps the whole verb with مَا ... ش.",
+    errorTagTarget: "negation_sh_drop",
+    unitMin: 16,
+    slots: [
+      { id: "neg1", label: "neg open", slotRole: "neg_open", text: "مَا" },
+      { id: "pfx", label: "we (present)", slotRole: "prefix", text: "نَـ" },
+      { id: "stem", label: "can (pl)", slotRole: "stem", text: "قَدْرُو" },
+      { id: "neg2", label: "neg close", slotRole: "neg_close", text: "ـش" },
+      { id: "d1", label: "he (present)", slotRole: "prefix", text: "يَـ", isDistractor: true },
+    ],
+    expectedOrder: ["neg1", "pfx", "stem", "neg2"],
+  }),
+  tpl({
+    id: "dz-cs-a2-ma-3tithalouch",
+    dialectId: "algerian",
+    promptEn: "I didn't give it (f) to him",
+    resultAr: "مَا عْطِيتْهَالُوش",
+    resultTr: "ma 3Tithalouch",
+    explanation:
+      "Full double-clitic negation chain: مَا + past stem عْطِيت + direct object -هَا ('it f') + indirect object -لُو ('to him') + closing -ش.",
+    errorTagTarget: "word_order",
+    unitMin: 17,
+    slots: [
+      { id: "neg1", label: "neg open", slotRole: "neg_open", text: "مَا" },
+      { id: "stem", label: "I gave", slotRole: "stem", text: "عْطِيت" },
+      { id: "obj", label: "it (f)", slotRole: "object", text: "ـهَا" },
+      { id: "ind", label: "to him", slotRole: "indirect", text: "ـلُو" },
+      { id: "neg2", label: "neg close", slotRole: "neg_close", text: "ـش" },
+      { id: "d1", label: "to her", slotRole: "indirect", text: "ـلْهَا", isDistractor: true },
+    ],
+    expectedOrder: ["neg1", "stem", "obj", "ind", "neg2"],
+  }),
+  tpl({
+    id: "dz-cs-a2-ma-khassnich",
+    dialectId: "algerian",
+    promptEn: "I don't need / I'm not missing",
+    resultAr: "مَا خَصّْنِيش",
+    resultTr: "ma khassnich",
+    explanation:
+      "Impersonal pseudo-verb خَصّ ('be missing/needed') takes -نِي ('me') directly inside the مَا ... ش negation frame.",
+    errorTagTarget: "negation_sh_drop",
+    unitMin: 17,
+    slots: [
+      { id: "neg1", label: "neg open", slotRole: "neg_open", text: "مَا" },
+      { id: "stem", label: "need/lack", slotRole: "stem", text: "خَصّ" },
+      { id: "obj", label: "me", slotRole: "object", text: "ـنِي" },
+      { id: "neg2", label: "neg close", slotRole: "neg_close", text: "ـش" },
+      { id: "d1", label: "you (m)", slotRole: "object", text: "ـَك", isDistractor: true },
+    ],
+    expectedOrder: ["neg1", "stem", "obj", "neg2"],
+  }),
+  tpl({
+    id: "dz-cs-a2-ncharjih",
+    dialectId: "algerian",
+    promptEn: "I'll charge it (m)",
+    resultAr: "نْشَارْجِيه",
+    resultTr: "ncharjih",
+    explanation:
+      "French loan verbs take Arabic object clitics smoothly: نْـ ('I') + شَارْجِي ('charge') + -ه ('it m').",
+    errorTagTarget: "suffix_pronoun",
+    unitMin: 18,
+    slots: [
+      { id: "pfx", label: "I (present)", slotRole: "prefix", text: "نْـ" },
+      { id: "stem", label: "charge (FR)", slotRole: "stem", text: "شَارْجِي" },
+      { id: "obj", label: "it (m)", slotRole: "object", text: "ـه" },
+      { id: "d1", label: "Shami I", slotRole: "prefix", text: "بَـ", isDistractor: true },
+      { id: "d2", label: "it (f)", slotRole: "object", text: "ـهَا", isDistractor: true },
+    ],
+    expectedOrder: ["pfx", "stem", "obj"],
+  }),
+  tpl({
+    id: "dz-cs-a2-ma-ncharjiwch",
+    dialectId: "algerian",
+    promptEn: "We don't charge / top up",
+    resultAr: "مَا نْشَارْجِيُوش",
+    resultTr: "ma ncharjiwch",
+    explanation:
+      "Algiers plural on French loan verbs combines نْـ + stem + -يُو (-iw) inside the مَا ... ش negation clamp.",
+    errorTagTarget: "negation_sh_drop",
+    unitMin: 19,
+    slots: [
+      { id: "neg1", label: "neg open", slotRole: "neg_open", text: "مَا" },
+      { id: "pfx", label: "we (present)", slotRole: "prefix", text: "نْـ" },
+      { id: "stem", label: "charge (FR, pl)", slotRole: "stem", text: "شَارْجِيو" },
+      { id: "neg2", label: "neg close", slotRole: "neg_close", text: "ـش" },
+      { id: "d1", label: "noun neg", slotRole: "neg_open", text: "مَاشِي", isDistractor: true },
+    ],
+    expectedOrder: ["neg1", "pfx", "stem", "neg2"],
+  }),
 
   // =========================================================================
-  // SHAMI (Levantine) — 16 authentic clitic surgery templates
+  // SHAMI (Levantine) — 20 authentic clitic surgery templates (16 A0–A1 + 4 A2)
   // =========================================================================
   tpl({
     id: "shami-cs-biddi",
@@ -668,6 +784,81 @@ export const CLITIC_SURGERY_TEMPLATES: readonly CliticSurgeryTemplate[] = [
       { id: "d1", label: "Darja I", slotRole: "prefix", text: "نَـ", isDistractor: true },
     ],
     expectedOrder: ["pfx", "stem", "obj"],
+  }),
+  // --- A2 Shami clitic surgery templates (unitMin: 16..20) ---
+  tpl({
+    id: "shami-cs-a2-2ultilkun",
+    dialectId: "shami",
+    promptEn: "I told you all",
+    resultAr: "قُلْتِلْكُن",
+    resultTr: "2ultilkun",
+    explanation:
+      "Fuse past-tense قُلْت ('I told') with the urban Shami plural indirect clitic -ِلْكُن ('to you all').",
+    errorTagTarget: "suffix_pronoun",
+    unitMin: 16,
+    slots: [
+      { id: "stem", label: "I told", slotRole: "stem", text: "قُلْت" },
+      { id: "ind", label: "to you all", slotRole: "indirect", text: "ـِلْكُن" },
+      { id: "d1", label: "to you (m)", slotRole: "indirect", text: "ـِلَّك", isDistractor: true },
+      { id: "d2", label: "Darja -sh", slotRole: "neg_close", text: "ـش", isDistractor: true },
+    ],
+    expectedOrder: ["stem", "ind"],
+  }),
+  tpl({
+    id: "shami-cs-a2-ma-ba2dar",
+    dialectId: "shami",
+    promptEn: "I can't",
+    resultAr: "مَا بَقْدَر",
+    resultTr: "ma ba2dar",
+    explanation:
+      "Urban Shami negates modal verb بَقْدَر ('I can') with plain مَا — never add a Darja trailing -ش.",
+    errorTagTarget: "negation_sh_drop",
+    unitMin: 17,
+    slots: [
+      { id: "neg1", label: "negate", slotRole: "neg_open", text: "مَا" },
+      { id: "pfx", label: "I (present)", slotRole: "prefix", text: "بَـ" },
+      { id: "stem", label: "be able", slotRole: "stem", text: "قْدَر" },
+      { id: "d1", label: "Darja -sh", slotRole: "neg_close", text: "ـش", isDistractor: true },
+      { id: "d2", label: "Darja I", slotRole: "prefix", text: "نَـ", isDistractor: true },
+    ],
+    expectedOrder: ["neg1", "pfx", "stem"],
+  }),
+  tpl({
+    id: "shami-cs-a2-3teehayaah",
+    dialectId: "shami",
+    promptEn: "Give it (m) to her!",
+    resultAr: "عْطِيهَا يَّاه",
+    resultTr: "3Teeha yyaah",
+    explanation:
+      "When Shami stacks two object pronouns, the recipient (-هَا 'to her') attaches to the verb and the direct item rides on the carrier يَّاه ('it m').",
+    errorTagTarget: "word_order",
+    unitMin: 18,
+    slots: [
+      { id: "stem", label: "give!", slotRole: "stem", text: "عْطِي" },
+      { id: "obj", label: "to her", slotRole: "object", text: "ـهَا" },
+      { id: "ind", label: "it (m, carrier)", slotRole: "indirect", text: "يَّاه" },
+      { id: "d1", label: "to him", slotRole: "indirect", text: "ـلُو", isDistractor: true },
+    ],
+    expectedOrder: ["stem", "obj", "ind"],
+  }),
+  tpl({
+    id: "shami-cs-a2-kan-yru7",
+    dialectId: "shami",
+    promptEn: "He used to go",
+    resultAr: "كَان يْرُوح",
+    resultTr: "kaan yroo7",
+    explanation:
+      "Form Shami past-habitual ('used to') with كَان plus the bare subjunctive يْرُوح — drop the ب- prefix after كَان.",
+    errorTagTarget: "prefix_verb",
+    unitMin: 20,
+    slots: [
+      { id: "aux", label: "was / used to", slotRole: "prefix", text: "كَان" },
+      { id: "pfx", label: "he (subj)", slotRole: "prefix", text: "يْـ" },
+      { id: "stem", label: "go", slotRole: "stem", text: "رُوح" },
+      { id: "d1", label: "b-present", slotRole: "prefix", text: "بْـ", isDistractor: true },
+      { id: "d2", label: "future", slotRole: "prefix", text: "رَح", isDistractor: true },
+    ],
+    expectedOrder: ["aux", "pfx", "stem"],
   }),
 ];
 

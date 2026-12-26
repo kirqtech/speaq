@@ -154,6 +154,7 @@ export async function GET(req: Request) {
           and(
             eq(schema.userFsrsCards.userId, user.id),
             eq(schema.userFsrsCards.dialectId, dialectId),
+            gte(schema.userFsrsCards.reps, 1),
             sql`${schema.userFsrsCards.dueAt} <= now() + interval '14 days'`
           )
         )
@@ -592,8 +593,11 @@ export async function GET(req: Request) {
       cards: {
         totalCards,
         uniqueLexemes: cardsByLex.size,
+        /** totalMastered: coreThreeMastered across all tiers (matches curriculum.summary.totalMasteredAllTiers). */
         mastered,
+        totalMastered: mastered,
         fullFourMastered,
+        /** coreThreeMastered restricted to a1Tier === 1 (matches curriculum.summary.masteredCount). */
         tier1Mastered,
         learning,
         plainStage,

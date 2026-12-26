@@ -75,7 +75,6 @@ export async function POST(req: Request) {
       knownWords: knownRows.map((r) => r.plain),
       targetWords: targetRows.map((r) => r.voweled),
       topic: parsed.data.topic,
-      showGermanHints: prefs.showGermanHints,
     });
 
     if (story.quotaBlocked) {

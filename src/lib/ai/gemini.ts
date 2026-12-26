@@ -66,7 +66,7 @@ const generatedStorySchema = z.object({
 const deepExplanationSchema = z.object({
   ruleTitle: z.string(),
   whyWrong: z.string(),
-  germanAnalogy: z.string(),
+  germanAnalogy: z.string().optional().default(""),
   memoryHook: z.string(),
   contrastPair: z.object({
     wrong: z.string(),
@@ -82,7 +82,7 @@ const adaptiveLessonSchema = z.object({
     .array(
       z.object({
         englishPrompt: z.string(),
-        germanHint: z.string(),
+        germanHint: z.string().optional().default(""),
         expectedArabic: z.string(),
         expectedPlain: z.string(),
         expectedTranslit: z.string(),
@@ -316,7 +316,7 @@ export async function generateRoleplayTurn(params: {
   scenarioContext: string;
   history: Array<{ role: "user" | "assistant"; text: string }>;
   userMessage: string;
-  showGermanHints: boolean;
+  showGermanHints?: boolean;
 }): Promise<RoleplayReply> {
   const model = ALLOWED_GEMINI_MODELS.FLASH_LITE;
   const cacheKey = makeCacheKey(model, "roleplay", params.dialectId, {
@@ -606,7 +606,7 @@ export async function generateMiniStory(params: {
   knownWords: string[];
   targetWords: string[];
   topic: string;
-  showGermanHints: boolean;
+  showGermanHints?: boolean;
 }): Promise<GeneratedStory> {
   const model = ALLOWED_GEMINI_MODELS.FLASH_LITE;
   const cacheKey = makeCacheKey(model, "story", params.dialectId, {
@@ -1082,7 +1082,7 @@ export async function generateDeepExplanation(params: {
   expectedTranslit: string;
   meaningEn: string;
   errorTag?: string | null;
-  showGermanHints: boolean;
+  showGermanHints?: boolean;
 }): Promise<DeepExplanation> {
   const model = ALLOWED_GEMINI_MODELS.FLASH_LITE;
   const cacheKey = makeCacheKey(model, "deep_explain", params.dialectId, {
@@ -1128,7 +1128,7 @@ export async function generateDeepExplanation(params: {
         `Expected: ${params.expectedArabic} (${params.expectedTranslit})`,
         `Learner wrote: ${params.userAnswer}`,
         params.errorTag ? `Detected error pattern: ${params.errorTag}` : "",
-        "Give a sharp, unforgettable, anti-Fusha coaching breakdown in crisp English only (leave germanAnalogy empty string). Max 2 sentences per field. Include full harakat on Arabic words.",
+        "Give a sharp, unforgettable, anti-Fusha coaching breakdown in crisp English only. Max 2 sentences per field. Include full harakat on Arabic words.",
       ]
         .filter(Boolean)
         .join("\n"),
@@ -1142,7 +1142,6 @@ export async function generateDeepExplanation(params: {
           properties: {
             ruleTitle: { type: Type.STRING },
             whyWrong: { type: Type.STRING },
-            germanAnalogy: { type: Type.STRING },
             memoryHook: { type: Type.STRING },
             contrastPair: {
               type: Type.OBJECT,
@@ -1154,7 +1153,7 @@ export async function generateDeepExplanation(params: {
               required: ["wrong", "right", "gloss"],
             },
           },
-          required: ["ruleTitle", "whyWrong", "germanAnalogy", "memoryHook", "contrastPair"],
+          required: ["ruleTitle", "whyWrong", "memoryHook", "contrastPair"],
         },
       },
     });
@@ -1193,7 +1192,6 @@ export type FreeTranslationEval = {
   naturalAlternativeAr: string;
   naturalAlternativeTr: string;
   explanation: string;
-  germanTip?: string;
   cached: boolean;
   quotaBlocked?: boolean;
   coachingQuotaBlocked?: boolean;
@@ -1212,7 +1210,7 @@ export async function evaluateFreeTranslation(params: {
   referenceAr: string;
   referenceTr: string;
   userAnswer: string;
-  showGermanHints: boolean;
+  showGermanHints?: boolean;
 }): Promise<FreeTranslationEval> {
   const decision = await judgeAnswerWithDecisionModel({
     userId: params.userId,
@@ -1287,14 +1285,13 @@ export async function evaluateFreeTranslation(params: {
     naturalAlternativeAr: deep.contrastPair?.right || params.referenceAr,
     naturalAlternativeTr: params.referenceTr,
     explanation: deep.whyWrong || "Check the dialect phrasing and try again.",
-    germanTip: deep.germanAnalogy || undefined,
     cached: deep.cached,
   };
 }
 
 export type AdaptiveLessonDrill = {
   englishPrompt: string;
-  germanHint: string;
+  germanHint?: string;
   expectedArabic: string;
   expectedPlain: string;
   expectedTranslit: string;
@@ -1312,7 +1309,7 @@ export async function generateAdaptiveReinforcementLesson(params: {
   dialectId: DialectId;
   weakWords: string[];
   activeErrorTags: string[];
-  showGermanHints: boolean;
+  showGermanHints?: boolean;
 }): Promise<{
   title: string;
   coachNote: string;
@@ -1368,7 +1365,7 @@ export async function generateAdaptiveReinforcementLesson(params: {
         }.`,
         `Learner's weakest words to recycle in NEW contexts: ${params.weakWords.join(", ") || "everyday A1 greetings, wants, negation"}.`,
         `Active recurring error patterns to specifically test & repair: ${params.activeErrorTags.join(", ") || "negation, gender agreement, present prefix"}.`,
-        "For EACH of the 6 drills: write a crisp English prompt, leave germanHint as an empty string, the exact full-harakat Arabic sentence (`expectedArabic`), unvoweled (`expectedPlain`), Arabizi (`expectedTranslit`), a 1-sentence `grammarNote`, `tiles` (words split from expectedArabic), and 2 realistic trap `distractors` (wrong gender/negation/prefix).",
+        "For EACH of the 6 drills: write a crisp English prompt, the exact full-harakat Arabic sentence (`expectedArabic`), unvoweled (`expectedPlain`), Arabizi (`expectedTranslit`), a 1-sentence `grammarNote`, `tiles` (words split from expectedArabic), and 2 realistic trap `distractors` (wrong gender/negation/prefix).",
       ].join("\n"),
       config: {
         systemInstruction: dialectPersonaPrompt(params.dialectId, params.showGermanHints),
@@ -1386,7 +1383,6 @@ export async function generateAdaptiveReinforcementLesson(params: {
                 type: Type.OBJECT,
                 properties: {
                   englishPrompt: { type: Type.STRING },
-                  germanHint: { type: Type.STRING },
                   expectedArabic: { type: Type.STRING },
                   expectedPlain: { type: Type.STRING },
                   expectedTranslit: { type: Type.STRING },
@@ -1396,7 +1392,6 @@ export async function generateAdaptiveReinforcementLesson(params: {
                 },
                 required: [
                   "englishPrompt",
-                  "germanHint",
                   "expectedArabic",
                   "expectedPlain",
                   "expectedTranslit",

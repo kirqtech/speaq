@@ -74,7 +74,6 @@ export async function POST(req: Request) {
       dialectId,
       weakWords: weakCards.map((w) => `${w.arabic} (${w.en})`),
       activeErrorTags: activeErrors.map((e) => e.errorTag),
-      showGermanHints: prefs.showGermanHints,
     });
 
     if (result.quotaBlocked) {
@@ -93,7 +92,6 @@ export async function POST(req: Request) {
           promptBadge: "AI Targeted · Synthesis",
           promptQuestion: `Translate into natural ${dialectId === "shami" ? "Shami" : "Algerian Darja"}:`,
           promptEn: d.englishPrompt,
-          promptDe: d.germanHint,
           grammarNote: d.grammarNote,
           harakatStage: 0,
           expectedArabic: d.expectedArabic,
@@ -118,7 +116,6 @@ export async function POST(req: Request) {
         promptBadge: "AI Targeted · Repair",
         promptQuestion: d.englishPrompt,
         promptEn: d.englishPrompt,
-        promptDe: d.germanHint,
         grammarNote: d.grammarNote,
         harakatStage: 0,
         expectedArabic: d.expectedArabic,

@@ -7,6 +7,7 @@ import {
   allowedVerbTensesForUnit,
   buildAudioFirstExercise,
   buildCliticSurgeryExercise,
+  buildDialogueSprintExercise,
   buildDictationExercise,
   buildFreeTranslateExercise,
   buildGuidedZeroStage1Sequence,
@@ -17,6 +18,7 @@ import {
   buildTeachCard,
   buildVerbDrillExercise,
   type ContrastPairRow,
+  type ScenarioRow,
 } from "@/lib/engine/exercise-generator";
 import {
   getMinimalPairsForDialect,
@@ -125,6 +127,7 @@ const startSchema = z.object({
     "morphology",
     "listening",
     "ear_pairs",
+    "dialogue_sprint",
   ]),
   dialectId: z.enum(["shami", "algerian"]).optional(),
   skillId: z.string().optional(),
@@ -141,6 +144,15 @@ function shuffle<T>(arr: T[]): T[] {
     [out[i], out[j]] = [out[j]!, out[i]!];
   }
   return out;
+}
+
+function stableHash(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i += 1) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
 }
 
 export async function POST(req: Request) {
@@ -431,6 +443,40 @@ export async function POST(req: Request) {
         };
       });
       sessionTitle = "Shami ↔ Darja Contrast Trainer";
+    } else if (mode === "dialogue_sprint") {
+      const dialectLabel = dialectId === "shami" ? "Shami" : "Darja";
+      const allScenarios = (await db
+        .select()
+        .from(schema.scenarios)
+        .where(eq(schema.scenarios.dialectId, dialectId))
+        .orderBy(asc(schema.scenarios.sortOrder))) as ScenarioRow[];
+
+      const maxReachUnit = Math.max(2, maxStartedUnitNumber + 1);
+      const preferredUnitId = parsed.data.unitId ?? null;
+      const orderedScenarios = [...allScenarios].sort((a, b) => {
+        const aExact = preferredUnitId && a.unitId === preferredUnitId ? 0 : 1;
+        const bExact = preferredUnitId && b.unitId === preferredUnitId ? 0 : 1;
+        if (aExact !== bExact) return aExact - bExact;
+        const aUnit = a.unitId ? unitNumberMap.get(a.unitId) ?? 99 : 99;
+        const bUnit = b.unitId ? unitNumberMap.get(b.unitId) ?? 99 : 99;
+        const aReach = aUnit <= maxReachUnit ? 0 : 1;
+        const bReach = bUnit <= maxReachUnit ? 0 : 1;
+        if (aReach !== bReach) return aReach - bReach;
+        return aUnit - bUnit;
+      });
+
+      const sprintLimit = Math.max(1, Math.min(4, Math.ceil(targetCount / 3)));
+      for (let i = 0; i < orderedScenarios.length && exercises.length < sprintLimit; i += 1) {
+        const built = buildDialogueSprintExercise({
+          scenario: orderedScenarios[i]!,
+          dialectId,
+          index: exercises.length,
+          maxUserTurns: 3,
+        });
+        if (built) exercises.push(built);
+      }
+
+      sessionTitle = `${dialectLabel} Dialogue Sprint`;
     } else if (mode === "listening" || mode === "ear_pairs") {
       const dialectLabel = dialectId === "shami" ? "Shami" : "Darja";
       const activePhonoTags = Array.from(activeErrorTags).filter((t) =>
@@ -672,12 +718,30 @@ export async function POST(req: Request) {
           });
         });
 
+        const seenStage2 = buildItems.filter((it) => seenLexIds.has(it.id));
+        const stage2AudioItem = seenStage2[0]
+          ? buildAudioFirstExercise({
+              item: seenStage2[0],
+              pool: safePool,
+              dialectId,
+              harakatStage: harakatMap.get(seenStage2[0].id) ?? 0,
+              harakatMode,
+              index: 30,
+            })
+          : null;
+
         const cliticTemplates = getCliticTemplatesForDialect(dialectId, {
           maxUnit: currentUnitNumber,
         });
-        const cliticExercise = cliticTemplates[0]
+        const cliticIdx =
+          cliticTemplates.length > 0
+            ? stableHash(`${parsed.data.skillId ?? ""}:${currentUnitNumber}:${stage}`) %
+              cliticTemplates.length
+            : 0;
+        const cliticTemplate = cliticTemplates[cliticIdx];
+        const cliticExercise = cliticTemplate
           ? buildCliticSurgeryExercise({
-              template: cliticTemplates[0],
+              template: cliticTemplate,
               dialectId,
               index: 0,
               includeRuleIntro: true,
@@ -686,6 +750,7 @@ export async function POST(req: Request) {
 
         exercises = [
           ...buildExercises,
+          ...(stage2AudioItem ? [stage2AudioItem] : []),
           ...morphExercises,
           ...(cliticExercise ? [cliticExercise] : []),
           ...verbExercises,
@@ -859,9 +924,12 @@ export async function POST(req: Request) {
           maxUnit: currentUnitNumber,
         });
         if (stage4Clitics.length > 0) {
+          const stage4CliticIdx =
+            stableHash(`${parsed.data.skillId ?? ""}:${currentUnitNumber}:${stage}`) %
+            stage4Clitics.length;
           stage4Items.push(
             buildCliticSurgeryExercise({
-              template: stage4Clitics[currentUnitNumber % stage4Clitics.length]!,
+              template: stage4Clitics[stage4CliticIdx]!,
               dialectId,
               index: 31,
             })
@@ -881,6 +949,35 @@ export async function POST(req: Request) {
         exercises = src.map((item, idx) =>
           buildFreeTranslateExercise({ item, dialectId, index: idx, unitNumber: currentUnitNumber })
         );
+
+        const stage5Scenarios = (await db
+          .select()
+          .from(schema.scenarios)
+          .where(eq(schema.scenarios.dialectId, dialectId))
+          .orderBy(asc(schema.scenarios.sortOrder))) as ScenarioRow[];
+        const sortedStage5Scenarios = [...stage5Scenarios].sort((a, b) => {
+          const aExact = skill?.unitId && a.unitId === skill.unitId ? 0 : 1;
+          const bExact = skill?.unitId && b.unitId === skill.unitId ? 0 : 1;
+          if (aExact !== bExact) return aExact - bExact;
+          const aUnit = a.unitId ? unitNumberMap.get(a.unitId) ?? 99 : 99;
+          const bUnit = b.unitId ? unitNumberMap.get(b.unitId) ?? 99 : 99;
+          const aInRange = aUnit <= currentUnitNumber ? 0 : 1;
+          const bInRange = bUnit <= currentUnitNumber ? 0 : 1;
+          if (aInRange !== bInRange) return aInRange - bInRange;
+          return aInRange === 0 ? bUnit - aUnit : aUnit - bUnit;
+        });
+        for (const sc of sortedStage5Scenarios) {
+          const sprint = buildDialogueSprintExercise({
+            scenario: sc,
+            dialectId,
+            index: 30,
+            maxUserTurns: 3,
+          });
+          if (sprint) {
+            exercises.push(sprint);
+            break;
+          }
+        }
       }
 
       sessionTitle = skill ? `${skill.title} · Stage ${stage}` : `Lesson · Stage ${stage}`;

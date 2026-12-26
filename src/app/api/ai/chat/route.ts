@@ -134,7 +134,6 @@ export async function POST(req: Request) {
           text: m.arabicPlain || m.arabic || m.english || "",
         })),
       userMessage: parsed.data.message,
-      showGermanHints: prefs.showGermanHints,
     });
 
     if (reply.quotaBlocked) {

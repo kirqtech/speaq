@@ -411,8 +411,12 @@ interface VerbCompletenessStat {
   incompleteVerbIds: string[];
 }
 
+const HAS_ARABIC_LETTER_RE = /[\u0621-\u064A]/;
+
 function tokenizeNormalizedArabic(text: string): string[] {
-  return normalizeArabicForComparison(text).split(/\s+/).filter(Boolean);
+  return normalizeArabicForComparison(text)
+    .split(/[^\u0621-\u064A]+/)
+    .filter((tok) => HAS_ARABIC_LETTER_RE.test(tok));
 }
 
 function extractInlineGlossedTokens(passage: {

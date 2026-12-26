@@ -46,9 +46,8 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A0+",
     difficulty: 1,
     culturalNote:
-      "In the Levant, hospitality starts in the doorway. Saying الْبَيْت بَيْتَك ('the house is your house') isn't just poetry — guests are offered water, tea, or coffee within the first minute, and refusing politely right away rarely stops the kettle from boiling.",
-    germanNote:
-      "Shami skips 'to be' in the present tense (إِنْتَ تَعْبَان؟ literally 'you tired?' instead of 'bist du müde?'). Unlike genderless German 'bitte' / 'du', verbs and imperatives switch immediately: تْفَضَّل for Lukas (m.) vs تْفَضَّلِي for Yasmin (f.). Watch خ in أَخْبَارَك — it scrapes just like German 'ch' in Bach.",
+      "In the Levant, hospitality starts in the doorway. Saying الْبَيْت بَيْتَك ('the house is your house') isn't just poetry — guests are offered water, tea, or coffee within the first minute, and refusing politely right away rarely stops the kettle from boiling. Key words: أَهْلًا وَسَهْلًا = welcome · لُوكَاس = Lukas · طَارِق = Tariq · يَاسْمِين = Yasmin · هُون = here · لِسَّا = still · شَاي = tea · قَهْوَة = coffee · نَعْنَع = mint · كَاسَة = glass · فُوتْ = come in · تْفَضَّل = please (m.) · تْفَضَّلِي = please (f.) · اقْعُد = sit down · أُخْتِي = my sister · السَّفْرَة = the trip · بَتْعَلَّم = I'm learning · آسْفَة = sorry (f.) · بَحْكِي = I speak · بْسُرْعَة = fast · تَعْبَان = tired · جِيبِي = bring (f.) · وَلَّا = or · بِدَّك = you want (m.) · مَبْسُوط = happy · مُمْتَاز = great · جْدِيد = new.",
+    germanNote: null,
     sortOrder: 1,
     lines: [
       L(
@@ -150,9 +149,8 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A0+",
     difficulty: 1,
     culturalNote:
-      "Levantine coffee sweetness follows four exact codes: سَادَة (no sugar), خَفِيف (light), وَسَط (medium), and حِلْو (sweet). Asking for سَادَة sounds ten times more local than translating 'without sugar' word for word, and cardamom (هِيل) is the signature aroma. In Amman/Jordan, prices use the Jordanian dinar (1 JD = 100 piasters / قِرْش), and locals often pronounce قَدِّيش as 'gaddeesh' instead of Beirut/Damascus '2addeesh'.",
-    germanNote:
-      "Arabic has no indefinite article like German 'ein/eine', yet nouns still carry gender: قَهْوَة is feminine, so you count one cup with وَحْدَة (not وَاحِد). Notice also how مَعَ ('mit') and بِلَا ('ohne') take nouns with zero case endings — no dative or accusative headaches!",
+      "Levantine coffee sweetness follows four exact codes: سَادَة (no sugar), خَفِيف (light), وَسَط (medium), and حِلْو (sweet). Asking for سَادَة sounds ten times more local than translating 'without sugar' word for word, and cardamom (هِيل) is the signature aroma. In Amman/Jordan, prices use the Jordanian dinar (1 JD = 100 piasters / قِرْش), and locals often pronounce قَدِّيش as 'gaddeesh' instead of Beirut/Damascus '2addeesh'. Key words: بْزَعْتَر = with thyme · كَعْك = sesame bread ring · بْنَعْنَع = with mint · عَرَبِيَّة = Arabic (f.) · وَحْدَة = one (f.) · بِتْحِبِّي = you like (f.) · تِشْرَبِي = you drink (f.) · نَفْس = same · الشِّي = thing · السُّكَّر = sugar · جِيبْلُو = bring him · طَازَة = fresh · عْطِينِي = give me · سَفَرِي = takeaway · تْلَات = three · دَنَانِير = dinars · صَحَّة وَهَنَا = enjoy.",
+    germanNote: null,
     sortOrder: 2,
     lines: [
       L(
@@ -254,9 +252,8 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A1.1",
     difficulty: 2,
     culturalNote:
-      "Greeting a working shopkeeper with يَعْطِيك الْعَافْيَة ('may God give you strength/health') is the golden opener before pointing at produce. Friendly teasing over the price of 2 kilos is normal at small stalls, and vendors often toss in a free bunch of mint or parsley for regulars.",
-    germanNote:
-      "Shami expresses 'to have' with عِنْد- + suffix ('at me' → عِنْدِي = ich habe, مَا عِنْدِي = ich habe nicht). And check out دِينَارَيْن ('two dinars'): Arabic has a special dual ending -َيْن for 'two' — a shortcut German doesn't have at all!",
+      "Greeting a working shopkeeper with يَعْطِيك الْعَافْيَة ('may God give you strength/health') is the golden opener before pointing at produce. Friendly teasing over the price of 2 kilos is normal at small stalls, and vendors often toss in a free bunch of mint or parsley for regulars. Key words: دِينَار = dinar · دَنَانِير = dinars · بَنْدُورَة = tomatoes · الْبَنْدُورَة = the tomatoes · خِيَار = cucumbers · الْخِيَار = the cucumbers · نَعْنَع = mint · لَيْمُون = lemons · بَقْدُونِس = parsley · لِلتَّبُّولَة = for tabbouleh · أَبُو خَالِد = Abu Khaled · نُصّ = half · وَنُصّ = and a half · الْخُضْرَة = the produce · تَبَعَك = your (m.) · طَازَة = fresh · بِنْتِي = my daughter · جْدِيد = fresh/new · خَلَّص = ran out · الصُّبْح = morning · طَيِّب = okay · كِيلُو = kilo · كِيلُويْن = two kilos · غَالْيَة = pricey (f.) · آخُد = I take · احْسِبْهَا = count/price it · بْدِينَارَيْن = for two dinars · تِكْرَمِي = you got it (f.) · سِتِّي = ma'am · تْلَات = three · لِلْكُلّ = for all · رُبْطَة = bunch · مِنِّي لِك = from me to you.",
+    germanNote: null,
     sortOrder: 3,
     lines: [
       L(
@@ -364,9 +361,8 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A1.1",
     difficulty: 2,
     culturalNote:
-      "Always ask the driver to switch on الْعَدَّاد (the meter) politely as soon as you sit down — it keeps the ride friendly and transparent. Most Levantine cities navigate by landmarks, roundabouts (دَوَّار), and shops rather than street numbers.",
-    germanNote:
-      "Notice how عَالْيَمِين merges عَلَى + الْـ into one fluid sound — the exact same contraction instinct as German 'auf dem → auf'm' or 'an dem → am'. And دُغْرِي ('straight ahead', German 'geradeaus') is actually a loanword from Turkish 'doğru'!",
+      "Always ask the driver to switch on الْعَدَّاد (the meter) politely as soon as you sit down — it keeps the ride friendly and transparent. Most Levantine cities navigate by landmarks, roundabouts (دَوَّار), and shops rather than street numbers. Key words: فَاضِي = free · جَبَل الْوَيْبْدِة = Jabal Al-Weibdeh · صَاحْبِي = my friend · اطْلَع = hop in · بِالضَّبْط = exactly · بَارِيس = Paris · وَمُمْكِن = and could · تْشَغِّل = turn on · شَغَّال = running · نِرُوح = we go · نْلِفّ = we turn · عَالْيَمِين = to the right · لَحَدّ = up to · الْإِشَارَة = the traffic light · بَعْدَيْن = then · خُدْ = take · الشَّوَارِع = the streets · زَحْمَة = traffic · بْنُوصَل = we arrive · خَلِّيك = stay/stop · قَبْل = before · الدَّوَّار = the roundabout · بِشْوَيّ = a little · تْفَضَّل = here you go · خَمْس دَنَانِير = five dinars · سَعِيد = happy/great.",
+    germanNote: null,
     sortOrder: 4,
     lines: [
       L(
@@ -474,9 +470,8 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A1.1",
     difficulty: 2,
     culturalNote:
-      "Even when venting about brutal deadlines, Levantine coworkers rarely skip الْحَمْدُ لِلَّه ('thank God') at the end of a sigh — it cushions complaints with perspective and humor. Sharing a quick 5-minute coffee on the balcony is the unofficial reset button.",
-    germanNote:
-      "Here is a superpower Shami has over Standard German: ب- marks daily habits (بِشْرَب = 'I drink every day'), while عَم marks right-now action (عَم بِرِنّ = 'he is calling right now'). Standard German uses 'ich arbeite' for both — think of Rhineland German 'ich bin am Arbeiten'!",
+      "Even when venting about brutal deadlines, Levantine coworkers rarely skip الْحَمْدُ لِلَّه ('thank God') at the end of a sigh — it cushions complaints with perspective and humor. Sharing a quick 5-minute coffee on the balcony is the unofficial reset button. Key words: السَّاعَة = o'clock · نَفْس = same · قَهْوَة = coffee · سَامِر = Samer · دِينَا = Dina · مَالَك = what's wrong · تَعْبَان = tired · مَضْغُوط = stressed · لِيش = why · اجْتِمَاعَات = meetings · تْمَانْيَة = eight · التَّقْرِير = the report · الْمُدِير = the boss · بِرِنّ = calls/rings · خَلَّصْت = you finished · بِالْعَادَة = usually · فِنْجَانَيْن = two cups · شِرِبْت = I drank · تْلَاتِة = three · الْحَال = the situation · طَيِّب = okay · بْتِطْلَعِي = you go out (f.) · عَالْغَدَا = for lunch · بَعْد = after · وَحْدَة = one (o'clock) · إِيمِيل = email · قَبْل = first/before · بِخَلّصُو = I'll finish it · وَبِلْحَقَك = and catch up · يْكَتِّر خِيرِك = thank you so much · بْجِيبِلْنَا = I'll grab us.",
+    germanNote: null,
     sortOrder: 5,
     lines: [
       L(
@@ -584,9 +579,8 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A1.2",
     difficulty: 3,
     culturalNote:
-      "The polite back-and-forth around second helpings is called تَعَازِيم. Refusing once or twice is expected etiquette — and insisting you are 'full' (شَبْعَان) will almost always earn a loving smile from Grandma and one more spoonful anyway. Always praise the cook with يِسْلَمُو إِيدِيكِي ('may your hands stay blessed').",
-    germanNote:
-      "Look at the two possession tools working side by side: attached suffixes for close family and body parts (أُخْتِي = meine Schwester, بَيْتْهَا = ihr Haus, صَحْنِي = mein Teller), versus تَبَع for looser pairings (الْأَكْل تَبَع تِيتَا = Omas Essen). And إِيدِيكِي proves you're thanking a woman!",
+      "The polite back-and-forth around second helpings is called تَعَازِيم. Refusing once or twice is expected etiquette — and insisting you are 'full' (شَبْعَان) will almost always earn a loving smile from Grandma and one more spoonful anyway. Always praise the cook with يِسْلَمُو إِيدِيكِي ('may your hands stay blessed'). Key words: تِيتَا = grandma · الْأَكْل = the food · وَقَالَتْ = and she said · شِي = thing · خُدْ = take · الْأَحَد = Sunday · رِحْنَا = we went · وَأُخْتِي = and my sister · بَيْت = house · لِلْغَدَا = for lunch · رِيحِة = smell of · تَبَع = of · كَانَت = was (f.) · وَاصْلَة = reaching · لَعِنْد = up to · الشَّارِع = the street · حَطَّتْ = she put · صَحْن = plate · الصَّحْن = the plate · صَحْنِي = my plate · قُدَّامِي = in front of me · صَايِر = having become · ضْعِيف = thin · أَكَلْت = I ate · الْمَقْلُوبَة = maqluba · أَزْكَى = tastier · بِالدُّنْيَا = in the world · خَلَّصْت = I finished · قُلْت = I said · وَاللَّه = honestly · ضَحْكِت = she laughed · كَمَان = more · مَامَا = mom · وَقْفَتْ = she stood · وَرَاهَا = behind her · وَهَمَسَتْ = and whispered · تْجَادِلْهَا = argue with her · مَلْعَقَة = spoonful · صْغِيرَة = small · وَخَلَاص = and that's it · ضَحَكْنَا = we laughed · كُلّنَا = all of us · وَرَجَعَتْ = and went back · عَبَّتْ = refilled · تَانِي = again · قَعَدْنَا = we sat · بِالْبَلَكُون = on the balcony · نِشْرَب = drinking · بْمَيْرَمِيَّة = with sage.",
+    germanNote: null,
     sortOrder: 6,
     lines: [
       L(
@@ -685,9 +679,8 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A1.2",
     difficulty: 3,
     culturalNote:
-      "During Levantine summers, asking about AC (مُكَيِّف), rooftop water tanks, and street noise (ضَجَّة) matters more than freshly painted walls. Advertised rents are often quoted بِلَا فَوَاتِير (without electricity, water, or building service fees). Here prices are in Jordanian dinars (1 JD = 100 piasters / قِرْش, so 'won't drop a single قِرْش' means zero discount!), and Amman speakers often say قَدِّيش as 'gaddeesh' alongside Beirut/Damascus '2addeesh'.",
-    germanNote:
-      "Compare Shami's crisp negation split: مَا negates verbs and existential فِيه (مَا فِيه مُكَيِّف = es gibt keine Klimaanlage — no adjective endings!), whereas مِش negates adjectives and nouns (مِش نَافِع = nicht geeignet, مِش شَغَّال = funktioniert nicht).",
+      "During Levantine summers, asking about AC (مُكَيِّف), rooftop water tanks, and street noise (ضَجَّة) matters more than freshly painted walls. Advertised rents are often quoted بِلَا فَوَاتِير (without electricity, water, or building service fees). Here prices are in Jordanian dinars (1 JD = 100 piasters / قِرْش, so 'won't drop a single قِرْش' means zero discount!), and Amman speakers often say قَدِّيش as 'gaddeesh' alongside Beirut/Damascus '2addeesh'. Key words: الشَّقَّة = the apartment · اللِّي = that/which · طْلِعْت = I left · بِالتَّانِي = on the 2nd · الْفِكْرَة = the idea · مَشَاكِل = problems · كَبِيرَة = big · صْغِيرَة = small · الْمَطْبَخ = the kitchen · وَاسِع = spacious · وَالصَّالُون = and living room · مْضَوِّي = bright · الْمَصْعَد = the elevator · خَرْبَان = broken · طَابِق تَانِي = 2nd floor · التَّكْيِيف = AC · وَالْحَرّ = and heat · الْمَوْضُوع = the issue · بِالْمَرَّة = at all · وَالْجَوّ = and weather · جُوَّا = inside · مِتِل = like · الْفُرْن = the oven · وَالشَّارِع = and street · بِاللِّيل = at night · تَحْت = downstairs · كَافِيه = café · وَزَمَامِير = and honking · الْإِيجَار = the rent · تْلَتمِيَّة وَخَمْسِين = 350 · كَهْرَبَا = electricity · رَاضِي = willing · يِنَزِّل = lower (price) · خَلَاص = forget it · نَافِع = worth it · اسْتَنِّي = wait (f.) · نْشُوف = we see · الْحَدِيقَة = the park.",
+    germanNote: null,
     sortOrder: 7,
     lines: [
       L(
@@ -801,9 +794,8 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A1.2",
     difficulty: 3,
     culturalNote:
-      "Fast Shami disaster stories lean on punchy fillers like تْخَيَّل ('imagine!') and عَن جَدّ ('for real!'), then wrap everything up with عَلَى كُلّ حَال ('anyway') and a laugh — drama told lightly so your friends giggle instead of worrying.",
-    germanNote:
-      "Past-tense storytelling is way simpler in Shami than German! Verbs conjugate with clean endings (نْسِيت = ich habe vergessen, شِرِبْت = ich habe getrunken, طَفَى = ist ausgegangen) and negate uniformly with مَا — zero Perfekt vs Präteritum split and zero 'haben' vs 'sein' choice.",
+      "Fast Shami disaster stories lean on punchy fillers like تْخَيَّل ('imagine!') and عَن جَدّ ('for real!'), then wrap everything up with عَلَى كُلّ حَال ('anyway') and a laugh — drama told lightly so your friends giggle instead of worrying. Key words: إِمْبَارِح = yesterday · أَغْرَب = weirdest · بِحَيَاتِي = in my life · الْمُنَبِّه = the alarm · رَنّ = rang · فَنِمْت = so I slept · زِيَادَة = extra · وَصِحِيت = and woke up · لَبِسْت = I got dressed · وَرَكِضْت = and ran · عَالْمَوْقِف = to the stop · الْبَاص = the bus · رَاح = left · قَبْلِي = before me · بِدَقِيقَة = by a minute · قَهْوَتِي = my coffee · بِالسَّيَّارَة = in the car · وَقَّفْت = I braked · وَكَبَّيْتْهَا = and spilled it · قَمِيصِي الْأَبْيَض = my white shirt · رِجِعْت = I went back · عَالْبَيْت = home · عَشَان = to · أَغَيِّر = change · وَلَمَّا = and when · سَكَّرْت = I shut · الْبَاب = the door · انْتَبَهْت = I realized · الْمَفَاتِيح = the keys · جُوَّا = inside · وَكَمَان = and also · طَفَى شَحْن = died (battery) · أَرِنّ = I call · أَخُوي = my brother · ضَلَّيْت = I kept · أَسْتَنَّى = waiting · عَالدَّرَج = on the stairs · كَامْلَة = full · بِالشَّمْس = in the sun · لَحَدّ = until · رَجِع = came back · بِالْآخِر = in the end · أَكَلْنَا = we ate · سَوَا = together · ضِحِك = laughter.",
+    germanNote: null,
     sortOrder: 8,
     lines: [
       L(
@@ -902,9 +894,8 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A1+",
     difficulty: 4,
     culturalNote:
-      "In Amman, Beirut, and Damascus, خَمْس دَقَايِق ('five minutes') from a friend in أَزْمَة (rush-hour traffic) famously stretches into half an hour. Showing up with a cold coffee peace offering (جَايِبْلِك) buys instant forgiveness!",
-    germanNote:
-      "Active participles do double duty as vivid present-state verbs — no عَم needed! جَاي = unterwegs/kommend, قَاعِدَة = sitzend (feminine -a reveals Hana is a woman!), عَالْقَان = feststeckend. Compare German 'ich bin gleich da' — Shami just snaps the participle straight into place.",
+      "In Amman, Beirut, and Damascus, خَمْس دَقَايِق ('five minutes') from a friend in أَزْمَة (rush-hour traffic) famously stretches into half an hour. Showing up with a cold coffee peace offering (جَايِبْلِك) buys instant forgiveness! Key words: رَشْوَة = bribe · يَزَن = Yazan · صِرْت = you got to · قَاعِدَة = sitting (f.) · بِالْكَافِيه = at the café · هَيِّنِي = here I am · عَالطَّرِيق = on the road · وَبَكُون = and I'll be · احْكِيلِي = tell me · الصَّرَاحَة = the truth · اعْتِرَاف = confession · عَالْقَان = stuck · بِالْأَزْمَة = in traffic · عِنْد = near/at · الدَّوَّار الْخَامِس = 5th Circle · الشَّارِع كُلُّو = the whole street · حَدَا = anyone · بِتْحَرَّك = is moving · أَخَذْت = I took · تَحْوِيلَة جَانِبِيَّة = side detour · بِتُوصَل = you arrive · قَبْل = before · يِبْرُد = gets cold · الْأَكْل = the food · أَطْلُب = I order · لَحَالِي = by myself · اسْتَنِّي = wait (f.) · مَارِق = passing by · حَيّ = neighborhood · الْقَهْوَة = coffee · آيْس لَاتِيه = iced latte · مَقْبُولَة = acceptable · تْكُون = be · بَارْدَة = cold · سُخْنَة = hot.",
+    germanNote: null,
     sortOrder: 9,
     lines: [
       L(
@@ -1012,9 +1003,8 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A1+",
     difficulty: 4,
     culturalNote:
-      "Friday (يُوم الْجُمْعَة) is the centerpiece of the Levantine weekend. Because low-lying valleys like the Dead Sea turn scorching in summer, friends head north into cool pine-covered hills like Ajloun (Jordan) or Mount Lebanon to picnic in the breeze.",
-    germanNote:
-      "Shami future couldn't be lighter: drop ONE invariant word رَح right before the present verb (رَح يْكُون = wird sein, رَح نِطْلَع = wir werden losfahren, رَح أَجِيب = ich werde mitbringen). Unlike German 'werden', رَح never changes for person or gender, and the verb stays right next to it!",
+      "Friday (يُوم الْجُمْعَة) is the centerpiece of the Levantine weekend. Because low-lying valleys like the Dead Sea turn scorching in summer, friends head north into cool pine-covered hills like Ajloun (Jordan) or Mount Lebanon to picnic in the breeze. Key words: رَأْيْكُم = your opinion · نِنْزِل = we go down · عَالْبَحْر الْمَيِّت = to the Dead Sea · زَيْد = Zaid · الطَّقْس = the weather · يْكُون = will be · نَار = scorching · وَتْلَاتِين = and thirty · دَرَجَة = degrees · حَقّ = right · حَدَا = anyone · بِقْدَر = can · يِتْنَفَّس = breathe · الْحَرّ = the heat · فِكْرَة = idea · غَابَات عَجْلُون = Ajloun forests · هْنَاك = there · بَرَّاد = cool · بَيْن = between · الشَّجَر = the trees · خَلَاص = alright · مُوَافِق = agreed · إِمْتَى = when · أَحْسَن = better · عَشَان = because of · خَلُّونَا = let's · أَجِيب = I bring · سَنْدْوِيشَات = sandwiches · وَفَوَاكِه = and fruit · الْقَهْوَة = coffee · وَالْمَيّ الْبَارْدَة = and cold water · إِذَا = if · نِزْلِت = fell · بْنِقْعُد = we sit · بِكَافِيه = in a café · الْقَلْعَة = the castle.",
+    germanNote: null,
     sortOrder: 10,
     lines: [
       L(
@@ -1122,9 +1112,8 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A1+",
     difficulty: 4,
     culturalNote:
-      "Neighborhood pharmacists (صَيْدَلِي) across the Levant are trusted first stops for colds, headaches, and everyday aches — greeting them as دُكْتُور is natural respect. Care blessings like سَلَامْتِك and مَا عَلِيكِي شَرّ ('may no harm touch you') are essential social warmth.",
-    germanNote:
-      "Good news for German speakers: Arabic describes pain just like German does! رَاسِي بْيُوجَعْنِي translates word-for-word to 'mein Kopf tut mir weh' ('my head hurts me') rather than English 'I have a headache'. Also watch gender agreement on تَعْبَانَة (f.) and سَلَامْتِك (-ik, f.).",
+      "Neighborhood pharmacists (صَيْدَلِي) across the Levant are trusted first stops for colds, headaches, and everyday aches — greeting them as دُكْتُور is natural respect. Care blessings like سَلَامْتِك and مَا عَلِيكِي شَرّ ('may no harm touch you') are essential social warmth. Key words: لِلصُّدَاع = for headache · وَالرَّشْح = and cold · وَسَلَامْتِك = get well (f.) · بِتْحِسِّي = you feel (f.) · بِالضَّبْط = exactly · إِمْبَارِح = yesterday · جِسْمِي = my body · مْكَسَّر = aching · وَتَعْبَانَة = and tired (f.) · قُحَّة = cough · رَشْح = cold · وَمُنْخَارِي = and my nose · مْسَكَّر = blocked · مُمْتَاز = good · خُدِي = take (f.) · الْحُبُوب = the pills · الْأَكْل = eating · تْلَت مَرَّات = three times · بِالْيُوم = a day · الْبَخَّاخ = the spray · لِلْمُنْخَار = for the nose · انْتِبْهِي = be careful (f.) · بِتْنَعِّس = makes sleepy · النَّوْم = sleep.",
+    germanNote: null,
     sortOrder: 11,
     lines: [
       L(
@@ -1232,9 +1221,8 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A2-bridge",
     difficulty: 5,
     culturalNote:
-      "Late-night heart-to-hearts (فَضْفَضَة) over quiet balcony tea are where real Shami fluency shines. Closing uncertain life choices with اللَّه يِكْتِب اللِّي فِيه الْخِير ('may God write whatever holds goodness') isn't giving up — it gives permission to breathe.",
-    germanNote:
-      "Watch the A2-bridge connectors knit everything into natural speech: لَأَنّو ('weil' — yet the verb does NOT jump to the end!), بَسّ ('aber / nur'), عَشَان ('damit / wegen'), صَرَاحَة ('ehrlich gesagt'), and يَلِّي — ONE single relative word replacing all of German der/die/das/den/dem!",
+      "Late-night heart-to-hearts (فَضْفَضَة) over quiet balcony tea are where real Shami fluency shines. Closing uncertain life choices with اللَّه يِكْتِب اللِّي فِيه الْخِير ('may God write whatever holds goodness') isn't giving up — it gives permission to breathe. Key words: صَرَاحَة = honestly · عَلَيْك = for you · هُمِّي = they · رَنَا = Rana · صَارْلِك = you've been (f.) · سَاكْتَة = quiet (f.) · بَالِك = your mind · بِسْمَعَك = I listen to you · بِفَكِّر = I'm thinking · أَتْرُك = leave · وَأَفْتَح = and open · مَشْرُوعِي = my project · الصْغِير = small · عَن جَدّ = seriously · شُغْلَك = your job · ثَابِت = stable · وَمَعَاشُو = and its pay · الْمُشْكِل = the problem · كَامْلَة = full · فَاهْمَة = understanding (f.) · الْأَمَان = security · لَحَالُو = alone · بِكْفِي = is enough · مْخَنُوق = suffocated · أَحْكِي = talk · أَهْلِي = my family · بِحِبُّو = love (pl.) · الْوَظِيفَة الثَّابْتَة = steady job · حَقّ = right · خَايْفِين = worried (pl.) · ضِدَّك = against you · جَرِّب = try · بِالْمَشْرُوع = with the project · عَجَنَب = on the side · الْأَوَّل = first · فِكْرَة ذَكِيَّة = smart idea · خُطْوَة بِخُطْوَة = step by step · بِصِير = happens · الْوَقْت = time · خُدْ وَقْتَك = take your time.",
+    germanNote: null,
     sortOrder: 12,
     lines: [
       L(
@@ -1348,7 +1336,7 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A1",
     difficulty: 2,
     culturalNote:
-      "In Amman cafés, friends often playfully fight to pay the whole bill (عَلَى حْسَابِي — 'on me!'). Clock times pair السَّاعَة with نُصّ ('half past') and رُبْع ('quarter past'), and bills are quoted in Jordanian dinars (دِينَار) and piasters (قِرْش).",
+      "In Amman cafés, friends often playfully fight to pay the whole bill (عَلَى حْسَابِي — 'on me!'). Clock times pair السَّاعَة with نُصّ ('half past') and رُبْع ('quarter past'), and bills are quoted in Jordanian dinars (دِينَار) and piasters (قِرْش). Key words: دَنَانِير = dinars · الْبَاقِي = the change · قَدِّيش = how much · بَحِسّ = I feel · صَار = became · وَقْت = time · نِطْلَع = we leave · الْحِسَاب = the bill · هُون = here · تْفَضَّلُوا = here you go (pl.) · شَاي = tea · بْنَعْنَع = with mint · وَحْدِة = one (f.) · قَهْوَة وَسَط = medium coffee · وَكَاسِة مَيّ = and glass of water · الْكُلّ = total · تْمَان = eight · خَلَاص = that's it · عَشَر = ten · وَاللَّه = really · مَرَّة = time · بِتِدْفَع = you pay · خَلِّينِي = let me · أَدْفَع = I pay · أَرْبَع = four · بِتْحِبُّوا = would you like (pl.) · صَرْف فْكَّة = small change · خَلِّي = keep · لَإِلَك = for you · إِيدَيْك = your hands · صَحْتِين = enjoy.",
     germanNote: null,
     sortOrder: 13,
     lines: [
@@ -1445,7 +1433,7 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A1+",
     difficulty: 3,
     culturalNote:
-      "At Levantine airports, stay calm and lead with لَوْ سَمَحْت + سَاعِدْنِي. Knowing simple words for passport (جَوَاز سَفَر), suitcase (شَنْطَة), and phone number (رَقَم تِلِيفُون) solves 90% of travel hiccups fast.",
+      "At Levantine airports, stay calm and lead with لَوْ سَمَحْت + سَاعِدْنِي. Knowing simple words for passport (جَوَاز سَفَر), suitcase (شَنْطَة), and phone number (رَقَم تِلِيفُون) solves 90% of travel hiccups fast. Key words: الطَّيَّارَة = the plane · الشَّنْطَة = the suitcase · تْسَاعِدْنِي = help me · شَنْطِتِي = my suitcase · يْهِمَّك = worry you · أَخِي = my brother · السَّفَر = travel · وَتَذْكِرِة = and ticket · إِيه = yes · سَوْدَا = black (f.) · وَكْبِيرَة = and big (f.) · وَعَلَيْهَا = and on it · فِيهَا = in it · الدْوَا = medicine · وَاللَّابْتُوب = and laptop · بِشَنْطِة الضَّهْر = in the backpack · أَوَاعِي = clothes · حَطَّيْتْهُم = you put them · عْطِينِي = give me · تِلِيفُونَك = your phone · وَعِنْوَان = and address · الْأُوتِيل = the hotel · عَرَبِيِّي = my Arabic · بَسِيط = simple · قَدِّيش = how long · بْتِاخُد = it takes · لَتُوصَل = to arrive · مُمْتَاز = great · بْتُوصَلَك = reaches you · نِتَّصِل = we call.",
     germanNote: null,
     sortOrder: 14,
     lines: [
@@ -1551,9 +1539,8 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A0+",
     difficulty: 1,
     culturalNote:
-      "In Algiers, الدَّار دَارَك ('the house is your house') sets the tone immediately. Algerians light up whenever a foreign guest tries even a handful of real Darja phrases like لَابَاس, عَافَاك, and شْوِيَّة شْوِيَّة instead of stiff textbook Arabic!",
-    germanNote:
-      "Look at two instant Darja landmarks right here: 1) لَابَاس literally means 'no harm' and works as both question ('alles gut?') and answer ('alles gut'). 2) First-person present verbs start with ن- (نَتْعَلَّم = ich lerne), NOT b-! And خ in بْخِير / خُويَا scrapes exactly like German 'ch' in Bach.",
+      "In Algiers, الدَّار دَارَك ('the house is your house') sets the tone immediately. Algerians light up whenever a foreign guest tries even a handful of real Darja phrases like لَابَاس, عَافَاك, and شْوِيَّة شْوِيَّة instead of stiff textbook Arabic! Key words: بْزَّاف = a lot · بِيك = with you · يُونَاس = Jonas · أَمِين = Amine · مَرْيَم = Meriem · رَانِي = I am · مْلِيح = good/well · أَتَاي = tea · بْالنَّعْنَاع = with mint · قَهْوَة = coffee · ادْخُل = come in · صَحَّة = thanks · خُويَا = brother · فَرْحَان = happy · هْنَا = here · هَادَا = this · صَاحْبِي = my friend · أَلْمَانْيَا = Germany · الْعَاصِمَة = the capital · نَتْعَلَّم = I'm learning · الدَّارْجَة = Darja · تَهْدَرْهَا = you speak it · تَحَبّ = you want · وَلَّا = or · شَابَّة = beautiful (f.).",
+    germanNote: null,
     sortOrder: 1,
     lines: [
       L(
@@ -1655,9 +1642,8 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A0+",
     difficulty: 1,
     culturalNote:
-      "The classic Algiers morning cup is a نُصْ نُصْ — literally 'half-half' (half espresso, half hot milk). When the waiter hands it over saying بْصَحَّتَك ('to your health'), answering يْسَلْمَك ('may God keep you safe') is instant local polish.",
-    germanNote:
-      "With بْلَا ('ohne'), you don't even need the مَا...ش negation clamp — just say بْلَا سُكَّر ('ohne Zucker'). And watch word order on قَهْوَة كَحْلَة: Arabic puts the adjective after the noun ('Kaffee schwarz' instead of 'schwarzer Kaffee'), while feminine وَحْدَة matches قَهْوَة!",
+      "The classic Algiers morning cup is a نُصْ نُصْ — literally 'half-half' (half espresso, half hot milk). When the waiter hands it over saying بْصَحَّتَك ('to your health'), answering يْسَلْمَك ('may God keep you safe') is instant local polish. Key words: دْج = DA (dinars) · كْرُوَاسُون = croissant · خُويَا = brother · وَحْدَة = one (f.) · حَاضَر = sure thing · كِيفْكِيف = same · يْحَبّش = doesn't like · جِيبْلُو = bring him · بْسُكَّر قْلِيل = lightly sweetened · الْفُور = the oven · وَسَبْعِين = and seventy.",
+    germanNote: null,
     sortOrder: 2,
     lines: [
       L(
@@ -1765,9 +1751,8 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A1.1",
     difficulty: 2,
     culturalNote:
-      "Every Algiers neighborhood revolves around its الْحَانُوت (corner shop) and produce stall. Calling the seller خُويَا (brother) or عَمِّي (uncle, for older men) keeps friendly bargaining light — and getting a free sprig of mint tossed in is a warm sign of goodwill.",
-    germanNote:
-      "Two high-value Algerian building blocks shine here: 1) كَايَن ('es gibt') flips to مَا كَايَنْش ('es gibt kein') — and watch مَا ... ش hug words just like French 'ne ... pas'! 2) Unlike German's 'wie viel' + case endings, شْحَال handles every price or quantity question straight out of the box.",
+      "Every Algiers neighborhood revolves around its الْحَانُوت (corner shop) and produce stall. Calling the seller خُويَا (brother) or عَمِّي (uncle, for older men) keeps friendly bargaining light — and getting a free sprig of mint tossed in is a warm sign of goodwill. Key words: دْج = DA · تْشِينَة = oranges · التْشِينَة = the oranges · طُومَاطِيش = tomatoes · نَعْنَاع = mint · الْيُوم = today · زُوج = two · كِيلُو = kilo · بِرْبَعْ = for four · مِيَّة = hundred · مْلِيحَة = good (f.) · وَعَلَيْكُم = and upon you · وْلِيدِي = my son · هَادِي = these · مْتِيجَة = Mitidja · حْلُوَّة = sweet · الْبَيْض = eggs · نَشْرِي = I buy · عَشْر حَبَّات = ten pieces · كَايَنْش = there isn't · بْكَرِي = early · الصْبَاح = morning · شْحَال = how much · غَالْيَة = pricey · نْدِيرْهَا = I do it · بِمِيَّتَيْن = for 200 · وَعِشْرِين = and 20 · قَدّ = as much as · تْدِي = you take · نْسَاعْدَك = I help you · صَافِي = alright · نْدِي = I take · دِيرْهُمْلِي = make them for me · هَادُو = these · فَابُور = free.",
+    germanNote: null,
     sortOrder: 3,
     lines: [
       L(
@@ -1875,9 +1860,8 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A1.1",
     difficulty: 2,
     culturalNote:
-      "يَاسِير (Yassir) is Algiers' favorite ride-hailing app alongside street taxis. Navigating the city naturally weaves French landmarks — الْفُو رُوج (traffic light), الرُّونْبْوَان (roundabout), السَّنْتْر (downtown) — straight into Darja sentences.",
-    germanNote:
-      "French loanwords drop right into Algerian grammar just like English drops into everyday German ('ich checke das Update'). And watch the signature Maghrebi verb prefix: نْرُوحُو ('we go' = ن-...-و) vs نَنْزَل ('I get out' = ن- with no -و!).",
+      "يَاسِير (Yassir) is Algiers' favorite ride-hailing app alongside street taxis. Navigating the city naturally weaves French landmarks — الْفُو رُوج (traffic light), الرُّونْبْوَان (roundabout), السَّنْتْر (downtown) — straight into Darja sentences. Key words: خُويَا = brother · الْبْحَر = the sea · الْفَارْمَاسِي = pharmacy · حَيْدْرَا = Hydra · طَالَع = coming up · وَاقَف = parked · السِّيَارَة الْبَيْضَا = white car · اطْلَع = hop in · فَضْلَك = please · بَاش = so that · نَهَرْبُو = we escape · الزَّحْمَة = traffic · مْلِيحَة = clear · دْرُوك = right now · بَاب الْوَاد = Bab El Oued · بِالضَّبْط = exactly · تَنْزَل = you get off · الْيَمِين = right · وَرُوح = and go · دِيرِيكْت = straight · لَحْدَا = right by · الْقَهْوَة = the café · صَافِي = alright · وْصَلْنَا = we arrived · التَّارِيف = the fare · التَّطْبِيق = the app · وَخَمْسِين = and fifty · هَاك = here · خَمْس = five.",
+    germanNote: null,
     sortOrder: 4,
     lines: [
       L(
@@ -1985,9 +1969,8 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A1.1",
     difficulty: 2,
     culturalNote:
-      "In Algiers offices, French nouns like الْبِيرُو (office), الدُّوسْيِي (file), الشَّاف (boss), and الْمِيل (email) even wear the Arabic definite article الـ! Saying اللَّه يْعَاوَن ('may God help you') is the warm everyday greeting for anyone hard at work.",
-    germanNote:
-      "Watch the #1 Maghrebi trap for Arabic learners: نَخْدَم means 'I work' (singular!), NOT 'we work'! To say 'we work', you add -و at the end (نَخْدْمُو). Think of German 'ich arbeite' vs 'wir arbeiten' — same contrast, just using a prefix plus optional -و!",
+      "In Algiers offices, French nouns like الْبِيرُو (office), الدُّوسْيِي (file), الشَّاف (boss), and الْمِيل (email) even wear the Arabic definite article الـ! Saying اللَّه يْعَاوَن ('may God help you') is the warm everyday greeting for anyone hard at work. Key words: دْرُوك = now · مَهْدِي = Mehdi · إِينَاس = Ines · عَيَّانَة = exhausted (f.) · يْعَاوَنَا = help us · صْرَا = happened · تْلَاتَا = Tuesday · نَفْس = same · وَلْيُوم = and today · طْلَب = asked for · تْلَات = three · تَبْدِيلَات = changes · مَرَّة وَحْدَة = at once · نَشْرَب = I drink · ثْلَات = three · قْهَاوِي = coffees · بَصَّح = but · شْرَبْت = I drank · رَبْعَة = four · نَسْتَنَّى = I'm waiting · الْكْلِيَان = the client · بْعَتْش = hasn't sent · لَحَدّ = until · نَخْدْمُو = we work · هَاكْدَا = like this · لَلْخَمْسَة = till five · وَبَعْدَهَا = and after · نْنَسَاو = we forget · تَخْرُج = step out · تْشْرَب = drink · قَهْوَة = coffee · بَرَّا = outside · خَمْس دْقَايَق = five minutes · هَايْلَة = great · دَقِيقَة = minute · اللَّابْتُوب = laptop.",
+    germanNote: null,
     sortOrder: 5,
     lines: [
       L(
@@ -2089,9 +2072,8 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A1.2",
     difficulty: 3,
     culturalNote:
-      "Friday midday couscous — called طْعَام in Algiers — is the weekly family anchor. Saying يَمَّا for 'Mom' feels instantly intimate and Algerian, and post-lunch mint tea is always served alongside roasted peanuts (كَاوْكَاو) or sweets.",
-    germanNote:
-      "Look at how effortless تَاع makes possession: الطْعَام تَاع يَمَّا ('das Essen von Mama'), الدَّار تَاع خَالْتِي ('das Haus von meiner Tante'). It's the exact same relief German speakers get when swapping the stiff genitive for 'von'!",
+      "Friday midday couscous — called طْعَام in Algiers — is the weekly family anchor. Saying يَمَّا for 'Mom' feels instantly intimate and Algerian, and post-lunch mint tea is always served alongside roasted peanuts (كَاوْكَاو) or sweets. Key words: كْلِيت = I ate · شْبَعْت = I'm full · جُمْعَة = Friday · وْخُويَا = and my brother · لَلْدَّار = to the house · جَال = sake (عْلَى جَال = for) · الطْعَام = couscous · الْمَرْقَة = broth · تْفُوح = wafts · بَاب الْعِمَارَة = building door · وَبَنَاتْهَا = and her daughters · كَانُو = were · هْنَاك = there · وَالطَّابْلَة = and table · كَانَت = was · مَعَمَّرَة = overflowing · وَبَرَكَة = and plenty · الصَّحْن الْأَوَّل = first plate · كَايَنْش = there isn't · كِيفُو = like it · كِي = when · قُلْت = I said · شَافَتْ = she looked · فِيَّا = at me · وَقَالَتْ = and said · تَهْدَرْش = don't talk · زِيد = take more · بَابَا = dad · ضْحَك = laughed · وَقَال = and said · تْضَارَبْش = don't fight · يَمَّاك = your mom · تَرْبَحْش = you won't win · مْعَاهَا = against her · صَافِي = alright · زَدْت = I took more · مْغَرْفَة وَحْدَة = one spoonful · وَضَحَكْنَا = and we laughed · السُّفْرَة = the table.",
+    germanNote: null,
     sortOrder: 6,
     lines: [
       L(
@@ -2190,9 +2172,8 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A1.2",
     difficulty: 3,
     culturalNote:
-      "Algerians still quote rent and cars in centimes! So رَبْع مْلَايَن ('four million' / 4 ملايين) means 40,000 DA a month — drop two zeros mentally every time. And apartment sizes use French notation: F3 means 2 bedrooms plus a living room.",
-    germanNote:
-      "Look at how cleanly مَا كَايَنْش repeats across every missing item: لَاسَانْسُور (elevator), لَاكْلِيم (AC). Unlike German's changing 'kein / keine / keinen', the Algerian clamp مَا ... ش stays 100% identical for masculine, feminine, and French loanwords alike!",
+      "Algerians still quote rent and cars in centimes! So رَبْع مْلَايَن ('four million' / 4 ملايين) means 40,000 DA a month — drop two zeros mentally every time. And apartment sizes use French notation: F3 means 2 bedrooms plus a living room. Key words: وَلَّا = or · كَايَنْش = there isn't · سَامِي = Sami · دْرُوك = just now · خْرَجْت = I left · الْإِف = F- (flat) · الْكَاتْرِيَام إِيتَاج = 4th floor · هَايْلَة = great · عْجَبَتْكْش = didn't like · الشُّوفَة = the view · الْبْحَر = the sea · تْهَبَّل = amazing · بَصَّح = but · لَاسَانْسُور = elevator · طَوَابَق = floors · وَالسْخَانَة = and heat · الْبِيت الْكْبِيرَة = main bedroom · كِيمَا = like · الْفُور = the oven · لَاكْلِيم = AC · الشَّمْس = sun · النْهَار = day · وَالدَّنْيَا = and area · هَادْيَة = quiet · تَحْت = under · الْعِمَارَة = building · كْبِيرَة = big · حَسّ = noise · وَغْنَا = and singing · لَلْوَحْدَة = till 1 AM · وَالْكْرَا = and rent · لَلشْهَر = per month · دَاخِلَاش = not included · التْرِيسِيتِي = electricity · الْمَا = water · وَلْكَرَّاي = and landlord · حَبّش = wouldn't · يْنَقَّص = lower · خَاطِيك = skip it · تْصْلَحْش = not suitable · نْشُوفُو = we'll see · الْأُخْرَى = the other · غُدْوَة = tomorrow.",
+    germanNote: null,
     sortOrder: 7,
     lines: [
       L(
@@ -2306,9 +2287,8 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A1.2",
     difficulty: 3,
     culturalNote:
-      "Fast Algiers voice notes sprinkle French everyday nouns — رُوتَار (late), الطْرَام (tram), بُوشُون (traffic jam), الْبُورْتْفُوي (wallet) — and soften bad luck with dry humor like وَاللَّه غِير ('I swear!') and الْحَمْدُ لِلَّه.",
-    germanNote:
-      "Look at how cleanly past-tense negation wraps مَا ... ش around the verb itself: مَا جَبْتْش ('ich habe nicht mitgebracht'), مَا قْدَرْتْش ('ich konnte nicht'). No auxiliary verb like German 'haben/sein' and zero kicked-to-the-end infinitives!",
+      "Fast Algiers voice notes sprinkle French everyday nouns — رُوتَار (late), الطْرَام (tram), بُوشُون (traffic jam), الْبُورْتْفُوي (wallet) — and soften bad luck with dry humor like وَاللَّه غِير ('I swear!') and الْحَمْدُ لِلَّه. Key words: بَصَّح = but · النْهَار = the day · تْآمَنْش = you won't believe · صْرَالِي = happened to me · عَجِيب غَرِيب = wild/strange · الرِّيفِي = alarm · صَوْنَاش = didn't ring · نُضْت = I woke up · الثْمَانْيَة = eight · جْرِيت = I ran · لْلَارِي = to the stop · فَجْأَة = suddenly · بْسَبَب = because of · شَدِّيت = I grabbed · وْحَصَلْنَا = and we got stuck · تَحَرَّكْش = didn't move · كِي = when · لَلْبِيرُو = to the office · طَاحَتْ = spilled · الْأَوْرَاق = papers · نَشْرِي = I buy · فْطُور = lunch · جَبْتْش = I didn't bring · وَتِيلِيفُونِي = and my phone · طْفَا = died · قْدَرْتْش = I couldn't · نْعَيَّط = I call · يْسَلَّفْنِي = lend me · مْشِي = walking · رَجْلَيَّ = my feet · اللِّيلَة = tonight.",
+    germanNote: null,
     sortOrder: 8,
     lines: [
       L(
@@ -2407,9 +2387,8 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A1+",
     difficulty: 4,
     culturalNote:
-      "In Algiers, calling '5 minutes away!' (خَمْس دْقَايَق) while frozen in a بُوشُون on the highway is a national running joke. Walking in with a warm box of bakery pastries (مِيل فُوي or قَاطُو) instantly turns irritation into laughter.",
-    germanNote:
-      "Compare Algerian رَانِي + participle to Shami: Algiers loves locking ongoing movement onto رَانِي / رَاك / رَاهُو (رَانِي جَاي = ich bin unterwegs, رَانِي حَاصَل = ich stecke fest). It works like German 'ich bin gerade am...' — and check مَا تْزَعْفِيش: the -ِي inside tells you Rym is female!",
+      "In Algiers, calling '5 minutes away!' (خَمْس دْقَايَق) while frozen in a بُوشُون on the highway is a national running joke. Walking in with a warm box of bakery pastries (مِيل فُوي or قَاطُو) instantly turns irritation into laughter. Key words: تَمْشِي = moving · فْرِي = fresh · بِلَال = Bilal · رِيم = Rym · نَسْتَنَّى = waiting · السَّنْتْر = downtown · وْنَكُون = and I'll be · مَرَّة = time · بِالضَّبْط = exactly · الصَّرَاحَة = honestly · لُوتُورُوت = the highway · كُنْت عَارْفَة = I knew (f.) · تْعَطَّل = delayed · الطْرِيق = the road · بْدَات = started · الرُّونْبْوَان = roundabout · الزُّوَار = Ezzouar · تْزَعْفِيش = don't get mad (f.) · الْبَاتِيسْرِي = patisserie · نْجِيبْلَك = I'm bringing you · هَاكْدَا = like that · نَسْمَحْلَك = I forgive you · بَصَّح = but · يْكُون = be · بِالْمِيَّة = percent · عَشْر = ten · مَاكْسِيمُوم = max.",
+    germanNote: null,
     sortOrder: 9,
     lines: [
       L(
@@ -2517,9 +2496,8 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A1+",
     difficulty: 4,
     culturalNote:
-      "Algeria's weekend falls on Friday and Saturday! Algiers locals constantly debate two classic day trips: west to Tipaza's Roman ruins and Mediterranean coves, or up into Chréa's cool cedar forests above Blida whenever the coast gets humid.",
-    germanNote:
-      "The Algerian future needs just ONE short uninflected marker: رَاح (or غَادِي) right before the conjugated present verb (رَاح تْكُون = es wird sein, غَادِي نْرُوحُو = wir werden fahren). Unlike German 'werden ... fahren', the pieces never split to opposite ends of the sentence!",
+      "Algeria's weekend falls on Friday and Saturday! Algiers locals constantly debate two classic day trips: west to Tipaza's Roman ruins and Mediterranean coves, or up into Chréa's cool cedar forests above Blida whenever the coast gets humid. Key words: نْجِيب = I bring · رَايْكُم = your opinion · هَاد = this · نْعُومُو = we swim · الْأَحْوَال = forecast · الْجُمْعَة = Friday · تْكُون = will be · سْخُونَة = hot · ثْمَانْيَة وَتْلَاتِين = 38 · دَرَجَة = degrees · الْحَقّ = right · مَلَا = so/then · نَطْلْعُو = we go up · لَلْجْبَل = to the mountain · الشْرِيعَة = Chréa · هْنَاك = there · الْهْوَا = the air · تَحْت = under · الشَّجَر = trees · كَايَنْش = there isn't · الزَّحْمَة = crowd · كِيمَا = like · السَّبْعَة = seven · السَّيَّارَات = cars · السَّنْدْوِيتْشَات = sandwiches · وَالْفَاكْيَة = and fruit · لَلْقَاعْدَة = for the picnic · الْمَا الْبَارَد = cold water · وَتِيرْمُوس = and thermos · تْصُبّش = doesn't pour · فَجْأَة = suddenly · خَرْجَة شَابَّة = lovely outing.",
+    germanNote: null,
     sortOrder: 10,
     lines: [
       L(
@@ -2627,9 +2605,8 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A1+",
     difficulty: 4,
     culturalNote:
-      "In Algeria, stepping into a neighborhood pharmacy (فَارْمَاسِي) is warm and personal — blessings like مَا يْكُون عَنْدَك بَاس ('may no harm be with you') and بْالشْفَا عَلِيك ('wishing you healing') frame medical advice with genuine care.",
-    germanNote:
-      "Just like German 'mein Kopf tut mir weh', Darja makes the aching body part the subject: رَاسِي رَاهُو يْضُرْنِي ('my head hurts me'). And watch feminine adjectives tell a story: مْرْشْحَة (f.) and عَيَّانَة (f.) carry a clear -a ending German 'erkältet / müde' leaves invisible!",
+      "In Algeria, stepping into a neighborhood pharmacy (فَارْمَاسِي) is warm and personal — blessings like مَا يْكُون عَنْدَك بَاس ('may no harm be with you') and بْالشْفَا عَلِيك ('wishing you healing') frame medical advice with genuine care. Key words: دُكْتُور = doctor · مُمْكِن = could · لْرَاسِي = for my head · لَاغْرِيب = flu · تْحَسِّي = you feel (f.) · مْرْشْحَة = having a cold (f.) · وَعَيَّانَة = and tired (f.) · نِيفِي = my nose · مْغْلُوق = blocked · حْلْقِي = my throat · يْحْرَقْنِي = burns/hurts · نْظُنّش = I don't think · عُمْرِي = never (with مَا) · كَانَتْ = was · خُذِي = take (f.) · الدْوَا = the medicine · الْمَاكْلَة = food · ثْلَات مْرَّات = three times · النْهَار = the day · وَبَخَّاخ = and spray · لْنِيفَك = for your nose · رُدِّي = watch out (f.) · الْحَبَّة = the pill · تْرَقَّد = makes sleepy · اشْرَبِيهَا = take it (f.) · الرْقَاد = sleeping.",
+    germanNote: null,
     sortOrder: 11,
     lines: [
       L(
@@ -2737,9 +2714,8 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A2-bridge",
     difficulty: 5,
     culturalNote:
-      "Late-night terrace conversations over mint tea often circle back to الْغُرْبَة — living abroad versus staying close to family in Algiers. Closing big crossroads with اللَّه يْدِير اللِّي فِيهَا الْخِير ('may God arrange what holds the best') gives calm perspective without forcing an answer tonight.",
-    germanNote:
-      "This is pure A2-bridge Darja glue! Watch خَاطَر ('weil' — normal word order, no verb sent to the end!), بَصَّح ('aber'), مَلَا ('also'), بَاش ('um zu / damit'), and بَالَاك ('vielleicht'). And ONE single word اللِّي handles every German relative pronoun (der / die / das / den / dem)!",
+      "Late-night terrace conversations over mint tea often circle back to الْغُرْبَة — living abroad versus staying close to family in Algiers. Closing big crossroads with اللَّه يْدِير اللِّي فِيهَا الْخِير ('may God arrange what holds the best') gives calm perspective without forcing an answer tonight. Key words: نَفْس = same · مُرَاد = Mourad · سَلِيمَة = Salima · سَاكْتَة = quiet (f.) · السَّهْرَة = the evening · شَاغْلَة = occupying · صَرَاحَة = honestly · حَايْرَة = torn (f.) · جَاتْنِي = came to me · فُرْصَة = opportunity · الْفُرْصَة = the chance · نْكَمَّل = finish · الْمَاسْتَر = master's · مَبْرُوك = congrats · مْقَلْقَة = worried (f.) · نْبَعَّد = move away · نْضَيَّع = waste · فَاهْمَك = I get you · غَيَّرْت = I changed · خَدْمْتِي = my job · الْخَلْعَة = the fear · تْخَوَّف = scary · وَحْدَك = alone · صْحَابَك = your friends · يَمَّاك = your mom · تْجَرّبِي = try (f.) · تْشُوفِي = see (f.) · تْحَسِّي = feel (f.) · وْلَازَم = and must · نْجَرَّب = try · دَايْمًا = always · إِذَا = if · تَرْجْعِي = come back (f.) · عَادِي = normally · رَيَّحْتْنِي = you calmed me.",
+    germanNote: null,
     sortOrder: 12,
     lines: [
       L(
@@ -2853,7 +2829,7 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A1",
     difficulty: 2,
     culturalNote:
-      "In Algiers cafés, small everyday bills are quoted straight in dinars (دِينَار), e.g. مْيَاتَيْن ('200 DA') or أَلْف ('1,000 DA' = 100,000 centimes — always listen for context!). Saying أَنَا نْخَلَّص ('I'll pay') is a classic warm gesture between friends.",
+      "In Algiers cafés, small everyday bills are quoted straight in dinars (دِينَار), e.g. مْيَاتَيْن ('200 DA') or أَلْف ('1,000 DA' = 100,000 centimes — always listen for context!). Saying أَنَا نْخَلَّص ('I'll pay') is a classic warm gesture between friends. Key words: دْرُوك = now · تْضْلَام = gets dark · خُويَا = brother · الْخْلَاص = the bill · قَهْوَة كَحْلَة = black coffee · أَتَاي = tea · بْالنَّعْنَاع = with mint · وَقَرْعَة = and bottle · سْتّمْيَات = 600 · صَحَّا = alright · مَرَّة = time · لْفَاتَتْ = last · خَلَّصْت = you paid · خَلِّينِي = let me · نْمَدّ = I put in · ثْلَاتْمْيَات = 300 · الصَّرْف = the change · صَرْف صْغِير = small bills · رَبْعْمْيَات = 400 · تَحَبُّوا = would you like (pl.) · مْيَات = 100 · لِيك = for you.",
     germanNote: null,
     sortOrder: 13,
     lines: [
@@ -2950,7 +2926,7 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A1+",
     difficulty: 3,
     culturalNote:
-      "At Houari Boumediene Airport in Algiers, French travel words (فَالِيزَة = suitcase, بَاسْبُور = passport, أُوتِيل = hotel) blend seamlessly into Darja sentences. Open politely with سْمَحْلِي / عَافَاك and ask عَاوِنِّي ('help me').",
+      "At Houari Boumediene Airport in Algiers, French travel words (فَالِيزَة = suitcase, بَاسْبُور = passport, أُوتِيل = hotel) blend seamlessly into Darja sentences. Open politely with سْمَحْلِي / عَافَاك and ask عَاوِنِّي ('help me'). Key words: الْفَالِيزَة = the suitcase · الطَّيَّارَة = the plane · تْعَاوِنِّي = help me · خْرَجَتْش = didn't come out · الْبَاسْبُور = passport · وْتِيكِي = and ticket · هَاك = here · وَكْبِيرَة = and big (f.) · وْفِيهَا = and in it · غَالْيَة = expensive (f.) · دَاخْلْهَا = inside it · الدْوَا = medicine · وَاللَّابْتُوب = and laptop · مْعَايَا = with me · الْخَدْمَة = work · لْتَمَّ = inside there · مَدّلِي = give me · نُومِيرُو = phone number · وَعِنْوَان = and address · الْأُوتِيل = the hotel · الدَّارْجَة = Darja · خْفِيفَة = basic · تَدِّي = takes · تَهْدَر = you speak · غُدْوَة = tomorrow · تُوصَلَك = reaches you · نْعَيّطُولَك = we'll call you.",
     germanNote: null,
     sortOrder: 14,
     lines: [

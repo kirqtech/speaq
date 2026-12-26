@@ -206,11 +206,27 @@ describe("minimal pairs library", () => {
 });
 
 describe("morphology engine", () => {
-  it("provides at least 18 Darja and 14 Shami clitic surgery templates", () => {
+  it("provides at least 26 Darja and 20 Shami clitic surgery templates including 10 A2 templates", () => {
     const dz = getCliticTemplatesForDialect("algerian");
     const shami = getCliticTemplatesForDialect("shami");
-    expect(dz.length).toBeGreaterThanOrEqual(18);
-    expect(shami.length).toBeGreaterThanOrEqual(14);
+    expect(dz.length).toBeGreaterThanOrEqual(26);
+    expect(shami.length).toBeGreaterThanOrEqual(20);
+
+    const a2Dz = dz.filter((t) => t.unitMin >= 16 && t.unitMin <= 20);
+    const a2Shami = shami.filter((t) => t.unitMin >= 16 && t.unitMin <= 20);
+    expect(a2Dz.length).toBe(6);
+    expect(a2Shami.length).toBe(4);
+    expect(a2Dz.some((t) => t.resultTr.includes("iw"))).toBe(true);
+
+    const roleOrder = ["neg_open", "prefix", "stem", "object", "indirect", "neg_close"];
+    for (const tpl of [...a2Dz, ...a2Shami]) {
+      const slotMap = new Map(tpl.slots.map((s) => [s.id, s]));
+      const ranks = tpl.expectedOrder.map((id) => roleOrder.indexOf(slotMap.get(id)!.slotRole));
+      for (const r of ranks) expect(r).toBeGreaterThanOrEqual(0);
+      for (let i = 1; i < ranks.length; i += 1) {
+        expect(ranks[i]).toBeGreaterThanOrEqual(ranks[i - 1]!);
+      }
+    }
   });
 
   it("validates integrity of every clitic surgery template and slot order", () => {

@@ -3,7 +3,11 @@ import { and, asc, desc, eq, lte, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
 import { todayIsoDate } from "@/lib/ai/models";
-import { computeUnitUnlockMap, isTrueMastered, type FsrsSnapshot } from "@/lib/engine/adaptive-policy";
+import {
+  computeUnitUnlockMap,
+  getLexemeTrackStatus,
+  type FsrsSnapshot,
+} from "@/lib/engine/adaptive-policy";
 
 export async function GET(req: Request) {
   try {
@@ -92,6 +96,7 @@ export async function GET(req: Request) {
       db
         .select({
           id: schema.lexemes.id,
+          unitId: schema.lexemes.unitId,
           skillId: schema.lexemes.skillId,
           a1Tier: schema.lexemes.a1Tier,
         })
@@ -164,7 +169,16 @@ export async function GET(req: Request) {
       db.select({ count: sql<number>`count(*)::int` }).from(schema.contrastPairs),
     ]);
 
+    const a1UnitIds = new Set(unitRows.filter((u) => u.unitNumber <= 15).map((u) => u.id));
+    const a1SkillIds = new Set(
+      skillRows.filter((s) => a1UnitIds.has(s.unitId)).map((s) => s.id)
+    );
     const tier1Ids = new Set(tier1LexBySkill.map((l) => l.id));
+    const a1Tier1Ids = new Set(
+      tier1LexBySkill
+        .filter((l) => l.unitId != null && a1UnitIds.has(l.unitId))
+        .map((l) => l.id)
+    );
     const cardsByLex = new Map<string, FsrsSnapshot[]>();
     const plainReadyLexIds = new Set<string>();
     for (const c of allUserCards) {
@@ -174,12 +188,22 @@ export async function GET(req: Request) {
       if (c.harakatStage >= 2) plainReadyLexIds.add(c.lexemeId);
     }
 
+    const trackMastery = { recognition: 0, production: 0, reading_plain: 0, listening: 0 };
     let trueMasteredCount = 0;
     let tier1MasteredCount = 0;
+    let a1Tier1MasteredCount = 0;
     for (const [lexId, list] of cardsByLex.entries()) {
-      if (isTrueMastered(list)) {
+      const status = getLexemeTrackStatus(list);
+      if (status.recognition) trackMastery.recognition += 1;
+      if (status.production) trackMastery.production += 1;
+      if (status.reading_plain) trackMastery.reading_plain += 1;
+      if (status.listening) trackMastery.listening += 1;
+      if (status.coreThreeMastered) {
         trueMasteredCount += 1;
-        if (tier1Ids.has(lexId)) tier1MasteredCount += 1;
+        if (tier1Ids.has(lexId)) {
+          tier1MasteredCount += 1;
+          if (a1Tier1Ids.has(lexId)) a1Tier1MasteredCount += 1;
+        }
       }
     }
 
@@ -209,6 +233,12 @@ export async function GET(req: Request) {
 
     const totalStages = skillRows.reduce((acc, s) => acc + Math.max(5, s.stageCount), 0);
     const completedStages = skillRows.reduce(
+      (acc, s) => acc + Math.min(Math.max(5, s.stageCount), progressMap.get(s.id)?.stageCompleted ?? 0),
+      0
+    );
+    const a1Skills = skillRows.filter((s) => a1SkillIds.has(s.id));
+    const a1TotalStages = a1Skills.reduce((acc, s) => acc + Math.max(5, s.stageCount), 0);
+    const a1CompletedStages = a1Skills.reduce(
       (acc, s) => acc + Math.min(Math.max(5, s.stageCount), progressMap.get(s.id)?.stageCompleted ?? 0),
       0
     );
@@ -257,7 +287,18 @@ export async function GET(req: Request) {
 
     const dueLexemeCount = new Set(dueRows.map((r) => r.lexemeId)).size;
     const todayStats = dailyRows[0];
+    const a1Tier1Total = a1Tier1Ids.size;
     const a1Readiness =
+      a1TotalStages > 0 && a1Tier1Total > 0
+        ? Math.min(
+            100,
+            Math.round(
+              (a1CompletedStages / a1TotalStages) * 50 +
+                (a1Tier1MasteredCount / a1Tier1Total) * 50
+            )
+          )
+        : 0;
+    const a2Readiness =
       totalStages > 0 && tier1Total > 0
         ? Math.min(
             100,
@@ -278,6 +319,7 @@ export async function GET(req: Request) {
         totalStages,
         completedStages,
         tier1Lexemes: tier1Total,
+        tier1Count: tier1Total,
         tier2Lexemes: tier2Total,
         totalLexemes,
         nateqPoolTotal,
@@ -293,7 +335,9 @@ export async function GET(req: Request) {
         masteredCount: tier1MasteredCount,
         totalMasteredAllTiers: trueMasteredCount,
         plainReadyCount: plainReadyLexIds.size,
+        trackMastery,
         a1ReadinessPct: a1Readiness,
+        a2ReadinessPct: a2Readiness,
         todayCards: (todayStats?.cardsReviewed ?? 0) + (todayStats?.newCardsLearned ?? 0),
         todayGoal: prefs.dailyGoalCards,
       },

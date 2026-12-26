@@ -145,7 +145,6 @@ export async function POST(req: Request) {
           referenceAr: p.expectedArabic,
           referenceTr: p.expectedTranslit[0] ?? "",
           userAnswer: p.userInput,
-          showGermanHints: false,
         });
         const maybeRes = evalRes as typeof evalRes & {
           coachingQuotaBlocked?: boolean;
