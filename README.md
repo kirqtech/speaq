@@ -57,7 +57,15 @@ Spoken dialect accuracy matters more than textbook perfection. If you're a nativ
 
 ## Screenshots
 
-> *Add fresh 6.7" Android PWA (`412×915`) and desktop screenshots here before public launch (capturable via `node scripts/audit-ui.mjs --url http://localhost:3000 --out ./screenshots --viewports mobile,desktop`).*
+<p align="center">
+  <img src="docs/screenshots/today-darja-mobile.png" alt="Speaq Today view — Algerian Darja (mobile)" width="220" />
+  <img src="docs/screenshots/today-shami-mobile.png" alt="Speaq Today view — Levantine Shami (mobile)" width="220" />
+  <img src="docs/screenshots/path-darja-mobile.png" alt="Speaq Path view — Unit 00 (mobile)" width="220" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/talk-darja-desktop.png" alt="Speaq Talk Live Voice Studio — Algerian Darja (desktop)" width="680" />
+</p>
 
 ## Docs
 
