@@ -4,6 +4,7 @@ import { z } from "zod";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
+import { resolveGeminiKey } from "@/lib/ai/byok";
 import { generateMiniStory } from "@/lib/ai/gemini";
 
 const storySchema = z.object({
@@ -69,13 +70,20 @@ export async function POST(req: Request) {
       4
     );
 
+    const resolvedKey = await resolveGeminiKey({ userId: user.id, req });
     const story = await generateMiniStory({
       userId: user.id,
       dialectId,
       knownWords: knownRows.map((r) => r.plain),
       targetWords: targetRows.map((r) => r.voweled),
       topic: parsed.data.topic,
+      apiKey: resolvedKey.apiKey,
+      keySource: resolvedKey.source === "byok" ? "byok" : "server",
     });
+
+    if (story.configError) {
+      return NextResponse.json({ error: story.notice, configError: true }, { status: 503 });
+    }
 
     if (story.quotaBlocked) {
       return NextResponse.json({ error: story.notice, quotaBlocked: true }, { status: 429 });

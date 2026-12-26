@@ -549,15 +549,35 @@ export const aiUsageLog = pgTable(
     date: text("date").notNull(), // YYYY-MM-DD
     model: text("model").notNull(),
     task: text("task").notNull(),
+    keySource: text("key_source").notNull().default("server"), // server | byok
     inputTokens: integer("input_tokens").notNull().default(0),
     outputTokens: integer("output_tokens").notNull().default(0),
     cached: boolean("cached").notNull().default(false),
     latencyMs: integer("latency_ms").notNull().default(0),
-    status: text("status").notNull().default("ok"), // ok | quota_blocked | error
+    status: text("status").notNull().default("ok"), // ok | quota_blocked | error | reserved | config_error
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [index("ai_usage_date_model_idx").on(t.date, t.model)]
+  (t) => [
+    index("ai_usage_date_model_idx").on(t.date, t.model),
+    index("ai_usage_date_model_source_user_idx").on(t.date, t.model, t.keySource, t.userId),
+  ]
 );
+
+/**
+ * Optional per-user BYOK API keys, ALWAYS envelope-encrypted with AES-256-GCM
+ * using SPEAQ_KEY_ENCRYPTION_SECRET. Plaintext keys are never stored in Postgres
+ * and never returned by any GET endpoint.
+ */
+export const userAiKeys = pgTable("user_ai_keys", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  provider: text("provider").notNull().default("gemini"),
+  encryptedKey: text("encrypted_key").notNull(),
+  keyLast4: text("key_last4").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
 
 export const aiChatSessions = pgTable(
   "ai_chat_sessions",

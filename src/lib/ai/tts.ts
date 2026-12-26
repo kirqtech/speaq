@@ -11,6 +11,7 @@ import {
   logAiUsage,
   refundQuotaSlot,
   reserveQuotaSlot,
+  type AiUsageKeySource,
   type AllowedGeminiModel,
 } from "./models";
 
@@ -223,8 +224,8 @@ export function isRateLimitOrTransientTtsError(err: unknown): boolean {
   );
 }
 
-function getTtsClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY;
+function getTtsClient(apiKeyOverride?: string | null): GoogleGenAI {
+  const apiKey = apiKeyOverride?.trim() || process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     throw new Error("GEMINI_API_KEY is not configured.");
   }
@@ -353,6 +354,8 @@ async function synthesizeUncachedTts(params: {
   cleaned: string;
   voiceName: string;
   cacheKey: string;
+  apiKey?: string | null;
+  keySource: AiUsageKeySource;
 }): Promise<TtsResult> {
   // 0. Optional pre-warmed static audio pack (R2/CDN via TTS_STATIC_BASE_URL or public/audio/tts).
   const staticHit = await readFromStaticTtsPack(params.cacheKey);
@@ -382,6 +385,7 @@ async function synthesizeUncachedTts(params: {
       userId: params.userId,
       model: loggedModel,
       task: "tts",
+      keySource: params.keySource,
       cached: true,
       status: "ok",
     });
@@ -401,6 +405,7 @@ async function synthesizeUncachedTts(params: {
     model: ALLOWED_GEMINI_MODELS.TTS_LITE,
     task: "tts",
     userId: params.userId,
+    keySource: params.keySource,
   });
   if (!liteSlot.allowed && liteSlot.configError) {
     return {
@@ -413,7 +418,7 @@ async function synthesizeUncachedTts(params: {
 
   let ai: GoogleGenAI;
   try {
-    ai = getTtsClient();
+    ai = getTtsClient(params.apiKey);
   } catch (err) {
     if (liteSlot.allowed) await refundQuotaSlot(liteSlot.slotId, "config_error");
     return {
@@ -452,6 +457,7 @@ async function synthesizeUncachedTts(params: {
     model: ALLOWED_GEMINI_MODELS.TTS_FLASH,
     task: "tts_fallback",
     userId: params.userId,
+    keySource: params.keySource,
   });
   if (!flashSlot.allowed) {
     return {
@@ -497,6 +503,8 @@ export async function synthesizeArabicSpeech(params: {
   dialectId: DialectId;
   textArabic: string;
   voiceName?: string;
+  apiKey?: string | null;
+  keySource?: AiUsageKeySource;
 }): Promise<TtsResult> {
   const cleaned = normalizeTtsText(params.textArabic);
   if (!cleaned) {
@@ -508,8 +516,10 @@ export async function synthesizeArabicSpeech(params: {
       ? params.voiceName
       : defaultVoiceForDialect(params.dialectId);
   const cacheKey = buildTtsCacheKey(params.dialectId, voiceName, cleaned);
+  const keySource: AiUsageKeySource = params.keySource ?? (params.apiKey ? "byok" : "server");
+  const flightKey = keySource === "byok" ? `${cacheKey}:byok:${params.userId ?? "anon"}` : `${cacheKey}:server`;
 
-  const existing = inFlightTts.get(cacheKey);
+  const existing = inFlightTts.get(flightKey);
   if (existing) {
     return existing;
   }
@@ -520,10 +530,12 @@ export async function synthesizeArabicSpeech(params: {
     cleaned,
     voiceName,
     cacheKey,
+    apiKey: params.apiKey,
+    keySource,
   }).finally(() => {
-    inFlightTts.delete(cacheKey);
+    inFlightTts.delete(flightKey);
   });
 
-  inFlightTts.set(cacheKey, promise);
+  inFlightTts.set(flightKey, promise);
   return promise;
 }

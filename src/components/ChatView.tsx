@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import type { ChatFeedback, DialectId } from "@/db/schema";
+import { aiFetch } from "@/lib/ai/client";
 import { ClickableArabic } from "./ClickableArabic";
 import { LiveVoicePanel, type LiveUnitSummary } from "./LiveVoicePanel";
 import { SpeakButton } from "./SpeakButton";
@@ -100,7 +101,7 @@ export function ChatView({
     setInput("");
     setSending(true);
     try {
-      const res = await fetch("/api/ai/chat", {
+      const res = await aiFetch("/api/ai/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -173,7 +174,7 @@ export function ChatView({
     setStoryLoading(true);
     setShowStoryAnswer(false);
     try {
-      const res = await fetch("/api/ai/story", {
+      const res = await aiFetch("/api/ai/story", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ dialectId, topic: trimmed }),

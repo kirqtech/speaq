@@ -1,8 +1,28 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, ChevronDown, Download, Loader2, LogOut, Upload, X } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  Download,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Loader2,
+  LogOut,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
 import type { DialectId } from "@/db/schema";
+import {
+  aiFetch,
+  clearStoredByokKey,
+  getStoredByokKey,
+  maskApiKey,
+  setStoredByokKey,
+} from "@/lib/ai/client";
 import {
   DIALECT_META,
   type ArabicFont,
@@ -28,9 +48,23 @@ const DIALECT_BRAND: Record<
   },
 };
 
+interface QuotaUsageCounts {
+  flashCalls: number;
+  decisionCalls: number;
+  ttsLiteCalls: number;
+  ttsFlashCalls: number;
+  liveSessions: number;
+}
+
 interface QuotaResponse {
   date: string;
   configured: boolean;
+  serverConfigured?: boolean;
+  keySource?: "server" | "byok" | "none";
+  keyOrigin?: "header" | "db" | "env" | "none";
+  byokSaved?: boolean;
+  byokLast4?: string | null;
+  canPersistEncrypted?: boolean;
   limits: {
     flashCalls: number;
     decisionCalls: number;
@@ -38,13 +72,16 @@ interface QuotaResponse {
     ttsFlashCalls: number;
     liveSessions: number | null;
   };
-  usage: {
-    flashCalls: number;
-    decisionCalls: number;
-    ttsLiteCalls: number;
-    ttsFlashCalls: number;
-    liveSessions: number;
-  };
+  usage: QuotaUsageCounts;
+  byokUsage?: QuotaUsageCounts;
+}
+
+interface KeyStatusResponse {
+  serverConfigured: boolean;
+  canPersistEncrypted: boolean;
+  hasSavedKey: boolean;
+  keyLast4: string | null;
+  updatedAt: string | null;
 }
 
 function UsageBar({
@@ -409,9 +446,22 @@ export function ReferenceSheet({
   const [quota, setQuota] = useState<QuotaResponse | null>(null);
   const [quotaLoading, setQuotaLoading] = useState(false);
   const [quotaError, setQuotaError] = useState<string | null>(null);
+  const [keyStatus, setKeyStatus] = useState<KeyStatusResponse | null>(null);
+  const [keyLoading, setKeyLoading] = useState(false);
+  const [byokInput, setByokInput] = useState("");
+  const [showByokInput, setShowByokInput] = useState(false);
+  const [localByokLast4, setLocalByokLast4] = useState<string | null>(null);
+  const [keyFeedback, setKeyFeedback] = useState<{
+    kind: "ok" | "warn" | "error";
+    text: string;
+  } | null>(null);
+  const [keyBusy, setKeyBusy] = useState<"save" | "test" | "remove" | null>(null);
 
   useEffect(() => {
-    if (open) setTab(initialTab);
+    if (open) {
+      setTab(initialTab);
+      setLocalByokLast4(maskApiKey(getStoredByokKey()));
+    }
   }, [open, initialTab]);
 
   useEffect(() => {
@@ -430,7 +480,7 @@ export function ReferenceSheet({
   const fetchQuota = () => {
     setQuotaLoading(true);
     setQuotaError(null);
-    fetch("/api/ai/quota")
+    aiFetch("/api/ai/quota")
       .then((res) => {
         if (!res.ok) throw new Error("Unable to load usage");
         return res.json() as Promise<QuotaResponse>;
@@ -438,6 +488,153 @@ export function ReferenceSheet({
       .then((d) => setQuota(d))
       .catch(() => setQuotaError("Couldn't load today's AI usage right now."))
       .finally(() => setQuotaLoading(false));
+  };
+
+  const fetchKeyStatus = () => {
+    setKeyLoading(true);
+    aiFetch("/api/ai/key")
+      .then((res) => {
+        if (!res.ok) throw new Error("Unable to load key status");
+        return res.json() as Promise<KeyStatusResponse>;
+      })
+      .then((d) => {
+        setKeyStatus(d);
+        setLocalByokLast4(maskApiKey(getStoredByokKey()));
+      })
+      .catch(() => setKeyFeedback({ kind: "error", text: "Couldn't load API key status." }))
+      .finally(() => setKeyLoading(false));
+  };
+
+  const handleSaveByokKey = async () => {
+    const trimmed = byokInput.trim();
+    if (trimmed.length < 10) {
+      setKeyFeedback({
+        kind: "error",
+        text: "Paste a valid Gemini API key from aistudio.google.com/apikey.",
+      });
+      return;
+    }
+    setKeyBusy("save");
+    setKeyFeedback(null);
+    try {
+      if (keyStatus?.canPersistEncrypted) {
+        const res = await fetch("/api/ai/key", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ apiKey: trimmed }),
+        });
+        const data = (await res.json()) as {
+          error?: string;
+          keyLast4?: string | null;
+          updatedAt?: string | null;
+        };
+        if (!res.ok) {
+          setKeyFeedback({ kind: "error", text: data.error ?? "Couldn't save encrypted key." });
+          return;
+        }
+        clearStoredByokKey();
+        setLocalByokLast4(null);
+        setByokInput("");
+        setKeyStatus((prev) => ({
+          serverConfigured: prev?.serverConfigured ?? false,
+          canPersistEncrypted: true,
+          hasSavedKey: true,
+          keyLast4: data.keyLast4 ?? maskApiKey(trimmed),
+          updatedAt: data.updatedAt ?? new Date().toISOString(),
+        }));
+        setKeyFeedback({
+          kind: "ok",
+          text: `Saved encrypted to your account (••••${data.keyLast4 ?? maskApiKey(trimmed)}). Syncs across devices.`,
+        });
+      } else {
+        setStoredByokKey(trimmed);
+        const last4 = maskApiKey(trimmed);
+        setLocalByokLast4(last4);
+        setByokInput("");
+        setKeyFeedback({
+          kind: "ok",
+          text: `Saved in this browser only (••••${last4}). Cleared automatically when you sign out.`,
+        });
+      }
+      fetchQuota();
+    } catch {
+      setKeyFeedback({ kind: "error", text: "Network error saving key — try again." });
+    } finally {
+      setKeyBusy(null);
+    }
+  };
+
+  const handleTestByokKey = async () => {
+    const draft = byokInput.trim();
+    setKeyBusy("test");
+    setKeyFeedback(null);
+    try {
+      const res = await aiFetch("/api/ai/key/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(draft ? { apiKey: draft } : {}),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        rateLimited?: boolean;
+        latencyMs?: number;
+        source?: "byok" | "server" | "none";
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        setKeyFeedback({
+          kind: "error",
+          text: data.error ?? "Key check failed. Double-check it at aistudio.google.com/apikey.",
+        });
+        return;
+      }
+      if (data.rateLimited) {
+        setKeyFeedback({
+          kind: "warn",
+          text: data.error ?? "Key is valid, though temporarily rate-limited.",
+        });
+        return;
+      }
+      const sourceLabel = data.source === "byok" ? "Your Gemini key" : "Server Gemini key";
+      setKeyFeedback({
+        kind: "ok",
+        text: `${sourceLabel} works (${data.latencyMs ?? 0}ms, zero tokens used).`,
+      });
+    } catch {
+      setKeyFeedback({ kind: "error", text: "Network error testing key — try again." });
+    } finally {
+      setKeyBusy(null);
+    }
+  };
+
+  const handleRemoveByokKey = async () => {
+    setKeyBusy("remove");
+    setKeyFeedback(null);
+    try {
+      clearStoredByokKey();
+      setLocalByokLast4(null);
+      if (keyStatus?.hasSavedKey) {
+        const res = await fetch("/api/ai/key", { method: "DELETE" });
+        if (!res.ok) {
+          setKeyFeedback({ kind: "error", text: "Couldn't remove saved key from account." });
+          return;
+        }
+        setKeyStatus((prev) =>
+          prev ? { ...prev, hasSavedKey: false, keyLast4: null, updatedAt: null } : prev
+        );
+      }
+      setKeyFeedback({
+        kind: "ok",
+        text: keyStatus?.serverConfigured
+          ? "Personal key removed. Using shared server key when available."
+          : "Personal key removed. Core A0–A2 lessons continue working with no key.",
+      });
+      fetchQuota();
+    } catch {
+      setKeyFeedback({ kind: "error", text: "Network error removing key — try again." });
+    } finally {
+      setKeyBusy(null);
+    }
   };
 
   const handleImportNateq = async () => {
@@ -811,6 +1008,149 @@ export function ReferenceSheet({
                 />
               </section>
 
+              {/* Optional BYOK Gemini API Key */}
+              <details
+                className="group overflow-hidden rounded-[14px] bg-white/[0.03]"
+                onToggle={(e) => {
+                  if (e.currentTarget.open) fetchKeyStatus();
+                }}
+              >
+                <summary className="flex min-h-[50px] cursor-pointer list-none items-center justify-between gap-3 px-3.5 py-2.5 text-[0.84rem] font-medium text-[var(--text)] [&::-webkit-details-marker]:hidden">
+                  <span className="flex items-center gap-2">
+                    <KeyRound className="h-3.5 w-3.5 text-[var(--accent)]" />
+                    <span>Gemini API Key</span>
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <span className="font-mono text-[10.5px] text-[var(--muted)]">
+                      {localByokLast4
+                        ? `Browser ••••${localByokLast4}`
+                        : keyStatus?.hasSavedKey
+                          ? `Saved ••••${keyStatus.keyLast4 ?? ""}`
+                          : "Optional"}
+                    </span>
+                    <ChevronDown className="h-4 w-4 text-[var(--muted)] transition-transform duration-200 group-open:rotate-180" />
+                  </span>
+                </summary>
+                <div className="space-y-3 border-t border-[var(--border)] px-3.5 py-3.5">
+                  <p className="m-0 text-[0.74rem] leading-relaxed text-[var(--muted)]">
+                    Core A0–A2 lessons, FSRS reviews, verbs, and passages work with <strong className="font-medium text-[var(--text-soft)]">no key required</strong>. Add your own free Google AI Studio key for HD dialect audio, chat roleplay, and Live Voice calls.
+                  </p>
+                  <div className="rounded-[10px] border border-[var(--border)] bg-[var(--bg)]/70 p-2.5 text-[0.72rem] leading-relaxed text-[var(--text-soft)]">
+                    <div className="mb-1 flex items-center justify-between gap-2">
+                      <span className="font-medium text-[var(--text)]">2-minute free setup</span>
+                      <a
+                        href="https://aistudio.google.com/apikey"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-medium text-[var(--accent-strong)] underline-offset-2 hover:underline"
+                      >
+                        Get free key
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </div>
+                    <ol className="m-0 list-decimal space-y-0.5 pl-4 text-[var(--muted)]">
+                      <li>Sign in at aistudio.google.com/apikey &amp; click Create API key.</li>
+                      <li>Paste it below and tap Test to verify (uses 0 tokens).</li>
+                      <li>
+                        Free tier includes 10+10 uncached TTS clips/day; cached clips play free and device voice fills in smoothly on limits.
+                      </li>
+                    </ol>
+                  </div>
+
+                  {keyLoading ? (
+                    <div className="flex items-center gap-2 py-1 text-[0.76rem] text-[var(--muted)]">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent)]" />
+                      <span>Checking key status…</span>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="relative">
+                        <input
+                          type={showByokInput ? "text" : "password"}
+                          value={byokInput}
+                          onChange={(e) => setByokInput(e.target.value)}
+                          placeholder="AIza…"
+                          autoComplete="off"
+                          spellCheck={false}
+                          aria-label="Gemini API key"
+                          className="min-h-[46px] w-full rounded-[10px] border border-[var(--border)] bg-[var(--bg)] py-2 pl-3 pr-11 font-mono text-[16px] text-[var(--text)] placeholder:text-[var(--faint)]/65 focus:border-[var(--accent)] focus:outline-none sm:text-[13px]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowByokInput((v) => !v)}
+                          aria-label={showByokInput ? "Hide API key" : "Show API key"}
+                          className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--muted)] hover:text-[var(--text)]"
+                        >
+                          {showByokInput ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        </button>
+                      </div>
+
+                      <p className="m-0 text-[11px] text-[var(--faint)]">
+                        {keyStatus?.canPersistEncrypted
+                          ? "Stored envelope-encrypted (AES-256-GCM) in your account. Never returned in plaintext."
+                          : "This server doesn't have SPEAQ_KEY_ENCRYPTION_SECRET set — your key stays in this browser only and clears on sign-out."}
+                      </p>
+
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={keyBusy !== null || byokInput.trim().length === 0}
+                          onClick={() => void handleSaveByokKey()}
+                          className="button button--accent min-h-[44px] flex-1 disabled:opacity-50"
+                        >
+                          {keyBusy === "save" ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : null}
+                          <span>Save key</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={
+                            keyBusy !== null ||
+                            (!byokInput.trim() &&
+                              !localByokLast4 &&
+                              !keyStatus?.hasSavedKey &&
+                              !keyStatus?.serverConfigured)
+                          }
+                          onClick={() => void handleTestByokKey()}
+                          className="button min-h-[44px] flex-1 disabled:opacity-50"
+                        >
+                          {keyBusy === "test" ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : null}
+                          <span>Test key</span>
+                        </button>
+                        {(localByokLast4 || keyStatus?.hasSavedKey) && (
+                          <button
+                            type="button"
+                            disabled={keyBusy !== null}
+                            onClick={() => void handleRemoveByokKey()}
+                            aria-label="Remove saved Gemini API key"
+                            className="button min-h-[44px] px-3 text-[var(--error-strong)] hover:border-[var(--error-line)]"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+
+                      {keyFeedback && (
+                        <p
+                          className={`m-0 text-[0.74rem] leading-snug ${
+                            keyFeedback.kind === "ok"
+                              ? "text-[var(--correct-strong)]"
+                              : keyFeedback.kind === "warn"
+                                ? "text-[var(--note)]"
+                                : "text-[var(--error-strong)]"
+                          }`}
+                        >
+                          {keyFeedback.text}
+                        </p>
+                      )}
+                    </>
+                  )}
+                </div>
+              </details>
+
               {/* Calm Collapsed AI Usage Disclosure */}
               <details
                 className="group overflow-hidden rounded-[14px] bg-white/[0.03]"
@@ -836,8 +1176,47 @@ export function ReferenceSheet({
                     </p>
                   ) : !quota.configured ? (
                     <p className="m-0 text-[0.76rem] text-[var(--muted)]">
-                      AI tutor and voice audio aren&apos;t connected yet on this setup.
+                      No Gemini key active yet — add your own free key above for AI tutor and HD voice audio. Core A0–A2 works without one.
                     </p>
+                  ) : quota.keySource === "byok" ? (
+                    <div className="space-y-2.5 text-[0.78rem]">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[var(--text-soft)]">Active source</span>
+                        <span className="font-mono text-[11px] font-medium text-[var(--correct-strong)]">
+                          Your Gemini key{quota.byokLast4 ? ` ••••${quota.byokLast4}` : ""}
+                        </span>
+                      </div>
+                      <p className="m-0 text-[0.72rem] leading-relaxed text-[var(--muted)]">
+                        Requests run against your own Google AI Studio quota — never blocked by other learners on this server.
+                      </p>
+                      <div className="divide-y divide-[var(--border)] rounded-[10px] border border-[var(--border)] bg-[var(--bg)]/60 px-3">
+                        <div className="flex items-center justify-between py-2">
+                          <span className="text-[var(--muted)]">AI tutor turns today</span>
+                          <span className="font-mono tabular-nums text-[var(--text)]">
+                            {quota.byokUsage?.flashCalls ?? 0}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between py-2">
+                          <span className="text-[var(--muted)]">Answer grading today</span>
+                          <span className="font-mono tabular-nums text-[var(--text)]">
+                            {quota.byokUsage?.decisionCalls ?? 0}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between py-2">
+                          <span className="text-[var(--muted)]">New voice clips today</span>
+                          <span className="font-mono tabular-nums text-[var(--text)]">
+                            {(quota.byokUsage?.ttsLiteCalls ?? 0) +
+                              (quota.byokUsage?.ttsFlashCalls ?? 0)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between py-2">
+                          <span className="text-[var(--muted)]">Live calls today</span>
+                          <span className="font-mono tabular-nums text-[var(--text)]">
+                            {quota.byokUsage?.liveSessions ?? 0}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
                   ) : (
                     <div className="space-y-3">
                       <UsageBar
@@ -859,7 +1238,9 @@ export function ReferenceSheet({
                         <span className="text-[var(--text-soft)]">Live calls</span>
                         <span className="font-medium text-[var(--accent-strong)]">Unlimited</span>
                       </div>
-                      <p className="m-0 text-[11px] text-[var(--faint)]">Resets daily</p>
+                      <p className="m-0 text-[11px] text-[var(--faint)]">
+                        Shared server key · resets daily
+                      </p>
                     </div>
                   )}
                 </div>

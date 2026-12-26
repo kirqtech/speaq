@@ -3,6 +3,7 @@ import { z } from "zod";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
+import { resolveGeminiKey } from "@/lib/ai/byok";
 import { generateRoleplayTurn } from "@/lib/ai/gemini";
 import { todayIsoDate } from "@/lib/ai/models";
 
@@ -123,6 +124,7 @@ export async function POST(req: Request) {
           .orderBy(asc(schema.aiChatMessages.createdAt))
       : [];
 
+    const resolvedKey = await resolveGeminiKey({ userId: user.id, req });
     const reply = await generateRoleplayTurn({
       userId: user.id,
       dialectId,
@@ -134,7 +136,16 @@ export async function POST(req: Request) {
           text: m.arabicPlain || m.arabic || m.english || "",
         })),
       userMessage: parsed.data.message,
+      apiKey: resolvedKey.apiKey,
+      keySource: resolvedKey.source === "byok" ? "byok" : "server",
     });
+
+    if (reply.configError) {
+      return NextResponse.json(
+        { sessionId: sessionId ?? null, reply, error: reply.notice, configError: true },
+        { status: 503 }
+      );
+    }
 
     if (reply.quotaBlocked) {
       return NextResponse.json({ sessionId: sessionId ?? null, reply, quotaBlocked: true }, { status: 429 });

@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { GoogleGenAI, Modality } from "@google/genai";
 import type { DialectId, VoiceScorecard } from "@/db/schema";
+import { aiFetch } from "@/lib/ai/client";
 import { friendlyErrorTag } from "@/lib/copy";
 import { ClickableArabic } from "./ClickableArabic";
 
@@ -1091,7 +1092,7 @@ export function LiveVoicePanel({
       });
 
       try {
-        const res = await fetch("/api/ai/live-debrief", {
+        const res = await aiFetch("/api/ai/live-debrief", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           signal: controller.signal,
@@ -1260,7 +1261,7 @@ export function LiveVoicePanel({
       if (resolvedSlug) tokenPayload.scenarioSlug = resolvedSlug;
       if (resolvedContext) tokenPayload.scenarioContext = resolvedContext;
 
-      const res = await fetch("/api/ai/live-token", {
+      const res = await aiFetch("/api/ai/live-token", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(tokenPayload),

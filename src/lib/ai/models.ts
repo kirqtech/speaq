@@ -23,6 +23,8 @@ export type AiUsageStatus =
   | "reserved"
   | "config_error";
 
+export type AiUsageKeySource = "server" | "byok";
+
 export function isTtsModel(model: AllowedGeminiModel): boolean {
   return model === ALLOWED_GEMINI_MODELS.TTS_LITE || model === ALLOWED_GEMINI_MODELS.TTS_FLASH;
 }
@@ -53,6 +55,36 @@ export function envInt(name: string, fallback: number): number {
   return Math.floor(parsed);
 }
 
+/**
+ * Optional per-user fair-share caps for hosted multi-tenant mode when users share
+ * the server's GEMINI_API_KEY. Returns null when unset (global pool cap only).
+ */
+export function envOptionalInt(name: string): number | null {
+  const raw = process.env[name];
+  if (raw == null) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const parsed = Number(trimmed);
+  if (!Number.isFinite(parsed) || parsed < 0) return null;
+  return Math.floor(parsed);
+}
+
+export interface PerUserServerLimits {
+  flashCalls: number | null;
+  decisionCalls: number | null;
+  ttsLiteCalls: number | null;
+  ttsFlashCalls: number | null;
+}
+
+export function getPerUserServerLimits(): PerUserServerLimits {
+  return {
+    flashCalls: envOptionalInt("AI_PER_USER_FLASH_CALL_LIMIT"),
+    decisionCalls: envOptionalInt("AI_PER_USER_DECISION_CALL_LIMIT"),
+    ttsLiteCalls: envOptionalInt("AI_PER_USER_TTS_LITE_LIMIT"),
+    ttsFlashCalls: envOptionalInt("AI_PER_USER_TTS_FLASH_LIMIT"),
+  };
+}
+
 export interface QuotaLimits {
   flashCalls: number;
   flashTokens: number;
@@ -61,6 +93,7 @@ export interface QuotaLimits {
   ttsFlashCalls: number;
   liveSessions: null;
   liveGuardEnabled: false;
+  perUser?: PerUserServerLimits;
   // Backwards-compatible aliases
   totalTokens: number;
   ttsCalls: number;
@@ -127,20 +160,29 @@ export function makeCacheKey(
   return crypto.createHash("sha256").update(stable).digest("hex");
 }
 
-export async function getQuotaStatus(date = todayIsoDate()) {
-  const db = getDb();
-  const limits = getQuotaLimits();
-  const rows = await db
-    .select({
-      model: schema.aiUsageLog.model,
-      calls: sql<number>`count(*) filter (where ${schema.aiUsageLog.cached} = false and (${schema.aiUsageLog.status} in ('ok', 'error') or (${schema.aiUsageLog.status} = 'reserved' and ${schema.aiUsageLog.createdAt} >= now() - interval '5 minutes')))::int`,
-      cachedHits: sql<number>`count(*) filter (where ${schema.aiUsageLog.cached} = true)::int`,
-      tokens: sql<number>`coalesce(sum(${schema.aiUsageLog.inputTokens} + ${schema.aiUsageLog.outputTokens}) filter (where ${schema.aiUsageLog.cached} = false and ${schema.aiUsageLog.status} in ('ok', 'error')), 0)::int`,
-    })
-    .from(schema.aiUsageLog)
-    .where(eq(schema.aiUsageLog.date, date))
-    .groupBy(schema.aiUsageLog.model);
+function emptyQuotaUsage(): QuotaUsage {
+  return {
+    flashCalls: 0,
+    flashTokens: 0,
+    flashCached: 0,
+    decisionCalls: 0,
+    decisionCached: 0,
+    ttsLiteCalls: 0,
+    ttsLiteCached: 0,
+    ttsFlashCalls: 0,
+    ttsFlashCached: 0,
+    ttsFlashFallbacks: 0,
+    liveSessions: 0,
+    cachedHits: 0,
+    totalTokens: 0,
+    ttsCalls: 0,
+    ttsCached: 0,
+  };
+}
 
+function usageFromGroupedRows(
+  rows: Array<{ model: string; calls: number; cachedHits: number; tokens: number }>
+): QuotaUsage {
   const byModel: Record<string, { calls: number; cachedHits: number; tokens: number }> = {};
   for (const r of rows) {
     byModel[r.model] = { calls: r.calls, cachedHits: r.cachedHits, tokens: r.tokens };
@@ -155,7 +197,7 @@ export async function getQuotaStatus(date = todayIsoDate()) {
   const cachedHits =
     flash.cachedHits + decision.cachedHits + ttsLite.cachedHits + ttsFlash.cachedHits;
 
-  const usage: QuotaUsage = {
+  return {
     flashCalls: flash.calls,
     flashTokens: flash.tokens,
     flashCached: flash.cachedHits,
@@ -173,12 +215,59 @@ export async function getQuotaStatus(date = todayIsoDate()) {
     ttsCalls: ttsLite.calls + ttsFlash.calls,
     ttsCached: ttsLite.cachedHits + ttsFlash.cachedHits,
   };
+}
+
+export async function getQuotaStatus(
+  date = todayIsoDate(),
+  options?: { userId?: string | null; keySource?: AiUsageKeySource | "none" }
+) {
+  const db = getDb();
+  const limits = getQuotaLimits();
+  const serverRows = await db
+    .select({
+      model: schema.aiUsageLog.model,
+      calls: sql<number>`count(*) filter (where ${schema.aiUsageLog.cached} = false and (${schema.aiUsageLog.status} in ('ok', 'error') or (${schema.aiUsageLog.status} = 'reserved' and ${schema.aiUsageLog.createdAt} >= now() - interval '5 minutes')))::int`,
+      cachedHits: sql<number>`count(*) filter (where ${schema.aiUsageLog.cached} = true)::int`,
+      tokens: sql<number>`coalesce(sum(${schema.aiUsageLog.inputTokens} + ${schema.aiUsageLog.outputTokens}) filter (where ${schema.aiUsageLog.cached} = false and ${schema.aiUsageLog.status} in ('ok', 'error')), 0)::int`,
+    })
+    .from(schema.aiUsageLog)
+    .where(and(eq(schema.aiUsageLog.date, date), eq(schema.aiUsageLog.keySource, "server")))
+    .groupBy(schema.aiUsageLog.model);
+
+  const usage = usageFromGroupedRows(serverRows);
+
+  let byokUsage = emptyQuotaUsage();
+  if (options?.userId) {
+    const byokRows = await db
+      .select({
+        model: schema.aiUsageLog.model,
+        calls: sql<number>`count(*) filter (where ${schema.aiUsageLog.cached} = false and (${schema.aiUsageLog.status} in ('ok', 'error') or (${schema.aiUsageLog.status} = 'reserved' and ${schema.aiUsageLog.createdAt} >= now() - interval '5 minutes')))::int`,
+        cachedHits: sql<number>`count(*) filter (where ${schema.aiUsageLog.cached} = true)::int`,
+        tokens: sql<number>`coalesce(sum(${schema.aiUsageLog.inputTokens} + ${schema.aiUsageLog.outputTokens}) filter (where ${schema.aiUsageLog.cached} = false and ${schema.aiUsageLog.status} in ('ok', 'error')), 0)::int`,
+      })
+      .from(schema.aiUsageLog)
+      .where(
+        and(
+          eq(schema.aiUsageLog.date, date),
+          eq(schema.aiUsageLog.keySource, "byok"),
+          eq(schema.aiUsageLog.userId, options.userId)
+        )
+      )
+      .groupBy(schema.aiUsageLog.model);
+    byokUsage = usageFromGroupedRows(byokRows);
+  }
+
+  const serverConfigured = Boolean(process.env.GEMINI_API_KEY);
+  const keySource = options?.keySource ?? (serverConfigured ? "server" : "none");
 
   return {
     date,
-    limits,
+    limits: { ...limits, perUser: getPerUserServerLimits() },
     usage,
-    configured: Boolean(process.env.GEMINI_API_KEY),
+    byokUsage,
+    keySource,
+    serverConfigured,
+    configured: keySource === "byok" || serverConfigured,
   };
 }
 
@@ -246,12 +335,20 @@ export function evaluateQuotaForModel(
   return { allowed: true };
 }
 
-export async function checkQuotaAvailable(model: AllowedGeminiModel): Promise<{
+export async function checkQuotaAvailable(
+  model: AllowedGeminiModel,
+  options?: { keySource?: AiUsageKeySource }
+): Promise<{
   allowed: boolean;
   reason?: string;
   configError?: boolean;
 }> {
   assertAllowedModel(model);
+  const keySource: AiUsageKeySource = options?.keySource ?? "server";
+  if (keySource === "byok") {
+    // BYOK users bring their own quota and are never blocked by server env/pool caps.
+    return { allowed: true };
+  }
   if (!process.env.GEMINI_API_KEY) {
     return { allowed: false, reason: "GEMINI_API_KEY is not configured.", configError: true };
   }
@@ -264,6 +361,24 @@ export async function checkQuotaAvailable(model: AllowedGeminiModel): Promise<{
 }
 
 function callLimitForModel(model: AllowedGeminiModel, limits: QuotaLimits): number | null {
+  switch (model) {
+    case ALLOWED_GEMINI_MODELS.FLASH_LITE:
+      return limits.flashCalls;
+    case ALLOWED_GEMINI_MODELS.DECISION:
+      return limits.decisionCalls;
+    case ALLOWED_GEMINI_MODELS.TTS_LITE:
+      return limits.ttsLiteCalls;
+    case ALLOWED_GEMINI_MODELS.TTS_FLASH:
+      return limits.ttsFlashCalls;
+    case ALLOWED_GEMINI_MODELS.LIVE:
+      return null;
+  }
+}
+
+function perUserLimitForModel(
+  model: AllowedGeminiModel,
+  limits: PerUserServerLimits
+): number | null {
   switch (model) {
     case ALLOWED_GEMINI_MODELS.FLASH_LITE:
       return limits.flashCalls;
@@ -300,26 +415,38 @@ export type QuotaReservation =
 /**
  * Atomically reserves a per-model daily quota slot in Postgres inside a single
  * statement serialized with pg_advisory_xact_lock so concurrent neon-http requests
- * cannot race past the cap. Gemini Live always succeeds with observability logging.
+ * cannot race past the cap.
+ *
+ * - `keySource: "byok"` bypasses the server's global pool limits (and optional
+ *   per-user server-key caps) so a user's own Gemini key is never blocked by
+ *   another user's `ai_usage_log` counts. Usage is still recorded per user for
+ *   observability.
+ * - `keySource: "server"` enforces the shared server pool cap (counting ONLY
+ *   `key_source = 'server'` rows) plus any optional `AI_PER_USER_*` fair-share
+ *   caps when configured for hosted multi-tenant mode.
+ * - Gemini Live always succeeds with observability logging.
  */
 export async function reserveQuotaSlot(params: {
   model: AllowedGeminiModel;
   task: string;
   userId?: string | null;
+  keySource?: AiUsageKeySource;
 }): Promise<QuotaReservation> {
   assertAllowedModel(params.model);
-  if (!process.env.GEMINI_API_KEY) {
+  const keySource: AiUsageKeySource = params.keySource ?? "server";
+
+  if (keySource === "server" && !process.env.GEMINI_API_KEY) {
     return {
       allowed: false,
       configError: true,
-      reason: "GEMINI_API_KEY is not configured.",
+      reason: "GEMINI_API_KEY is not configured. Add your own free key in Settings to unlock AI features.",
     };
   }
 
   const db = getDb();
   const date = todayIsoDate();
 
-  if (params.model === ALLOWED_GEMINI_MODELS.LIVE) {
+  if (params.model === ALLOWED_GEMINI_MODELS.LIVE || keySource === "byok") {
     try {
       const [row] = await db
         .insert(schema.aiUsageLog)
@@ -328,43 +455,56 @@ export async function reserveQuotaSlot(params: {
           date,
           model: params.model,
           task: params.task,
+          keySource,
           inputTokens: 0,
           outputTokens: 0,
           cached: false,
           latencyMs: 0,
-          status: "ok",
+          status: params.model === ALLOWED_GEMINI_MODELS.LIVE ? "ok" : "reserved",
         })
         .returning({ id: schema.aiUsageLog.id });
       return { allowed: true, slotId: row?.id ?? null };
     } catch (err) {
-      console.error("reserveQuotaSlot live observability log failed:", err);
+      console.error("reserveQuotaSlot observability log failed:", err);
       return { allowed: true, slotId: null };
     }
   }
 
   const limits = getQuotaLimits();
+  const perUserLimit = params.userId
+    ? perUserLimitForModel(params.model, getPerUserServerLimits())
+    : null;
   const callLimit = callLimitForModel(params.model, limits) ?? 0;
   const isFlash = params.model === ALLOWED_GEMINI_MODELS.FLASH_LITE;
   const tokenLimit = isFlash ? limits.flashTokens : null;
 
-  if (callLimit <= 0 || (isFlash && (tokenLimit ?? 0) <= 0)) {
-    const reason = limitReachedReason(params.model, limits);
+  if (
+    callLimit <= 0 ||
+    (isFlash && (tokenLimit ?? 0) <= 0) ||
+    (perUserLimit !== null && perUserLimit <= 0)
+  ) {
+    const reason =
+      perUserLimit === 0
+        ? "This AI feature is disabled per user on the shared server key. Add your own Gemini key in Settings."
+        : limitReachedReason(params.model, limits);
     await logAiUsage({
       userId: params.userId ?? null,
       model: params.model,
       task: params.task,
+      keySource: "server",
       status: "quota_blocked",
     });
     return { allowed: false, reason };
   }
 
-  const lockKey = `${date}:${params.model}`;
+  const lockKey = `${date}:${params.model}:server`;
   const tokenClause = isFlash
     ? sql`AND (
         SELECT coalesce(sum(input_tokens + output_tokens), 0)::int
         FROM ai_usage_log
         WHERE date = ${date}::text
           AND model = ${params.model}::text
+          AND key_source = 'server'
           AND cached = false
           AND (
             status IN ('ok', 'error')
@@ -372,6 +512,23 @@ export async function reserveQuotaSlot(params: {
           )
       ) < ${tokenLimit}::int`
     : sql``;
+
+  const perUserClause =
+    perUserLimit !== null && params.userId
+      ? sql`AND (
+          SELECT count(*)::int
+          FROM ai_usage_log
+          WHERE date = ${date}::text
+            AND model = ${params.model}::text
+            AND key_source = 'server'
+            AND user_id = ${params.userId}::uuid
+            AND cached = false
+            AND (
+              status IN ('ok', 'error')
+              OR (status = 'reserved' AND created_at >= now() - interval '5 minutes')
+            )
+        ) < ${perUserLimit}::int`
+      : sql``;
 
   const result = await db.execute<{ id: string }>(sql`
     WITH lock AS MATERIALIZED (
@@ -382,6 +539,7 @@ export async function reserveQuotaSlot(params: {
       date,
       model,
       task,
+      key_source,
       input_tokens,
       output_tokens,
       cached,
@@ -393,6 +551,7 @@ export async function reserveQuotaSlot(params: {
       ${date}::text,
       ${params.model}::text,
       ${params.task}::text,
+      'server',
       0,
       0,
       false,
@@ -404,6 +563,7 @@ export async function reserveQuotaSlot(params: {
       FROM ai_usage_log
       WHERE date = ${date}::text
         AND model = ${params.model}::text
+        AND key_source = 'server'
         AND cached = false
         AND (
           status IN ('ok', 'error')
@@ -411,16 +571,21 @@ export async function reserveQuotaSlot(params: {
         )
     ) < ${callLimit}::int
     ${tokenClause}
+    ${perUserClause}
     RETURNING id
   `);
 
   const slotId = result.rows[0]?.id;
   if (!slotId) {
-    const reason = limitReachedReason(params.model, limits);
+    const reason =
+      perUserLimit !== null
+        ? `Shared server daily limit reached (add your own free Gemini key in Settings for dedicated quota).`
+        : limitReachedReason(params.model, limits);
     await logAiUsage({
       userId: params.userId ?? null,
       model: params.model,
       task: params.task,
+      keySource: "server",
       status: "quota_blocked",
     });
     return { allowed: false, reason };
@@ -532,6 +697,7 @@ export async function logAiUsage(params: {
   userId?: string | null;
   model: AllowedGeminiModel;
   task: string;
+  keySource?: AiUsageKeySource;
   inputTokens?: number;
   outputTokens?: number;
   cached?: boolean;
@@ -545,6 +711,7 @@ export async function logAiUsage(params: {
       date: todayIsoDate(),
       model: params.model,
       task: params.task,
+      keySource: params.keySource ?? "server",
       inputTokens: params.inputTokens ?? 0,
       outputTokens: params.outputTokens ?? 0,
       cached: params.cached ?? false,

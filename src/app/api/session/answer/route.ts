@@ -15,6 +15,7 @@ import {
   scheduleFsrsReview,
   Rating,
 } from "@/lib/fsrs/scheduler";
+import { resolveGeminiKey } from "@/lib/ai/byok";
 import { evaluateFreeTranslation, judgeAnswerWithDecisionModel } from "@/lib/ai/gemini";
 import { todayIsoDate } from "@/lib/ai/models";
 import { buildMorphologyExercise } from "@/lib/engine/exercise-generator";
@@ -138,6 +139,7 @@ export async function POST(req: Request) {
         softNote = res.softNote ?? null;
       }
       if (!wasCorrect) {
+        const resolvedKey = await resolveGeminiKey({ userId: user.id, req });
         const evalRes = await evaluateFreeTranslation({
           userId: user.id,
           dialectId: p.dialectId,
@@ -145,6 +147,8 @@ export async function POST(req: Request) {
           referenceAr: p.expectedArabic,
           referenceTr: p.expectedTranslit[0] ?? "",
           userAnswer: p.userInput,
+          apiKey: resolvedKey.apiKey,
+          keySource: resolvedKey.source === "byok" ? "byok" : "server",
         });
         const maybeRes = evalRes as typeof evalRes & {
           coachingQuotaBlocked?: boolean;
@@ -193,12 +197,15 @@ export async function POST(req: Request) {
         (p.exerciseKind === "register_swap" && p.selectedOptionCorrect === undefined)) &&
       p.userInput.trim().length >= 2
     ) {
+      const resolvedKey = await resolveGeminiKey({ userId: user.id, req });
       const judge = await judgeAnswerWithDecisionModel({
         userId: user.id,
         dialectId: p.dialectId,
         promptEn: p.expectedEn,
         expectedArabic: p.expectedArabic,
         userAnswer: p.userInput,
+        apiKey: resolvedKey.apiKey,
+        keySource: resolvedKey.source === "byok" ? "byok" : "server",
       });
       const maybeJudge = judge as typeof judge & { error?: boolean };
       if (!judge.quotaBlocked && !maybeJudge.error && judge.confidence >= 0.72) {

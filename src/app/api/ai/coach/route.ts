@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
+import { resolveGeminiKey } from "@/lib/ai/byok";
 import { generateDeepExplanation } from "@/lib/ai/gemini";
 
 const coachSchema = z.object({
@@ -23,10 +24,17 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invalid coach request." }, { status: 400 });
     }
 
+    const resolvedKey = await resolveGeminiKey({ userId: user.id, req });
     const explanation = await generateDeepExplanation({
       userId: user.id,
       ...parsed.data,
+      apiKey: resolvedKey.apiKey,
+      keySource: resolvedKey.source === "byok" ? "byok" : "server",
     });
+
+    if (explanation.configError) {
+      return NextResponse.json({ explanation, error: explanation.whyWrong, configError: true }, { status: 503 });
+    }
 
     if (explanation.quotaBlocked) {
       return NextResponse.json({ explanation, quotaBlocked: true }, { status: 429 });

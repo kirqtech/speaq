@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getDb, schema } from "@/db";
 import type { VoiceTranscriptEntry } from "@/db/schema";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
+import { resolveGeminiKey } from "@/lib/ai/byok";
 import { generateVoiceCallDebrief, type VoiceDebriefTranscriptTurn } from "@/lib/ai/gemini";
 
 const transcriptItemSchema = z.union([
@@ -123,6 +124,7 @@ export async function POST(req: Request) {
       text: item.text,
     }));
 
+    const resolvedKey = await resolveGeminiKey({ userId: user.id, req });
     const debrief = await generateVoiceCallDebrief({
       userId: user.id,
       dialectId,
@@ -131,6 +133,8 @@ export async function POST(req: Request) {
       targetWords,
       activeErrorTags: activeErrorRows.map((row) => row.errorTag),
       transcript: debriefTranscript,
+      apiKey: resolvedKey.apiKey,
+      keySource: resolvedKey.source === "byok" ? "byok" : "server",
     });
 
     const [inserted] = await db

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
+import { resolveGeminiKey } from "@/lib/ai/byok";
 import { generateAdaptiveReinforcementLesson } from "@/lib/ai/gemini";
 import type { ExerciseItem } from "@/lib/engine/types";
 
@@ -69,12 +70,22 @@ export async function POST(req: Request) {
         .limit(4),
     ]);
 
+    const resolvedKey = await resolveGeminiKey({ userId: user.id, req });
     const result = await generateAdaptiveReinforcementLesson({
       userId: user.id,
       dialectId,
       weakWords: weakCards.map((w) => `${w.arabic} (${w.en})`),
       activeErrorTags: activeErrors.map((e) => e.errorTag),
+      apiKey: resolvedKey.apiKey,
+      keySource: resolvedKey.source === "byok" ? "byok" : "server",
     });
+
+    if (result.configError) {
+      return NextResponse.json(
+        { error: result.notice ?? "No Gemini API key configured.", configError: true },
+        { status: 503 }
+      );
+    }
 
     if (result.quotaBlocked) {
       return NextResponse.json({ error: result.notice ?? "Quota reached.", quotaBlocked: true }, { status: 429 });

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, BookOpen, Eye, EyeOff, Loader2 } from "lucide-react";
 import type { DialectId } from "@/db/schema";
+import { aiFetch } from "@/lib/ai/client";
 import { playTactile } from "@/lib/audio/tactile";
 import type { ExerciseItem, ExerciseOption } from "@/lib/engine/types";
 import type { UserPrefsDTO } from "@/lib/types-client";
@@ -324,7 +325,7 @@ export function SessionPlayer({
         current.id.endsWith(":retry") || current.reinforcementSource === "remedial_burst";
 
       try {
-        const res = await fetch("/api/session/answer", {
+        const res = await aiFetch("/api/session/answer", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -499,7 +500,7 @@ export function SessionPlayer({
     setCoachLoading(true);
     setCoachError(null);
     try {
-      const res = await fetch("/api/ai/coach", {
+      const res = await aiFetch("/api/ai/coach", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

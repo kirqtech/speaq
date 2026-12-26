@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
+import { resolveGeminiKey } from "@/lib/ai/byok";
 import { synthesizeArabicSpeech } from "@/lib/ai/tts";
 
 const ttsSchema = z.object({
@@ -26,11 +27,14 @@ export async function POST(req: Request) {
     const dialectId =
       parsed.data.dialectId ?? (prefs.activeDialect === "algerian" ? "algerian" : "shami");
 
+    const resolvedKey = await resolveGeminiKey({ userId: user.id, req });
     const result = await synthesizeArabicSpeech({
       userId: user.id,
       dialectId,
       textArabic: parsed.data.textArabic,
       voiceName: parsed.data.voiceName,
+      apiKey: resolvedKey.apiKey,
+      keySource: resolvedKey.source === "byok" ? "byok" : "server",
     });
 
     if (!result.ok) {

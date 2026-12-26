@@ -10,6 +10,7 @@ import {
   refundQuotaSlot,
   reserveQuotaSlot,
   writeAiCache,
+  type AiUsageKeySource,
 } from "./models";
 
 const roleplayReplySchema = z.object({
@@ -267,14 +268,63 @@ function parseStructuredJson<T>(rawText: string | undefined, schema: z.ZodType<T
   return parsed.data;
 }
 
-function getClient(apiVersion?: string): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY;
+function getClient(apiVersion?: string, apiKeyOverride?: string | null): GoogleGenAI {
+  const apiKey = apiKeyOverride?.trim() || process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     throw new Error("GEMINI_API_KEY is not configured.");
   }
   return new GoogleGenAI(
     apiVersion ? { apiKey, httpOptions: { apiVersion } } : { apiKey }
   );
+}
+
+/**
+ * Lightweight zero-token key validation against an allowlisted model using
+ * `models.get`. Never logs or echoes the key back to callers.
+ */
+export async function testGeminiApiKey(apiKey: string): Promise<{
+  ok: boolean;
+  model: string;
+  latencyMs: number;
+  rateLimited?: boolean;
+  error?: string;
+}> {
+  const model = ALLOWED_GEMINI_MODELS.FLASH_LITE;
+  const start = Date.now();
+  try {
+    const ai = new GoogleGenAI({ apiKey });
+    await ai.models.get({ model });
+    return { ok: true, model, latencyMs: Date.now() - start };
+  } catch (err) {
+    const latencyMs = Date.now() - start;
+    const status =
+      err && typeof err === "object" ? Number((err as { status?: unknown }).status ?? 0) : 0;
+    const msg =
+      err && typeof err === "object" ? String((err as { message?: unknown }).message ?? "") : "";
+    if (status === 429 || /429|RESOURCE_EXHAUSTED|rate[- ]?limit/i.test(msg)) {
+      return {
+        ok: true,
+        rateLimited: true,
+        model,
+        latencyMs,
+        error: "Key is valid, though temporarily rate-limited by Google AI Studio.",
+      };
+    }
+    if (status === 400 || status === 401 || status === 403 || /API_KEY_INVALID|invalid api key|permission/i.test(msg)) {
+      return {
+        ok: false,
+        model,
+        latencyMs,
+        error: "Google AI Studio rejected this API key. Double-check it at aistudio.google.com/apikey.",
+      };
+    }
+    return {
+      ok: false,
+      model,
+      latencyMs,
+      error: "Could not reach Google AI Studio to verify the key.",
+    };
+  }
 }
 
 export function dialectPersonaPrompt(dialectId: DialectId, _showGermanHints = false): string {
@@ -307,6 +357,7 @@ export type RoleplayReply = {
   feedback: ChatFeedback;
   cached: boolean;
   quotaBlocked?: boolean;
+  configError?: boolean;
   notice?: string;
 };
 
@@ -317,8 +368,11 @@ export async function generateRoleplayTurn(params: {
   history: Array<{ role: "user" | "assistant"; text: string }>;
   userMessage: string;
   showGermanHints?: boolean;
+  apiKey?: string | null;
+  keySource?: AiUsageKeySource;
 }): Promise<RoleplayReply> {
   const model = ALLOWED_GEMINI_MODELS.FLASH_LITE;
+  const keySource: AiUsageKeySource = params.keySource ?? (params.apiKey ? "byok" : "server");
   const cacheKey = makeCacheKey(model, "roleplay", params.dialectId, {
     scenarioContext: params.scenarioContext,
     tail: params.history.slice(-4),
@@ -327,11 +381,11 @@ export async function generateRoleplayTurn(params: {
 
   const cached = await readAiCache<Omit<RoleplayReply, "cached">>(cacheKey);
   if (cached) {
-    await logAiUsage({ userId: params.userId, model, task: "roleplay", cached: true, status: "ok" });
+    await logAiUsage({ userId: params.userId, model, task: "roleplay", keySource, cached: true, status: "ok" });
     return { ...cached, cached: true };
   }
 
-  const slot = await reserveQuotaSlot({ model, task: "roleplay", userId: params.userId });
+  const slot = await reserveQuotaSlot({ model, task: "roleplay", userId: params.userId, keySource });
   if (!slot.allowed) {
     return {
       arabic: "",
@@ -340,14 +394,15 @@ export async function generateRoleplayTurn(params: {
       english: "",
       feedback: {},
       cached: false,
-      quotaBlocked: true,
+      quotaBlocked: !slot.configError,
+      configError: Boolean(slot.configError),
       notice: slot.reason ?? "Daily AI Studio quota reached. Deterministic practice remains unlimited.",
     };
   }
 
   let ai: GoogleGenAI;
   try {
-    ai = getClient();
+    ai = getClient(undefined, params.apiKey);
   } catch (err) {
     await refundQuotaSlot(slot.slotId, "config_error");
     throw err;
@@ -473,8 +528,11 @@ export async function judgeAnswerWithDecisionModel(params: {
   promptEn: string;
   expectedArabic: string;
   userAnswer: string;
+  apiKey?: string | null;
+  keySource?: AiUsageKeySource;
 }): Promise<DecisionGradeResult> {
   const model = ALLOWED_GEMINI_MODELS.DECISION;
+  const keySource: AiUsageKeySource = params.keySource ?? (params.apiKey ? "byok" : "server");
   const cacheKey = makeCacheKey(model, "grade_answer", params.dialectId, {
     promptEn: params.promptEn,
     expectedArabic: params.expectedArabic,
@@ -485,18 +543,18 @@ export async function judgeAnswerWithDecisionModel(params: {
     cacheKey
   );
   if (cached) {
-    await logAiUsage({ userId: params.userId, model, task: "grade_answer", cached: true, status: "ok" });
+    await logAiUsage({ userId: params.userId, model, task: "grade_answer", keySource, cached: true, status: "ok" });
     return { ...cached, cached: true };
   }
 
-  const slot = await reserveQuotaSlot({ model, task: "grade_answer", userId: params.userId });
+  const slot = await reserveQuotaSlot({ model, task: "grade_answer", userId: params.userId, keySource });
   if (!slot.allowed) {
     return { verdict: "wrong", confidence: 0, cached: false, quotaBlocked: true };
   }
 
   let ai: GoogleGenAI;
   try {
-    ai = getClient("v1beta");
+    ai = getClient("v1beta", params.apiKey);
   } catch {
     await refundQuotaSlot(slot.slotId, "config_error");
     return { verdict: "wrong", confidence: 0, cached: false, error: true };
@@ -594,6 +652,7 @@ export type GeneratedStory = {
   };
   cached: boolean;
   quotaBlocked?: boolean;
+  configError?: boolean;
   notice?: string;
 };
 
@@ -607,8 +666,11 @@ export async function generateMiniStory(params: {
   targetWords: string[];
   topic: string;
   showGermanHints?: boolean;
+  apiKey?: string | null;
+  keySource?: AiUsageKeySource;
 }): Promise<GeneratedStory> {
   const model = ALLOWED_GEMINI_MODELS.FLASH_LITE;
+  const keySource: AiUsageKeySource = params.keySource ?? (params.apiKey ? "byok" : "server");
   const cacheKey = makeCacheKey(model, "story", params.dialectId, {
     topic: params.topic,
     targets: [...params.targetWords].sort().slice(0, 5),
@@ -617,11 +679,11 @@ export async function generateMiniStory(params: {
 
   const cached = await readAiCache<Omit<GeneratedStory, "cached">>(cacheKey);
   if (cached) {
-    await logAiUsage({ userId: params.userId, model, task: "story", cached: true, status: "ok" });
+    await logAiUsage({ userId: params.userId, model, task: "story", keySource, cached: true, status: "ok" });
     return { ...cached, cached: true };
   }
 
-  const slot = await reserveQuotaSlot({ model, task: "story", userId: params.userId });
+  const slot = await reserveQuotaSlot({ model, task: "story", userId: params.userId, keySource });
   if (!slot.allowed) {
     return {
       title: "",
@@ -629,14 +691,15 @@ export async function generateMiniStory(params: {
       keyNotes: [],
       question: { promptEn: "", answerEn: "" },
       cached: false,
-      quotaBlocked: true,
+      quotaBlocked: !slot.configError,
+      configError: Boolean(slot.configError),
       notice: slot.reason ?? "Daily Flash-Lite quota reached.",
     };
   }
 
   let ai: GoogleGenAI;
   try {
-    ai = getClient();
+    ai = getClient(undefined, params.apiKey);
   } catch (err) {
     await refundQuotaSlot(slot.slotId, "config_error");
     throw err;
@@ -742,6 +805,8 @@ export async function createLiveVoiceToken(params: {
   activeErrorTags?: string[];
   registerMode?: LiveRegisterMode;
   pace?: LivePace;
+  apiKey?: string | null;
+  keySource?: AiUsageKeySource;
 }): Promise<{
   token?: string;
   model: string;
@@ -750,13 +815,19 @@ export async function createLiveVoiceToken(params: {
   notice?: string;
 }> {
   const model = ALLOWED_GEMINI_MODELS.LIVE;
-  if (!process.env.GEMINI_API_KEY) {
-    return { model, configError: true, notice: "GEMINI_API_KEY is not configured." };
+  const effectiveKey = params.apiKey?.trim() || process.env.GEMINI_API_KEY?.trim();
+  const keySource: AiUsageKeySource = params.keySource ?? (params.apiKey ? "byok" : "server");
+  if (!effectiveKey) {
+    return {
+      model,
+      configError: true,
+      notice: "No Gemini API key configured. Add your free key in Settings to start a live call.",
+    };
   }
 
   const start = Date.now();
   try {
-    const ai = getClient("v1alpha");
+    const ai = getClient("v1alpha", effectiveKey);
     const expireTime = new Date(Date.now() + 30 * 60 * 1000).toISOString();
     const newSessionExpireTime = new Date(Date.now() + 2 * 60 * 1000).toISOString();
 
@@ -793,6 +864,7 @@ export async function createLiveVoiceToken(params: {
       userId: params.userId,
       model,
       task: "live_token",
+      keySource,
       latencyMs: Date.now() - start,
       status: "ok",
     });
@@ -803,6 +875,7 @@ export async function createLiveVoiceToken(params: {
       userId: params.userId,
       model,
       task: "live_token",
+      keySource,
       latencyMs: Date.now() - start,
       status: "error",
     });
@@ -871,8 +944,11 @@ export async function generateVoiceCallDebrief(params: {
   targetWords?: string[];
   activeErrorTags?: string[];
   transcript: VoiceDebriefTranscriptTurn[];
+  apiKey?: string | null;
+  keySource?: AiUsageKeySource;
 }): Promise<VoiceCallDebriefResult> {
   const model = ALLOWED_GEMINI_MODELS.FLASH_LITE;
+  const keySource: AiUsageKeySource = params.keySource ?? (params.apiKey ? "byok" : "server");
   const trimmedTranscript = params.transcript
     .slice(-80)
     .map((t) => ({ role: t.role, text: t.text.trim().slice(0, 500) }))
@@ -893,6 +969,7 @@ export async function generateVoiceCallDebrief(params: {
         userId: params.userId,
         model,
         task: "voice_debrief",
+        keySource,
         cached: true,
         status: "ok",
       });
@@ -904,6 +981,7 @@ export async function generateVoiceCallDebrief(params: {
     model,
     task: "voice_debrief",
     userId: params.userId,
+    keySource,
   });
   if (!slot.allowed) {
     return {
@@ -922,7 +1000,7 @@ export async function generateVoiceCallDebrief(params: {
 
   let ai: GoogleGenAI;
   try {
-    ai = getClient();
+    ai = getClient(undefined, params.apiKey);
   } catch (err) {
     await refundQuotaSlot(slot.slotId, "config_error");
     const reason = err instanceof Error ? err.message : "GEMINI_API_KEY is not configured.";
@@ -1069,6 +1147,7 @@ export type DeepExplanation = {
   contrastPair: { wrong: string; right: string; gloss: string };
   cached: boolean;
   quotaBlocked?: boolean;
+  configError?: boolean;
 };
 
 /**
@@ -1083,8 +1162,11 @@ export async function generateDeepExplanation(params: {
   meaningEn: string;
   errorTag?: string | null;
   showGermanHints?: boolean;
+  apiKey?: string | null;
+  keySource?: AiUsageKeySource;
 }): Promise<DeepExplanation> {
   const model = ALLOWED_GEMINI_MODELS.FLASH_LITE;
+  const keySource: AiUsageKeySource = params.keySource ?? (params.apiKey ? "byok" : "server");
   const cacheKey = makeCacheKey(model, "deep_explain", params.dialectId, {
     user: params.userAnswer.trim().toLowerCase(),
     exp: params.expectedArabic,
@@ -1093,26 +1175,27 @@ export async function generateDeepExplanation(params: {
 
   const cached = await readAiCache<Omit<DeepExplanation, "cached">>(cacheKey);
   if (cached) {
-    await logAiUsage({ userId: params.userId, model, task: "deep_explain", cached: true, status: "ok" });
+    await logAiUsage({ userId: params.userId, model, task: "deep_explain", keySource, cached: true, status: "ok" });
     return { ...cached, cached: true };
   }
 
-  const slot = await reserveQuotaSlot({ model, task: "deep_explain", userId: params.userId });
+  const slot = await reserveQuotaSlot({ model, task: "deep_explain", userId: params.userId, keySource });
   if (!slot.allowed) {
     return {
-      ruleTitle: "Quota limit reached",
+      ruleTitle: slot.configError ? "No API key configured" : "Quota limit reached",
       whyWrong: slot.reason ?? "Daily Flash-Lite limit reached.",
       germanAnalogy: "",
       memoryHook: "",
       contrastPair: { wrong: params.userAnswer, right: params.expectedArabic, gloss: params.meaningEn },
       cached: false,
-      quotaBlocked: true,
+      quotaBlocked: !slot.configError,
+      configError: Boolean(slot.configError),
     };
   }
 
   let ai: GoogleGenAI;
   try {
-    ai = getClient();
+    ai = getClient(undefined, params.apiKey);
   } catch (err) {
     await refundQuotaSlot(slot.slotId, "config_error");
     throw err;
@@ -1211,6 +1294,8 @@ export async function evaluateFreeTranslation(params: {
   referenceTr: string;
   userAnswer: string;
   showGermanHints?: boolean;
+  apiKey?: string | null;
+  keySource?: AiUsageKeySource;
 }): Promise<FreeTranslationEval> {
   const decision = await judgeAnswerWithDecisionModel({
     userId: params.userId,
@@ -1218,6 +1303,8 @@ export async function evaluateFreeTranslation(params: {
     promptEn: params.promptEn,
     expectedArabic: params.referenceAr,
     userAnswer: params.userAnswer,
+    apiKey: params.apiKey,
+    keySource: params.keySource,
   });
 
   if (decision.quotaBlocked) {
@@ -1265,6 +1352,8 @@ export async function evaluateFreeTranslation(params: {
     meaningEn: params.promptEn,
     errorTag: decision.verdict,
     showGermanHints: params.showGermanHints,
+    apiKey: params.apiKey,
+    keySource: params.keySource,
   });
 
   if (deep.quotaBlocked) {
@@ -1310,15 +1399,19 @@ export async function generateAdaptiveReinforcementLesson(params: {
   weakWords: string[];
   activeErrorTags: string[];
   showGermanHints?: boolean;
+  apiKey?: string | null;
+  keySource?: AiUsageKeySource;
 }): Promise<{
   title: string;
   coachNote: string;
   drills: AdaptiveLessonDrill[];
   cached: boolean;
   quotaBlocked?: boolean;
+  configError?: boolean;
   notice?: string;
 }> {
   const model = ALLOWED_GEMINI_MODELS.FLASH_LITE;
+  const keySource: AiUsageKeySource = params.keySource ?? (params.apiKey ? "byok" : "server");
   const cacheKey = makeCacheKey(model, "adaptive_lesson", params.dialectId, {
     weak: [...params.weakWords].sort().slice(0, 8),
     errors: [...params.activeErrorTags].sort().slice(0, 4),
@@ -1331,25 +1424,26 @@ export async function generateAdaptiveReinforcementLesson(params: {
     drills: AdaptiveLessonDrill[];
   }>(cacheKey);
   if (cached) {
-    await logAiUsage({ userId: params.userId, model, task: "adaptive_lesson", cached: true, status: "ok" });
+    await logAiUsage({ userId: params.userId, model, task: "adaptive_lesson", keySource, cached: true, status: "ok" });
     return { ...cached, cached: true };
   }
 
-  const slot = await reserveQuotaSlot({ model, task: "adaptive_lesson", userId: params.userId });
+  const slot = await reserveQuotaSlot({ model, task: "adaptive_lesson", userId: params.userId, keySource });
   if (!slot.allowed) {
     return {
       title: "",
       coachNote: "",
       drills: [],
       cached: false,
-      quotaBlocked: true,
+      quotaBlocked: !slot.configError,
+      configError: Boolean(slot.configError),
       notice: slot.reason,
     };
   }
 
   let ai: GoogleGenAI;
   try {
-    ai = getClient();
+    ai = getClient(undefined, params.apiKey);
   } catch (err) {
     await refundQuotaSlot(slot.slotId, "config_error");
     throw err;

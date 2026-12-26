@@ -3,6 +3,7 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
+import { resolveGeminiKey } from "@/lib/ai/byok";
 import { createLiveVoiceToken } from "@/lib/ai/gemini";
 
 const liveSchema = z.object({
@@ -152,6 +153,7 @@ export async function POST(req: Request) {
       scenarioContext = `Unit Boss Call — ${unit.title}. Goal: ${unit.goalSummary}. Hold a realistic everyday spoken conversation where the learner accomplishes this goal.`;
     }
 
+    const resolvedKey = await resolveGeminiKey({ userId: user.id, req });
     const tokenData = await createLiveVoiceToken({
       userId: user.id,
       dialectId,
@@ -162,6 +164,8 @@ export async function POST(req: Request) {
       activeErrorTags,
       registerMode: parsed.data.registerMode,
       pace: parsed.data.pace,
+      apiKey: resolvedKey.apiKey,
+      keySource: resolvedKey.source === "byok" ? "byok" : "server",
     });
 
     const payload = {

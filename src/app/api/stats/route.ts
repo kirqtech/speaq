@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
+import { resolveGeminiKey } from "@/lib/ai/byok";
 import { getQuotaStatus } from "@/lib/ai/models";
 import {
   computeAxisReadiness,
@@ -332,7 +333,12 @@ export async function GET(req: Request) {
         .where(eq(schema.nateqSyncLog.userId, user.id))
         .orderBy(desc(schema.nateqSyncLog.createdAt))
         .limit(5),
-      getQuotaStatus(),
+      resolveGeminiKey({ userId: user.id, req }).then((resolved) =>
+        getQuotaStatus(undefined, {
+          userId: user.id,
+          keySource: resolved.source,
+        })
+      ),
     ]);
 
     // Group user FSRS cards by lexeme and compute canonical multi-track mastery

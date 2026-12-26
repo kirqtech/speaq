@@ -32,6 +32,10 @@ const ENV_KEYS = [
   "AI_DAILY_TTS_LIMIT",
   "AI_DAILY_TTS_FLASH_LIMIT",
   "AI_DAILY_LIVE_SESSION_LIMIT",
+  "AI_PER_USER_FLASH_CALL_LIMIT",
+  "AI_PER_USER_DECISION_CALL_LIMIT",
+  "AI_PER_USER_TTS_LITE_LIMIT",
+  "AI_PER_USER_TTS_FLASH_LIMIT",
 ] as const;
 
 function makeSelectDb(
@@ -299,5 +303,44 @@ describe("AI quota env parsing & model allowlist", () => {
       task: "grade_answer",
     });
     expect(blockedSlot.allowed).toBe(false);
+  });
+
+  it("never blocks BYOK users by missing GEMINI_API_KEY or server pool caps", async () => {
+    delete process.env.GEMINI_API_KEY;
+    process.env.AI_DAILY_TTS_LITE_LIMIT = "0";
+    process.env.AI_DAILY_FLASH_CALL_LIMIT = "0";
+    process.env.AI_PER_USER_TTS_LITE_LIMIT = "0";
+
+    expect(
+      await checkQuotaAvailable(ALLOWED_GEMINI_MODELS.TTS_LITE, { keySource: "byok" })
+    ).toEqual({ allowed: true });
+    expect(
+      await checkQuotaAvailable(ALLOWED_GEMINI_MODELS.FLASH_LITE, { keySource: "byok" })
+    ).toEqual({ allowed: true });
+
+    const insertValues = vi.fn(() => ({
+      returning: async () => [{ id: "byok-slot-1" }],
+    }));
+    const execute = vi.fn();
+    mockGetDb.mockReturnValue({
+      insert: () => ({ values: insertValues }),
+      execute,
+    });
+
+    const byokSlot = await reserveQuotaSlot({
+      model: ALLOWED_GEMINI_MODELS.TTS_LITE,
+      task: "tts",
+      userId: "user-byok-1",
+      keySource: "byok",
+    });
+    expect(byokSlot).toEqual({ allowed: true, slotId: "byok-slot-1" });
+    expect(execute).not.toHaveBeenCalled();
+    expect(insertValues).toHaveBeenCalledWith(
+      expect.objectContaining({
+        keySource: "byok",
+        userId: "user-byok-1",
+        model: ALLOWED_GEMINI_MODELS.TTS_LITE,
+      })
+    );
   });
 });
