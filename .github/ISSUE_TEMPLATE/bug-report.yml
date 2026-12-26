@@ -1,0 +1,40 @@
+name: Bug report
+description: Report a bug in Speaq (audio/TTS, BYOK key setup, exercises, PWA layout, or self-hosting).
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Audio / TTS / Web Speech fallback
+        - BYOK Gemini API key / AI Tutor / Live Voice
+        - Core lessons / FSRS / typing
+        - Mobile PWA / layout / Bidi
+        - Self-hosting / database / seed script
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to...
+        2. Tap...
+        3. See error...
+
+  - type: input
+    id: env
+    attributes:
+      label: Browser / device / hosting setup
+      placeholder: "e.g., Android Chrome PWA, self-hosted Docker + Neon"

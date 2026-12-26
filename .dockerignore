@@ -1,0 +1,15 @@
+.git
+.gitignore
+.env
+.env.local
+.env*.local
+.next
+node_modules
+npm-debug.log*
+tsconfig.tsbuildinfo
+docs
+tests
+AGENTS.md
+README.md
+LICENSE
+.github

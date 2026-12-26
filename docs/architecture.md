@@ -2,7 +2,7 @@
 
 ## Overview
 
-Speaq is a Next.js 16 App Router (TypeScript) **6.7" Android-first PWA** (`412×915`, standalone, portrait) backed by **Neon Serverless Postgres** (`drizzle-orm/neon-http`, 28 tables) with **FSRS v6** (`ts-fsrs`) scheduling and an English-only, calm warm-obsidian editorial interface.
+Speaq is a Next.js 16 App Router (TypeScript) **6.7" Android-first PWA** (`412×915`, standalone, portrait) backed by **Neon Serverless Postgres** (`drizzle-orm/neon-http`, 29 tables incl. `user_ai_keys`) with **FSRS v6** (`ts-fsrs`) scheduling and an English-only, calm warm-obsidian editorial interface.
 
 - **Auth (`src/lib/auth.ts`):** Username + password only (`crypto.scrypt` + per-user salt, `timingSafeEqual`). Sessions store only SHA-256 hash of cookie token (60d TTL).
 - **Warm Obsidian Design System (`src/app/globals.css`, `src/app/layout.tsx`, `src/lib/copy.ts`):**
@@ -26,6 +26,7 @@ Speaq is a Next.js 16 App Router (TypeScript) **6.7" Android-first PWA** (`412×
   - `morphology-engine.ts`: **46 clitic-surgery templates** (`26` Darja + `20` Shami) + `conjugateDarjaFrenchLoan()` (`-iw` plural standard) + 8/8 verb paradigm validator.
   - `diagnostics.ts`: whole-token Fusha/cross-dialect leak checks + gender-before-vowel-length ordering (verified by Monte Carlo simulation).
   - **Unified mastery predicate:** `getLexemeTrackStatus` + `computeAxisReadiness` shared across `adaptive-policy.ts`, `src/app/api/stats/route.ts`, and `StatsView.tsx` (`recognition`, `production`, `reading_plain`, `listening`).
-- **AI Stack & Unlimited Live Boss Calls (`src/lib/ai/*`, `src/app/api/ai/*`):**
+- **AI Stack, BYOK Keys & Unlimited Live Boss Calls (`src/lib/ai/*`, `src/app/api/ai/*`):**
+  - **BYOK (`src/lib/ai/byok.ts`):** Optional per-user Gemini keys resolved in strict precedence (`x-speaq-gemini-key` header → AES-256-GCM encrypted `user_ai_keys` row → server `GEMINI_API_KEY`). Zero-token validation via `POST /api/ai/key/test`. Deterministic A0–A2 core course works with no key required.
   - `gemini-4-live` (unlimited, unguarded): context-injected via `/api/ai/live-token` (active unit, up to 45 seen words, top 3 uncured `ErrorTag`s, register & pace), `AnalyserNode` reactive orb, persistent post-call debrief via `POST /api/ai/live-debrief` -> `voice_sessions`, 1-tap Save to FSRS, and `GET /api/ai/voice-sessions`.
-  - `gemini-3.5-flash-lite` (250 calls / 250k tokens), `gemini-decision-2` (500 calls), `gemini-3.8-flash-lite-tts` (400), `gemini-3.8-flash-tts` (60) — atomic Postgres advisory-lock isolation + Zod validation + permanent `tts_audio_cache` + `scripts/prewarm-tts.ts`.
+  - `gemini-3.5-flash-lite` (`450` calls / `250K` tokens), `gemini-decision-2` (`9000` calls), `gemini-3.8-flash-lite-tts` (`10`), `gemini-3.8-flash-tts` (`10` fallback) — atomic Postgres advisory-lock isolation scoped to `key_source = 'server'` (BYOK users never blocked by server pool counts), Zod validation, optional static pack (`TTS_STATIC_BASE_URL` / `public/audio/tts/`), permanent shared `tts_audio_cache`, automatic Web Speech fallback (`src/lib/audio/web-speech.ts`), and `scripts/prewarm-tts.ts`.

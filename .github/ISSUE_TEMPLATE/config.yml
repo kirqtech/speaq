@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Native Dialect QA Checklist
+    url: https://github.com/OWNER/speaq/blob/main/docs/native-qa.md
+    about: Help review Algiers Darja Units 00–05 and Levantine Shami Units 00–03.
+  - name: Self-Hosting & BYOK Setup Guide
+    url: https://github.com/OWNER/speaq/blob/main/docs/hosting.md
+    about: Deploy your own Speaq instance on Vercel, Docker, and Neon Postgres.

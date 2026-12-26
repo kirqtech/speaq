@@ -1,39 +1,74 @@
-# speaq — Spoken Shami & Algerian Darja, Zero to A1
+# Speaq — Spoken Algiers Darja & Levantine Shami (Zero to A2)
 
-Mobile-first OLED PWA built on **Nateq's** design system to take learners from **zero vocabulary and grammar** (assuming basic harakat reading) to **solid spoken & comprehension A1** in **Levantine (Shami)** and **Algerian Darja** separately.
+**Not Fusha.** Speaq is a mobile-first, open-source PWA built to take learners from zero vocabulary and grammar (assuming basic harakat reading) to **real spoken and listening fluency** in **Algerian Darja (Algiers / Central)** and **Levantine Shami (Damascus / Beirut / Amman)** separately.
 
-- **Zero untaught items:** Micro-wave Stage 1 teaches every word in calm groups of ≤5 before quizzing, with progressive 3-level hints, `literalGloss` morpheme breakdowns, and targeted Arabizi digit legends
-- **Honest mastery & FSRS v6:** First-try accuracy gates (retries teach without inflating scores), neutral unreviewed `teach_card` lifecycle, 3-track mastery (`recognition`, `production`, `reading_plain`), adaptive harakat fading, and unit- & tense-gated verbs
-- **16 units (`0..15`) per dialect:** 68 skills/dialect (680 mastery-gated stages), 520 Shami Tier-1 + 2,517 unique Nateq entries, 999 Algerian curated lexemes, 180 morphology drills, 28 reading passages, 40 linked verbs, 26 branching dialogues, and 84 contrast pairs
-- **Calm, unified dialect theming:** Cohesive emerald OLED palette for Shami and harmonized sky-only OLED palette for Darja (zero blue/green clash, flash-free initial paint)
-- **Unguarded Gemini Live + hardened Flash/Flash-Lite:** `gemini-4-live` voice roleplay has no quota guard; `gemini-3.5-flash-lite`, `gemini-decision-2`, `gemini-3.8-flash-lite-tts`, and `gemini-3.8-flash-tts` enforce isolated, atomic Postgres daily budgets
+- **Authentic spoken Arabic only:** Strict anti-Fusha and anti-cross-dialect guards across curriculum, diagnostics, contrast pairs, and live AI voice roleplay.
+- **Zero API key required for core learning:** All 24 units (`0..23`) per dialect, FSRS v6 reviews, morphology drills, graded reading passages, 72 verb paradigms, 42 branching scenarios, and 220 Darja ↔ Shami contrast pairs work deterministically with no key at all.
+- **Optional BYOK Gemini AI:** Bring your own free Google AI Studio key in Settings for HD native-sounding TTS (`gemini-3.8-flash-lite-tts` / `gemini-3.8-flash-tts`), text roleplay, rule coaching, micro-stories, and Live Voice Boss Calls (`gemini-4-live`).
+- **Honest mastery & FSRS v6:** Micro-wave Stage 1 teaches every word in calm groups of ≤5 before quizzing, tracks 4 mastery axes (`recognition`, `production`, `reading_plain`, `listening`), fades harakat adaptively, and flags real spoken errors (split negation `ما...ش`, gender, prefixes, Fusha leaks).
+- **Zero-to-A2 scale (verified):** 1,917 curated lexemes + 2,517 unique Nateq Levantine entries · 1,000 mastery-gated stages · 220 morphology drills · 44 graded `i+1` reading passages · 72 linked 8/8 verbs · 42 branching scenarios · 220 contrast pairs · 44 HVPT minimal pairs.
+- **6.7" Android-first OLED PWA:** Warm Casbah Espresso / Algiers Terracotta palette for Darja and Damascus Walnut / Cedar Emerald for Shami, offline service worker caching (up to 250 TTS blobs), and automatic device-voice fallback when uncached audio hits limits.
 
-## Quick Start
+## 2-Minute BYOK Gemini Setup (Optional, Free Tier)
 
-1. Copy `.env.example` → `.env.local` and configure `DATABASE_URL`, `SESSION_SECRET`, and optionally `GEMINI_API_KEY`.
-2. Push schema, import, validate, and upsert seed data (preserves user progress):
+You can use the entire A0–A2 course without an API key. To unlock HD Arabic audio, AI roleplay, coaching explanations, and Live Voice calls:
+
+1. Open [aistudio.google.com/apikey](https://aistudio.google.com/apikey), sign in with Google, and click **Create API key** (free tier, no credit card needed).
+2. In Speaq, open **Settings → Gemini API Key**, paste your key, and tap **Test key** (uses **0 tokens**).
+3. Tap **Save key**:
+   - On servers with `SPEAQ_KEY_ENCRYPTION_SECRET` set, your key is **envelope-encrypted (AES-256-GCM)** in Postgres and syncs across your devices (never stored in plaintext, never returned by any API).
+   - Without that env var, your key stays in **this browser only** (`localStorage` + ephemeral header) and clears automatically on sign-out.
+
+> **Free-tier TTS note:** Google AI Studio caps `gemini-3.8-flash-lite-tts` and `gemini-3.8-flash-tts` at **3 RPM / 10 RPD each** (20 uncached clips/day total). Speaq automatically deduplicates and caches every clip permanently in Postgres (and optionally serves pre-warmed static packs from `public/audio/tts/` or R2/CDN via `TTS_STATIC_BASE_URL`), plus falls back seamlessly to your device's built-in Web Speech voice (`ar-DZ`/`ar-LB`) whenever uncached clips hit `429`.
+
+## Self-Hosting Quick Start
+
+1. **Configure env vars:** Copy `.env.example` → `.env.local` and set:
+   - `DATABASE_URL` — free Postgres from [Neon](https://neon.tech)
+   - `SESSION_SECRET` — `openssl rand -hex 32`
+   - `SPEAQ_KEY_ENCRYPTION_SECRET` *(recommended)* — `openssl rand -hex 32` (enables cross-device encrypted BYOK storage)
+   - `GEMINI_API_KEY` *(optional)* — shared server or single-user self-host key
+2. **Push schema, validate, and seed** (idempotent upsert — preserves user progress):
    ```bash
    npm install
    npx drizzle-kit push --force
-   npm run curriculum:import-nateq
    npm run curriculum:validate
    npm run curriculum:seed
    ```
-3. Run locally:
+3. **Run locally:**
    ```bash
    npm run dev
    ```
-4. Verify:
+4. **Verify:**
    ```bash
    npm run typecheck
    npm test
    npm run build
    ```
 
+Deploy via **Vercel**, **Docker** (`Dockerfile` included), or any Node 22 host — see the full [Hosting & Multi-Tenant Setup Guide](docs/hosting.md).
+
+## Spot a Dialect Slip?
+
+Spoken dialect accuracy matters more than textbook perfection. If you're a native speaker of **Algiers Darja** or **Levantine Shami**:
+
+- Open a quick issue using the **[Spot a dialect slip?](.github/ISSUE_TEMPLATE/dialect-slip.yml)** template (turns directly into curriculum PRs!).
+- Help review the priority onboarding units in the **[Native Dialect QA Checklist](docs/native-qa.md)** (Algiers Units 00–05 & Shami Units 00–03).
+
+## Screenshots
+
+> *Add fresh 6.7" Android PWA (`412×915`) and desktop screenshots here before public launch (capturable via `node scripts/audit-ui.mjs --url http://localhost:3000 --out ./screenshots --viewports mobile,desktop`).*
+
 ## Docs
 
-- [Pedagogy & Zero-to-A1 Learning Engine](docs/pedagogy.md)
-- [Curriculum Overview & Verified Counts (V3)](docs/curriculum.md)
+- [Hosting, Self-Hosting & Multi-Tenant Setup](docs/hosting.md)
+- [Native Dialect QA Checklist](docs/native-qa.md)
+- [AI Quota Guard, BYOK & Allowlisted Models](docs/ai-quota.md)
+- [Curriculum Overview & Verified Counts](docs/curriculum.md)
 - [Architecture & Database](docs/architecture.md)
-- [AI Quota Guard & Allowlisted Models](docs/ai-quota.md)
+- [Pedagogy & Learning Engine](docs/pedagogy.md)
 - [Nateq Integration & Mastery Bridge](docs/nateq-bridge.md)
+
+## License
+
+[MIT](LICENSE)

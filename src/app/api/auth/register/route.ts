@@ -24,16 +24,34 @@ const registerSchema = z.object({
     .regex(/^[a-zA-Z0-9._-]+$/, "Letters, numbers, dots, underscores, or hyphens only."),
   password: z.string().min(4, "Password must be at least 4 characters.").max(128),
   displayName: z.string().trim().min(1).max(40).optional(),
+  inviteCode: z.string().trim().max(128).optional(),
 });
 
 export async function POST(req: Request) {
   try {
+    // Optional self-host signup gates (open registration remains the default).
+    const allowSignupRaw = process.env.SPEAQ_ALLOW_SIGNUP?.trim().toLowerCase();
+    if (allowSignupRaw === "false" || allowSignupRaw === "0") {
+      return NextResponse.json(
+        { error: "New registrations are disabled on this instance." },
+        { status: 403 }
+      );
+    }
+
     const body = await req.json();
     const parsed = registerSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
         { error: parsed.error.issues[0]?.message ?? "Invalid registration details." },
         { status: 400 }
+      );
+    }
+
+    const requiredInvite = process.env.SPEAQ_INVITE_CODE?.trim();
+    if (requiredInvite && parsed.data.inviteCode !== requiredInvite) {
+      return NextResponse.json(
+        { error: "A valid invite code is required to register on this instance." },
+        { status: 403 }
       );
     }
 

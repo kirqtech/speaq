@@ -1,0 +1,72 @@
+name: Spot a dialect slip?
+description: Report a Fusha leak, cross-dialect slip, awkward wording, wrong harakat, or regional note for Algiers Darja or Levantine Shami.
+title: "[Dialect Slip]: "
+labels: ["dialect-qa", "curriculum"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping keep Speaq **authentic spoken Arabic** (Algiers Darja & Levantine Shami — not Fusha!).
+        Fill in whatever you know; even a one-line native correction is super valuable.
+
+  - type: dropdown
+    id: dialect
+    attributes:
+      label: Dialect
+      options:
+        - Algerian Darja (Algiers / Central)
+        - Levantine Shami (Damascus / Beirut / Amman)
+        - Contrast pair (Darja ↔ Shami)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: slip-type
+    attributes:
+      label: What felt off?
+      options:
+        - Fusha / formal leak (sounds like textbook MSA)
+        - Cross-dialect bleed (e.g., Moroccan/Tunisian/Egyptian/Shami slip)
+        - Wrong harakat / pronunciation
+        - Awkward or unnatural phrasing
+        - Wrong gender / number / conjugation
+        - Arabizi spelling / digit mismatch
+        - English translation / gloss issue
+        - Regional note missing or unclear
+    validations:
+      required: true
+
+  - type: input
+    id: location
+    attributes:
+      label: Unit, scenario, or word ID (if known)
+      placeholder: "e.g., alg-l023, Unit 01, or Café scenario turn 3"
+
+  - type: textarea
+    id: current
+    attributes:
+      label: Current text in Speaq
+      placeholder: "Paste the Arabic, Arabizi, or English text you saw."
+    validations:
+      required: true
+
+  - type: textarea
+    id: suggested
+    attributes:
+      label: More natural spoken form
+      placeholder: "How would you actually say this in Algiers or Damascus/Beirut/Amman? (Arabic script, Arabizi, or both)"
+    validations:
+      required: true
+
+  - type: input
+    id: region
+    attributes:
+      label: Your city / region (optional)
+      placeholder: "e.g., Algiers, Oran, Constantine, Beirut, Damascus, Amman"
+
+  - type: checkboxes
+    id: pr
+    attributes:
+      label: Pull request
+      options:
+        - label: I'm happy to open a small PR fixing the data file myself (or help review one)
