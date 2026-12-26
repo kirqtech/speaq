@@ -188,7 +188,7 @@ async function synthesizeAndCacheWithSlot(params: {
 }
 
 async function synthesizeUncachedTts(params: {
-  userId: string;
+  userId: string | null;
   dialectId: DialectId;
   cleaned: string;
   voiceName: string;
@@ -323,7 +323,7 @@ async function synthesizeUncachedTts(params: {
  * same cache key share a single in-flight synthesis call.
  */
 export async function synthesizeArabicSpeech(params: {
-  userId: string;
+  userId: string | null;
   dialectId: DialectId;
   textArabic: string;
   voiceName?: string;

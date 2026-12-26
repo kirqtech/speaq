@@ -1,6 +1,6 @@
 import { GoogleGenAI, Modality, Type } from "@google/genai";
 import { z } from "zod";
-import type { ChatFeedback, DialectId } from "@/db/schema";
+import type { ChatFeedback, DialectId, VoiceScorecard } from "@/db/schema";
 import {
   ALLOWED_GEMINI_MODELS,
   finalizeQuotaSlot,
@@ -93,6 +93,165 @@ const adaptiveLessonSchema = z.object({
     )
     .min(1),
 });
+
+const scoreSchema = z
+  .number()
+  .finite()
+  .transform((n) => Math.max(0, Math.min(100, Math.round(n))));
+
+const voiceCallScorecardSchema = z.object({
+  summary: z.string().min(1),
+  fluencyScore: scoreSchema,
+  purityScore: scoreSchema,
+  vocabReuseScore: scoreSchema,
+  strengths: z.array(z.string()).transform((arr) => arr.slice(0, 4)),
+  fixes: z
+    .array(
+      z.object({
+        said: z.string(),
+        better: z.string(),
+        why: z.string(),
+        errorTag: z.string().optional(),
+      })
+    )
+    .transform((arr) => arr.slice(0, 5)),
+  leaks: z
+    .array(
+      z.object({
+        token: z.string(),
+        kind: z.enum(["fusha", "other_dialect"]),
+        suggestion: z.string(),
+      })
+    )
+    .transform((arr) => arr.slice(0, 6)),
+  saveableVocab: z
+    .array(
+      z.object({
+        ar: z.string(),
+        plain: z.string(),
+        tr: z.string(),
+        en: z.string(),
+      })
+    )
+    .transform((arr) => arr.slice(0, 5)),
+});
+
+export type LiveRegisterMode = "street" | "polite" | "natural";
+export type LivePace = "slow" | "natural" | "brisk";
+
+export interface LiveBossPromptParams {
+  dialectId: DialectId;
+  unitTitle?: string | null;
+  unitGoal?: string | null;
+  knownWords?: string[];
+  activeErrorTags?: string[];
+  scenarioContext: string;
+  registerMode?: LiveRegisterMode;
+  pace?: LivePace;
+}
+
+const ERROR_TAG_ELICITATION_HINTS: Record<string, string> = {
+  negation_sh_drop:
+    "Ask a natural yes/no question that invites a negated reply so the learner closes مَا...ش or says مَاشِي.",
+  gender_flip:
+    "Include situations mentioning both masculine and feminine people/objects so the learner chooses matching adjectives and suffixes.",
+  prefix_verb:
+    "Ask about daily habits and current plans so the learner conjugates present-tense verbs naturally (ن- / ن-...-و in Darja, ب- / عَم in Shami).",
+  suffix_pronoun:
+    "Bring up belongings, family, or wants/having so the learner attaches possessive/object suffixes naturally.",
+  fusha_leak:
+    "Favor everyday spoken triggers (questions, negation, future, wanting) so the learner avoids formal MSA wording.",
+  dialect_leak:
+    "Steer naturally into high-contrast everyday words where learners often slip into another Arabic dialect.",
+  word_order:
+    "Ask short descriptive or possession questions that naturally elicit everyday spoken word order.",
+  vocab_recall:
+    "Recycle key unit vocabulary naturally in follow-up prompts without giving away the answer immediately.",
+  guttural_mix:
+    "Use high-frequency everyday words with ح / ع / خ / غ clearly in context so the learner hears and mirrors them.",
+  emphatic_mix:
+    "Use everyday words with ص / ض / ط / ظ clearly in context so the learner hears and mirrors them.",
+  vowel_length:
+    "Model clear long vs short vowels in your spoken phrasing at a crisp pace.",
+  shadda_miss:
+    "Use common doubled-consonant words naturally (e.g., بَزَّاف / هَلَّق / شْوِيَّة) with clear articulation.",
+};
+
+export function buildLiveBossSystemPrompt(params: LiveBossPromptParams): string {
+  const dialectLabel =
+    params.dialectId === "shami"
+      ? "urban Levantine Shami (Damascus / Beirut / Amman neutral)"
+      : "authentic Algiers urban Darja (الدارجة الجزائرية)";
+
+  const registerGuide =
+    params.registerMode === "street"
+      ? "REGISTER: Relaxed, friendly street-level speech with a peer — natural contractions, warmth, zero stiffness, ZERO Fusha."
+      : params.registerMode === "polite"
+        ? "REGISTER: Warm, polite everyday spoken dialect (like speaking to a shopkeeper, elder, or new acquaintance) — still 100% spoken dialect with ZERO Fusha."
+        : "REGISTER: Balanced everyday spoken dialect — natural, warm, and unforced, ZERO Fusha.";
+
+  const paceGuide =
+    params.pace === "brisk"
+      ? "PACE: Lively natural native rhythm with smooth contractions. Still keep turns short (1-2 spoken sentences)."
+      : params.pace === "natural"
+        ? "PACE: Relaxed everyday conversational speed with clear enunciation. Keep turns to 1-2 short spoken sentences."
+        : "PACE: Slow, calm, clearly articulated A1-A2 learner pace with gentle pauses. Keep turns to 1 short spoken sentence.";
+
+  const cleanedKnown = Array.from(
+    new Set((params.knownWords ?? []).map((w) => w.trim()).filter(Boolean))
+  ).slice(0, 45);
+
+  const errorCues = Array.from(
+    new Set((params.activeErrorTags ?? []).map((t) => t.trim()).filter(Boolean))
+  )
+    .slice(0, 3)
+    .map((tag) => {
+      const cue =
+        ERROR_TAG_ELICITATION_HINTS[tag] ??
+        `Create a natural conversational opening for the learner to practice the pattern "${tag}".`;
+      return `- [${tag}] ${cue}`;
+    });
+
+  const sections = [
+    dialectPersonaPrompt(params.dialectId),
+    `LIVE VOICE BOSS CALL RULES: You are speaking LIVE in ${dialectLabel}. Stay 100% in natural spoken dialect with ZERO Fusha (MSA) bleed and zero cross-dialect bleed.`,
+    "SPOKEN OUTPUT ONLY: Reply like a real person on a phone call — no markdown, no bullet lists, no transliteration, no meta-commentary.",
+    registerGuide,
+    paceGuide,
+    `SCENARIO: ${params.scenarioContext}`,
+  ];
+
+  if (params.unitTitle || params.unitGoal) {
+    sections.push(
+      `UNIT MISSION: ${[params.unitTitle, params.unitGoal ? `Goal: ${params.unitGoal}` : ""].filter(Boolean).join(" — ")}`
+    );
+  }
+
+  if (cleanedKnown.length > 0) {
+    sections.push(
+      `COMPREHENSIBLE i+1 VOCABULARY: Anchor most of your speech in words the learner has already seen (${cleanedKnown.join(", ")}). Introduce at most 1 new word or chunk per turn with obvious context.`
+    );
+  } else {
+    sections.push(
+      "COMPREHENSIBLE i+1 VOCABULARY: Use core high-frequency A1-A2 everyday words only and introduce at most 1 new word per turn with clear context."
+    );
+  }
+
+  if (errorCues.length > 0) {
+    sections.push(
+      [
+        "QUIET TARGET CHECKS (do NOT lecture or interrupt the flow — weave natural prompts into the conversation):",
+        ...errorCues,
+      ].join("\n")
+    );
+  }
+
+  sections.push(
+    "ENGLISH RESCUE: If the learner asks for help in English, says 'rescue' or 'what does that mean', or sounds stuck, give ONE crisp English hint/translation (max 1 sentence) and smoothly resume the roleplay in natural spoken dialect."
+  );
+
+  return sections.join("\n\n");
+}
 
 function parseStructuredJson<T>(rawText: string | undefined, schema: z.ZodType<T>, label: string): T {
   let raw: unknown;
@@ -576,7 +735,13 @@ export async function createLiveVoiceToken(params: {
   userId: string;
   dialectId: DialectId;
   scenarioContext: string;
-  showGermanHints: boolean;
+  showGermanHints?: boolean;
+  unitTitle?: string | null;
+  unitGoal?: string | null;
+  knownWords?: string[];
+  activeErrorTags?: string[];
+  registerMode?: LiveRegisterMode;
+  pace?: LivePace;
 }): Promise<{
   token?: string;
   model: string;
@@ -595,6 +760,17 @@ export async function createLiveVoiceToken(params: {
     const expireTime = new Date(Date.now() + 30 * 60 * 1000).toISOString();
     const newSessionExpireTime = new Date(Date.now() + 2 * 60 * 1000).toISOString();
 
+    const systemInstruction = buildLiveBossSystemPrompt({
+      dialectId: params.dialectId,
+      unitTitle: params.unitTitle,
+      unitGoal: params.unitGoal,
+      knownWords: params.knownWords,
+      activeErrorTags: params.activeErrorTags,
+      scenarioContext: params.scenarioContext,
+      registerMode: params.registerMode,
+      pace: params.pace,
+    });
+
     const authToken = await ai.authTokens.create({
       config: {
         uses: 1,
@@ -606,7 +782,7 @@ export async function createLiveVoiceToken(params: {
             responseModalities: [Modality.AUDIO],
             outputAudioTranscription: {},
             inputAudioTranscription: {},
-            systemInstruction: `${dialectPersonaPrompt(params.dialectId, params.showGermanHints)} Scenario: ${params.scenarioContext}. Speak slowly and clearly at A1 pace.`,
+            systemInstruction,
           },
         },
         lockAdditionalFields: [],
@@ -629,6 +805,257 @@ export async function createLiveVoiceToken(params: {
       task: "live_token",
       latencyMs: Date.now() - start,
       status: "error",
+    });
+    throw err;
+  }
+}
+
+export type VoiceDebriefTranscriptTurn = {
+  role: "user" | "assistant";
+  text: string;
+};
+
+export type VoiceCallScorecard = VoiceScorecard;
+
+export type VoiceCallDebriefResult = {
+  scorecard: VoiceCallScorecard;
+  cached: boolean;
+  quotaBlocked?: boolean;
+  configError?: boolean;
+  notice?: string;
+};
+
+function buildFallbackVoiceScorecard(params: {
+  dialectId: DialectId;
+  transcript: VoiceDebriefTranscriptTurn[];
+  targetWords?: string[];
+  reason?: string;
+}): VoiceCallScorecard {
+  const userTurns = params.transcript.filter((t) => t.role === "user");
+  const userText = userTurns.map((t) => t.text).join(" ");
+  const wordCount = userText.trim() ? userText.trim().split(/\s+/).length : 0;
+  const targets = (params.targetWords ?? []).map((t) => t.trim()).filter(Boolean);
+  const matchedTargets = targets.filter((t) => userText.includes(t));
+  const vocabReuseScore =
+    targets.length > 0
+      ? Math.min(100, Math.round((matchedTargets.length / targets.length) * 100))
+      : Math.min(80, userTurns.length * 15);
+  const fluencyScore = Math.min(85, Math.max(25, userTurns.length * 14 + Math.min(25, wordCount)));
+
+  const dialectName = params.dialectId === "shami" ? "Shami" : "Algerian Darja";
+  return {
+    summary: `Call saved (${userTurns.length} speaking turn${userTurns.length === 1 ? "" : "s"}, ~${wordCount} words in ${dialectName}). ${params.reason ?? "Detailed AI coaching is temporarily unavailable — review your transcript and save new chunks below."}`,
+    fluencyScore,
+    purityScore: 70,
+    vocabReuseScore,
+    strengths:
+      userTurns.length > 0
+        ? [`Completed ${userTurns.length} live spoken turn${userTurns.length === 1 ? "" : "s"} in ${dialectName}.`]
+        : ["Started a live voice session."],
+    fixes: [],
+    leaks: [],
+    saveableVocab: [],
+  };
+}
+
+/**
+ * Generates a structured post-call coaching scorecard from a live voice transcript
+ * using gemini-3.5-flash-lite with atomic quota reservation, caching, and graceful
+ * fallback when GEMINI_API_KEY is unset or daily Flash-Lite quota is exhausted.
+ */
+export async function generateVoiceCallDebrief(params: {
+  userId: string;
+  dialectId: DialectId;
+  unitTitle?: string | null;
+  scenarioTitle?: string | null;
+  targetWords?: string[];
+  activeErrorTags?: string[];
+  transcript: VoiceDebriefTranscriptTurn[];
+}): Promise<VoiceCallDebriefResult> {
+  const model = ALLOWED_GEMINI_MODELS.FLASH_LITE;
+  const trimmedTranscript = params.transcript
+    .slice(-80)
+    .map((t) => ({ role: t.role, text: t.text.trim().slice(0, 500) }))
+    .filter((t) => t.text.length > 0);
+
+  const cacheKey = makeCacheKey(model, "voice_debrief", params.dialectId, {
+    unitTitle: params.unitTitle ?? "",
+    scenarioTitle: params.scenarioTitle ?? "",
+    targetWords: [...(params.targetWords ?? [])].sort().slice(0, 12),
+    transcript: trimmedTranscript,
+  });
+
+  const cached = await readAiCache<VoiceCallScorecard>(cacheKey);
+  if (cached) {
+    const valid = voiceCallScorecardSchema.safeParse(cached);
+    if (valid.success) {
+      await logAiUsage({
+        userId: params.userId,
+        model,
+        task: "voice_debrief",
+        cached: true,
+        status: "ok",
+      });
+      return { scorecard: valid.data, cached: true };
+    }
+  }
+
+  const slot = await reserveQuotaSlot({
+    model,
+    task: "voice_debrief",
+    userId: params.userId,
+  });
+  if (!slot.allowed) {
+    return {
+      scorecard: buildFallbackVoiceScorecard({
+        dialectId: params.dialectId,
+        transcript: trimmedTranscript,
+        targetWords: params.targetWords,
+        reason: slot.reason,
+      }),
+      cached: false,
+      quotaBlocked: !slot.configError,
+      configError: Boolean(slot.configError),
+      notice: slot.reason,
+    };
+  }
+
+  let ai: GoogleGenAI;
+  try {
+    ai = getClient();
+  } catch (err) {
+    await refundQuotaSlot(slot.slotId, "config_error");
+    const reason = err instanceof Error ? err.message : "GEMINI_API_KEY is not configured.";
+    return {
+      scorecard: buildFallbackVoiceScorecard({
+        dialectId: params.dialectId,
+        transcript: trimmedTranscript,
+        targetWords: params.targetWords,
+        reason,
+      }),
+      cached: false,
+      configError: true,
+      notice: reason,
+    };
+  }
+
+  const start = Date.now();
+  try {
+    const transcriptBlock = trimmedTranscript
+      .map((t) => `${t.role === "user" ? "Learner" : "Partner"}: ${t.text}`)
+      .join("\n");
+
+    const prompt = [
+      `Evaluate this live spoken ${
+        params.dialectId === "shami" ? "Levantine Shami" : "Algiers Algerian Darja"
+      } voice call transcript and produce a concise coaching scorecard in English.`,
+      params.unitTitle ? `Unit: ${params.unitTitle}` : "",
+      params.scenarioTitle ? `Scenario: ${params.scenarioTitle}` : "",
+      params.targetWords?.length ? `Target words to check reuse: ${params.targetWords.join(", ")}` : "",
+      params.activeErrorTags?.length
+        ? `Learner's known error tags to watch: ${params.activeErrorTags.join(", ")}`
+        : "",
+      `Transcript:\n${transcriptBlock}`,
+      "Scoring rules (0-100 integers): fluencyScore (flow/turn-taking/completeness), purityScore (penalize Fusha or cross-dialect leaks), vocabReuseScore (use of target/natural spoken chunks).",
+      "Give 1-4 concise strengths, up to 5 actionable fixes (quote what the learner said, give the natural voweled dialect upgrade, why, and optional errorTag like negation_sh_drop / gender_flip / prefix_verb / suffix_pronoun / fusha_leak / dialect_leak), list any Fusha or other_dialect leaks with natural replacements, and up to 5 high-value saveableVocab chunks with full harakat in `ar`, unvoweled `plain`, natural Arabizi `tr`, and concise English `en`.",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+
+    const res = await ai.models.generateContent({
+      model,
+      contents: prompt,
+      config: {
+        systemInstruction: dialectPersonaPrompt(params.dialectId),
+        temperature: 0.35,
+        maxOutputTokens: 1200,
+        responseMimeType: "application/json",
+        responseJsonSchema: {
+          type: Type.OBJECT,
+          properties: {
+            summary: { type: Type.STRING },
+            fluencyScore: { type: Type.NUMBER },
+            purityScore: { type: Type.NUMBER },
+            vocabReuseScore: { type: Type.NUMBER },
+            strengths: { type: Type.ARRAY, items: { type: Type.STRING } },
+            fixes: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  said: { type: Type.STRING },
+                  better: { type: Type.STRING },
+                  why: { type: Type.STRING },
+                  errorTag: { type: Type.STRING },
+                },
+                required: ["said", "better", "why"],
+              },
+            },
+            leaks: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  token: { type: Type.STRING },
+                  kind: { type: Type.STRING, enum: ["fusha", "other_dialect"] },
+                  suggestion: { type: Type.STRING },
+                },
+                required: ["token", "kind", "suggestion"],
+              },
+            },
+            saveableVocab: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  ar: { type: Type.STRING },
+                  plain: { type: Type.STRING },
+                  tr: { type: Type.STRING },
+                  en: { type: Type.STRING },
+                },
+                required: ["ar", "plain", "tr", "en"],
+              },
+            },
+          },
+          required: [
+            "summary",
+            "fluencyScore",
+            "purityScore",
+            "vocabReuseScore",
+            "strengths",
+            "fixes",
+            "leaks",
+            "saveableVocab",
+          ],
+        },
+      },
+    });
+
+    const parsed = parseStructuredJson(res.text, voiceCallScorecardSchema, "voice_debrief");
+    const inTok = Number(res.usageMetadata?.promptTokenCount ?? 0);
+    const outTok = Number(res.usageMetadata?.candidatesTokenCount ?? 0);
+
+    await writeAiCache({
+      cacheKey,
+      model,
+      task: "voice_debrief",
+      dialectId: params.dialectId,
+      responseJson: parsed as Record<string, unknown>,
+      tokensUsed: inTok + outTok,
+      ttlDays: 14,
+    });
+    await finalizeQuotaSlot(slot.slotId, {
+      status: "ok",
+      inputTokens: inTok,
+      outputTokens: outTok,
+      latencyMs: Date.now() - start,
+    });
+
+    return { scorecard: parsed, cached: false };
+  } catch (err) {
+    await finalizeQuotaSlot(slot.slotId, {
+      status: "error",
+      latencyMs: Date.now() - start,
     });
     throw err;
   }

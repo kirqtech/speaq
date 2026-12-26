@@ -1,14 +1,111 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Speaq">
-  <rect width="128" height="128" rx="28" fill="#000000" />
-  <rect x="3" y="3" width="122" height="122" rx="25" fill="none" stroke="rgba(16,185,129,0.4)" stroke-width="2" />
-  <circle cx="64" cy="48" r="30" fill="rgba(16,185,129,0.12)" />
-  <text
-    x="64"
-    y="78"
-    text-anchor="middle"
-    fill="#10B981"
-    font-family="'IBM Plex Sans Arabic', 'Noto Sans Arabic', sans-serif"
-    font-size="60"
-    font-weight="700"
-  >س</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Speaq">
+  <defs>
+    <radialGradient id="bg-glow-terracotta" cx="28%" cy="50%" r="54%">
+      <stop offset="0%" stop-color="#de7d55" stop-opacity="0.22" />
+      <stop offset="62%" stop-color="#de7d55" stop-opacity="0.04" />
+      <stop offset="100%" stop-color="#07080b" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="bg-glow-emerald" cx="72%" cy="50%" r="54%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.2" />
+      <stop offset="62%" stop-color="#10b981" stop-opacity="0.04" />
+      <stop offset="100%" stop-color="#07080b" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="rim-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#de7d55" stop-opacity="0.42" />
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.1" />
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0.42" />
+    </linearGradient>
+    <linearGradient id="surface-sheen" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.065" />
+      <stop offset="42%" stop-color="#ffffff" stop-opacity="0.01" />
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.24" />
+    </linearGradient>
+    <linearGradient id="terracotta-inner" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#f4ad8c" />
+      <stop offset="52%" stop-color="#de7d55" />
+      <stop offset="100%" stop-color="#c9653d" />
+    </linearGradient>
+    <linearGradient id="terracotta-outer" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ea9570" />
+      <stop offset="100%" stop-color="#b95a35" />
+    </linearGradient>
+    <linearGradient id="emerald-inner" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#6ee7b7" />
+      <stop offset="52%" stop-color="#10b981" />
+      <stop offset="100%" stop-color="#059669" />
+    </linearGradient>
+    <linearGradient id="emerald-outer" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#34d399" />
+      <stop offset="100%" stop-color="#047857" />
+    </linearGradient>
+    <linearGradient id="nuqta-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fffaf3" />
+      <stop offset="55%" stop-color="#f2ece4" />
+      <stop offset="100%" stop-color="#d7cfc4" />
+    </linearGradient>
+  </defs>
+
+  <!-- Layered obsidian rounded square -->
+  <rect width="512" height="512" rx="112" fill="#07080b" />
+  <rect width="512" height="512" rx="112" fill="url(#surface-sheen)" />
+  <rect width="512" height="512" rx="112" fill="url(#bg-glow-terracotta)" />
+  <rect width="512" height="512" rx="112" fill="url(#bg-glow-emerald)" />
+  <rect
+    x="5"
+    y="5"
+    width="502"
+    height="502"
+    rx="107"
+    fill="none"
+    stroke="url(#rim-grad)"
+    stroke-width="6"
+  />
+
+  <!-- Speaq emblem: twin opposing resonance arcs framing a central Arabic nuqta diamond -->
+  <g>
+    <!-- Outer left resonance arc (Algiers Terracotta, r=140, ±52°) -->
+    <path
+      d="M 169.8 145.7 A 140 140 0 0 0 169.8 366.3"
+      fill="none"
+      stroke="url(#terracotta-outer)"
+      stroke-width="26"
+      stroke-linecap="round"
+      opacity="0.88"
+    />
+    <!-- Inner left resonance arc (Algiers Terracotta, r=84, ±45°) -->
+    <path
+      d="M 196.6 196.6 A 84 84 0 0 0 196.6 315.4"
+      fill="none"
+      stroke="url(#terracotta-inner)"
+      stroke-width="28"
+      stroke-linecap="round"
+    />
+    <!-- Central Arabic nuqta diacritic diamond -->
+    <rect
+      x="229"
+      y="229"
+      width="54"
+      height="54"
+      rx="10"
+      fill="url(#nuqta-grad)"
+      transform="rotate(45 256 256)"
+    />
+    <!-- Inner right resonance arc (Cedar Emerald, r=84, ±45°) -->
+    <path
+      d="M 315.4 196.6 A 84 84 0 0 1 315.4 315.4"
+      fill="none"
+      stroke="url(#emerald-inner)"
+      stroke-width="28"
+      stroke-linecap="round"
+    />
+    <!-- Outer right resonance arc (Cedar Emerald, r=140, ±52°) -->
+    <path
+      d="M 342.2 145.7 A 140 140 0 0 1 342.2 366.3"
+      fill="none"
+      stroke="url(#emerald-outer)"
+      stroke-width="26"
+      stroke-linecap="round"
+      opacity="0.88"
+    />
+  </g>
 </svg>

@@ -67,42 +67,42 @@ describe("AI quota env parsing & model allowlist", () => {
   });
 
   it("envInt safely handles empty, NaN, non-finite, negative, zero, float, and valid ints", () => {
-    expect(envInt("AI_DAILY_FLASH_CALL_LIMIT", 40)).toBe(40);
+    expect(envInt("AI_DAILY_FLASH_CALL_LIMIT", 250)).toBe(250);
 
     process.env.AI_DAILY_FLASH_CALL_LIMIT = "";
-    expect(envInt("AI_DAILY_FLASH_CALL_LIMIT", 40)).toBe(40);
+    expect(envInt("AI_DAILY_FLASH_CALL_LIMIT", 250)).toBe(250);
 
     process.env.AI_DAILY_FLASH_CALL_LIMIT = "   ";
-    expect(envInt("AI_DAILY_FLASH_CALL_LIMIT", 40)).toBe(40);
+    expect(envInt("AI_DAILY_FLASH_CALL_LIMIT", 250)).toBe(250);
 
     process.env.AI_DAILY_FLASH_CALL_LIMIT = "abc";
-    expect(envInt("AI_DAILY_FLASH_CALL_LIMIT", 40)).toBe(40);
+    expect(envInt("AI_DAILY_FLASH_CALL_LIMIT", 250)).toBe(250);
 
     process.env.AI_DAILY_FLASH_CALL_LIMIT = "Infinity";
-    expect(envInt("AI_DAILY_FLASH_CALL_LIMIT", 40)).toBe(40);
+    expect(envInt("AI_DAILY_FLASH_CALL_LIMIT", 250)).toBe(250);
 
     process.env.AI_DAILY_FLASH_CALL_LIMIT = "-5";
-    expect(envInt("AI_DAILY_FLASH_CALL_LIMIT", 40)).toBe(40);
+    expect(envInt("AI_DAILY_FLASH_CALL_LIMIT", 250)).toBe(250);
 
     process.env.AI_DAILY_FLASH_CALL_LIMIT = "0";
-    expect(envInt("AI_DAILY_FLASH_CALL_LIMIT", 40)).toBe(0);
+    expect(envInt("AI_DAILY_FLASH_CALL_LIMIT", 250)).toBe(0);
 
     process.env.AI_DAILY_FLASH_CALL_LIMIT = " 12.9 ";
-    expect(envInt("AI_DAILY_FLASH_CALL_LIMIT", 40)).toBe(12);
+    expect(envInt("AI_DAILY_FLASH_CALL_LIMIT", 250)).toBe(12);
   });
 
   it("getQuotaLimits applies isolated defaults, legacy fallbacks, and disables Live cap", () => {
     const defaults = getQuotaLimits();
     expect(defaults).toMatchObject({
-      flashCalls: 40,
-      flashTokens: 40000,
-      decisionCalls: 80,
-      ttsLiteCalls: 120,
-      ttsFlashCalls: 25,
+      flashCalls: 250,
+      flashTokens: 250000,
+      decisionCalls: 500,
+      ttsLiteCalls: 400,
+      ttsFlashCalls: 60,
       liveSessions: null,
       liveGuardEnabled: false,
-      totalTokens: 40000,
-      ttsCalls: 120,
+      totalTokens: 250000,
+      ttsCalls: 400,
     });
 
     process.env.AI_DAILY_TOKEN_LIMIT = "15000";

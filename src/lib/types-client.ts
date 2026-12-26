@@ -8,8 +8,12 @@ export interface UserPrefsDTO {
   arabicFont: ArabicFont;
   arabicSize: string;
   harakatMode: HarakatMode;
-  showGermanHints: boolean;
+  /** @deprecated Kept optional during migration; UI no longer uses German hints. */
+  showGermanHints?: boolean;
   showArabiziHint: boolean;
+  soundEffects: boolean;
+  reducedMotion: boolean;
+  targetCefr: "A1" | "A2";
   dailyGoalCards: number;
   invisibleInkDefault: boolean;
   scriptMode: "latin" | "arabic";
@@ -34,8 +38,10 @@ export const DEFAULT_PREFS: UserPrefsDTO = {
   arabicFont: "modern",
   arabicSize: "M",
   harakatMode: "adaptive",
-  showGermanHints: false,
   showArabiziHint: false,
+  soundEffects: true,
+  reducedMotion: false,
+  targetCefr: "A2",
   dailyGoalCards: 40,
   invisibleInkDefault: false,
   scriptMode: "latin",
@@ -70,6 +76,6 @@ export const DIALECT_META: Record<
     nativeName: "دارجة",
     region: "Algiers · Central",
     description: "Authentic everyday Algiers Darja — راني, ن- prefix, ما...ش negation, تاع possessive.",
-    accent: "#38bdf8",
+    accent: "#de7d55",
   },
 };

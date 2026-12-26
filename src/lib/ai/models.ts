@@ -86,17 +86,17 @@ export interface QuotaUsage {
 }
 
 export function getQuotaLimits(): QuotaLimits {
-  const flashCalls = envInt("AI_DAILY_FLASH_CALL_LIMIT", 40);
+  const flashCalls = envInt("AI_DAILY_FLASH_CALL_LIMIT", 250);
   const flashTokens = envInt(
     "AI_DAILY_FLASH_TOKEN_LIMIT",
-    envInt("AI_DAILY_TOKEN_LIMIT", 40000)
+    envInt("AI_DAILY_TOKEN_LIMIT", 250000)
   );
-  const decisionCalls = envInt("AI_DAILY_DECISION_CALL_LIMIT", 80);
+  const decisionCalls = envInt("AI_DAILY_DECISION_CALL_LIMIT", 500);
   const ttsLiteCalls = envInt(
     "AI_DAILY_TTS_LITE_LIMIT",
-    envInt("AI_DAILY_TTS_LIMIT", 120)
+    envInt("AI_DAILY_TTS_LIMIT", 400)
   );
-  const ttsFlashCalls = envInt("AI_DAILY_TTS_FLASH_LIMIT", 25);
+  const ttsFlashCalls = envInt("AI_DAILY_TTS_FLASH_LIMIT", 60);
 
   return {
     flashCalls,

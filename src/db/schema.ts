@@ -91,6 +91,23 @@ export type ChatFeedback = {
   }>;
 };
 
+export type VoiceTranscriptEntry = {
+  speaker: "you" | "partner";
+  text: string;
+  tsMs?: number;
+};
+
+export type VoiceScorecard = {
+  summary: string;
+  fluencyScore: number;
+  purityScore: number;
+  vocabReuseScore: number;
+  strengths: string[];
+  fixes: Array<{ said: string; better: string; why: string; errorTag?: string }>;
+  leaks: Array<{ token: string; kind: "fusha" | "other_dialect"; suggestion: string }>;
+  saveableVocab: Array<{ ar: string; plain: string; tr: string; en: string }>;
+};
+
 // ---------------------------------------------------------------------------
 // Auth & User Preferences (username + password, zero email overhead)
 // ---------------------------------------------------------------------------
@@ -126,8 +143,12 @@ export const userPreferences = pgTable("user_preferences", {
   arabicFont: text("arabic_font").notNull().default("modern"),
   arabicSize: text("arabic_size").notNull().default("M"),
   harakatMode: text("harakat_mode").notNull().default("adaptive"),
+  /** @deprecated Kept for safe additive migration; UI no longer exposes German hints. */
   showGermanHints: boolean("show_german_hints").notNull().default(false),
   showArabiziHint: boolean("show_arabizi_hint").notNull().default(false),
+  soundEffects: boolean("sound_effects").notNull().default(true),
+  reducedMotion: boolean("reduced_motion").notNull().default(false),
+  targetCefr: text("target_cefr").notNull().default("A2"),
   dailyGoalCards: integer("daily_goal_cards").notNull().default(40),
   invisibleInkDefault: boolean("invisible_ink_default").notNull().default(false),
   scriptMode: text("script_mode").notNull().default("latin"),
@@ -353,7 +374,7 @@ export const userFsrsCards = pgTable(
     lexemeId: text("lexeme_id")
       .notNull()
       .references(() => lexemes.id, { onDelete: "cascade" }),
-    skill: text("skill").notNull(), // recognition | production | reading_plain
+    skill: text("skill").notNull(), // recognition | production | reading_plain | listening
     state: integer("state").notNull().default(0), // FSRS state 0=New,1=Learning,2=Review,3=Relearning
     dueAt: timestamp("due_at", { withTimezone: true }).defaultNow().notNull(),
     stability: real("stability").notNull().default(0),
@@ -607,7 +628,9 @@ export const morphologyDrills = pgTable(
     drillKind: text("drill_kind").notNull(), // suffix_snap | negation_wrap | root_family | prefix_conjugate
     root: text("root"),
     promptEn: text("prompt_en").notNull(),
+    /** @deprecated Kept nullable for safe additive migration; prefer memoryTip. */
     germanTip: text("german_tip"),
+    memoryTip: text("memory_tip"),
     stemAr: text("stem_ar").notNull(),
     morphemes: jsonb("morphemes").$type<string[]>().notNull(), // ordered parts to snap together e.g. ["مَا", "عَنْد-", "-ي", "ش"]
     distractors: jsonb("distractors").$type<string[]>().notNull().default([]),
@@ -710,6 +733,37 @@ export const ttsAudioCache = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("tts_cache_dialect_idx").on(t.dialectId)]
+);
+
+// ---------------------------------------------------------------------------
+// Voice Sessions (Gemini Live street chat transcripts & scorecards)
+// ---------------------------------------------------------------------------
+
+export const voiceSessions = pgTable(
+  "voice_sessions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    dialectId: text("dialect_id")
+      .notNull()
+      .references(() => dialects.id, { onDelete: "cascade" }),
+    unitId: text("unit_id").references(() => units.id, { onDelete: "set null" }),
+    scenarioSlug: text("scenario_slug"),
+    scenarioTitle: text("scenario_title").notNull().default("Free Street Chat"),
+    mode: text("mode").notNull().default("boss"), // boss | sandbox | rescue
+    durationSec: integer("duration_sec").notNull().default(0),
+    transcriptJson: jsonb("transcript_json").$type<VoiceTranscriptEntry[]>().notNull().default([]),
+    scorecardJson: jsonb("scorecard_json").$type<VoiceScorecard | null>(),
+    fluencyScore: integer("fluency_score"),
+    purityScore: integer("purity_score"),
+    vocabReuseScore: integer("vocab_reuse_score"),
+    savedVocabCount: integer("saved_vocab_count").notNull().default(0),
+    completedAt: timestamp("completed_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("voice_sessions_user_dialect_completed_idx").on(t.userId, t.dialectId, t.completedAt)]
 );
 
 // ---------------------------------------------------------------------------

@@ -1,9 +1,12 @@
 import type { DialectId } from "@/db/schema";
+import type { FSRSCardSkill } from "@/lib/fsrs/scheduler";
+
+export type { FSRSCardSkill };
 
 export type ExerciseKind =
-  | "teach_card"        // Zero-to-hero introduction: show Arabic + Arabizi + EN/DE + example BEFORE quizzing!
+  | "teach_card"        // Zero-to-hero introduction: show Arabic + Arabizi + EN + example BEFORE quizzing!
   | "meaning_choice"    // Arabic (adaptive harakat) -> pick English meaning
-  | "arabic_choice"     // English (+ DE hint) -> pick Arabic dialect form
+  | "arabic_choice"     // English -> pick Arabic dialect form
   | "type_arabizi"      // Arabic -> type Arabizi transliteration (Nateq engine)
   | "type_arabic"       // English/Arabizi -> type Arabic letters (harakat optional)
   | "tile_build"        // English prompt -> build Arabic sentence with RTL word tiles
@@ -11,9 +14,13 @@ export type ExerciseKind =
   | "verb_drill"        // Pronoun + tense + verb -> pick/type conjugated dialect form
   | "contrast_pick"     // Target dialect vs distractor (other dialect / Fusha / gender trap)
   | "morphology_snap"   // Snap stem + suffix/prefix/circumfix morphemes in order!
-  | "free_translate";   // Real full-sentence translation graded by Decision-2 + Flash-Lite coach!
-
-export type FSRSCardSkill = "recognition" | "production" | "reading_plain";
+  | "free_translate"    // Real full-sentence translation graded by Decision-2 + Flash-Lite coach!
+  | "audio_first_pick"  // Audio-only prompt -> pick meaning/Arabic without peeking text first
+  | "minimal_pair_snipe" // Discriminate dialect sound/vowel/stress minimal pair by ear
+  | "dictation_arabizi" // Listen to spoken audio -> transcribe in Arabizi
+  | "clitic_surgery"    // Slot-based morpheme/clitic ordering (neg_open / prefix / stem / object / indirect / neg_close)
+  | "dialogue_sprint"   // Rapid multi-turn street exchange choosing natural dialect replies
+  | "register_swap";    // Rewrite or pick natural spoken dialect version of Fusha / other-dialect / formal input
 
 export interface ExerciseOption {
   id: string;
@@ -48,6 +55,35 @@ export interface ExerciseItem {
   options?: ExerciseOption[];
   tiles?: Array<{ id: string; text: string; isDistractor?: boolean }>;
   expectedTileOrder?: string[];
+  cliticSlots?: Array<{
+    id: string;
+    label: string;
+    slotRole: "neg_open" | "prefix" | "stem" | "object" | "indirect" | "neg_close";
+    text: string;
+    isDistractor?: boolean;
+  }>;
+  expectedCliticOrder?: string[];
+  audioOnly?: boolean;
+  minimalPairMeta?: {
+    contrastTag: string;
+    focusRule: string;
+    pairHint?: string;
+  };
+  registerMeta?: {
+    sourceRegister: "fusha" | "other_dialect" | "formal";
+    sourceLabel: string;
+    targetLabel: string;
+  };
+  dialogueTurns?: Array<{
+    speaker: "npc" | "user";
+    speakerName: string;
+    ar: string;
+    plain: string;
+    tr: string;
+    en: string;
+    options?: ExerciseOption[];
+  }>;
+  memoryTip?: string | null;
   sentenceParts?: { before: string; blank: string; after: string };
   verbMeta?: {
     lemmaAr: string;
@@ -170,6 +206,7 @@ export interface MorphologyRow {
   root: string | null;
   promptEn: string;
   germanTip: string | null;
+  memoryTip?: string | null;
   stemAr: string;
   morphemes: string[];
   distractors: string[];

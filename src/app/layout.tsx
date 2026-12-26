@@ -44,13 +44,17 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "speaq — Shami & Algerian Arabic to A1",
+  title: "speaq — Darja & Shami Arabic to A2",
   description:
-    "Long-horizon spoken Arabic trainer for Levantine (Shami) and Algerian Darja with FSRS scheduling, Nateq integration, and adaptive harakat fading.",
+    "Long-horizon spoken Arabic trainer for Algerian Darja and Levantine (Shami) with FSRS scheduling, Nateq integration, and adaptive harakat fading.",
   manifest: "/manifest.webmanifest",
   icons: {
-    icon: [{ url: "/icons/favicon.svg", type: "image/svg+xml" }],
-    apple: "/icons/favicon.svg",
+    icon: [
+      { url: "/icons/favicon.svg", type: "image/svg+xml" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/icons/apple-touch-icon-180.png", sizes: "180x180", type: "image/png" }],
   },
   appleWebApp: {
     capable: true,
@@ -63,7 +67,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#000000",
+  interactiveWidget: "resizes-content",
+  themeColor: "#07080b",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -76,7 +81,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var d=localStorage.getItem('speaq_dialect');if(!d){var m=document.cookie.match(/(?:^|; )speaq_dialect=([^;]*)/);if(m)d=decodeURIComponent(m[1]);}document.documentElement.dataset.dialect=d==='algerian'?'algerian':'shami';}catch(e){document.documentElement.dataset.dialect='shami';}})();`,
+            __html: `(function(){try{var d=localStorage.getItem('speaq_dialect');if(!d){var m=document.cookie.match(/(?:^|; )speaq_dialect=([^;]*)/);if(m)d=decodeURIComponent(m[1]);}document.documentElement.dataset.dialect=d==='shami'?'shami':'algerian';}catch(e){document.documentElement.dataset.dialect='algerian';}})();`,
           }}
         />
       </head>
@@ -87,7 +92,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             __html: `
               if ('serviceWorker' in navigator) {
                 window.addEventListener('load', () => {
-                  navigator.serviceWorker.register('/sw.js').catch(() => {});
+                  navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => {});
                 });
               }
             `,

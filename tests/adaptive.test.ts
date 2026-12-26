@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   computeAdaptivePriority,
+  computeAxisReadiness,
   computeUnitUnlockMap,
+  getLexemeTrackStatus,
   getStagePassThreshold,
   isTrueMastered,
 } from "@/lib/engine/adaptive-policy";
@@ -77,18 +79,98 @@ describe("Adaptive reinforcement & zero-to-A1 mastery policy", () => {
     expect(mappedTagScore).toBeGreaterThan(strongScore + 5);
   });
 
-  it("requires all 3 tracks for true mastery", () => {
-    const partial = [
-      { lexemeId: "x", skill: "recognition", stability: 10, lapses: 0, reps: 4, lastReviewAt: new Date(), harakatStage: 2, totalCorrect: 4, totalWrong: 0 },
-      { lexemeId: "x", skill: "production", stability: 8, lapses: 0, reps: 3, lastReviewAt: new Date(), harakatStage: 2, totalCorrect: 3, totalWrong: 0 },
+  it("tracks all 4 FSRS skills via getLexemeTrackStatus and keeps listening opt-in for isTrueMastered", () => {
+    const now = new Date("2026-12-24T12:00:00Z");
+    const coreTwo = [
+      { lexemeId: "x", skill: "recognition", stability: 10, lapses: 0, reps: 4, lastReviewAt: now, harakatStage: 2, totalCorrect: 4, totalWrong: 0 },
+      { lexemeId: "x", skill: "production", stability: 8, lapses: 0, reps: 3, lastReviewAt: now, harakatStage: 2, totalCorrect: 3, totalWrong: 0 },
     ];
-    expect(isTrueMastered(partial)).toBe(false);
-    expect(
-      isTrueMastered([
-        ...partial,
-        { lexemeId: "x", skill: "reading_plain", stability: 6, lapses: 0, reps: 2, lastReviewAt: new Date(), harakatStage: 2, totalCorrect: 2, totalWrong: 0 },
-      ])
-    ).toBe(true);
+    expect(isTrueMastered(coreTwo)).toBe(false);
+    expect(getLexemeTrackStatus(coreTwo)).toEqual({
+      recognition: true,
+      production: true,
+      reading_plain: false,
+      listening: false,
+      coreThreeMastered: false,
+      fullFourMastered: false,
+      avgStability: 9,
+    });
+
+    const coreThree = [
+      ...coreTwo,
+      { lexemeId: "x", skill: "reading_plain", stability: 6, lapses: 0, reps: 2, lastReviewAt: now, harakatStage: 2, totalCorrect: 2, totalWrong: 0 },
+    ];
+    expect(isTrueMastered(coreThree)).toBe(true);
+    expect(isTrueMastered(coreThree, { requireListening: true })).toBe(false);
+    expect(getLexemeTrackStatus(coreThree).fullFourMastered).toBe(false);
+
+    const allFour = [
+      ...coreThree,
+      { lexemeId: "x", skill: "listening", stability: 5, lapses: 0, reps: 2, lastReviewAt: now, harakatStage: 1, totalCorrect: 2, totalWrong: 0 },
+    ];
+    expect(isTrueMastered(allFour, { requireListening: true })).toBe(true);
+    expect(getLexemeTrackStatus(allFour)).toEqual({
+      recognition: true,
+      production: true,
+      reading_plain: true,
+      listening: true,
+      coreThreeMastered: true,
+      fullFourMastered: true,
+      avgStability: 7.25,
+    });
+
+    // Missing listening adds 0.45 gentle bonus, while missing one core track adds 0.65
+    const missingListening = computeAdaptivePriority({
+      item: { id: "x", pos: "noun", a1Tier: 1, frequencyRank: 10 },
+      cards: coreThree,
+      activeErrorTags: new Set(),
+      now,
+    });
+    const hasAllFour = computeAdaptivePriority({
+      item: { id: "x", pos: "noun", a1Tier: 1, frequencyRank: 10 },
+      cards: allFour,
+      activeErrorTags: new Set(),
+      now,
+    });
+    expect(missingListening - hasAllFour).toBeCloseTo(0.45, 2);
+  });
+
+  it("computes normalized 0..100 readiness across all 5 axes", () => {
+    const now = new Date("2026-12-24T12:00:00Z");
+    expect(computeAxisReadiness({ cards: [], now })).toEqual({
+      listening: 0,
+      reading: 0,
+      recall: 0,
+      grammar: 0,
+      speaking: 0,
+    });
+
+    const readiness = computeAxisReadiness({
+      cards: [
+        { lexemeId: "a", skill: "recognition", stability: 7, lapses: 0, reps: 4, lastReviewAt: now, harakatStage: 2, totalCorrect: 4, totalWrong: 0 },
+        { lexemeId: "a", skill: "production", stability: 7, lapses: 0, reps: 3, lastReviewAt: now, harakatStage: 2, totalCorrect: 3, totalWrong: 0 },
+        { lexemeId: "a", skill: "reading_plain", stability: 7, lapses: 0, reps: 3, lastReviewAt: now, harakatStage: 2, totalCorrect: 3, totalWrong: 0 },
+        { lexemeId: "a", skill: "listening", stability: 3.5, lapses: 0, reps: 2, lastReviewAt: now, harakatStage: 1, totalCorrect: 2, totalWrong: 0 },
+      ],
+      passagesCompleted: 2,
+      passagesTotal: 4,
+      grammarAccuracyPct: 80,
+      morphologyCompleted: 5,
+      morphologyTotal: 10,
+      activeErrorCount: 1,
+      curedErrorCount: 3,
+      voiceSessionsCount: 3,
+      avgFluencyScore: 70,
+      avgPurityScore: 80,
+      avgVocabReuseScore: 90,
+      now,
+    });
+
+    expect(readiness.listening).toBe(77);
+    expect(readiness.reading).toBe(83);
+    expect(readiness.recall).toBe(100);
+    expect(readiness.grammar).toBe(70);
+    expect(readiness.speaking).toBe(80);
   });
 
   it("unlocks units sequentially starting from Unit 0", () => {

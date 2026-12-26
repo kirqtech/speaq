@@ -91,9 +91,12 @@ export function computeAdaptivePriority(params: {
   const accuracyPressure = errorRate * 2.4;
   const latencyPenalty = avgLatencyMs > 6000 ? 0.75 : avgLatencyMs > 4000 ? 0.35 : 0;
 
-  // Missing production or plain-reading track bonus (forces all 3 tracks!)
-  const missingTracks = ["recognition", "production", "reading_plain"].filter((s) => !seenSkills.has(s)).length;
-  const trackBonus = missingTracks * 0.65;
+  // Missing track bonus (core 3 carry 0.65 weight; listening gently nudges at 0.45)
+  const coreMissing = (["recognition", "production", "reading_plain"] as const).filter(
+    (s) => !seenSkills.has(s)
+  ).length;
+  const listeningMissing = seenSkills.has("listening") ? 0 : 1;
+  const trackBonus = coreMissing * 0.65 + listeningMissing * 0.45;
 
   // Active unrecovered error-tag boost (wired via GRAMMAR_TAG_TO_ERROR_TAGS!)
   let errorTagBoost = 0;
@@ -117,17 +120,212 @@ export function computeAdaptivePriority(params: {
   );
 }
 
+export interface LexemeTrackStatus {
+  recognition: boolean;
+  production: boolean;
+  reading_plain: boolean;
+  listening: boolean;
+  coreThreeMastered: boolean;
+  fullFourMastered: boolean;
+  avgStability: number;
+}
+
+const SOLID_STABILITY_DAYS = 5;
+const SOLID_MIN_REPS = 2;
+
 /**
- * True 3-track mastery check: a lexeme counts as mastered only when ALL 3
- * tracks (recognition + production + reading_plain) hit stability >= 5d & reps >= 2.
+ * Canonical mastery helper across all 4 FSRS tracks.
+ * A track counts as solid at stability >= 5 days and reps >= 2.
  */
-export function isTrueMastered(cards: FsrsSnapshot[]): boolean {
+export function getLexemeTrackStatus(cards: FsrsSnapshot[]): LexemeTrackStatus {
   const bySkill = new Map<string, FsrsSnapshot>();
-  for (const c of cards) bySkill.set(c.skill, c);
-  return (["recognition", "production", "reading_plain"] as const).every((s) => {
-    const c = bySkill.get(s);
-    return Boolean(c && c.stability >= 5 && c.reps >= 2);
-  });
+  let stabilitySum = 0;
+  for (const c of cards) {
+    bySkill.set(c.skill, c);
+    stabilitySum += Math.max(0, c.stability);
+  }
+  const isSolid = (skill: "recognition" | "production" | "reading_plain" | "listening") => {
+    const c = bySkill.get(skill);
+    return Boolean(c && c.stability >= SOLID_STABILITY_DAYS && c.reps >= SOLID_MIN_REPS);
+  };
+  const recognition = isSolid("recognition");
+  const production = isSolid("production");
+  const reading_plain = isSolid("reading_plain");
+  const listening = isSolid("listening");
+  const coreThreeMastered = recognition && production && reading_plain;
+  const fullFourMastered = coreThreeMastered && listening;
+  const avgStability = cards.length > 0 ? Number((stabilitySum / cards.length).toFixed(2)) : 0;
+
+  return {
+    recognition,
+    production,
+    reading_plain,
+    listening,
+    coreThreeMastered,
+    fullFourMastered,
+    avgStability,
+  };
+}
+
+/**
+ * True mastery check backed by getLexemeTrackStatus().
+ * Defaults to requiring the core 3 tracks (recognition + production + reading_plain)
+ * while allowing callers to require the 4th listening track explicitly.
+ */
+export function isTrueMastered(
+  cards: FsrsSnapshot[],
+  options?: { requireListening?: boolean }
+): boolean {
+  const status = getLexemeTrackStatus(cards);
+  return options?.requireListening ? status.fullFourMastered : status.coreThreeMastered;
+}
+
+export interface AxisReadinessInput {
+  cards: FsrsSnapshot[];
+  passagesCompleted?: number;
+  passagesTotal?: number;
+  grammarAccuracyPct?: number | null;
+  morphologyCompleted?: number;
+  morphologyTotal?: number;
+  activeErrorCount?: number;
+  curedErrorCount?: number;
+  voiceSessionsCount?: number;
+  avgFluencyScore?: number | null;
+  avgPurityScore?: number | null;
+  avgVocabReuseScore?: number | null;
+  targetLexemeCount?: number;
+  now?: Date;
+}
+
+export interface AxisReadiness {
+  listening: number;
+  reading: number;
+  recall: number;
+  grammar: number;
+  speaking: number;
+}
+
+function clampPct(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(100, Math.round(value)));
+}
+
+function computeSkillCardReadiness(
+  cards: FsrsSnapshot[],
+  targetLexemeCount: number | undefined,
+  now: Date
+): number {
+  const reviewed = cards.filter((c) => c.reps >= 1);
+  if (reviewed.length === 0) return 0;
+
+  let scoreSum = 0;
+  for (const c of reviewed) {
+    const stabilityScore = Math.min(1, Math.max(0, c.stability) / 7);
+    const retrievability =
+      c.lastReviewAt && c.stability > 0
+        ? estimateRetrievability({
+            stability: c.stability,
+            lastReviewAt: c.lastReviewAt,
+            now,
+          })
+        : 0;
+    const totalAttempts = c.totalCorrect + c.totalWrong;
+    const accuracy = totalAttempts > 0 ? c.totalCorrect / totalAttempts : 0.7;
+    scoreSum += 0.45 * stabilityScore + 0.35 * retrievability + 0.2 * accuracy;
+  }
+
+  const avgStrength = scoreSum / reviewed.length;
+  const coverageFactor =
+    targetLexemeCount && targetLexemeCount > 0
+      ? 0.35 + 0.65 * Math.min(1, reviewed.length / targetLexemeCount)
+      : 1;
+
+  return clampPct(avgStrength * coverageFactor * 100);
+}
+
+/**
+ * Pure shared formula computing normalized 0..100 readiness scores across the
+ * 5 learner axes (listening, reading, recall, grammar, speaking) for Stats & UI.
+ */
+export function computeAxisReadiness(input: AxisReadinessInput): AxisReadiness {
+  const now = input.now ?? new Date();
+  const bySkill = new Map<string, FsrsSnapshot[]>();
+  for (const c of input.cards) {
+    const bucket = bySkill.get(c.skill);
+    if (bucket) bucket.push(c);
+    else bySkill.set(c.skill, [c]);
+  }
+
+  const recognition = computeSkillCardReadiness(
+    bySkill.get("recognition") ?? [],
+    input.targetLexemeCount,
+    now
+  );
+  const production = computeSkillCardReadiness(
+    bySkill.get("production") ?? [],
+    input.targetLexemeCount,
+    now
+  );
+  const readingPlain = computeSkillCardReadiness(
+    bySkill.get("reading_plain") ?? [],
+    input.targetLexemeCount,
+    now
+  );
+  const listening = computeSkillCardReadiness(
+    bySkill.get("listening") ?? [],
+    input.targetLexemeCount,
+    now
+  );
+
+  // Reading blends plain-Arabic FSRS readiness (65%) and graded passage completion (35%)
+  const reading =
+    input.passagesTotal && input.passagesTotal > 0
+      ? clampPct(
+          readingPlain * 0.65 +
+            Math.min(1, Math.max(0, input.passagesCompleted ?? 0) / input.passagesTotal) * 35
+        )
+      : readingPlain;
+
+  // Recall favors active production (60%) over passive recognition (40%)
+  const recall = clampPct(recognition * 0.4 + production * 0.6);
+
+  // Grammar blends available signals dynamically without penalizing missing sources
+  let grammarWeighted = 0;
+  let grammarWeightTotal = 0;
+  if (input.grammarAccuracyPct != null && Number.isFinite(input.grammarAccuracyPct)) {
+    grammarWeighted += Math.max(0, Math.min(100, input.grammarAccuracyPct)) * 0.5;
+    grammarWeightTotal += 0.5;
+  }
+  if (input.morphologyTotal && input.morphologyTotal > 0) {
+    const morphPct =
+      Math.min(1, Math.max(0, input.morphologyCompleted ?? 0) / input.morphologyTotal) * 100;
+    grammarWeighted += morphPct * 0.3;
+    grammarWeightTotal += 0.3;
+  }
+  const activeErrors = Math.max(0, input.activeErrorCount ?? 0);
+  const curedErrors = Math.max(0, input.curedErrorCount ?? 0);
+  if (activeErrors + curedErrors > 0) {
+    const curePct = (curedErrors / (activeErrors + curedErrors)) * 100;
+    grammarWeighted += curePct * 0.2;
+    grammarWeightTotal += 0.2;
+  }
+  const grammar = grammarWeightTotal > 0 ? clampPct(grammarWeighted / grammarWeightTotal) : 0;
+
+  // Speaking derives from voice session scorecard averages, scaled gently by session count
+  const voiceMetrics = [input.avgFluencyScore, input.avgPurityScore, input.avgVocabReuseScore].filter(
+    (v): v is number => v != null && Number.isFinite(v)
+  );
+  let speaking = 0;
+  if (voiceMetrics.length > 0 && (input.voiceSessionsCount == null || input.voiceSessionsCount > 0)) {
+    const avgVoice = voiceMetrics.reduce((a, b) => a + Math.max(0, Math.min(100, b)), 0) / voiceMetrics.length;
+    const experienceFactor =
+      input.voiceSessionsCount != null
+        ? Math.min(1, 0.55 + 0.15 * Math.min(3, input.voiceSessionsCount))
+        : 1;
+    speaking = clampPct(avgVoice * experienceFactor);
+  }
+
+  return { listening, reading, recall, grammar, speaking };
 }
 
 /** Checks whether a learner has genuinely been exposed to a lexeme (introduced or recalled). */

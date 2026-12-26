@@ -1,7 +1,7 @@
 import { DefaultScheduler, Rating, type Grade } from "ts-fsrs";
 
 export { Rating };
-export type FSRSCardSkill = "recognition" | "production" | "reading_plain";
+export type FSRSCardSkill = "recognition" | "production" | "reading_plain" | "listening";
 
 let schedulerPromise: ReturnType<typeof DefaultScheduler<"FSRS-6">> | null = null;
 

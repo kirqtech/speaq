@@ -1,10 +1,106 @@
-const CACHE_NAME = "speaq-shell-v1";
-const PRECACHE_URLS = ["/", "/manifest.webmanifest", "/icons/favicon.svg"];
+const SHELL_CACHE = "speaq-shell-v2";
+const TTS_CACHE = "speaq-tts-v1";
+const MAX_TTS_ENTRIES = 250;
+const KEEP_CACHES = new Set([SHELL_CACHE, TTS_CACHE]);
+
+const PRECACHE_URLS = [
+  "/",
+  "/manifest.webmanifest",
+  "/icons/favicon.svg",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+];
+
+const DEFAULT_TTS_VOICE = {
+  shami: "Kore",
+  algerian: "Puck",
+};
+
+function normalizeTtsText(raw) {
+  if (typeof raw !== "string") return "";
+  return raw
+    .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 320);
+}
+
+function buildTtsCacheUrl(body) {
+  if (!body || typeof body !== "object") return null;
+  const dialectId = body.dialectId;
+  if (dialectId !== "shami" && dialectId !== "algerian") return null;
+  const normalized = normalizeTtsText(body.textArabic);
+  if (!normalized) return null;
+  const voiceName =
+    typeof body.voiceName === "string" && body.voiceName.trim().length > 0
+      ? body.voiceName.trim()
+      : DEFAULT_TTS_VOICE[dialectId];
+  const key = `${dialectId}|${voiceName}|${normalized}`;
+  return new URL(`/__tts_cache__/${encodeURIComponent(key)}`, self.location.origin).href;
+}
+
+async function trimTtsCache(cache) {
+  const keys = await cache.keys();
+  if (keys.length <= MAX_TTS_ENTRIES) return;
+  const overflow = keys.length - MAX_TTS_ENTRIES;
+  for (let i = 0; i < overflow; i++) {
+    await cache.delete(keys[i]);
+  }
+}
+
+async function handleTtsRequest(request) {
+  let cacheUrl = null;
+  try {
+    const body = await request.clone().json();
+    cacheUrl = buildTtsCacheUrl(body);
+  } catch {
+    return fetch(request);
+  }
+
+  if (!cacheUrl) {
+    return fetch(request);
+  }
+
+  const cacheKeyReq = new Request(cacheUrl, { method: "GET" });
+  const cache = await caches.open(TTS_CACHE);
+  const cached = await cache.match(cacheKeyReq);
+  if (cached) {
+    return cached;
+  }
+
+  const response = await fetch(request);
+  const contentType = (response.headers.get("content-type") || "").toLowerCase();
+  if (response.status === 200 && contentType.startsWith("audio/")) {
+    try {
+      await cache.put(cacheKeyReq, response.clone());
+      await trimTtsCache(cache);
+    } catch {
+      // Best-effort cache write; always return the live audio response.
+    }
+  }
+  return response;
+}
+
+function staleWhileRevalidate(request) {
+  return caches.open(SHELL_CACHE).then((cache) =>
+    cache.match(request).then((cached) => {
+      const networkFetch = fetch(request)
+        .then((res) => {
+          if (res.ok || res.type === "opaque") {
+            cache.put(request, res.clone());
+          }
+          return res;
+        })
+        .catch(() => cached);
+      return cached || networkFetch;
+    })
+  );
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
-      .open(CACHE_NAME)
+      .open(SHELL_CACHE)
       .then((cache) => cache.addAll(PRECACHE_URLS).catch(() => undefined))
       .then(() => self.skipWaiting())
   );
@@ -15,46 +111,69 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+        Promise.all(keys.filter((k) => !KEEP_CACHES.has(k)).map((k) => caches.delete(k)))
       )
       .then(() => self.clients.claim())
   );
 });
 
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "CLEAR_TTS_CACHE") {
+    event.waitUntil(caches.delete(TTS_CACHE));
+  }
+});
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
-  if (request.method !== "GET") return;
   const url = new URL(request.url);
+
+  if (
+    request.method === "POST" &&
+    url.origin === self.location.origin &&
+    url.pathname === "/api/ai/tts"
+  ) {
+    event.respondWith(handleTtsRequest(request));
+    return;
+  }
+
+  if (request.method !== "GET") return;
+
+  if (
+    url.hostname === "fonts.gstatic.com" ||
+    url.hostname === "fonts.googleapis.com"
+  ) {
+    event.respondWith(staleWhileRevalidate(request));
+    return;
+  }
+
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/")) return;
 
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(
-        async () => (await caches.match(request)) || (await caches.match("/")) || new Response("Offline", { status: 503 })
-      )
+      fetch(request)
+        .then((res) => {
+          if (res.ok && !res.redirected && url.pathname === "/") {
+            const copy = res.clone();
+            caches.open(SHELL_CACHE).then((cache) => cache.put("/", copy));
+          }
+          return res;
+        })
+        .catch(
+          async () =>
+            (await caches.match(request)) ||
+            (await caches.match("/")) ||
+            new Response("Offline", { status: 503 })
+        )
     );
     return;
   }
 
   if (
+    url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/icons/") ||
-    url.pathname === "/manifest.webmanifest" ||
-    url.pathname.startsWith("/_next/static/")
+    url.pathname === "/manifest.webmanifest"
   ) {
-    event.respondWith(
-      caches.match(request).then((cached) => {
-        const fetched = fetch(request)
-          .then((res) => {
-            if (res.ok) {
-              const copy = res.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-            }
-            return res;
-          })
-          .catch(() => cached);
-        return cached || fetched;
-      })
-    );
+    event.respondWith(staleWhileRevalidate(request));
   }
 });

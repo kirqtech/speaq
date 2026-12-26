@@ -1,11 +1,18 @@
 import { NextResponse } from "next/server";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
 import { createLiveVoiceToken } from "@/lib/ai/gemini";
 
 const liveSchema = z.object({
   dialectId: z.enum(["shami", "algerian"]).optional(),
-  scenarioContext: z.string().max(400).optional(),
+  unitId: z.string().trim().min(1).max(100).optional(),
+  scenarioSlug: z.string().trim().min(1).max(120).optional(),
+  scenarioContext: z.string().trim().max(400).optional(),
+  mode: z.enum(["boss", "scenario", "free"]).optional(),
+  pace: z.enum(["slow", "natural", "brisk"]).optional(),
+  registerMode: z.enum(["street", "polite", "natural"]).optional(),
 });
 
 export async function POST(req: Request) {
@@ -13,31 +20,164 @@ export async function POST(req: Request) {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
+    if (body === null || typeof body !== "object") {
+      return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+    }
+
     const parsed = liveSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "Invalid request." }, { status: 400 });
     }
 
     const prefs = await ensureUserPreferences(user.id);
-    const dialectId = parsed.data.dialectId ?? (prefs.activeDialect === "algerian" ? "algerian" : "shami");
+    const dialectId =
+      parsed.data.dialectId ?? (prefs.activeDialect === "algerian" ? "algerian" : "shami");
+    const db = getDb();
+
+    const [unitRows, unitLexemeRows, scenarioRows, seenLexemeRows, activeErrorRows] =
+      await Promise.all([
+        parsed.data.unitId
+          ? db
+              .select({
+                id: schema.units.id,
+                title: schema.units.title,
+                goalSummary: schema.units.goalSummary,
+              })
+              .from(schema.units)
+              .where(
+                and(eq(schema.units.id, parsed.data.unitId), eq(schema.units.dialectId, dialectId))
+              )
+              .limit(1)
+          : Promise.resolve([]),
+        parsed.data.unitId
+          ? db
+              .select({
+                ar: schema.lexemes.arabicVoweled,
+                plain: schema.lexemes.arabicPlain,
+                translit: schema.lexemes.translit,
+                en: schema.lexemes.translationEn,
+              })
+              .from(schema.lexemes)
+              .where(
+                and(
+                  eq(schema.lexemes.unitId, parsed.data.unitId),
+                  eq(schema.lexemes.dialectId, dialectId)
+                )
+              )
+              .orderBy(asc(schema.lexemes.frequencyRank), asc(schema.lexemes.id))
+              .limit(12)
+          : Promise.resolve([]),
+        parsed.data.scenarioSlug
+          ? db
+              .select({
+                title: schema.scenarios.title,
+                setting: schema.scenarios.setting,
+                objective: schema.scenarios.objective,
+                roleplayPrompt: schema.scenarios.roleplayPrompt,
+              })
+              .from(schema.scenarios)
+              .where(
+                and(
+                  eq(schema.scenarios.slug, parsed.data.scenarioSlug),
+                  eq(schema.scenarios.dialectId, dialectId)
+                )
+              )
+              .limit(1)
+          : Promise.resolve([]),
+        db
+          .select({
+            ar: schema.lexemes.arabicVoweled,
+            translit: schema.lexemes.translit,
+            en: schema.lexemes.translationEn,
+          })
+          .from(schema.userFsrsCards)
+          .innerJoin(schema.lexemes, eq(schema.userFsrsCards.lexemeId, schema.lexemes.id))
+          .where(
+            and(
+              eq(schema.userFsrsCards.userId, user.id),
+              eq(schema.userFsrsCards.dialectId, dialectId),
+              sql`${schema.userFsrsCards.reps} >= 1`
+            )
+          )
+          .orderBy(desc(schema.userFsrsCards.stability), asc(schema.lexemes.id))
+          .limit(45),
+        db
+          .select({ errorTag: schema.userErrorMastery.errorTag })
+          .from(schema.userErrorMastery)
+          .where(
+            and(
+              eq(schema.userErrorMastery.userId, user.id),
+              eq(schema.userErrorMastery.dialectId, dialectId),
+              eq(schema.userErrorMastery.cured, false)
+            )
+          )
+          .orderBy(
+            desc(schema.userErrorMastery.totalMisses),
+            desc(schema.userErrorMastery.lastSeenAt)
+          )
+          .limit(3),
+      ]);
+
+    const unit = unitRows[0] ?? null;
+    const scenario = scenarioRows[0] ?? null;
+    const unitTitle = unit?.title ?? null;
+    const unitGoal = unit?.goalSummary ?? null;
+    const scenarioTitle = scenario?.title ?? null;
+    const activeErrorTags = activeErrorRows.map((row) => row.errorTag);
+    const targetWords = unitLexemeRows.map((row) => ({
+      ar: row.ar,
+      plain: row.plain,
+      tr: row.translit[0] ?? "",
+      en: row.en,
+    }));
+    const knownWords = seenLexemeRows.map((row) => {
+      const tr = row.translit[0];
+      return tr ? `${row.ar} (${tr} = ${row.en})` : `${row.ar} (${row.en})`;
+    });
+
     const defaultContext =
       dialectId === "shami"
         ? "Ordering coffee and making casual plans with a friend in Amman or Beirut."
         : "Ordering coffee and chatting casually with a friend in Algiers.";
 
+    let scenarioContext = defaultContext;
+    if (scenario && parsed.data.scenarioContext) {
+      scenarioContext = `${scenario.title} (${scenario.setting}): ${parsed.data.scenarioContext}`;
+    } else if (scenario) {
+      scenarioContext = `${scenario.title} (${scenario.setting}): ${scenario.roleplayPrompt} Objective: ${scenario.objective}`;
+    } else if (parsed.data.scenarioContext) {
+      scenarioContext = parsed.data.scenarioContext;
+    } else if (unit) {
+      scenarioContext = `Unit Boss Call — ${unit.title}. Goal: ${unit.goalSummary}. Hold a realistic everyday spoken conversation where the learner accomplishes this goal.`;
+    }
+
     const tokenData = await createLiveVoiceToken({
       userId: user.id,
       dialectId,
-      scenarioContext: parsed.data.scenarioContext || defaultContext,
+      scenarioContext,
       showGermanHints: prefs.showGermanHints,
+      unitTitle,
+      unitGoal,
+      knownWords,
+      activeErrorTags,
+      registerMode: parsed.data.registerMode,
+      pace: parsed.data.pace,
     });
 
+    const payload = {
+      ...tokenData,
+      unitTitle,
+      targetWords,
+      activeErrorTags,
+      scenarioTitle,
+    };
+
     if (tokenData.configError) {
-      return NextResponse.json(tokenData, { status: 503 });
+      return NextResponse.json(payload, { status: 503 });
     }
 
-    return NextResponse.json(tokenData);
+    return NextResponse.json(payload);
   } catch (err) {
     console.error("ai/live-token error:", err);
     return NextResponse.json({ error: "Could not start live voice session." }, { status: 500 });

@@ -1,21 +1,78 @@
 {
   "id": "/",
-  "name": "speaq — Shami & Algerian Arabic",
+  "name": "speaq — Darja & Shami Arabic",
   "short_name": "speaq",
-  "description": "Long-horizon spoken Arabic trainer for Levantine (Shami) and Algerian Darja.",
+  "description": "Long-horizon spoken Arabic trainer for Algerian Darja and Levantine (Shami) to A2.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait-primary",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#07080b",
+  "theme_color": "#07080b",
   "categories": ["education", "books"],
   "icons": [
     {
       "src": "/icons/favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Today / Quick Review",
+      "short_name": "Today",
+      "url": "/?tab=today",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Live Boss Call",
+      "short_name": "Boss Call",
+      "url": "/?tab=converse",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Typing Trainer",
+      "short_name": "Typing",
+      "url": "/?tab=lab&tool=typing",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }
