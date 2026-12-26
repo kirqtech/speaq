@@ -83,6 +83,9 @@ export function SessionPlayer({
   const [dialogueAudioText, setDialogueAudioText] = useState<string | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
   const [aiChecking, setAiChecking] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [finishError, setFinishError] = useState<string | null>(null);
+  const [savingFinish, setSavingFinish] = useState(false);
   const [feedback, setFeedback] = useState<AnswerFeedbackState | null>(null);
   const [deepCoach, setDeepCoach] = useState<DeepCoachState | null>(null);
   const [coachError, setCoachError] = useState<string | null>(null);
@@ -142,6 +145,7 @@ export function SessionPlayer({
     setInkRevealed(false);
     setShowFullHarakatPeek(false);
     setFeedback(null);
+    setActionError(null);
     setDeepCoach(null);
     setCoachError(null);
     setRemedialAdded(false);
@@ -171,37 +175,44 @@ export function SessionPlayer({
     setHintLevel((prev) => (prev >= 3 ? 3 : ((prev + 1) as 0 | 1 | 2 | 3)));
   }, [sfx]);
 
-  const finishSession = useCallback(async () => {
-    playTactile("complete", sfx);
-    setFinished(true);
-    const avgMs = responseTimes.length
-      ? Math.round(responseTimes.reduce((a, b) => a + b, 0) / responseTimes.length)
-      : 0;
-    const totalChars = reviewLog
-      .filter((r) => r.wasCorrect)
-      .reduce((acc, r) => acc + r.exercise.expectedPlain.length, 0);
-    const mins = Math.max(0.15, (Date.now() - sessionStartMs) / 60000);
-    const wpm = totalChars > 0 ? Math.round(totalChars / 5 / mins) : null;
-    const denominator = Math.max(1, quizTotalCount);
+  const saveSessionCompletion = useCallback(async () => {
+    setSavingFinish(true);
+    setFinishError(null);
+    try {
+      const avgMs = responseTimes.length
+        ? Math.round(responseTimes.reduce((a, b) => a + b, 0) / responseTimes.length)
+        : 0;
+      const totalChars = reviewLog
+        .filter((r) => r.wasCorrect)
+        .reduce((acc, r) => acc + r.exercise.expectedPlain.length, 0);
+      const mins = Math.max(0.15, (Date.now() - sessionStartMs) / 60000);
+      const wpm = totalChars > 0 ? Math.round(totalChars / 5 / mins) : null;
+      const denominator = Math.max(1, quizTotalCount);
 
-    const res = await fetch("/api/session/complete", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        sessionId: activeSessionId,
-        dialectId,
-        mode: activeSessionId ? mode : "practice",
-        skillId: activeSessionId ? (skillId ?? null) : null,
-        unitId: activeSessionId ? (unitId ?? null) : null,
-        stageNumber,
-        cardsSeen: denominator,
-        cardsCorrect: Math.min(denominator, firstTryCorrect),
-        avgResponseMs: avgMs,
-        wpm,
-        waveCompletesStage1: waveInfo ? waveInfo.completesSkillStage1 : true,
-      }),
-    });
-    if (res.ok) {
+      const res = await fetch("/api/session/complete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sessionId: activeSessionId,
+          dialectId,
+          mode: activeSessionId ? mode : "practice",
+          skillId: activeSessionId ? (skillId ?? null) : null,
+          unitId: activeSessionId ? (unitId ?? null) : null,
+          stageNumber,
+          cardsSeen: denominator,
+          cardsCorrect: Math.min(denominator, firstTryCorrect),
+          avgResponseMs: avgMs,
+          wpm,
+          waveCompletesStage1: waveInfo ? waveInfo.completesSkillStage1 : true,
+        }),
+      });
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as { error?: string };
+        setFinishError(
+          errData.error ?? "Couldn't save this session yet. Retry to record your progress."
+        );
+        return;
+      }
       const data = await res.json();
       setSkillUnlocked(Boolean(data.skillUnlocked));
       setPassedGate({
@@ -210,9 +221,12 @@ export function SessionPlayer({
         waveSavedOnly: Boolean(data.waveSavedOnly),
       });
       onCompleted();
+    } catch {
+      setFinishError("Connection issue — couldn't save this session yet. Please retry.");
+    } finally {
+      setSavingFinish(false);
     }
   }, [
-    sfx,
     responseTimes,
     reviewLog,
     sessionStartMs,
@@ -227,6 +241,12 @@ export function SessionPlayer({
     waveInfo,
     onCompleted,
   ]);
+
+  const finishSession = useCallback(async () => {
+    playTactile("complete", sfx);
+    setFinished(true);
+    await saveSessionCompletion();
+  }, [sfx, saveSessionCompletion]);
 
   const submitAnswer = useCallback(
     async (override?: {
@@ -297,6 +317,7 @@ export function SessionPlayer({
       }
 
       if (allowAiJudge) setAiChecking(true);
+      setActionError(null);
       setSubmitting(true);
       const responseMs = Math.max(250, Date.now() - cardStartTime);
       const isRetryCard =
@@ -329,8 +350,26 @@ export function SessionPlayer({
             isOverride: allowAiJudge,
           }),
         });
-        const data = await res.json();
-        if (!res.ok) return;
+        const data = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          wasCorrect?: boolean;
+          verdict?: string;
+          aiJudged?: boolean;
+          softNote?: string | null;
+          coachingQuotaBlocked?: boolean;
+          diagnosis?: AnswerFeedbackState["diagnosis"];
+          nextDueDays?: number;
+          nextHarakatStage?: number;
+          remedialDrill?: ExerciseItem | null;
+        };
+        if (!res.ok) {
+          setActionError(
+            typeof data.error === "string" && data.error
+              ? data.error
+              : "Couldn't check your answer right now. Please try again."
+          );
+          return;
+        }
 
         if (current.kind === "teach_card") {
           if (currentIndex + 1 >= queue.length) void finishSession();
@@ -338,11 +377,12 @@ export function SessionPlayer({
           return;
         }
 
-        playTactile(data.wasCorrect ? "correct" : "wrong", sfx);
+        const wasCorrect = Boolean(data.wasCorrect);
+        playTactile(wasCorrect ? "correct" : "wrong", sfx);
         setInkRevealed(true);
         setFeedback({
-          wasCorrect: data.wasCorrect,
-          verdict: data.verdict,
+          wasCorrect,
+          verdict: data.verdict ?? (wasCorrect ? "correct" : "wrong"),
           aiJudged: data.aiJudged,
           softNote: data.softNote ?? null,
           coachingQuotaBlocked: Boolean(data.coachingQuotaBlocked),
@@ -360,7 +400,7 @@ export function SessionPlayer({
             {
               exercise: current,
               userAnswer: userInput,
-              wasCorrect: data.wasCorrect,
+              wasCorrect,
               explanation: data.diagnosis?.explanation,
               isRetry: isRetryCard,
             },
@@ -370,11 +410,11 @@ export function SessionPlayer({
             setFirstAttempts((prev) => {
               if (prev.has(key)) return prev;
               const next = new Map(prev);
-              next.set(key, Boolean(data.wasCorrect));
+              next.set(key, wasCorrect);
               return next;
             });
           }
-          if (data.wasCorrect) {
+          if (wasCorrect) {
             setStreak((s) => {
               const next = s + 1;
               setBestStreak((b) => Math.max(b, next));
@@ -393,7 +433,7 @@ export function SessionPlayer({
               setQueue((prev) => [...prev, { ...current, id: `${current.id}:retry` }]);
             }
           }
-        } else if (data.wasCorrect) {
+        } else if (wasCorrect) {
           // Semantic override flips first-attempt score and cancels queued retry
           setFirstAttempts((prev) => {
             const next = new Map(prev);
@@ -409,6 +449,8 @@ export function SessionPlayer({
           );
           setQueue((prev) => prev.filter((item) => item.id !== `${current.id}:retry`));
         }
+      } catch {
+        setActionError("Connection issue — couldn't reach the server. Please try again.");
       } finally {
         setSubmitting(false);
         setAiChecking(false);
@@ -437,6 +479,7 @@ export function SessionPlayer({
     playTactile("tap", sfx);
     audioCue.stop();
     setFeedback(null);
+    setActionError(null);
     setSelectedOptionId(null);
     setTypedInput("");
     setPickedTileIds([]);
@@ -470,8 +513,11 @@ export function SessionPlayer({
       });
       const data = await res.json();
       if (res.ok && data.explanation) setDeepCoach(data.explanation);
-      else if (res.status === 429) setCoachError(data.error ?? "Daily AI explanation limit reached.");
+      else if (res.status === 429)
+        setCoachError("Extra explanations are paused for today — try again tomorrow.");
       else setCoachError(data.error ?? "Could not fetch explanation right now.");
+    } catch {
+      setCoachError("Connection issue — could not fetch explanation right now.");
     } finally {
       setCoachLoading(false);
     }
@@ -619,46 +665,65 @@ export function SessionPlayer({
 
   if (finished) {
     return (
-      <SessionSummaryView
-        accuracyPct={accuracyPct}
-        firstTryCorrect={firstTryCorrect}
-        firstTryCount={firstTryCount}
-        quizTotalCount={quizTotalCount}
-        bestStreak={bestStreak}
-        elapsedSec={elapsedSec}
-        reviewLog={reviewLog}
-        reviewTab={reviewTab}
-        skillUnlocked={skillUnlocked}
-        passedGate={passedGate}
-        waveInfo={waveInfo}
-        onChangeReviewTab={setReviewTab}
-        onPracticeMissed={(mistakes) => {
-          const retryItems = mistakes.map((m, i) => ({
-            ...m.exercise,
-            id: `${m.exercise.id}:mr:${i}`,
-          }));
-          // Fresh practice state so we NEVER overwrite the completed lesson session
-          setActiveSessionId(null);
-          setBaseExercises(retryItems);
-          setQueue(retryItems);
-          setCurrentIndex(0);
-          setReviewLog([]);
-          setFirstAttempts(new Map());
-          setResponseTimes([]);
-          setStreak(0);
-          setBestStreak(0);
-          setSessionStartMs(Date.now());
-          setElapsedSec(0);
-          setFinished(false);
-        }}
-        onExit={onExit}
-      />
+      <div className="flex w-full flex-col gap-3">
+        {finishError && (
+          <div
+            role="alert"
+            className="feedback-panel-warn mx-auto flex w-full max-w-[44rem] flex-wrap items-center justify-between gap-2.5 rounded-[14px] px-4 py-3 text-[0.82rem]"
+          >
+            <span className="text-[var(--text-soft)]">{finishError}</span>
+            <button
+              type="button"
+              disabled={savingFinish}
+              onClick={() => void saveSessionCompletion()}
+              className="button button--accent button--small min-h-[2.4rem]"
+            >
+              {savingFinish ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Retry save"}
+            </button>
+          </div>
+        )}
+        <SessionSummaryView
+          accuracyPct={accuracyPct}
+          firstTryCorrect={firstTryCorrect}
+          firstTryCount={firstTryCount}
+          quizTotalCount={quizTotalCount}
+          bestStreak={bestStreak}
+          elapsedSec={elapsedSec}
+          reviewLog={reviewLog}
+          reviewTab={reviewTab}
+          skillUnlocked={skillUnlocked}
+          passedGate={passedGate}
+          waveInfo={waveInfo}
+          onChangeReviewTab={setReviewTab}
+          onPracticeMissed={(mistakes) => {
+            const retryItems = mistakes.map((m, i) => ({
+              ...m.exercise,
+              id: `${m.exercise.id}:mr:${i}`,
+            }));
+            // Fresh practice state so we NEVER overwrite the completed lesson session
+            setActiveSessionId(null);
+            setBaseExercises(retryItems);
+            setQueue(retryItems);
+            setCurrentIndex(0);
+            setReviewLog([]);
+            setFirstAttempts(new Map());
+            setResponseTimes([]);
+            setStreak(0);
+            setBestStreak(0);
+            setFinishError(null);
+            setSessionStartMs(Date.now());
+            setElapsedSec(0);
+            setFinished(false);
+          }}
+          onExit={onExit}
+        />
+      </div>
     );
   }
 
   if (!current) {
     return (
-      <div className="hero-surface nateq-stage mx-auto max-w-[36rem] p-8 text-center">
+      <div className="lesson-stage mx-auto max-w-[36rem] p-8 text-center">
         <p className="text-[var(--muted)]">No exercises found for this mode yet.</p>
         <button type="button" onClick={onExit} className="button button--primary mt-4 min-h-[3rem]">
           Back
@@ -700,7 +765,7 @@ export function SessionPlayer({
   const showChoiceOrListen = isChoiceViewKind(current.kind);
 
   return (
-    <div className="mx-auto flex w-full max-w-[54rem] flex-col gap-3 overflow-x-hidden pb-28 sm:pb-6">
+    <div className="mx-auto flex w-full max-w-[54rem] flex-col gap-3 overflow-x-hidden pb-36 sm:pb-6">
       {/* Top bar */}
       <div className="flex items-center justify-between gap-2">
         <button
@@ -838,7 +903,7 @@ export function SessionPlayer({
       )}
 
       {/* Main Exercise Stage */}
-      <div className="hero-surface nateq-stage flex min-h-[21rem] w-full flex-col items-center justify-center overflow-x-hidden px-4 py-6 sm:min-h-[25rem] sm:px-9 sm:py-10">
+      <div className="lesson-stage flex min-h-[21rem] w-full flex-col items-center justify-center overflow-x-hidden px-4 py-5 sm:min-h-[25rem] sm:px-9 sm:py-9">
         <StageMetaHeader
           promptBadge={current.promptBadge}
           statusTag={statusTag}
@@ -889,6 +954,7 @@ export function SessionPlayer({
             onSubmitTyped={() => void submitAnswer()}
             onInspectWord={onInspectWord}
             onTapCue={() => playTactile("tap", sfx)}
+            onSkipCard={goNext}
           />
         ) : (
           <ProductionAndMorphViews
@@ -922,7 +988,26 @@ export function SessionPlayer({
             onTapCue={() => playTactile("tap", sfx)}
             onTileCue={() => playTactile("tile", sfx)}
             onOutcomeCue={(ok) => playTactile(ok ? "correct" : "wrong", sfx)}
+            onSkipCard={goNext}
+            soundEffects={sfx}
+            reducedMotion={Boolean(prefs.reducedMotion)}
           />
+        )}
+
+        {actionError && !feedback && (
+          <div
+            role="alert"
+            className="feedback-panel-warn mt-4 flex w-full max-w-[38rem] flex-wrap items-center justify-between gap-2 rounded-[12px] px-4 py-2.5 text-[0.8rem]"
+          >
+            <span className="text-[var(--text-soft)]">{actionError}</span>
+            <button
+              type="button"
+              onClick={() => setActionError(null)}
+              className="font-mono text-[11px] font-medium text-[var(--warn)] hover:underline"
+            >
+              Dismiss
+            </button>
+          </div>
         )}
 
         {!feedback && current.kind !== "teach_card" && isIntroStage && hintLevel < 3 && (
@@ -955,8 +1040,8 @@ export function SessionPlayer({
         )}
       </div>
 
-      {/* Sticky mobile/desktop thumb-zone action dock */}
-      <div className="thumb-dock fixed right-0 bottom-0 left-0 z-30 border-t border-[var(--border)] bg-[var(--bg-elevated)]/95 px-4 py-3 pb-[max(0.8rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+      {/* Sticky mobile / calm desktop thumb-zone action dock (positioning owned by globals.css) */}
+      <div className="thumb-dock">
         <div className="mx-auto flex w-full max-w-[42rem] items-center justify-end gap-2.5">
           {current.kind === "teach_card" ? (
             <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-center">

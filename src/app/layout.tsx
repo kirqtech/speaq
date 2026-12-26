@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import {
   Space_Grotesk,
+  Fraunces,
   IBM_Plex_Sans_Arabic,
   Amiri,
   Readex_Pro,
@@ -12,6 +13,13 @@ const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-ui-loaded",
+  display: "swap",
+});
+
+const fraunces = Fraunces({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-display-loaded",
   display: "swap",
 });
 
@@ -68,14 +76,14 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
-  themeColor: "#07080b",
+  themeColor: "#090706",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="en"
-      className={`font-modern ${spaceGrotesk.variable} ${ibmPlexArabic.variable} ${amiri.variable} ${readexPro.variable} ${ibmPlexMono.variable}`}
+      className={`font-modern ${spaceGrotesk.variable} ${fraunces.variable} ${ibmPlexArabic.variable} ${amiri.variable} ${readexPro.variable} ${ibmPlexMono.variable}`}
       suppressHydrationWarning
     >
       <head>

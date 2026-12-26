@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   BarChart3,
   Compass,
@@ -58,6 +58,11 @@ interface ActiveSession {
   } | null;
 }
 
+interface BossCallIntent {
+  unitId?: string;
+  nonce: number;
+}
+
 const VALID_TOOLS = new Set<LabToolId>([
   "typing",
   "scenarios",
@@ -92,7 +97,7 @@ const NAV_ITEMS: Array<{
   { id: "path", label: "Path", mobileLabel: "Path", icon: Compass },
   { id: "converse", label: "Talk", mobileLabel: "Talk", icon: MessageSquare },
   { id: "lab", label: "Lab", mobileLabel: "Lab", icon: FlaskConical },
-  { id: "progress", label: "Progress", mobileLabel: "Stats", icon: BarChart3 },
+  { id: "progress", label: "Progress", mobileLabel: "Progress", icon: BarChart3 },
 ];
 
 export function SpeaqApp() {
@@ -105,7 +110,7 @@ export function SpeaqApp() {
   const [activeTab, setActiveTab] = useState<TabId>("today");
   const [labTool, setLabTool] = useState<LabToolId>("typing");
   const [expandedUnitId, setExpandedUnitId] = useState<string | null>(null);
-  const [bossCallUnitId, setBossCallUnitId] = useState<string | undefined>(undefined);
+  const [bossCallIntent, setBossCallIntent] = useState<BossCallIntent | null>(null);
   const [activeSession, setActiveSession] = useState<ActiveSession | null>(null);
   const [activeScenarioId, setActiveScenarioId] = useState<string | null>(null);
   const [startingMode, setStartingMode] = useState<string | null>(null);
@@ -116,10 +121,21 @@ export function SpeaqApp() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetTab, setSheetTab] = useState<"legend" | "settings">("legend");
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 2600);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 2800);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
   }, []);
 
   // Honor manifest.webmanifest shortcuts & URL query params on mount
@@ -131,23 +147,29 @@ export function SpeaqApp() {
     setLabTool(parseInitialTool(toolParam));
   }, []);
 
-  const navigateTab = useCallback((tab: TabId, nextTool?: LabToolId) => {
-    setInspectWord(null);
-    setActiveTab(tab);
-    if (nextTool) setLabTool(nextTool);
-    try {
-      const url = new URL(window.location.href);
-      url.searchParams.set("tab", tab);
-      if (tab === "lab" && nextTool) {
-        url.searchParams.set("tool", nextTool);
-      } else if (tab !== "lab") {
-        url.searchParams.delete("tool");
+  const navigateTab = useCallback(
+    (tab: TabId, nextTool?: LabToolId, opts?: { preserveBossCall?: boolean }) => {
+      setInspectWord(null);
+      setActiveTab(tab);
+      if (nextTool) setLabTool(nextTool);
+      if (!opts?.preserveBossCall) {
+        setBossCallIntent(null);
       }
-      window.history.replaceState(null, "", url.pathname + url.search);
-    } catch {
-      // ignore history errors
-    }
-  }, []);
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set("tab", tab);
+        if (tab === "lab" && nextTool) {
+          url.searchParams.set("tool", nextTool);
+        } else if (tab !== "lab") {
+          url.searchParams.delete("tool");
+        }
+        window.history.replaceState(null, "", url.pathname + url.search);
+      } catch {
+        // ignore history errors
+      }
+    },
+    []
+  );
 
   // Sync HTML data attributes for flash-free dialect theme, font, Arabic size & reduced motion
   useEffect(() => {
@@ -219,35 +241,32 @@ export function SpeaqApp() {
     return () => window.removeEventListener("keydown", onKey);
   }, [activeSession, activeScenarioId, dialectModalOpen, fontModalOpen]);
 
-  const loadCurriculum = useCallback(
-    async (dialectOverride?: DialectId) => {
-      setLoadingCurriculum(true);
-      try {
-        const qs = dialectOverride ? `?dialect=${dialectOverride}` : "";
-        const res = await fetch(`/api/curriculum${qs}`);
-        if (res.status === 401) {
-          setUser(null);
-          return;
-        }
-        const data = (await res.json()) as CurriculumPayload;
-        if (res.ok) {
-          setCurriculum(data);
-          if (data.prefs) setPrefs(data.prefs);
-          setExpandedUnitId((prev) => {
-            if (prev && data.units.some((u) => u.id === prev)) return prev;
-            const firstIncomplete =
-              data.units.find((u) => u.unlocked && u.progressPct < 100) ??
-              data.units.find((u) => u.progressPct < 100) ??
-              data.units[0];
-            return firstIncomplete?.id ?? null;
-          });
-        }
-      } finally {
-        setLoadingCurriculum(false);
+  const loadCurriculum = useCallback(async (dialectOverride?: DialectId) => {
+    setLoadingCurriculum(true);
+    try {
+      const qs = dialectOverride ? `?dialect=${dialectOverride}` : "";
+      const res = await fetch(`/api/curriculum${qs}`);
+      if (res.status === 401) {
+        setUser(null);
+        return;
       }
-    },
-    []
-  );
+      const data = (await res.json()) as CurriculumPayload;
+      if (res.ok) {
+        setCurriculum(data);
+        if (data.prefs) setPrefs(data.prefs);
+        setExpandedUnitId((prev) => {
+          if (prev && data.units.some((u) => u.id === prev)) return prev;
+          const firstIncomplete =
+            data.units.find((u) => u.unlocked && u.progressPct < 100) ??
+            data.units.find((u) => u.progressPct < 100) ??
+            data.units[0];
+          return firstIncomplete?.id ?? null;
+        });
+      }
+    } finally {
+      setLoadingCurriculum(false);
+    }
+  }, []);
 
   useEffect(() => {
     fetch("/api/auth/me")
@@ -263,27 +282,52 @@ export function SpeaqApp() {
   }, [loadCurriculum]);
 
   const updatePrefs = async (patch: Partial<UserPrefsDTO>) => {
-    setPrefs((prev) => ({ ...prev, ...patch }));
-    const res = await fetch("/api/preferences", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(patch),
+    const previousPatch: Partial<UserPrefsDTO> = {};
+    setPrefs((prev) => {
+      for (const key of Object.keys(patch) as Array<keyof UserPrefsDTO>) {
+        (previousPatch as Record<string, unknown>)[key] = prev[key];
+      }
+      return { ...prev, ...patch };
     });
-    if (res.ok && patch.activeDialect) {
-      setExpandedUnitId(null);
-      setBossCallUnitId(undefined);
-      setActiveSession(null);
-      setActiveScenarioId(null);
-      showToast(`Switched to ${DIALECT_META[patch.activeDialect].name}`);
-      void loadCurriculum(patch.activeDialect);
+
+    try {
+      const res = await fetch("/api/preferences", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      if (!res.ok) {
+        setPrefs((prev) => ({ ...prev, ...previousPatch }));
+        showToast("Couldn't save setting — try again.");
+        return;
+      }
+      if (patch.activeDialect) {
+        setExpandedUnitId(null);
+        setBossCallIntent(null);
+        setActiveSession(null);
+        setActiveScenarioId(null);
+        showToast(`Switched to ${DIALECT_META[patch.activeDialect].name}`);
+        void loadCurriculum(patch.activeDialect);
+      }
+    } catch {
+      setPrefs((prev) => ({ ...prev, ...previousPatch }));
+      showToast("Couldn't save setting — try again.");
     }
   };
 
   const handleLogout = async () => {
+    try {
+      navigator.serviceWorker?.controller?.postMessage({ type: "CLEAR_TTS_CACHE" });
+    } catch {
+      // ignore service worker messaging errors
+    }
     await fetch("/api/auth/logout", { method: "POST" });
     setUser(null);
     setCurriculum(null);
     setSheetOpen(false);
+    setBossCallIntent(null);
+    setActiveSession(null);
+    setActiveScenarioId(null);
   };
 
   const startSession = async (params: StartSessionParams) => {
@@ -336,15 +380,15 @@ export function SpeaqApp() {
 
   const handleStartBossCall = useCallback(
     (unitId?: string) => {
-      if (unitId) setBossCallUnitId(unitId);
-      navigateTab("converse");
+      setBossCallIntent({ unitId, nonce: Date.now() });
+      navigateTab("converse", undefined, { preserveBossCall: true });
     },
     [navigateTab]
   );
 
   if (!authChecked) {
     return (
-      <div className="flex min-h-[100dvh] items-center justify-center bg-black">
+      <div className="flex min-h-[100dvh] items-center justify-center bg-[var(--bg)]">
         <Loader2 className="h-6 w-6 animate-spin text-[var(--accent)]" />
       </div>
     );
@@ -363,14 +407,15 @@ export function SpeaqApp() {
 
   const meta = DIALECT_META[prefs.activeDialect];
   const summary = curriculum?.summary;
+  const dueCount = summary?.dueCount ?? 0;
+  const dueBadgeText = dueCount > 99 ? "99+" : String(dueCount);
   const targetCefr = prefs.targetCefr ?? "A2";
   const inFocusMode = Boolean(activeSession || activeScenarioId);
-  const resolvedUnitId = bossCallUnitId ?? expandedUnitId ?? curriculum?.units[0]?.id;
 
   return (
     <div className="app-shell">
-      {/* Crisp Top Header — compact on 412px Android, segmented tabs on desktop */}
-      <header className="site-header">
+      {/* Header — calm 52px bar on mobile, balanced segmented tabs on desktop */}
+      <header className="site-header h-[52px] py-0 md:h-auto md:py-[1.15rem] md:pb-[0.9rem]">
         <button
           type="button"
           onClick={() => {
@@ -379,15 +424,16 @@ export function SpeaqApp() {
             navigateTab("today");
           }}
           className="brand shrink-0 border-0 bg-transparent p-0 text-left"
+          aria-label="Speaq home"
         >
           <img
             src="/icons/favicon.svg"
             alt=""
-            width={32}
-            height={32}
-            className="h-8 w-8 shrink-0 rounded-[9px]"
+            width={30}
+            height={30}
+            className="h-[30px] w-[30px] shrink-0 rounded-[9px] md:h-8 md:w-8"
           />
-          <span className="brand-text">
+          <span className="brand-text border-l-0 pl-0 sm:border-l sm:pl-[0.72rem]">
             <span className="brand-name">speaq</span>
             <span className="brand-subtitle hidden sm:block">
               {meta.shortName.toLowerCase()} · {targetCefr.toLowerCase()}
@@ -396,7 +442,11 @@ export function SpeaqApp() {
         </button>
 
         {!inFocusMode && (
-          <nav className="mode-tabs hidden md:inline-flex" role="tablist" aria-label="Main navigation">
+          <nav
+            className="mode-tabs hidden md:inline-flex"
+            role="tablist"
+            aria-label="Main navigation"
+          >
             {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
               const active = activeTab === id;
               return (
@@ -410,9 +460,12 @@ export function SpeaqApp() {
                 >
                   <Icon className="h-3.5 w-3.5" />
                   <span>{label}</span>
-                  {id === "today" && (summary?.dueCount ?? 0) > 0 && (
-                    <span className="rounded-full bg-[var(--accent)] px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-black">
-                      {summary?.dueCount}
+                  {id === "today" && dueCount > 0 && (
+                    <span
+                      aria-label={`${dueCount} due`}
+                      className="rounded-full bg-[var(--accent)] px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none tabular-nums text-[var(--ink-on-accent)]"
+                    >
+                      {dueBadgeText}
                     </span>
                   )}
                 </button>
@@ -425,20 +478,21 @@ export function SpeaqApp() {
           <button
             type="button"
             onClick={() => setDialectModalOpen(true)}
-            className="glass-pill min-h-[38px]"
-            title="Switch dialect (Alt+D or Ctrl+K)"
+            className="glass-pill min-h-[40px] px-3"
+            title="Switch dialect (Alt+D)"
           >
             <span
               className="h-2.5 w-2.5 shrink-0 rounded-full"
               style={{ background: meta.accent }}
             />
-            <span className="max-w-[5.2rem] truncate sm:max-w-[7rem]">{meta.shortName}</span>
-            <kbd className="hidden lg:inline">Alt+D</kbd>
+            <span className="max-w-[5.4rem] truncate sm:max-w-[7rem]">{meta.shortName}</span>
           </button>
 
           <DailyRing
             count={summary?.todayCards ?? 0}
             goal={summary?.todayGoal ?? prefs.dailyGoalCards}
+            size={21}
+            className="h-10 w-10"
             onClick={() => navigateTab("progress")}
           />
 
@@ -471,7 +525,7 @@ export function SpeaqApp() {
               setSheetTab("settings");
               setSheetOpen(true);
             }}
-            className="icon-button"
+            className="icon-button h-10 w-10"
             title="Settings"
             aria-label="Settings"
           >
@@ -525,7 +579,7 @@ export function SpeaqApp() {
             <Loader2 className="h-6 w-6 animate-spin text-[var(--accent)]" />
           </div>
         ) : !curriculum ? (
-          <div className="nateq-stage mx-auto flex max-w-[28rem] flex-col items-center gap-3 p-8 text-center">
+          <div className="lesson-stage mx-auto mt-6 flex max-w-[28rem] flex-col items-center gap-3 p-8 text-center">
             <p className="m-0 text-[0.88rem] text-[var(--text-soft)]">
               Could not load your curriculum right now.
             </p>
@@ -563,9 +617,10 @@ export function SpeaqApp() {
           />
         ) : activeTab === "converse" ? (
           <ChatView
+            key={bossCallIntent ? `boss-${bossCallIntent.nonce}` : "talk"}
             dialectId={prefs.activeDialect}
             scenarios={curriculum.scenarios}
-            activeUnitId={resolvedUnitId}
+            activeUnitId={bossCallIntent?.unitId}
             units={curriculum.units.map((u) => ({
               id: u.id,
               unitNumber: u.unitNumber,
@@ -592,7 +647,7 @@ export function SpeaqApp() {
         )}
       </main>
 
-      {/* Mobile 5-Tab Bottom Bar (>= 56px touch height, hidden in focus/session mode) */}
+      {/* Mobile 5-Tab Bottom Bar — single crisp top active indicator */}
       {!inFocusMode && (
         <nav className="mobile-tab-bar" aria-label="Main navigation">
           <div className="grid grid-cols-5 gap-1">
@@ -604,19 +659,29 @@ export function SpeaqApp() {
                   type="button"
                   aria-current={active ? "page" : undefined}
                   onClick={() => navigateTab(id)}
-                  className={`relative flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-[14px] text-[10.5px] font-medium transition-colors ${
+                  className={`relative flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-[14px] text-[10.5px] font-medium transition-all duration-200 ${
                     active
                       ? "bg-[var(--accent-soft)] text-[var(--accent-strong)]"
-                      : "text-[var(--muted)]"
+                      : "text-[var(--muted)] hover:text-[var(--text-soft)]"
                   }`}
                 >
-                  {active && (
-                    <span
-                      className="absolute top-1 h-[3px] w-5 rounded-full"
-                      style={{ background: "var(--accent)" }}
-                    />
-                  )}
-                  <Icon className="h-[18px] w-[18px]" />
+                  <span
+                    aria-hidden="true"
+                    className={`absolute top-[3px] h-[3px] rounded-full bg-[var(--accent)] transition-all duration-200 ${
+                      active ? "w-5 opacity-100" : "w-0 opacity-0"
+                    }`}
+                  />
+                  <span className="relative inline-flex items-center justify-center">
+                    <Icon className="h-[18px] w-[18px]" />
+                    {id === "today" && dueCount > 0 && (
+                      <span
+                        aria-label={`${dueCount} due`}
+                        className="absolute -top-1.5 -right-2.5 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-[var(--accent)] px-1 font-mono text-[9px] font-semibold leading-none tabular-nums text-[var(--ink-on-accent)] shadow-sm"
+                      >
+                        {dueBadgeText}
+                      </span>
+                    )}
+                  </span>
                   <span>{mobileLabel}</span>
                 </button>
               );
@@ -657,7 +722,11 @@ export function SpeaqApp() {
 
       {/* Toast */}
       {toast && (
-        <div className="animate-fade-up fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full border border-[var(--accent-line)] bg-[var(--bg-elevated)]/95 px-4 py-1.5 font-mono text-[12px] text-[var(--text)] shadow-xl md:bottom-6">
+        <div
+          role="status"
+          aria-live="polite"
+          className="animate-fade-up fixed bottom-[calc(5.2rem+env(safe-area-inset-bottom,0px))] left-1/2 z-50 max-w-[calc(100vw-2rem)] -translate-x-1/2 whitespace-nowrap rounded-full border border-[var(--accent-line)] bg-[var(--panel-raised)] px-4 py-2 text-[12.5px] font-medium text-[var(--text)] shadow-2xl md:bottom-6"
+        >
           {toast}
         </div>
       )}

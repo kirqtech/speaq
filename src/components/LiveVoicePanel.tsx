@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { GoogleGenAI, Modality } from "@google/genai";
 import type { DialectId, VoiceScorecard } from "@/db/schema";
+import { friendlyErrorTag } from "@/lib/copy";
 import { ClickableArabic } from "./ClickableArabic";
 
 const WORKLET_PROCESSOR_SOURCE = `
@@ -225,7 +226,9 @@ const SCENARIO_PRESETS: ScenarioPreset[] = [
     mode: "scenario",
     slugs: {
       algerian: "hanout-grocery-run",
-      shami: "pharmacy-and-market-errands",
+      // No distinct Shami souq/produce scenario exists in src/data/shami/scenarios.ts
+      // (pharmacy-and-market-errands is pharmacy-focused), so use the souq context directly.
+      shami: "",
     },
     contexts: {
       algerian: "Buying produce at a local hanout or street market in Algiers, asking prices, and politely bargaining down.",
@@ -424,7 +427,7 @@ function ScorecardView({
             {completedAt ? <span>· {formatSessionDate(completedAt)}</span> : null}
           </div>
         </div>
-        <span className="voice-pill inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--voice-line)] bg-[var(--voice-soft)] px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-[var(--voice)]">
+        <span className="voice-pill inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--voice-line)] bg-[var(--voice-soft)] px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider text-[var(--voice)]">
           <Sparkles className="h-3 w-3" /> Debrief
         </span>
       </div>
@@ -496,12 +499,12 @@ function ScorecardView({
                 className="surface-card space-y-2 rounded-[14px] border border-[var(--border)] bg-white/[0.02] p-3.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--muted)]">
+                  <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
                     You said → Natural street form
                   </span>
                   {fix.errorTag && (
-                    <span className="rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-2 py-0.5 font-mono text-[10px] text-[var(--note)]">
-                      {fix.errorTag}
+                    <span className="rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--note)]">
+                      {friendlyErrorTag(fix.errorTag)}
                     </span>
                   )}
                 </div>
@@ -531,11 +534,11 @@ function ScorecardView({
         </div>
       )}
 
-      {/* Fusha / Dialect Leaks */}
+      {/* Formal & Other-Dialect Slips */}
       {scorecard.leaks?.length > 0 && (
         <div className="space-y-2">
           <h4 className="m-0 font-mono text-[11px] uppercase tracking-wider text-[var(--error-strong)]">
-            Fusha &amp; Dialect Leaks
+            Formal &amp; Other-Dialect Slips
           </h4>
           <div className="space-y-2">
             {scorecard.leaks.map((leak, idx) => {
@@ -552,8 +555,8 @@ function ScorecardView({
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                      <span className="font-mono text-[10px] uppercase tracking-wider">
-                        {isFusha ? "Fusha leak" : "Other dialect"}
+                      <span className="font-mono text-[11px] uppercase tracking-wider">
+                        {isFusha ? "Formal Arabic" : "Other dialect"}
                       </span>
                     </div>
                     <div className="text-[0.88rem] text-[var(--text)]" dir="auto">
@@ -575,11 +578,11 @@ function ScorecardView({
         </div>
       )}
 
-      {/* Save to FSRS */}
+      {/* Save words for review */}
       {scorecard.saveableVocab?.length > 0 && (
         <div className="space-y-2">
           <h4 className="m-0 font-mono text-[11px] uppercase tracking-wider text-[var(--accent-strong)]">
-            Save to FSRS Queue
+            Save Words for Review
           </h4>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {scorecard.saveableVocab.map((item, idx) => {
@@ -622,7 +625,7 @@ function ScorecardView({
                       "Retry"
                     ) : (
                       <>
-                        <BookmarkPlus className="h-4 w-4 text-[var(--accent)]" /> Save
+                        <BookmarkPlus className="h-4 w-4 text-[var(--accent)]" /> Save word
                       </>
                     )}
                   </span>
@@ -638,12 +641,12 @@ function ScorecardView({
 
 export function LiveVoicePanel({
   dialectId,
-  liveUsed,
   onSessionStarted,
   activeUnitId,
   units,
   onInspectWord,
   initialScenarioSlug,
+  bossCallNonce,
 }: {
   dialectId: DialectId;
   liveUsed?: number;
@@ -652,13 +655,16 @@ export function LiveVoicePanel({
   units?: LiveUnitSummary[];
   onInspectWord?: (word: string) => void;
   initialScenarioSlug?: string;
+  bossCallNonce?: number;
 }) {
   const [selectedPreset, setSelectedPreset] = useState<PresetKey>(() => {
+    if (typeof bossCallNonce === "number" && bossCallNonce > 0) return "boss";
     const matched = findPresetBySlug(initialScenarioSlug);
     if (matched) return matched;
     return activeUnitId ? "boss" : "cafe";
   });
   const [customScenarioSlug, setCustomScenarioSlug] = useState<string | null>(() => {
+    if (typeof bossCallNonce === "number" && bossCallNonce > 0) return null;
     if (!initialScenarioSlug) return null;
     return findPresetBySlug(initialScenarioSlug) ? null : initialScenarioSlug;
   });
@@ -666,6 +672,7 @@ export function LiveVoicePanel({
     if (activeUnitId) return activeUnitId;
     return units?.[0]?.id ?? "";
   });
+  const prevBossCallNonceRef = useRef<number>(bossCallNonce ?? 0);
   const [registerMode, setRegisterMode] = useState<RegisterMode>("natural");
   const [pace, setPace] = useState<PaceMode>("natural");
 
@@ -726,6 +733,11 @@ export function LiveVoicePanel({
   const coreOrbRef = useRef<HTMLDivElement | null>(null);
 
   const prevDialectRef = useRef<DialectId>(dialectId);
+  const mountedRef = useRef(true);
+  const historyReqIdRef = useRef(0);
+  const historyAbortRef = useRef<AbortController | null>(null);
+  const debriefReqIdRef = useRef(0);
+  const debriefAbortRef = useRef<AbortController | null>(null);
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
   mutedRef.current = muted;
@@ -735,13 +747,33 @@ export function LiveVoicePanel({
     return units.find((u) => u.id === selectedUnitId) ?? units.find((u) => u.id === activeUnitId) ?? units[0];
   }, [units, selectedUnitId, activeUnitId]);
 
+  // Initialize selectedUnitId when units load or dialect changes, without snapping back manual picks.
   useEffect(() => {
-    if (activeUnitId) {
-      setSelectedUnitId(activeUnitId);
-    } else if (units?.length && !units.some((u) => u.id === selectedUnitId)) {
-      setSelectedUnitId(units[0]!.id);
+    if (!units?.length) return;
+    setSelectedUnitId((prev) => {
+      if (prev && units.some((u) => u.id === prev)) return prev;
+      if (activeUnitId && units.some((u) => u.id === activeUnitId)) return activeUnitId;
+      return units[0]!.id;
+    });
+  }, [units, activeUnitId]);
+
+  // Explicitly sync to activeUnitId and Boss Call preset only when Boss Call is triggered.
+  useEffect(() => {
+    if (
+      typeof bossCallNonce === "number" &&
+      bossCallNonce > 0 &&
+      bossCallNonce !== prevBossCallNonceRef.current
+    ) {
+      prevBossCallNonceRef.current = bossCallNonce;
+      setCustomScenarioSlug(null);
+      setSelectedPreset("boss");
+      if (activeUnitId) {
+        setSelectedUnitId(activeUnitId);
+      } else if (units?.length) {
+        setSelectedUnitId(units[0]!.id);
+      }
     }
-  }, [activeUnitId, units, selectedUnitId]);
+  }, [bossCallNonce, activeUnitId, units]);
 
   useEffect(() => {
     if (!initialScenarioSlug) return;
@@ -815,34 +847,80 @@ export function LiveVoicePanel({
     setActiveSpeaker("idle");
   }, [clearPlaybackQueue, stopMeterLoop]);
 
-  useEffect(() => () => teardownMedia(), [teardownMedia]);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      historyReqIdRef.current += 1;
+      historyAbortRef.current?.abort();
+      historyAbortRef.current = null;
+      debriefReqIdRef.current += 1;
+      debriefAbortRef.current?.abort();
+      debriefAbortRef.current = null;
+      teardownMedia();
+    };
+  }, [teardownMedia]);
 
   const loadHistory = useCallback(async (targetDialect: DialectId) => {
+    historyAbortRef.current?.abort();
+    const controller = new AbortController();
+    historyAbortRef.current = controller;
+    const reqId = historyReqIdRef.current + 1;
+    historyReqIdRef.current = reqId;
     setHistoryLoading(true);
     setHistoryError(null);
     try {
       const res = await fetch(
-        `/api/ai/voice-sessions?dialect=${encodeURIComponent(targetDialect)}&limit=20`
+        `/api/ai/voice-sessions?dialect=${encodeURIComponent(targetDialect)}&limit=20`,
+        { signal: controller.signal }
       );
       const data = (await res.json()) as {
         sessions?: VoiceSessionRecord[];
         error?: string;
       };
+      if (
+        controller.signal.aborted ||
+        !mountedRef.current ||
+        historyReqIdRef.current !== reqId ||
+        prevDialectRef.current !== targetDialect
+      ) {
+        return;
+      }
       if (!res.ok) {
         setHistoryError(data.error ?? "Could not load past calls.");
         return;
       }
       setHistorySessions(Array.isArray(data.sessions) ? data.sessions : []);
     } catch {
+      if (
+        controller.signal.aborted ||
+        !mountedRef.current ||
+        historyReqIdRef.current !== reqId ||
+        prevDialectRef.current !== targetDialect
+      ) {
+        return;
+      }
       setHistoryError("Could not load past calls.");
     } finally {
-      setHistoryLoading(false);
+      if (
+        !controller.signal.aborted &&
+        mountedRef.current &&
+        historyReqIdRef.current === reqId
+      ) {
+        setHistoryLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     if (prevDialectRef.current !== dialectId) {
       prevDialectRef.current = dialectId;
+      historyReqIdRef.current += 1;
+      historyAbortRef.current?.abort();
+      historyAbortRef.current = null;
+      debriefReqIdRef.current += 1;
+      debriefAbortRef.current?.abort();
+      debriefAbortRef.current = null;
       teardownMedia();
       transcriptRef.current = [];
       callMetaRef.current = null;
@@ -853,6 +931,8 @@ export function LiveVoicePanel({
       setError(null);
       setMuted(false);
       setElapsedSec(0);
+      setHistorySessions([]);
+      setHistoryError(null);
       setExpandedSessionId(null);
       setSavedVocabMap({});
       setPhase("setup");
@@ -975,6 +1055,9 @@ export function LiveVoicePanel({
   const playPcmChunk = useCallback((b64: string) => {
     const outCtx = ctxOutRef.current;
     if (!outCtx) return;
+    if (outCtx.state === "suspended") {
+      void outCtx.resume().catch(() => undefined);
+    }
     const floats = base64Pcm16ToFloat32(b64);
     if (!floats.length) return;
     const buffer = outCtx.createBuffer(1, floats.length, 24000);
@@ -1024,6 +1107,12 @@ export function LiveVoicePanel({
         return;
       }
 
+      debriefAbortRef.current?.abort();
+      const controller = new AbortController();
+      debriefAbortRef.current = controller;
+      const reqId = debriefReqIdRef.current + 1;
+      debriefReqIdRef.current = reqId;
+
       setDebrief({
         loading: true,
         error: null,
@@ -1042,6 +1131,7 @@ export function LiveVoicePanel({
         const res = await fetch("/api/ai/live-debrief", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
           body: JSON.stringify({
             dialectId: input.meta.dialectId,
             unitId: input.meta.unitId ?? null,
@@ -1066,12 +1156,27 @@ export function LiveVoicePanel({
           notice?: string;
           error?: string;
         };
+        if (
+          controller.signal.aborted ||
+          !mountedRef.current ||
+          debriefReqIdRef.current !== reqId ||
+          prevDialectRef.current !== input.meta.dialectId
+        ) {
+          return;
+        }
         if (!res.ok || !data.scorecard) {
+          const isQuota = Boolean(data.quotaBlocked || res.status === 429);
           setDebrief({
             loading: false,
-            error: data.notice ?? data.error ?? "Could not generate debrief scorecard.",
-            notice: data.notice ?? null,
-            quotaBlocked: Boolean(data.quotaBlocked),
+            error: isQuota
+              ? null
+              : (data.notice ?? data.error ?? "Could not generate debrief scorecard."),
+            notice:
+              isQuota
+                ? (data.notice ??
+                  "Daily debrief summaries are paused for today — your call stays available to replay and try again anytime.")
+                : (data.notice ?? null),
+            quotaBlocked: isQuota,
             configError: Boolean(data.configError),
             shortCall: false,
             sessionId: null,
@@ -1098,6 +1203,14 @@ export function LiveVoicePanel({
         });
         void loadHistory(input.meta.dialectId);
       } catch {
+        if (
+          controller.signal.aborted ||
+          !mountedRef.current ||
+          debriefReqIdRef.current !== reqId ||
+          prevDialectRef.current !== input.meta.dialectId
+        ) {
+          return;
+        }
         setDebrief({
           loading: false,
           error: "Network error while generating your call debrief.",
@@ -1141,6 +1254,9 @@ export function LiveVoicePanel({
   }, [dialectId, elapsedSec, runDebrief, teardownMedia]);
 
   const startLive = async () => {
+    debriefReqIdRef.current += 1;
+    debriefAbortRef.current?.abort();
+    debriefAbortRef.current = null;
     const myGen = connectGenRef.current + 1;
     connectGenRef.current = myGen;
     errorOccurredRef.current = false;
@@ -1507,208 +1623,222 @@ export function LiveVoicePanel({
             ? "Connected · speak naturally"
             : "Ready when you are";
 
+  const raisedToggleStyle = {
+    background: "var(--raised-surface)",
+    boxShadow: "var(--raised-shadow)",
+  } as const;
+
   return (
     <div className="flex w-full min-w-0 flex-col gap-4">
-      {/* Main Studio Card */}
-      <div className="voice-card hero-surface relative flex w-full min-w-0 flex-col gap-3.5 overflow-hidden rounded-[22px] border border-[var(--voice-line)] bg-[var(--panel)] p-4 sm:gap-4 sm:p-5">
-        {/* Top studio bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="voice-pill inline-flex items-center gap-1.5 rounded-full border border-[var(--voice-line)] bg-[var(--voice-soft)] px-3 py-1 font-mono text-[11px] font-medium text-[var(--voice)]">
-            <Sparkles className="h-3.5 w-3.5 shrink-0" />
-            Gemini 4 Live · Unlimited Voice
-          </span>
-          {typeof liveUsed === "number" && liveUsed > 0 && (
-            <span className="font-mono text-[11px] tabular-nums text-[var(--muted)]">
-              {liveUsed} call{liveUsed === 1 ? "" : "s"} today
+      {/* Main Studio Stage */}
+      <div className="hero-surface hero-lattice relative flex w-full min-w-0 flex-col overflow-hidden rounded-[22px] p-3.5 sm:p-6">
+        <div className="relative z-[1] flex w-full min-w-0 flex-col gap-3 sm:gap-5">
+          {/* Top studio bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2 text-[0.8rem] font-medium text-[var(--text-soft)] sm:text-[0.82rem]">
+              <span className="h-2 w-2 rounded-full bg-[var(--correct)]" aria-hidden="true" />
+              <span className="text-[var(--text)]">Live Voice Partner</span>
+              <span className="font-mono text-[11px] text-[var(--muted)]">
+                Ready · Unlimited
+              </span>
             </span>
-          )}
-        </div>
+          </div>
 
-        {/* SETUP / CONNECTING / ERROR */}
-        {(phase === "setup" || phase === "connecting" || phase === "error") && (
-          <div className="flex flex-col gap-3.5 sm:gap-4">
-            {/* Calm breathing idle orb */}
-            <div className="flex flex-col items-center gap-2 text-center sm:flex-row sm:justify-center sm:gap-5 sm:text-left">
-              <div className="relative grid h-20 w-20 shrink-0 place-items-center sm:h-22 sm:w-22">
-                <div
-                  className="pointer-events-none absolute inset-0 rounded-full border border-[var(--voice-line)] bg-[var(--voice-soft)] opacity-55 motion-safe:animate-pulse"
-                />
-                <div
-                  className="pointer-events-none absolute inset-2.5 rounded-full border border-[var(--voice-line)] opacity-70"
-                />
-                <div
-                  className="relative grid h-14 w-14 place-items-center rounded-full border border-[var(--voice)] bg-[var(--voice-soft)] text-[var(--voice)]"
-                  style={{
-                    boxShadow: "0 0 28px rgba(var(--voice-rgb), 0.24)",
-                  }}
-                >
-                  {phase === "connecting" ? (
-                    <Loader2 className="h-6 w-6 animate-spin" />
-                  ) : (
-                    <Mic className="h-6 w-6" />
+          {/* SETUP / CONNECTING / ERROR */}
+          {(phase === "setup" || phase === "connecting" || phase === "error") && (
+            <div className="flex flex-col gap-3 sm:gap-5">
+              {/* Calm breathing orb — compact horizontal row on mobile so Start CTA fits above tab bar */}
+              <div className="flex flex-row items-center gap-3.5 py-0.5 text-left sm:justify-center sm:gap-6 sm:py-3">
+                <div className="relative grid h-16 w-16 shrink-0 place-items-center sm:h-24 sm:w-24">
+                  <div
+                    className="pointer-events-none absolute inset-0 rounded-full motion-safe:animate-pulse"
+                    style={{
+                      background:
+                        "radial-gradient(circle, rgba(var(--voice-rgb), 0.22) 0%, rgba(var(--voice-rgb), 0.06) 58%, transparent 78%)",
+                    }}
+                  />
+                  <div
+                    className="pointer-events-none absolute inset-2 rounded-full sm:inset-3"
+                    style={{
+                      background:
+                        "radial-gradient(circle, rgba(var(--voice-rgb), 0.20) 0%, transparent 74%)",
+                    }}
+                  />
+                  <div
+                    className="relative grid h-12 w-12 place-items-center rounded-full bg-[var(--voice-soft)] text-[var(--voice)] sm:h-16 sm:w-16"
+                    style={{
+                      boxShadow:
+                        "0 0 34px -4px rgba(var(--voice-rgb), 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.16)",
+                    }}
+                  >
+                    {phase === "connecting" ? (
+                      <Loader2 className="h-5 w-5 animate-spin sm:h-6 sm:w-6" />
+                    ) : (
+                      <Mic className="h-5 w-5 sm:h-6 sm:w-6" />
+                    )}
+                  </div>
+                </div>
+                <div className="min-w-0 max-w-[28rem]">
+                  <h2 className="font-display-serif m-0 text-[1.28rem] font-semibold tracking-tight text-[var(--text)] sm:text-[1.45rem]">
+                    {dialectId === "shami" ? "Shami" : "Darja"} Voice Partner
+                  </h2>
+                  <p className="m-0 mt-0.5 text-[0.8rem] leading-snug text-[var(--muted)] sm:mt-1 sm:text-[0.84rem] sm:leading-relaxed">
+                    Natural street conversation with live transcript and feedback.
+                  </p>
+                </div>
+              </div>
+
+              {/* Scenario Chips */}
+              <div className="space-y-1.5 sm:space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
+                    Pick a scenario
+                  </span>
+                  {customScenarioSlug && (
+                    <span className="font-mono text-[11px] text-[var(--voice)]">
+                      Linked scenario
+                    </span>
                   )}
                 </div>
-              </div>
-              <div className="max-w-[28rem]">
-                <h2 className="m-0 text-[1.18rem] font-semibold tracking-tight text-[var(--text)]">
-                  {dialectId === "shami" ? "Shami" : "Darja"} Converse Studio
-                </h2>
-                <p className="m-0 mt-0.5 text-[0.8rem] leading-relaxed text-[var(--muted)]">
-                  Real-time street chat with barge-in, live transcript, and instant post-call coaching.
-                </p>
-              </div>
-            </div>
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 sm:gap-2">
+                  {SCENARIO_PRESETS.map((preset) => {
+                    const Icon = presetIcon(preset.key);
+                    const active = !customScenarioSlug && selectedPreset === preset.key;
+                    const subtitle =
+                      preset.key === "boss" && activeUnit
+                        ? `Unit ${activeUnit.unitNumber} Boss Call`
+                        : preset.subtitle;
+                    return (
+                      <button
+                        key={preset.key}
+                        type="button"
+                        disabled={phase === "connecting"}
+                        onClick={() => {
+                          setCustomScenarioSlug(null);
+                          setSelectedPreset(preset.key);
+                        }}
+                        className={`flex min-h-[50px] w-full min-w-0 flex-col items-start justify-center gap-0.5 rounded-[13px] border px-2.5 py-2 text-left transition sm:min-h-[58px] sm:gap-1 sm:rounded-[14px] sm:px-3 sm:py-2.5 ${
+                          active
+                            ? "border-[var(--voice-line)] bg-[var(--voice-soft)] text-[var(--text)]"
+                            : "border-[var(--border)] bg-white/[0.025] text-[var(--text-soft)] hover:border-[var(--border-hover)] hover:bg-white/[0.05]"
+                        }`}
+                      >
+                        <div className="flex w-full items-center gap-1.5">
+                          <Icon
+                            className={`h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4 ${
+                              active ? "text-[var(--voice)]" : "text-[var(--muted)]"
+                            }`}
+                          />
+                          <span className="truncate text-[0.82rem] font-semibold sm:text-[0.84rem]">{preset.label}</span>
+                        </div>
+                        <span className="w-full truncate text-[11px] text-[var(--muted)]">
+                          {subtitle}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
 
-            {/* Scenario Chips */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
-                  Pick a scenario
-                </span>
-                {customScenarioSlug && (
-                  <span className="font-mono text-[10px] text-[var(--voice)]">
-                    Custom: {customScenarioSlug}
-                  </span>
+                {selectedPreset === "boss" && units && units.length > 1 && (
+                  <select
+                    aria-label="Unit for Boss Call"
+                    value={activeUnit?.id ?? ""}
+                    disabled={phase === "connecting"}
+                    onChange={(e) => setSelectedUnitId(e.target.value)}
+                    className="mt-1 min-h-[44px] w-full rounded-[12px] border border-[var(--border-strong)] bg-black/70 px-3.5 text-[1rem] text-[var(--text)] focus:border-[var(--voice)] focus:outline-none sm:min-h-[48px]"
+                  >
+                    {units.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        Unit {u.unitNumber}: {u.title}
+                      </option>
+                    ))}
+                  </select>
                 )}
               </div>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {SCENARIO_PRESETS.map((preset) => {
-                  const Icon = presetIcon(preset.key);
-                  const active = !customScenarioSlug && selectedPreset === preset.key;
-                  const subtitle =
-                    preset.key === "boss" && activeUnit
-                      ? `Unit ${activeUnit.unitNumber} Boss Call`
-                      : preset.subtitle;
-                  return (
-                    <button
-                      key={preset.key}
-                      type="button"
-                      disabled={phase === "connecting"}
-                      onClick={() => {
-                        setCustomScenarioSlug(null);
-                        setSelectedPreset(preset.key);
-                      }}
-                      className={`flex min-h-[58px] w-full min-w-0 flex-col items-start justify-center gap-1 rounded-[14px] border px-3 py-2.5 text-left transition ${
-                        active
-                          ? "border-[var(--voice)] bg-[var(--voice-soft)] text-[var(--text)] shadow-[0_0_20px_-8px_rgba(var(--voice-rgb),0.55)]"
-                          : "border-[var(--border)] bg-white/[0.025] text-[var(--text-soft)] hover:border-[var(--border-hover)] hover:bg-white/[0.05]"
-                      }`}
-                    >
-                      <div className="flex w-full items-center gap-1.5">
-                        <Icon
-                          className={`h-4 w-4 shrink-0 ${
-                            active ? "text-[var(--voice)]" : "text-[var(--muted)]"
+
+              {/* Register & Pace Toggles */}
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
+                <div className="space-y-1 sm:space-y-1.5">
+                  <span className="block font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
+                    Register
+                  </span>
+                  <div className="grid grid-cols-3 gap-1 rounded-[13px] border border-[var(--border)] bg-[var(--bg-elevated)] p-1 sm:rounded-[14px]">
+                    {REGISTER_OPTIONS.map((opt) => {
+                      const active = registerMode === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          disabled={phase === "connecting"}
+                          onClick={() => setRegisterMode(opt.value)}
+                          style={active ? raisedToggleStyle : undefined}
+                          className={`min-h-[42px] rounded-[9px] px-2 text-[0.8rem] font-medium transition sm:min-h-[48px] sm:rounded-[10px] sm:text-[0.82rem] ${
+                            active
+                              ? "border border-[var(--border-strong)] text-[var(--text)]"
+                              : "border border-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
                           }`}
-                        />
-                        <span className="truncate text-[0.84rem] font-semibold">{preset.label}</span>
-                      </div>
-                      <span className="w-full truncate text-[0.7rem] text-[var(--muted)]">
-                        {subtitle}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
-              {selectedPreset === "boss" && units && units.length > 1 && (
-                <select
-                  aria-label="Unit for Boss Call"
-                  value={activeUnit?.id ?? ""}
-                  disabled={phase === "connecting"}
-                  onChange={(e) => setSelectedUnitId(e.target.value)}
-                  className="mt-1 min-h-[48px] w-full rounded-[12px] border border-[var(--border-strong)] bg-black/70 px-3.5 text-[1rem] text-[var(--text)] focus:border-[var(--voice)] focus:outline-none"
-                >
-                  {units.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      Unit {u.unitNumber}: {u.title}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-
-            {/* Register & Pace Toggles */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <span className="block font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
-                  Register
-                </span>
-                <div className="grid grid-cols-3 gap-1 rounded-[14px] border border-[var(--border)] bg-black/45 p-1">
-                  {REGISTER_OPTIONS.map((opt) => {
-                    const active = registerMode === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        disabled={phase === "connecting"}
-                        onClick={() => setRegisterMode(opt.value)}
-                        className={`min-h-[48px] rounded-[10px] px-2 text-[0.82rem] font-medium transition ${
-                          active
-                            ? "border border-[var(--voice-line)] bg-[var(--voice-soft)] text-[var(--voice)]"
-                            : "border border-transparent text-[var(--muted)] hover:text-[var(--text)]"
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
+                <div className="space-y-1 sm:space-y-1.5">
+                  <span className="block font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
+                    Pace
+                  </span>
+                  <div className="grid grid-cols-3 gap-1 rounded-[13px] border border-[var(--border)] bg-[var(--bg-elevated)] p-1 sm:rounded-[14px]">
+                    {PACE_OPTIONS.map((opt) => {
+                      const active = pace === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          disabled={phase === "connecting"}
+                          onClick={() => setPace(opt.value)}
+                          style={active ? raisedToggleStyle : undefined}
+                          className={`min-h-[42px] rounded-[9px] px-2 text-[0.8rem] font-medium transition sm:min-h-[48px] sm:rounded-[10px] sm:text-[0.82rem] ${
+                            active
+                              ? "border border-[var(--border-strong)] text-[var(--text)]"
+                              : "border border-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <span className="block font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
-                  Pace
-                </span>
-                <div className="grid grid-cols-3 gap-1 rounded-[14px] border border-[var(--border)] bg-black/45 p-1">
-                  {PACE_OPTIONS.map((opt) => {
-                    const active = pace === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        disabled={phase === "connecting"}
-                        onClick={() => setPace(opt.value)}
-                        className={`min-h-[48px] rounded-[10px] px-2 text-[0.82rem] font-medium transition ${
-                          active
-                            ? "border border-[var(--voice-line)] bg-[var(--voice-soft)] text-[var(--voice)]"
-                            : "border border-transparent text-[var(--muted)] hover:text-[var(--text)]"
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
+              {error && (
+                <div className="rounded-[12px] border border-[var(--error-line)] bg-[var(--error-soft)] px-4 py-3 text-[0.82rem] text-[var(--error-strong)]">
+                  {error}
                 </div>
-              </div>
-            </div>
-
-            {error && (
-              <div className="rounded-[12px] border border-[var(--error-line)] bg-[var(--error-soft)] px-4 py-3 text-[0.82rem] text-[var(--error-strong)]">
-                {error}
-              </div>
-            )}
-
-            <button
-              type="button"
-              disabled={phase === "connecting"}
-              onClick={() => void startLive()}
-              className="flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-[16px] border border-[var(--voice)] bg-[var(--voice-soft)] px-5 text-[0.98rem] font-semibold text-[var(--text)] transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
-              style={{ boxShadow: "0 0 28px -10px rgba(var(--voice-rgb), 0.7)" }}
-            >
-              {phase === "connecting" ? (
-                <>
-                  <Loader2 className="h-5 w-5 animate-spin text-[var(--voice)]" />
-                  Connecting mic &amp; partner…
-                </>
-              ) : (
-                <>
-                  <Mic className="h-5 w-5 text-[var(--voice)]" />
-                  Start Live Voice Call
-                </>
               )}
-            </button>
-          </div>
-        )}
+
+              <button
+                type="button"
+                disabled={phase === "connecting"}
+                onClick={() => void startLive()}
+                className="flex min-h-[50px] w-full items-center justify-center gap-2.5 rounded-[14px] bg-[var(--voice)] px-5 text-[0.96rem] font-semibold text-[#090b0a] transition hover:brightness-105 active:scale-[0.99] disabled:opacity-60 sm:min-h-[54px] sm:rounded-[16px] sm:text-[0.98rem]"
+              >
+                {phase === "connecting" ? (
+                  <>
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                    Connecting mic &amp; partner…
+                  </>
+                ) : (
+                  <>
+                    <Mic className="h-5 w-5" />
+                    Start Live Call
+                  </>
+                )}
+              </button>
+            </div>
+          )}
 
         {/* ACTIVE CALL VIEW */}
         {phase === "active" && (
@@ -1810,9 +1940,9 @@ export function LiveVoicePanel({
                           {callMeta.activeErrorTags.map((tag) => (
                             <span
                               key={tag}
-                              className="rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-2.5 py-0.5 font-mono text-[10px] text-[var(--note)]"
+                              className="rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--note)]"
                             >
-                              Watch: {tag}
+                              Watch: {friendlyErrorTag(tag)}
                             </span>
                           ))}
                         </div>
@@ -1854,7 +1984,7 @@ export function LiveVoicePanel({
                           : "mr-auto border-[var(--voice-line)] bg-[var(--voice-soft)] text-[var(--text)]"
                       }`}
                     >
-                      <div className="mb-0.5 font-mono text-[10px] uppercase tracking-wider text-[var(--muted)]">
+                      <div className="mb-0.5 font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
                         {isYou ? "You" : "Partner"}
                       </div>
                       <div dir="auto" className="break-words">
@@ -1935,7 +2065,7 @@ export function LiveVoicePanel({
                   Quick call ({formatDuration(debrief.durationSec)})
                 </h3>
                 <p className="mx-auto m-0 max-w-[26rem] text-[0.84rem] leading-relaxed text-[var(--muted)]">
-                  Speak at least 2 turns for a full AI scorecard. You can jump right back in anytime — Live Voice is unlimited.
+                  Speak at least 2 turns for a full call debrief. You can jump right back in anytime.
                 </p>
                 {lastDebriefInputRef.current && lastDebriefInputRef.current.turns.length >= 1 && (
                   <button
@@ -1949,6 +2079,11 @@ export function LiveVoicePanel({
                     <RefreshCw className="h-4 w-4" /> Score anyway
                   </button>
                 )}
+              </div>
+            ) : debrief.quotaBlocked ? (
+              <div className="note-card rounded-[12px] px-4 py-3 text-[0.84rem] leading-relaxed text-[var(--text-soft)]">
+                {debrief.notice ??
+                  "Daily debrief summaries are paused for today — you can keep calling anytime."}
               </div>
             ) : debrief.error ? (
               <div className="space-y-3">
@@ -1998,13 +2133,14 @@ export function LiveVoicePanel({
               <button
                 type="button"
                 onClick={() => void startLive()}
-                className="flex min-h-[48px] items-center justify-center gap-2 rounded-[14px] border border-[var(--voice)] bg-[var(--voice-soft)] px-4 text-[0.88rem] font-semibold text-[var(--text)] hover:brightness-110"
+                className="flex min-h-[48px] items-center justify-center gap-2 rounded-[14px] bg-[var(--voice)] px-4 text-[0.88rem] font-semibold text-[#090b0a] transition hover:brightness-105"
               >
-                <Mic className="h-4 w-4 text-[var(--voice)]" /> Call Again
+                <Mic className="h-4 w-4" /> Call Again
               </button>
             </div>
           </div>
         )}
+        </div>
       </div>
 
       {/* History Accordion */}
@@ -2019,7 +2155,7 @@ export function LiveVoicePanel({
             <History className="h-4 w-4 text-[var(--voice)]" />
             Past Calls &amp; Scorecards
             {historySessions.length > 0 && (
-              <span className="rounded-full border border-[var(--voice-line)] bg-[var(--voice-soft)] px-2 py-0.5 font-mono text-[10px] tabular-nums text-[var(--voice)]">
+              <span className="rounded-full border border-[var(--voice-line)] bg-[var(--voice-soft)] px-2 py-0.5 font-mono text-[11px] tabular-nums text-[var(--voice)]">
                 {historySessions.length}
               </span>
             )}
@@ -2063,7 +2199,7 @@ export function LiveVoicePanel({
                         <div className="truncate text-[0.86rem] font-semibold text-[var(--text)]">
                           {sess.scenarioTitle}
                         </div>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[10px] tabular-nums text-[var(--muted)]">
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] tabular-nums text-[var(--muted)]">
                           <span className="uppercase">{sess.mode}</span>
                           <span>·</span>
                           <span>{formatDuration(sess.durationSec)}</span>
@@ -2075,7 +2211,7 @@ export function LiveVoicePanel({
                           )}
                         </div>
                       </div>
-                      <div className="flex shrink-0 items-center gap-1.5 font-mono text-[10px] tabular-nums">
+                      <div className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] tabular-nums">
                         <span className="rounded-md bg-[var(--voice-soft)] px-1.5 py-0.5 text-[var(--voice)]">
                           F {clampScore(sess.fluencyScore)}
                         </span>

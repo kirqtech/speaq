@@ -2,10 +2,13 @@
 
 import { useEffect, useState } from "react";
 import {
+  AudioLines,
   BookOpen,
+  ChevronRight,
   EyeOff,
   Flame,
   GitCompare,
+  Headphones,
   Keyboard,
   Loader2,
   MessageSquare,
@@ -26,12 +29,82 @@ import {
 
 type LabSection = "typing" | "scenarios" | "library";
 
+interface LabListItem {
+  key: string;
+  title: string;
+  desc: string;
+  countLabel: string;
+  icon: typeof Zap;
+  iconColor: string;
+  action: () => void;
+}
+
 function sectionForTool(tool: LabToolId): LabSection {
   if (tool === "scenarios") return "scenarios";
   if (tool === "passages" || tool === "verbs" || tool === "roots" || tool === "contrast") {
     return "library";
   }
   return "typing";
+}
+
+function LabGroupedList({
+  heading,
+  items,
+  startingMode,
+}: {
+  heading: string;
+  items: LabListItem[];
+  startingMode: string | null;
+}) {
+  return (
+    <section aria-label={heading} className="flex flex-col gap-2">
+      <h2 className="m-0 px-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
+        {heading}
+      </h2>
+      <div className="divide-y divide-[var(--border)] overflow-hidden rounded-[16px] bg-white/[0.022]">
+        {items.map((item) => {
+          const Icon = item.icon;
+          const loading = startingMode === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              disabled={Boolean(startingMode)}
+              onClick={item.action}
+              className="group flex min-h-[62px] w-full items-center gap-3.5 px-4 py-3 text-left transition-colors hover:bg-white/[0.035] active:bg-white/[0.05] disabled:opacity-60"
+            >
+              <span
+                className="inline-flex shrink-0 items-center"
+                style={{ color: item.iconColor }}
+              >
+                {loading ? (
+                  <Loader2 className="h-[18px] w-[18px] animate-spin" />
+                ) : (
+                  <Icon className="h-[18px] w-[18px]" strokeWidth={1.8} />
+                )}
+              </span>
+
+              <div className="min-w-0 flex-1">
+                <div className="text-[0.94rem] font-semibold leading-tight text-[var(--text)]">
+                  {item.title}
+                </div>
+                <div className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-[var(--muted)]">
+                  <BidiText text={item.desc} />
+                </div>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2">
+                <span className="text-[12px] tabular-nums text-[var(--muted)]">
+                  {item.countLabel}
+                </span>
+                <ChevronRight className="h-4 w-4 text-[var(--faint)] transition-transform group-hover:translate-x-0.5" />
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
 }
 
 export function LabView({
@@ -60,91 +133,116 @@ export function LabView({
   }, [initialTool]);
 
   const summary = curriculum.summary;
+  const activeErrorCount = summary.activeErrorTagsCount ?? curriculum.activeErrors?.length ?? 0;
 
-  const drillCards = [
+  const buildFluencyItems: LabListItem[] = [
     {
-      key: "nateq_drill",
-      title: dialectId === "shami" ? "Nateq Immersion Pool" : "Rapid Darja Typing",
-      desc:
-        dialectId === "shami"
-          ? `Type Arabizi across all ${summary.nateqPoolTotal || 2500}+ imported Nateq entries.`
-          : "Fast Nateq-style Arabizi typing across everyday Algiers speech.",
-      badge: dialectId === "shami" ? `${summary.nateqPoolTotal} pool` : "typing sprint",
-      icon: Keyboard,
-      action: () => onStartSession({ mode: "nateq_drill", count: 18 }),
-    },
-    {
-      key: "reading_plain",
-      title: "Unvoweled Street Read",
-      desc: "Zero harakat — builds real WhatsApp, menu, and subtitle reading speed.",
-      badge: "plain script",
-      icon: EyeOff,
-      action: () => onStartSession({ mode: "reading_plain", count: 15 }),
-    },
-    {
-      key: "ai_custom",
-      title: "AI Targeted Repair",
-      desc: "Synthesizes a 6-sentence lesson attacking your exact weak words and error tags.",
-      badge: "ai coach",
-      icon: Sparkles,
-      action: () => onStartAiAdaptiveLesson(),
+      key: "dialogue_sprint",
+      title: "Dialogue Sprint",
+      desc: "Quick spoken replies from everyday scenes.",
+      countLabel:
+        curriculum.scenarios.length > 0 ? `${curriculum.scenarios.length} scenes` : "10 rounds",
+      icon: MessageSquare,
+      iconColor: "var(--accent-strong)",
+      action: () => onStartSession({ mode: "dialogue_sprint", count: 10 }),
     },
     {
       key: "morphology",
-      title: "Suffix & Root Surgery",
+      title: "Word Builder",
       desc:
         dialectId === "shami"
-          ? "Snap بِدّ-/عِنْد- suffixes, مَا vs مِش negation, ب-/عَم/رَح prefixes."
-          : "Snap مَا...ش circumfix, رَانِي copula, ن-...-و prefixes, and تَاع suffixes.",
-      badge: `${summary.morphCount ?? 0} drills`,
+          ? "Snap pronoun endings and tense prefixes onto stems."
+          : "Build negation, prefixes, and everyday possessives.",
+      countLabel: `${summary.morphCount ?? 0} drills`,
       icon: Puzzle,
+      iconColor: "var(--note)",
       action: () => onStartSession({ mode: "morphology", count: 12 }),
     },
     {
       key: "verbs",
-      title: "Verb Conjugation Lab",
+      title: "Verb Practice",
       desc:
         dialectId === "shami"
-          ? "Present بـ, past, negated مَا, commands, and active participles."
-          : "Maghrebi نـ / نـ...ـو present, past, and مَا...ش circumfix negation.",
-      badge: `${summary.verbCount} verbs`,
+          ? "Present, past, negation, and everyday commands."
+          : "Maghrebi present, past, and split negation.",
+      countLabel: `${summary.verbCount} verbs`,
       icon: Swords,
+      iconColor: "var(--accent)",
       action: () => onStartSession({ mode: "verbs", count: 14 }),
     },
     {
       key: "contrast",
       title: "Shami ↔ Darja Traps",
-      desc: "Separate false friends cleanly so Eastern and Maghrebi never bleed together.",
-      badge: `${summary.contrastCount} pairs`,
+      desc: "Keep false friends cleanly separated.",
+      countLabel: `${summary.contrastCount} pairs`,
       icon: GitCompare,
+      iconColor: "var(--text-soft)",
       action: () => onStartSession({ mode: "contrast", count: 14 }),
+    },
+  ];
+
+  const earAndRepairItems: LabListItem[] = [
+    {
+      key: "ear_pairs",
+      title: "Ear & Pairs",
+      desc: "Hear subtle letter shifts and vowel length.",
+      countLabel: "12 rounds",
+      icon: Headphones,
+      iconColor: "var(--voice)",
+      action: () => onStartSession({ mode: "ear_pairs", count: 12 }),
+    },
+    {
+      key: "listening",
+      title: "Listening Sprint",
+      desc: "Catch the meaning by ear before reading the text.",
+      countLabel: "12 clips",
+      icon: AudioLines,
+      iconColor: "var(--voice)",
+      action: () => onStartSession({ mode: "listening", count: 12 }),
     },
     {
       key: "review",
-      title: "FSRS Due Queue",
-      desc: "Adaptive bandit-weighted queue of your most fragile memories.",
-      badge: `${summary.dueCount} due`,
+      title: "Smart Review",
+      desc: "Timed recall for words ready to reinforce.",
+      countLabel: `${summary.dueCount} ready`,
       icon: RefreshCw,
+      iconColor: "var(--correct)",
       action: () => onStartSession({ mode: "review", count: 16 }),
     },
     {
       key: "mistakes",
-      title: "Weak Spots Lab",
-      desc: "Drills missed words plus repair bursts for unrecovered rule gaps.",
-      badge: `${summary.activeErrorTagsCount ?? 0} tags`,
+      title: "Weak Spots",
+      desc: "Revisit missed words and shaky patterns.",
+      countLabel: activeErrorCount > 0 ? `${activeErrorCount} gaps` : "Clear",
       icon: Flame,
+      iconColor: activeErrorCount > 0 ? "var(--warn)" : "var(--muted)",
       action: () => onStartSession({ mode: "mistakes", count: 12 }),
+    },
+    {
+      key: "ai_custom",
+      title: "Custom AI Lesson",
+      desc: "A 6-sentence lesson shaped to your weak spots.",
+      countLabel: "Tailored",
+      icon: Sparkles,
+      iconColor: "var(--accent-strong)",
+      action: () => onStartAiAdaptiveLesson(),
     },
   ];
 
+  const libraryInitialSubTab =
+    section === "library" &&
+    (initialTool === "verbs" || initialTool === "roots" || initialTool === "contrast")
+      ? initialTool
+      : "passages";
+
   return (
-    <div className="animate-fade-up flex flex-col gap-4 sm:gap-5">
+    <div className="animate-fade-up flex flex-col gap-5 sm:gap-6">
       {/* Lab Pill Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="mode-tabs" role="tablist" aria-label="Practice lab tools">
           {(
             [
-              ["typing", "Typing", Zap],
+              ["typing", "Practice", Zap],
               ["scenarios", "Scenarios", MessageSquare],
               ["library", "Library", BookOpen],
             ] as Array<[LabSection, string, typeof Zap]>
@@ -168,81 +266,140 @@ export function LabView({
       </div>
 
       {section === "typing" && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {drillCards.map((card, idx) => {
-            const Icon = card.icon;
-            const loading = startingMode === card.key;
-            const isPrimary = idx === 0;
-            return (
-              <button
-                key={card.key}
-                type="button"
-                disabled={Boolean(startingMode)}
-                onClick={card.action}
-                className={`nateq-card nateq-card-hover flex min-h-[146px] flex-col justify-between gap-3 rounded-[16px] p-4 text-left transition-transform active:scale-[0.985] ${
-                  isPrimary ? "border-[var(--accent-line)] bg-[var(--accent-soft)]" : ""
-                }`}
+        <div className="flex flex-col gap-6">
+          {/* 2 Hero Spotlight Tiles */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+            {/* Speed Typing */}
+            <button
+              type="button"
+              disabled={Boolean(startingMode)}
+              onClick={() => onStartSession({ mode: "nateq_drill", count: 18 })}
+              className="group relative flex min-h-[164px] flex-col justify-between gap-5 overflow-hidden rounded-[20px] border border-[var(--accent-line)] p-5 text-left transition-transform active:scale-[0.988] disabled:opacity-60 sm:p-6"
+              style={{
+                background:
+                  "radial-gradient(ellipse 92% 85% at 10% 0%, var(--accent-soft) 0%, transparent 68%), var(--panel)",
+              }}
+            >
+              <div>
+                <span
+                  className="inline-flex items-center"
+                  style={{ color: "var(--accent-strong)" }}
+                >
+                  {startingMode === "nateq_drill" ? (
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                  ) : (
+                    <Keyboard className="h-5 w-5" strokeWidth={1.8} />
+                  )}
+                </span>
+                <h2 className="font-display-serif m-0 mt-3 text-[1.45rem] font-medium leading-tight text-[var(--text)] sm:text-[1.6rem]">
+                  Speed Typing
+                </h2>
+                <p className="m-0 mt-1.5 max-w-[24rem] text-[0.86rem] leading-relaxed text-[var(--text-soft)]">
+                  {dialectId === "shami"
+                    ? `Type everyday Levantine across ${summary.nateqPoolTotal || 2500}+ spoken phrases.`
+                    : "Fast Arabizi typing across everyday Algiers speech."}
+                </p>
+              </div>
+              <div className="flex items-center justify-between text-[12px] text-[var(--muted)]">
+                <span className="tabular-nums">
+                  {dialectId === "shami"
+                    ? `${summary.nateqPoolTotal || 2500}+ phrases`
+                    : "Everyday Darja"}
+                </span>
+                <ChevronRight className="h-4 w-4 text-[var(--accent-strong)] transition-transform group-hover:translate-x-0.5" />
+              </div>
+            </button>
+
+            {/* Unvoweled Reading */}
+            <button
+              type="button"
+              disabled={Boolean(startingMode)}
+              onClick={() => onStartSession({ mode: "reading_plain", count: 15 })}
+              className="group relative flex min-h-[164px] flex-col justify-between gap-5 overflow-hidden rounded-[20px] border border-[var(--border)] bg-[var(--panel)] p-5 text-left transition-colors hover:border-[var(--border-hover)] active:scale-[0.988] disabled:opacity-60 sm:p-6"
+            >
+              <span
+                aria-hidden="true"
+                lang="ar"
+                dir="rtl"
+                className="arabic-inline pointer-events-none absolute -bottom-2 right-5 select-none text-[3rem] font-semibold leading-none text-[var(--text)]/[0.045] sm:text-[3.7rem]"
               >
-                <div>
-                  <div className="mb-3 flex items-center justify-between gap-2">
-                    <span className="grid h-9 w-9 place-items-center rounded-[10px] border border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent)]">
-                      <Icon className="h-4 w-4" />
-                    </span>
-                    <span className="rounded-full border border-white/10 bg-black/50 px-2.5 py-0.5 font-mono text-[10px] text-[var(--accent-strong)]">
-                      {card.badge}
-                    </span>
-                  </div>
-                  <h3 className="m-0 text-[0.96rem] font-semibold text-[var(--text)]">
-                    {card.title}
-                  </h3>
-                  <p className="m-0 mt-1 text-[0.76rem] leading-relaxed text-[var(--muted)]">
-                    <BidiText text={card.desc} />
-                  </p>
-                </div>
-                <div className="flex items-center gap-1.5 font-mono text-[11px] text-[var(--accent-strong)]">
-                  {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Start →"}
-                </div>
-              </button>
-            );
-          })}
+                بدون حركات
+              </span>
+              <div className="relative z-[1]">
+                <span className="inline-flex items-center" style={{ color: "var(--note)" }}>
+                  {startingMode === "reading_plain" ? (
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                  ) : (
+                    <EyeOff className="h-5 w-5" strokeWidth={1.8} />
+                  )}
+                </span>
+                <h2 className="font-display-serif m-0 mt-3 text-[1.45rem] font-medium leading-tight text-[var(--text)] sm:text-[1.6rem]">
+                  Unvoweled Reading
+                </h2>
+                <p className="m-0 mt-1.5 max-w-[24rem] text-[0.86rem] leading-relaxed text-[var(--text-soft)]">
+                  Real street script with zero vowel marks — texts, menus, and subtitles.
+                </p>
+              </div>
+              <div className="relative z-[1] flex items-center justify-between text-[12px] text-[var(--muted)]">
+                <span>Plain script</span>
+                <ChevronRight className="h-4 w-4 text-[var(--faint)] transition-transform group-hover:translate-x-0.5" />
+              </div>
+            </button>
+          </div>
+
+          {/* Two Grouped Hairline Lists (Things-3 / iOS style) */}
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">
+            <LabGroupedList
+              heading="Build Fluency"
+              items={buildFluencyItems}
+              startingMode={startingMode}
+            />
+            <LabGroupedList
+              heading="Ear & Repair"
+              items={earAndRepairItems}
+              startingMode={startingMode}
+            />
+          </div>
         </div>
       )}
 
       {section === "scenarios" && (
-        <section className="nateq-stage p-5 sm:p-6">
-          <div className="mb-4">
-            <h2 className="m-0 text-[1.1rem] font-semibold text-[var(--text)]">
-              Branching Real-Life Dialogues ({curriculum.scenarios.length})
+        <section className="flex flex-col gap-4">
+          <div className="px-0.5">
+            <h2 className="font-display-serif m-0 text-[1.45rem] font-medium text-[var(--text)] sm:text-[1.65rem]">
+              Real-life dialogues
             </h2>
-            <p className="m-0 mt-0.5 text-[0.78rem] text-[var(--muted)]">
-              Multi-turn spoken scenarios — choose the most natural reply with instant coaching.
+            <p className="m-0 mt-1 text-[0.86rem] text-[var(--muted)]">
+              {curriculum.scenarios.length} branching conversations — pick the most natural reply
+              with instant coaching.
             </p>
           </div>
+
           {curriculum.scenarios.length === 0 ? (
-            <p className="m-0 py-6 text-center text-[0.84rem] text-[var(--muted)]">
+            <p className="m-0 py-10 text-center text-[0.88rem] text-[var(--muted)]">
               No scenarios seeded for this dialect yet.
             </p>
           ) : (
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div className="divide-y divide-[var(--border)] overflow-hidden rounded-[16px] bg-white/[0.022]">
               {curriculum.scenarios.map((sc) => (
                 <button
                   key={sc.id}
                   type="button"
                   onClick={() => onStartScenario(sc.id)}
-                  className="nateq-card nateq-card-hover flex min-h-[88px] flex-col justify-between gap-1.5 rounded-[14px] p-4 text-left transition-transform active:scale-[0.985]"
+                  className="group flex min-h-[72px] w-full items-center justify-between gap-4 px-4 py-3.5 text-left transition-colors hover:bg-white/[0.035] active:bg-white/[0.05] sm:px-5"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--accent)]">
-                      {sc.setting}
-                    </span>
-                    <span className="font-mono text-[10px] text-[var(--muted)]">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[11px] font-medium uppercase tracking-[0.1em] text-[var(--accent-strong)] tabular-nums">
                       {sc.turnCount} turns
-                    </span>
+                    </div>
+                    <div className="mt-0.5 text-[0.98rem] font-semibold text-[var(--text)]">
+                      {sc.title}
+                    </div>
+                    <div className="mt-1 line-clamp-2 text-[12.5px] leading-snug text-[var(--muted)]">
+                      <BidiText text={sc.objective || sc.setting} />
+                    </div>
                   </div>
-                  <div className="text-[0.95rem] font-semibold text-[var(--text)]">{sc.title}</div>
-                  <div className="text-[0.76rem] text-[var(--muted)]">
-                    <BidiText text={sc.objective} />
-                  </div>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-[var(--faint)] transition-transform group-hover:translate-x-0.5" />
                 </button>
               ))}
             </div>
@@ -251,7 +408,11 @@ export function LabView({
       )}
 
       {section === "library" && (
-        <LibraryView dialectId={dialectId} onInspectWord={onInspectWord} />
+        <LibraryView
+          dialectId={dialectId}
+          initialSubTab={libraryInitialSubTab}
+          onInspectWord={onInspectWord}
+        />
       )}
     </div>
   );

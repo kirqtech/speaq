@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { BookmarkPlus, Check, Loader2, Network, X } from "lucide-react";
 import type { DialectId } from "@/db/schema";
+import { friendlyMasteryLabel } from "@/lib/copy";
 import { SpeakButton } from "./SpeakButton";
 
 interface InspectData {
@@ -13,7 +14,6 @@ interface InspectData {
     arabicPlain: string;
     translit: string[];
     translationEn: string;
-    translationDe: string | null;
     pos: string;
     root: string | null;
     regionNote: string | null;
@@ -51,6 +51,21 @@ interface InspectData {
   }>;
 }
 
+const MASTERY_TRACKS = [
+  { skill: "recognition", label: "Recognition" },
+  { skill: "listening", label: "Listening" },
+  { skill: "production", label: "Production" },
+  { skill: "reading_plain", label: "Plain reading" },
+] as const;
+
+const MASTERY_PCT: Record<ReturnType<typeof friendlyMasteryLabel>, number> = {
+  New: 0,
+  Learning: 28,
+  Familiar: 56,
+  Solid: 82,
+  Mastered: 100,
+};
+
 export function WordInspector({
   word,
   dialectId,
@@ -65,6 +80,7 @@ export function WordInspector({
   const [data, setData] = useState<InspectData | null>(null);
   const [loading, setLoading] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!word) return;
@@ -76,65 +92,104 @@ export function WordInspector({
   }, [word, onClose]);
 
   useEffect(() => {
-    if (!word) return;
+    if (!word) {
+      setData(null);
+      return;
+    }
+    const controller = new AbortController();
     setLoading(true);
     setSaved(false);
-    fetch(`/api/lexemes/inspect?q=${encodeURIComponent(word)}&dialect=${dialectId}`)
-      .then((r) => r.json())
-      .then((d) => setData(d))
-      .finally(() => setLoading(false));
+    setSaveError(null);
+    fetch(`/api/lexemes/inspect?q=${encodeURIComponent(word)}&dialect=${dialectId}`, {
+      signal: controller.signal,
+    })
+      .then((r) => {
+        if (!r.ok) throw new Error("Inspect failed");
+        return r.json() as Promise<InspectData>;
+      })
+      .then((d) => {
+        if (!controller.signal.aborted) setData(d);
+      })
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (!controller.signal.aborted) setData(null);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
   }, [word, dialectId]);
 
   if (!word) return null;
 
   const saveWord = async () => {
     if (!data?.primary) return;
-    const res = await fetch("/api/lexemes/save", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        dialectId,
-        arabic: data.primary.arabicVoweled,
-        plain: data.primary.arabicPlain,
-        translit: data.primary.translit[0] ?? data.primary.arabicPlain,
-        en: data.primary.translationEn,
-      }),
-    });
-    if (res.ok) setSaved(true);
+    setSaveError(null);
+    try {
+      const res = await fetch("/api/lexemes/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          dialectId,
+          arabic: data.primary.arabicVoweled,
+          plain: data.primary.arabicPlain,
+          translit: data.primary.translit[0] ?? data.primary.arabicPlain,
+          en: data.primary.translationEn,
+        }),
+      });
+      if (!res.ok) {
+        setSaveError("Couldn't add right now — try again.");
+        return;
+      }
+      setSaved(true);
+    } catch {
+      setSaveError("Couldn't add right now — try again.");
+    }
   };
 
   return (
-    <div className="overlay-backdrop fixed inset-0 z-50 flex justify-end" onClick={onClose}>
+    <div
+      className="overlay-backdrop fixed inset-0 z-50 flex items-end justify-center sm:items-stretch sm:justify-end"
+      onClick={onClose}
+    >
       <div
-        className="overlay-surface animate-fade-up flex h-full w-full max-w-[27rem] flex-col border-l border-[var(--top-border)]"
+        className="overlay-surface animate-sheet-up sm:animate-drawer-in flex max-h-[88dvh] w-full flex-col rounded-t-[24px] border-t border-[var(--top-border)] sm:h-full sm:max-h-none sm:max-w-[27rem] sm:rounded-none sm:border-t-0 sm:border-l"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
+        aria-modal="true"
         aria-label="Word Inspector"
       >
-        <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-4">
+        <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-white/15 sm:hidden" />
+
+        <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-3.5 sm:py-4">
           <div className="flex items-center gap-2">
             <Network className="h-4 w-4 text-[var(--accent)]" />
-            <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--accent)]">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
               Word Inspector
             </span>
           </div>
-          <button type="button" onClick={onClose} className="icon-button" aria-label="Close">
+          <button
+            type="button"
+            onClick={onClose}
+            className="icon-button min-h-[44px] min-w-[44px]"
+            aria-label="Close"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-5">
+        <div className="flex-1 overflow-y-auto px-5 py-5 pb-[max(1.75rem,env(safe-area-inset-bottom,0px))]">
           {loading ? (
             <div className="flex min-h-[12rem] items-center justify-center">
               <Loader2 className="h-5 w-5 animate-spin text-[var(--accent)]" />
             </div>
           ) : !data?.primary ? (
-            <div className="text-center py-8">
+            <div className="py-8 text-center">
               <div className="arabic-inline mb-2 text-[2rem] text-[var(--text)]" lang="ar">
                 {word}
               </div>
-              <p className="text-[0.82rem] text-[var(--muted)]">
-                Not indexed as a standalone lemma yet — may be an inflected form or particle.
+              <p className="text-[0.84rem] text-[var(--muted)]">
+                Not indexed as a standalone word yet — it may be an inflected form or particle.
               </p>
             </div>
           ) : (
@@ -142,37 +197,45 @@ export function WordInspector({
               {/* Main header */}
               <div className="nateq-card p-4">
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="arabic-inline text-[2rem] font-bold text-[var(--text)]" lang="ar">
+                  <div className="min-w-0">
+                    <div
+                      className="arabic-inline text-[2rem] font-bold text-[var(--text)]"
+                      lang="ar"
+                      dir="rtl"
+                    >
                       {data.primary.arabicVoweled}
                     </div>
                     <div className="font-mono text-[12px] text-[var(--accent-strong)]">
                       {data.primary.translit.join(" · ")}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-1.5">
                     <SpeakButton
                       text={data.primary.arabicVoweled}
                       dialectId={dialectId}
                       variant="icon"
                     />
-                    <span className="rounded-full border border-white/10 bg-black/50 px-2 py-0.5 font-mono text-[10px] uppercase text-[var(--muted)]">
+                    <span className="rounded-full border border-[var(--border)] bg-[var(--bg)]/60 px-2 py-0.5 font-mono text-[10px] uppercase text-[var(--muted)]">
                       {data.primary.pos}
                     </span>
                   </div>
                 </div>
-                <div className="mt-2 text-[1rem] font-medium text-[var(--text)]">
+                <div className="mt-2 text-[1.02rem] font-medium text-[var(--text)]">
                   {data.primary.translationEn}
                 </div>
                 {data.primary.regionNote && (
-                  <div className="mt-2 rounded-lg bg-black/40 px-2.5 py-1.5 text-[0.74rem] text-[var(--text-soft)]">
+                  <div className="mt-2 rounded-[10px] border border-[var(--border)] bg-[var(--bg)]/55 px-3 py-2 text-[0.76rem] leading-relaxed text-[var(--text-soft)]">
                     {data.primary.regionNote}
                   </div>
                 )}
                 {data.primary.exampleAr && (
-                  <div className="mt-2.5 border-t border-white/5 pt-2.5">
+                  <div className="mt-3 border-t border-[var(--border)] pt-3">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="arabic-inline text-[1.15rem] leading-[1.7] text-[var(--text)]" lang="ar">
+                      <div
+                        className="arabic-inline text-[1.15rem] leading-[1.7] text-[var(--text)]"
+                        lang="ar"
+                        dir="rtl"
+                      >
                         {data.primary.exampleAr}
                       </div>
                       <SpeakButton
@@ -181,26 +244,38 @@ export function WordInspector({
                         variant="icon"
                       />
                     </div>
-                    <div className="text-[0.74rem] text-[var(--muted)]">{data.primary.exampleEn}</div>
+                    <div className="mt-0.5 text-[0.76rem] text-[var(--muted)]">
+                      {data.primary.exampleEn}
+                    </div>
                   </div>
                 )}
 
-                {/* 3-track FSRS status */}
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {(["recognition", "production", "reading_plain"] as const).map((sk) => {
-                    const found = data.fsrsTracks.find((t) => t.skill === sk);
-                    const mastered = found && found.stability >= 5 && found.reps >= 2;
+                {/* 4-track Mastery Overview */}
+                <div className="mt-3.5 grid grid-cols-2 gap-2.5 border-t border-[var(--border)] pt-3.5">
+                  {MASTERY_TRACKS.map(({ skill, label }) => {
+                    const found = data.fsrsTracks.find((t) => t.skill === skill);
+                    const status = friendlyMasteryLabel(found?.stability ?? 0, found?.reps ?? 0);
+                    const pct = MASTERY_PCT[status];
+                    const strong = status === "Solid" || status === "Mastered";
                     return (
-                      <span
-                        key={sk}
-                        className={`rounded-full border px-2 py-0.5 font-mono text-[10px] ${
-                          mastered
-                            ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
-                            : "border-white/10 bg-black/40 text-[var(--muted)]"
-                        }`}
+                      <div
+                        key={skill}
+                        className="rounded-[10px] border border-[var(--border)] bg-[var(--bg)]/45 px-2.5 py-2"
                       >
-                        {sk.replace("_", " ")} {found ? `${found.stability.toFixed(1)}d` : "—"}
-                      </span>
+                        <div className="mb-1.5 flex items-center justify-between gap-1 text-[11px]">
+                          <span className="truncate text-[var(--text-soft)]">{label}</span>
+                          <span
+                            className={`shrink-0 font-medium ${
+                              strong ? "text-[var(--accent-strong)]" : "text-[var(--muted)]"
+                            }`}
+                          >
+                            {status}
+                          </span>
+                        </div>
+                        <div className="progress-track">
+                          <span className="progress-fill" style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
                     );
                   })}
                 </div>
@@ -209,26 +284,38 @@ export function WordInspector({
                   type="button"
                   disabled={saved}
                   onClick={() => void saveWord()}
-                  className="button button--accent button--small mt-3 w-full"
+                  className="button button--accent mt-3.5 min-h-[44px] w-full"
                 >
-                  {saved ? <Check className="h-3.5 w-3.5" /> : <BookmarkPlus className="h-3.5 w-3.5" />}
-                  {saved ? "Added to FSRS queue" : "Prioritize in FSRS queue"}
+                  {saved ? (
+                    <Check className="h-3.5 w-3.5" />
+                  ) : (
+                    <BookmarkPlus className="h-3.5 w-3.5" />
+                  )}
+                  {saved ? "Added to Review queue" : "Prioritize in Review queue"}
                 </button>
+                {saveError && (
+                  <p className="m-0 mt-2 text-center text-[0.75rem] text-[var(--error-strong)]">
+                    {saveError}
+                  </p>
+                )}
               </div>
 
               {/* Root family siblings */}
               {data.primary.root && (
                 <div className="nateq-card p-4">
                   <div className="mb-2 flex items-center justify-between">
-                    <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
+                    <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
                       Root Family
                     </span>
-                    <span className="arabic-inline font-mono text-[1.1rem] text-[var(--text)]" lang="ar">
+                    <span
+                      className="arabic-inline font-mono text-[1.1rem] text-[var(--text)]"
+                      lang="ar"
+                    >
                       {data.primary.root}
                     </span>
                   </div>
                   {data.rootSiblings.length === 0 ? (
-                    <p className="m-0 text-[0.76rem] text-[var(--muted)]">
+                    <p className="m-0 text-[0.78rem] text-[var(--muted)]">
                       No other indexed words share this root yet.
                     </p>
                   ) : (
@@ -238,12 +325,14 @@ export function WordInspector({
                           key={s.id}
                           type="button"
                           onClick={() => onSelectWord(s.arabicVoweled)}
-                          className="rounded-[10px] border border-white/10 bg-black/45 px-2.5 py-1.5 text-left hover:border-[var(--accent-line)]"
+                          className="min-h-[44px] rounded-[10px] border border-[var(--border)] bg-[var(--bg)]/55 px-3 py-1.5 text-left transition-colors hover:border-[var(--accent-line)]"
                         >
                           <div className="arabic-inline text-[1.05rem] font-semibold" lang="ar">
                             {s.arabicVoweled}
                           </div>
-                          <div className="text-[10px] text-[var(--muted)]">{s.translationEn}</div>
+                          <div className="text-[10.5px] text-[var(--muted)]">
+                            {s.translationEn}
+                          </div>
                         </button>
                       ))}
                     </div>
@@ -254,17 +343,22 @@ export function WordInspector({
               {/* Quick conjugation snippet */}
               {data.verb && (
                 <div className="nateq-card p-4">
-                  <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
+                  <div className="mb-2 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
                     Conjugation Snapshot · {data.verb.lemmaAr}
                   </div>
-                  <div className="grid grid-cols-2 gap-1.5 text-[0.76rem]">
+                  <div className="grid grid-cols-2 gap-1.5 text-[0.78rem]">
                     {(["ana", "enta", "enti", "ehna"] as const).map((p) => {
                       const f = data.verb!.conjugations.present?.[p];
                       if (!f) return null;
                       return (
-                        <div key={p} className="rounded-lg bg-black/40 px-2.5 py-1.5">
+                        <div
+                          key={p}
+                          className="rounded-[10px] border border-[var(--border)] bg-[var(--bg)]/50 px-2.5 py-2"
+                        >
                           <span className="font-mono text-[10px] text-[var(--muted)]">{p}: </span>
-                          <span className="arabic-inline font-semibold" lang="ar">{f.ar}</span>
+                          <span className="arabic-inline font-semibold" lang="ar">
+                            {f.ar}
+                          </span>
                         </div>
                       );
                     })}
@@ -275,25 +369,45 @@ export function WordInspector({
               {/* Cross-dialect mirror */}
               {data.contrasts.length > 0 && (
                 <div className="nateq-card p-4">
-                  <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
+                  <div className="mb-2.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
                     Shami ↔ Darja Mirror
                   </div>
-                  {data.contrasts.map((c, i) => (
-                    <div key={i} className="text-[0.76rem]">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
-                          <span className="arabic-inline text-[1.05rem] text-[var(--text)]" lang="ar">{c.shamiAr}</span>
-                        </span>
-                        <span className="text-[var(--muted)]">↔</span>
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className="arabic-inline text-[1.05rem] text-[var(--text)]" lang="ar">{c.algerianAr}</span>
-                          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-sky-400" />
-                        </span>
+                  <div className="flex flex-col gap-2.5">
+                    {data.contrasts.map((c, i) => (
+                      <div key={i} className="text-[0.78rem]">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5">
+                            <span
+                              className="h-2 w-2 shrink-0 rounded-full"
+                              style={{ background: "#1ea67a" }}
+                            />
+                            <span
+                              className="arabic-inline text-[1.08rem] text-[var(--text)]"
+                              lang="ar"
+                              dir="rtl"
+                            >
+                              {c.shamiAr}
+                            </span>
+                          </span>
+                          <span className="text-[var(--muted)]">↔</span>
+                          <span className="inline-flex items-center gap-1.5">
+                            <span
+                              className="arabic-inline text-[1.08rem] text-[var(--text)]"
+                              lang="ar"
+                              dir="rtl"
+                            >
+                              {c.algerianAr}
+                            </span>
+                            <span
+                              className="h-2 w-2 shrink-0 rounded-full"
+                              style={{ background: "#df7d54" }}
+                            />
+                          </span>
+                        </div>
+                        <p className="m-0 mt-1 text-[var(--muted)]">{c.trapNote}</p>
                       </div>
-                      <p className="m-0 mt-1 text-[var(--muted)]">{c.trapNote}</p>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

@@ -10,6 +10,7 @@ import { ClickableArabic } from "../ClickableArabic";
 import { InvisibleInk } from "../InvisibleInk";
 import { SpeakButton } from "../SpeakButton";
 import {
+  BidiText,
   VoiceOrbControls,
   maskClozeVoweled,
   type AudioCueController,
@@ -34,6 +35,7 @@ export function ChoiceAndListenViews({
   onSubmitTyped,
   onInspectWord,
   onTapCue,
+  onSkipCard,
 }: {
   current: ExerciseItem;
   dialectId: DialectId;
@@ -53,6 +55,7 @@ export function ChoiceAndListenViews({
   onSubmitTyped: () => void;
   onInspectWord?: (word: string) => void;
   onTapCue?: () => void;
+  onSkipCard?: () => void;
 }) {
   const [peekArabic, setPeekArabic] = useState(false);
 
@@ -110,7 +113,7 @@ export function ChoiceAndListenViews({
           </div>
           {current.minimalPairMeta.pairHint && (
             <p className="m-0 max-w-[28rem] text-[0.76rem] text-[var(--muted)]">
-              {current.minimalPairMeta.pairHint}
+              <BidiText text={current.minimalPairMeta.pairHint} />
             </p>
           )}
         </div>
@@ -145,6 +148,24 @@ export function ChoiceAndListenViews({
               isMinimalPair ? "Which sound did you hear?" : "Listen first, then choose"
             }
           />
+          {audioCue.status === "error" && !feedback && (
+            <div className="flex flex-wrap items-center justify-center gap-2 text-center font-mono text-[11px] text-[var(--muted)]">
+              <span>
+                {audioCue.hasSpeechFallback
+                  ? "Studio voice is unavailable — try device voice, peek the script, or skip."
+                  : "Audio is unavailable right now — peek the script or skip this card."}
+              </span>
+              {onSkipCard && (
+                <button
+                  type="button"
+                  onClick={onSkipCard}
+                  className="inline-flex min-h-[2.4rem] items-center rounded-full border border-[var(--border-strong)] px-3 text-[11px] text-[var(--text-soft)] hover:border-[var(--border-hover)] hover:text-[var(--text)]"
+                >
+                  Skip card
+                </button>
+              )}
+            </div>
+          )}
           {isAudioFirst && current.promptArabic && (
             <div className="flex min-h-[3.6rem] w-full flex-col items-center justify-center gap-1.5">
               {showArabicCurtain ? (
@@ -311,7 +332,7 @@ export function ChoiceAndListenViews({
           </div>
           {isRegisterSwap && (current.grammarNote ?? current.memoryTip) && (
             <div className="mt-1 font-mono text-[11px] text-[var(--muted)]">
-              {current.grammarNote ?? current.memoryTip}
+              <BidiText text={current.grammarNote ?? current.memoryTip ?? ""} />
             </div>
           )}
         </div>

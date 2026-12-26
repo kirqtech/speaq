@@ -128,13 +128,13 @@ export function SessionSummaryView({
     : `${Math.min(quizTotalCount, firstTryCorrect)}/${Math.max(1, quizTotalCount)}`;
 
   return (
-    <div className="mx-auto w-full max-w-[44rem] pb-28 pt-3 animate-fade-up sm:py-4">
-      <div className="hero-surface nateq-stage px-5 py-6 text-center sm:p-9">
+    <div className="mx-auto w-full max-w-[44rem] pb-36 pt-3 animate-fade-up sm:py-4">
+      <div className="lesson-stage px-5 py-6 text-center sm:p-9">
         <p className="m-0 mb-4 text-[0.7rem] font-semibold uppercase tracking-[0.15em] text-[var(--accent-strong)]">
           {statusLine}
         </p>
 
-        {/* Distinct --correct vs --accent calm editorial rings */}
+        {/* Distinct --correct vs --note (warm brass) rings in both dialects */}
         <div className="my-4 flex flex-wrap items-center justify-center gap-8 sm:gap-12">
           <MetricRing
             pct={accuracyPct}
@@ -144,24 +144,27 @@ export function SessionSummaryView({
           />
           <MetricRing
             pct={secondRingPct}
-            colorVar="--accent"
+            colorVar="--note"
             label={secondRingLabel}
             valueText={secondRingValue}
           />
         </div>
 
-        <div className="my-5 grid grid-cols-2 gap-2.5 border-y border-[var(--border)] py-4 sm:grid-cols-4">
+        <div className="my-5 grid grid-cols-2 gap-y-4 border-y border-[var(--border)] py-4 sm:grid-cols-4 sm:gap-y-0 sm:divide-x sm:divide-[var(--border)]">
           {[
             ["first-try", `${firstTryCorrect} / ${firstTryCount || quizTotalCount}`],
             ["best streak", `${bestStreak}`],
             ["pace", `${wpm} wpm`],
             ["time", `${elapsedSec}s`],
           ].map(([label, value]) => (
-            <div key={label} className="surface-card nateq-card flex flex-col gap-1 p-3">
+            <div
+              key={label}
+              className="flex flex-col items-center gap-1 px-3 max-sm:odd:border-r max-sm:odd:border-[var(--border)]"
+            >
               <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
                 {label}
               </span>
-              <strong className="font-mono text-[1.1rem] font-medium text-[var(--text-soft)]">
+              <strong className="font-mono text-[1.25rem] font-medium tabular-nums text-[var(--text)]">
                 {value}
               </strong>
             </div>
@@ -228,8 +231,8 @@ export function SessionSummaryView({
           )}
         </div>
 
-        {/* Sticky mobile thumb-dock */}
-        <div className="thumb-dock fixed right-0 bottom-0 left-0 z-30 border-t border-[var(--border)] bg-[var(--bg-elevated)]/95 px-4 py-3 pb-[max(0.8rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+        {/* Sticky mobile thumb-dock (positioning owned by globals.css) */}
+        <div className="thumb-dock">
           <div className="mx-auto flex w-full max-w-[36rem] flex-col gap-2 sm:flex-row sm:items-center sm:justify-center sm:gap-2.5">
             {firstTryMistakes.length > 0 && (
               <button

@@ -8,6 +8,7 @@ import { matchArabiziInput, matchArabicScript } from "@/lib/arabic/translit";
 import { InvisibleInk } from "../InvisibleInk";
 import { SpeakButton } from "../SpeakButton";
 import {
+  BidiText,
   CLITIC_ROLE_LABELS,
   CLITIC_ROLE_ORDER,
   VoiceOrbControls,
@@ -42,6 +43,9 @@ export function ProductionAndMorphViews({
   onTapCue,
   onTileCue,
   onOutcomeCue,
+  onSkipCard,
+  soundEffects = true,
+  reducedMotion = false,
 }: {
   current: ExerciseItem;
   dialectId: DialectId;
@@ -67,6 +71,9 @@ export function ProductionAndMorphViews({
   onTapCue?: () => void;
   onTileCue?: () => void;
   onOutcomeCue?: (ok: boolean) => void;
+  onSkipCard?: () => void;
+  soundEffects?: boolean;
+  reducedMotion?: boolean;
 }) {
   const isDictation = current.kind === "dictation_arabizi";
   const isCliticSurgery = current.kind === "clitic_surgery";
@@ -191,6 +198,24 @@ export function ProductionAndMorphViews({
       ? turns[activeUserTurnIdx]?.options ?? []
       : [];
 
+  const triggerTileFeedback = () => {
+    onTileCue?.();
+    if (!soundEffects || reducedMotion) return;
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
+    ) {
+      return;
+    }
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      try {
+        navigator.vibrate(8);
+      } catch {
+        // Vibration unavailable on desktop browsers
+      }
+    }
+  };
+
   const handlePickDialogueOption = (opt: ExerciseOption) => {
     if (feedback || submitting || pendingNextTurn || activeUserTurnIdx < 0) return;
     const updatedChosen = { ...dialogueChosen, [activeUserTurnIdx]: opt };
@@ -200,7 +225,14 @@ export function ProductionAndMorphViews({
 
     const isLastUserTurn = dialogueStep + 1 >= userTurnIndices.length;
     if (isLastUserTurn) {
-      onFinishDialogue(opt.arabic ?? opt.label, nextAllCorrect, opt.trapReason);
+      const firstWrongOpt = userTurnIndices
+        .map((turnIdx) => updatedChosen[turnIdx])
+        .find((choice): choice is ExerciseOption => Boolean(choice && !choice.isCorrect));
+      onFinishDialogue(
+        firstWrongOpt ? (firstWrongOpt.arabic ?? firstWrongOpt.label) : (opt.arabic ?? opt.label),
+        nextAllCorrect,
+        firstWrongOpt?.trapReason ?? opt.trapReason
+      );
       return;
     }
 
@@ -246,7 +278,7 @@ export function ProductionAndMorphViews({
 
   const placeCliticChip = (chipId: string) => {
     if (feedback) return;
-    onTileCue?.();
+    triggerTileFeedback();
     let targetIdx = activeSlotIdx;
     if (
       targetIdx < 0 ||
@@ -275,7 +307,7 @@ export function ProductionAndMorphViews({
       setActiveSlotIdx(slotIdx);
       return;
     }
-    onTileCue?.();
+    triggerTileFeedback();
     const next = { ...cliticAssignments };
     delete next[slotIdx];
     onChangeCliticAssignments(next);
@@ -461,6 +493,25 @@ export function ProductionAndMorphViews({
           promptLabel="Transcribe what you hear in Arabizi"
         />
 
+        {audioCue.status === "error" && !feedback && (
+          <div className="flex flex-wrap items-center justify-center gap-2 text-center font-mono text-[11px] text-[var(--muted)]">
+            <span>
+              {audioCue.hasSpeechFallback
+                ? "Studio voice is unavailable — try device voice, peek the Arabic, or skip."
+                : "Audio is unavailable right now — peek the Arabic or skip this card."}
+            </span>
+            {onSkipCard && (
+              <button
+                type="button"
+                onClick={onSkipCard}
+                className="inline-flex min-h-[2.4rem] items-center rounded-full border border-[var(--border-strong)] px-3 text-[11px] text-[var(--text-soft)] hover:border-[var(--border-hover)] hover:text-[var(--text)]"
+              >
+                Skip card
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Hide Arabic behind a crisp curtain until answered or explicit peek */}
         <div className="flex min-h-[3.2rem] w-full items-center justify-center">
           {!feedback && !peekDictationArabic ? (
@@ -563,10 +614,10 @@ export function ProductionAndMorphViews({
           )}
         </div>
 
-        {/* RTL Labeled Slots: learners physically see ma ... ch wrapping clitics */}
+        {/* Horizontal RTL scrollable strip so Darja ما ... ش physically wraps the stem */}
         <div
           dir="rtl"
-          className="surface-card grid w-full grid-cols-2 gap-2.5 rounded-[16px] border border-[var(--border-strong)] bg-black/45 p-3.5 sm:flex sm:flex-wrap sm:items-stretch sm:justify-center"
+          className="surface-card flex w-full flex-nowrap items-stretch gap-2.5 overflow-x-auto snap-x snap-mandatory rounded-[16px] border border-[var(--border-strong)] bg-black/45 p-3.5 sm:flex-wrap sm:justify-center sm:overflow-visible"
         >
           {cliticSlotDefs.map((slot) => {
             const chipId = cliticAssignments[slot.index];
@@ -589,7 +640,7 @@ export function ProductionAndMorphViews({
                 type="button"
                 disabled={feedback}
                 onClick={() => removeCliticSlot(slot.index)}
-                className={`flex min-h-[4.25rem] min-w-[4.75rem] flex-col items-center justify-between gap-1 rounded-[12px] border px-2.5 py-2 transition active:scale-[0.98] sm:flex-1 sm:max-w-[7.8rem] ${
+                className={`flex min-h-[4.25rem] min-w-[5.1rem] shrink-0 snap-center flex-col items-center justify-between gap-1 rounded-[12px] border px-2.5 py-2 transition active:scale-[0.98] sm:flex-1 sm:max-w-[7.8rem] ${
                   feedback
                     ? slotCorrect
                       ? "border-[var(--correct-line)] bg-[var(--correct-soft)]"
@@ -606,7 +657,8 @@ export function ProductionAndMorphViews({
                 <div className="flex min-h-[1.85rem] items-center justify-center">
                   {chip ? (
                     <span
-                      className="arabic-inline text-[1.25rem] font-semibold text-[var(--text)]"
+                      key={chip.id}
+                      className="arabic-inline text-[1.25rem] font-semibold text-[var(--text)] animate-tile-snap"
                       lang="ar"
                     >
                       {cleanTileDisplay(chip.text, true)}
@@ -644,7 +696,7 @@ export function ProductionAndMorphViews({
             <button
               type="button"
               onClick={() => {
-                onTileCue?.();
+                triggerTileFeedback();
                 onChangeCliticAssignments({});
                 setActiveSlotIdx(0);
               }}
@@ -720,7 +772,7 @@ export function ProductionAndMorphViews({
           </div>
           {current.kind === "free_translate" && (current.grammarNote ?? current.memoryTip) && (
             <div className="mt-1 font-mono text-[11px] text-[var(--muted)]">
-              {current.grammarNote ?? current.memoryTip}
+              <BidiText text={current.grammarNote ?? current.memoryTip ?? ""} />
             </div>
           )}
           {current.morphMeta?.root && (
@@ -729,6 +781,11 @@ export function ProductionAndMorphViews({
               <span className="arabic-inline text-[1.05rem] text-[var(--text-soft)]" lang="ar">
                 {current.morphMeta.root}
               </span>
+            </div>
+          )}
+          {current.kind === "morphology_snap" && current.memoryTip && (
+            <div className="mt-1.5 font-mono text-[11.5px] text-[var(--note)]">
+              <BidiText text={current.memoryTip} />
             </div>
           )}
         </div>
@@ -755,10 +812,10 @@ export function ProductionAndMorphViews({
                     type="button"
                     disabled={feedback}
                     onClick={() => {
-                      onTileCue?.();
+                      triggerTileFeedback();
                       onRemoveTile(id);
                     }}
-                    className="arabic-inline min-h-[2.85rem] rounded-[10px] border border-[var(--accent-line)] bg-[var(--accent-soft)] px-3.5 py-2 text-[1.25rem] font-semibold text-[var(--text)] active:scale-95"
+                    className="arabic-inline min-h-[2.85rem] rounded-[10px] border border-[var(--accent-line)] bg-[var(--accent-soft)] px-3.5 py-2 text-[1.25rem] font-semibold text-[var(--text)] animate-tile-snap active:scale-95"
                     lang="ar"
                   >
                     {cleanTileDisplay(tile.text, current.kind === "morphology_snap")}
@@ -774,7 +831,7 @@ export function ProductionAndMorphViews({
                 type="button"
                 disabled={feedback}
                 onClick={() => {
-                  onTileCue?.();
+                  triggerTileFeedback();
                   onPickTile(tile.id);
                 }}
                 className="arabic-inline surface-card nateq-card nateq-card-hover min-h-[2.85rem] px-3.5 py-2 text-[1.25rem] font-medium text-[var(--text)] active:scale-95"

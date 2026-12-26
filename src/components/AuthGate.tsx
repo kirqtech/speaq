@@ -1,20 +1,73 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight, Loader2 } from "lucide-react";
+import type { DialectId } from "@/db/schema";
 import type { AuthUserDTO } from "@/lib/types-client";
 
 interface AuthGateProps {
   onSuccess: (user: AuthUserDTO) => void;
 }
 
+const DIALECT_PREVIEW: Record<
+  DialectId,
+  {
+    id: DialectId;
+    pillLabel: string;
+    region: string;
+    dotColor: string;
+    sampleAr: string;
+    sampleTr: string;
+    sampleEn: string;
+    accentNote: string;
+  }
+> = {
+  algerian: {
+    id: "algerian",
+    pillLabel: "Algiers · Darja",
+    region: "Algiers",
+    dotColor: "#df7d54",
+    sampleAr: "وَاشْ رَاكْ اليُوم؟ كُلْشِي لَابَاسْ؟",
+    sampleTr: "wach rak el-youm? koulchi labas?",
+    sampleEn: "How are you today? Everything good?",
+    accentNote: "Warm Casbah espresso & terracotta",
+  },
+  shami: {
+    id: "shami",
+    pillLabel: "Beirut · Damascus",
+    region: "Levantine",
+    dotColor: "#1ea67a",
+    sampleAr: "كِيفَكْ اليَوْم؟ كِلّو تَمَام؟",
+    sampleTr: "kifak il-yom? killo tamam?",
+    sampleEn: "How are you today? All good?",
+    accentNote: "Damascus walnut & cedar emerald",
+  },
+};
+
 export function AuthGate({ onSuccess }: AuthGateProps) {
-  const [mode, setMode] = useState<"login" | "register">("register");
+  const [mode, setMode] = useState<"login" | "register">("login");
+  const [previewDialect, setPreviewDialect] = useState<DialectId>("algerian");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const current = document.documentElement.getAttribute("data-dialect");
+    if (current === "shami" || current === "algerian") {
+      setPreviewDialect(current);
+    } else {
+      document.documentElement.setAttribute("data-dialect", "algerian");
+    }
+  }, []);
+
+  const selectPreviewDialect = (dialect: DialectId) => {
+    setPreviewDialect(dialect);
+    document.documentElement.setAttribute("data-dialect", dialect);
+  };
+
+  const sample = DIALECT_PREVIEW[previewDialect];
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,155 +97,272 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
     }
   };
 
+  const dialectPills = (compact?: boolean) => (
+    <div
+      className={`inline-flex flex-wrap items-center gap-2 ${compact ? "justify-center" : ""}`}
+      role="group"
+      aria-label="Preview dialect theme"
+    >
+      {(["algerian", "shami"] as DialectId[]).map((id) => {
+        const d = DIALECT_PREVIEW[id];
+        const active = previewDialect === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={active}
+            onClick={() => selectPreviewDialect(id)}
+            className={`inline-flex min-h-[38px] items-center gap-2 rounded-full border px-3.5 text-[0.78rem] font-medium transition-all duration-200 ${
+              active
+                ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--text)] shadow-sm"
+                : "border-[var(--border)] bg-transparent text-[var(--muted)] hover:border-[var(--border-hover)] hover:text-[var(--text-soft)]"
+            }`}
+          >
+            <span
+              className="h-2.5 w-2.5 shrink-0 rounded-full transition-transform duration-200"
+              style={{
+                background: d.dotColor,
+                boxShadow: active ? `0 0 10px ${d.dotColor}` : "none",
+                transform: active ? "scale(1.1)" : "scale(1)",
+              }}
+            />
+            <span>{d.pillLabel}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
     <div
-      className="flex min-h-[100dvh] items-center justify-center px-4 py-8"
+      className="flex min-h-[100dvh] items-center justify-center px-5 py-6 sm:px-8 lg:px-10 lg:py-8"
       style={{
         background:
-          "radial-gradient(ellipse 52% 42% at 22% 18%, rgba(222, 125, 85, 0.08) 0%, transparent 70%), radial-gradient(ellipse 52% 42% at 78% 18%, rgba(16, 185, 129, 0.075) 0%, transparent 70%), var(--bg)",
+          "radial-gradient(ellipse 60% 48% at 18% 20%, rgba(var(--accent-rgb), 0.10) 0%, transparent 70%), radial-gradient(ellipse 46% 40% at 84% 82%, rgba(var(--voice-rgb), 0.05) 0%, transparent 68%), var(--bg)",
       }}
     >
-      <div className="hero-surface animate-fade-up w-full max-w-[27.5rem] p-6 sm:p-8">
-        <div className="mb-6 flex flex-col items-center text-center">
-          <div className="mb-4 inline-flex items-center justify-center rounded-[18px] p-0.5 shadow-[0_14px_34px_-12px_rgba(0,0,0,0.9)]">
+      <div className="mx-auto grid w-full max-w-[68rem] items-center gap-8 lg:grid-cols-[1.18fr_0.82fr] lg:gap-12">
+        {/* Desktop Editorial Cultural Showcase */}
+        <section className="hero-lattice animate-fade-up relative hidden overflow-hidden rounded-[28px] border border-[var(--border)] bg-[var(--bg-elevated)]/85 p-10 shadow-[0_32px_90px_-28px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(245,241,234,0.06)] lg:flex lg:min-h-[36rem] lg:flex-col lg:justify-between xl:p-12">
+          <div className="relative z-10 flex items-center gap-3">
             <img
               src="/icons/favicon.svg"
               alt="Speaq nuqta emblem"
-              width={60}
-              height={60}
-              className="h-[60px] w-[60px] rounded-[16px]"
+              width={40}
+              height={40}
+              className="h-10 w-10 rounded-[12px]"
             />
+            <div className="flex flex-col">
+              <span className="text-[0.94rem] font-semibold tracking-[0.12em] text-[var(--text)]">
+                speaq
+              </span>
+              <span className="text-[0.7rem] tracking-[0.04em] text-[var(--muted)]">
+                Spoken Levantine &amp; Algerian Arabic
+              </span>
+            </div>
+          </div>
+
+          <div className="relative z-10 my-8 flex flex-col gap-5">
+            <div
+              className="arabic-inline text-[clamp(2.9rem,4.5vw,4.25rem)] font-bold leading-[1.35] text-[var(--accent-strong)] transition-colors duration-300"
+              lang="ar"
+              dir="rtl"
+            >
+              أَهْلًا وَسَهْلًا
+            </div>
+
+            <div className="max-w-[26rem] space-y-2.5">
+              <h1 className="font-display-serif m-0 text-[clamp(2rem,3vw,2.65rem)] font-normal leading-[1.12] text-[var(--text)]">
+                Arabic as it&apos;s actually spoken.
+              </h1>
+              <p className="m-0 text-[0.94rem] leading-relaxed text-[var(--muted)]">
+                Two distinct dialects, one quiet place to listen, type, read without vowels, and talk out loud.
+              </p>
+            </div>
+
+            <div className="pt-1">{dialectPills(false)}</div>
+          </div>
+
+          <div className="relative z-10 rounded-[18px] border border-[var(--border)] bg-[var(--panel)]/85 p-5 shadow-[inset_0_1px_0_rgba(245,241,234,0.05)] transition-colors duration-300">
+            <div className="mb-2 flex items-center justify-between gap-2 text-[0.7rem] text-[var(--muted)]">
+              <span className="inline-flex items-center gap-2 font-medium text-[var(--text-soft)]">
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ background: sample.dotColor }}
+                />
+                {sample.region} everyday greeting
+              </span>
+              <span className="text-[var(--faint)]">{sample.accentNote}</span>
+            </div>
+            <div
+              key={sample.id}
+              className="animate-fade-up flex flex-col gap-1"
+            >
+              <div
+                className="arabic-inline text-[1.75rem] font-semibold leading-[1.55] text-[var(--text)]"
+                lang="ar"
+                dir="rtl"
+              >
+                {sample.sampleAr}
+              </div>
+              <div className="font-mono text-[0.78rem] text-[var(--accent-strong)]">
+                {sample.sampleTr}
+              </div>
+              <div className="text-[0.84rem] text-[var(--text-soft)]">{sample.sampleEn}</div>
+            </div>
+          </div>
+        </section>
+
+        {/* Right Sign-in Column (Open Canvas on Mobile, Calm Soft Panel on Desktop) */}
+        <section className="animate-fade-up mx-auto w-full max-w-[24rem] lg:rounded-[24px] lg:border lg:border-[var(--border)] lg:bg-[var(--panel)]/55 lg:p-8 lg:shadow-[0_24px_64px_-28px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(245,241,234,0.05)]">
+          {/* Mobile Brand Header — open, airy, above the fold */}
+          <div className="mb-6 flex flex-col items-center text-center lg:hidden">
+            <img
+              src="/icons/favicon.svg"
+              alt="Speaq nuqta emblem"
+              width={44}
+              height={44}
+              className="mb-3 h-11 w-11 rounded-[12px]"
+            />
+            <div
+              className="arabic-inline mb-1 text-[1.85rem] font-bold leading-[1.4] text-[var(--accent-strong)]"
+              lang="ar"
+              dir="rtl"
+            >
+              أَهْلًا وَسَهْلًا
+            </div>
+            <h1 className="font-display-serif m-0 text-[1.85rem] font-normal leading-[1.15] text-[var(--text)]">
+              {mode === "register" ? "Create your profile" : "Welcome back"}
+            </h1>
+            <p className="mt-1.5 text-[0.82rem] text-[var(--muted)]">
+              Spoken Levantine &amp; Algerian Arabic
+            </p>
+            <div className="mt-3.5">{dialectPills(true)}</div>
+          </div>
+
+          {/* Desktop Right Heading */}
+          <div className="mb-6 hidden lg:block">
+            <h2 className="font-display-serif m-0 text-[1.75rem] font-normal leading-[1.15] text-[var(--text)]">
+              {mode === "register" ? "Create your profile" : "Welcome back"}
+            </h2>
+            <p className="mt-1.5 text-[0.84rem] text-[var(--muted)]">
+              Username and password only — progress syncs everywhere.
+            </p>
           </div>
 
           <div
-            className="arabic-inline mb-1.5 text-[2rem] font-bold leading-[1.4] text-[var(--accent-strong)]"
-            lang="ar"
-            dir="rtl"
+            className="mode-tabs mb-5 grid w-full grid-cols-2 p-1"
+            role="tablist"
+            aria-label="Account mode"
           >
-            أَهْلًا وَسَهْلًا
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "login"}
+              onClick={() => {
+                setMode("login");
+                setError(null);
+              }}
+              className={`mode-tab min-h-[42px] w-full justify-center ${
+                mode === "login" ? "is-active" : ""
+              }`}
+            >
+              Sign in
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "register"}
+              onClick={() => {
+                setMode("register");
+                setError(null);
+              }}
+              className={`mode-tab min-h-[42px] w-full justify-center ${
+                mode === "register" ? "is-active" : ""
+              }`}
+            >
+              New account
+            </button>
           </div>
 
-          <div className="mb-2.5 inline-flex items-center gap-2">
-            <span className="text-[0.86rem] font-semibold tracking-[0.14em] text-[var(--text)]">
-              speaq
-            </span>
-            <span className="note-pill font-mono text-[10px] uppercase tracking-wider">
-              shami · darja
-            </span>
-          </div>
-
-          <h1 className="m-0 text-[1.45rem] font-semibold tracking-tight text-[var(--text)]">
-            {mode === "register" ? "Create your profile" : "Welcome back"}
-          </h1>
-          <p className="mt-1.5 max-w-[22rem] text-[0.84rem] leading-relaxed text-[var(--muted)]">
-            Username &amp; password only — no email overhead. Progress syncs across desktop and phone.
-          </p>
-        </div>
-
-        <div className="mode-tabs mb-5 grid w-full grid-cols-2 p-1" role="tablist" aria-label="Account mode">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "register"}
-            onClick={() => {
-              setMode("register");
-              setError(null);
-            }}
-            className={`mode-tab min-h-[44px] w-full justify-center ${mode === "register" ? "is-active" : ""}`}
-          >
-            New account
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "login"}
-            onClick={() => {
-              setMode("login");
-              setError(null);
-            }}
-            className={`mode-tab min-h-[44px] w-full justify-center ${mode === "login" ? "is-active" : ""}`}
-          >
-            Sign in
-          </button>
-        </div>
-
-        <form onSubmit={submit} className="flex flex-col gap-4">
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[0.74rem] font-medium uppercase tracking-[0.1em] text-[var(--muted)]">
-              Username
-            </span>
-            <input
-              type="text"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="colin"
-              autoComplete="username"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              required
-              className="min-h-[48px] w-full rounded-[12px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)]/65 transition-colors focus:border-[var(--accent)] focus:outline-none"
-            />
-          </label>
-
-          {mode === "register" && (
+          <form onSubmit={submit} className="flex flex-col gap-3.5">
             <label className="flex flex-col gap-1.5">
-              <span className="text-[0.74rem] font-medium uppercase tracking-[0.1em] text-[var(--muted)]">
-                Display name <span className="normal-case opacity-65">(optional)</span>
+              <span className="text-[0.75rem] font-medium text-[var(--text-soft)]">
+                Username
               </span>
               <input
                 type="text"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="Colin"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="colin"
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                required
                 className="min-h-[48px] w-full rounded-[12px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)]/65 transition-colors focus:border-[var(--accent)] focus:outline-none"
               />
             </label>
-          )}
 
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[0.74rem] font-medium uppercase tracking-[0.1em] text-[var(--muted)]">
-              Password
-            </span>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              autoComplete={mode === "register" ? "new-password" : "current-password"}
-              required
-              className="min-h-[48px] w-full rounded-[12px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)]/65 transition-colors focus:border-[var(--accent)] focus:outline-none"
-            />
-          </label>
-
-          {error && (
-            <p
-              role="alert"
-              className="rounded-[12px] border border-[var(--error-line)] bg-[var(--error-soft)] px-3.5 py-2.5 text-[0.84rem] text-[var(--error-strong)]"
-            >
-              {error}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="button button--primary touch-target-lg mt-1 w-full rounded-[12px] text-[0.94rem]"
-          >
-            {loading ? (
-              <Loader2 className="h-4.5 w-4.5 animate-spin" />
-            ) : (
-              <>
-                {mode === "register" ? "Start learning" : "Sign in"}
-                <ArrowRight className="h-4 w-4" />
-              </>
+            {mode === "register" && (
+              <label className="flex flex-col gap-1.5">
+                <span className="text-[0.75rem] font-medium text-[var(--text-soft)]">
+                  Display name <span className="font-normal text-[var(--faint)]">(optional)</span>
+                </span>
+                <input
+                  type="text"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="Colin"
+                  className="min-h-[48px] w-full rounded-[12px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)]/65 transition-colors focus:border-[var(--accent)] focus:outline-none"
+                />
+              </label>
             )}
-          </button>
-        </form>
 
-        <p className="mt-5 text-center font-mono text-[10.5px] tracking-tight text-[var(--faint)]">
-          FSRS v6 · Shami &amp; Algerian Darja · spoken Arabic only
-        </p>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[0.75rem] font-medium text-[var(--text-soft)]">
+                Password
+              </span>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                autoComplete={mode === "register" ? "new-password" : "current-password"}
+                required
+                className="min-h-[48px] w-full rounded-[12px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)]/65 transition-colors focus:border-[var(--accent)] focus:outline-none"
+              />
+            </label>
+
+            {error && (
+              <p
+                role="alert"
+                className="rounded-[12px] border border-[var(--error-line)] bg-[var(--error-soft)] px-3.5 py-2.5 text-[0.84rem] text-[var(--error-strong)]"
+              >
+                {error}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="button button--primary touch-target-lg mt-1.5 w-full rounded-[12px] text-[0.94rem]"
+            >
+              {loading ? (
+                <Loader2 className="h-[18px] w-[18px] animate-spin" />
+              ) : (
+                <>
+                  {mode === "register" ? "Start learning" : "Sign in"}
+                  <ArrowRight className="h-4 w-4" />
+                </>
+              )}
+            </button>
+          </form>
+
+          <p className="mt-5 text-center text-[11.5px] text-[var(--faint)]">
+            Spoken Levantine &amp; Algerian Arabic · No email required
+          </p>
+        </section>
       </div>
     </div>
   );

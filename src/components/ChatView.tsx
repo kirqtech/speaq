@@ -1,12 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
   BookmarkCheck,
   BookmarkPlus,
-  ChevronDown,
-  ChevronUp,
   Loader2,
   MessageSquare,
   Mic,
@@ -28,34 +26,6 @@ interface ChatMessage {
   feedback?: ChatFeedback | null;
 }
 
-interface QuotaState {
-  date: string;
-  configured: boolean;
-  limits: {
-    flashCalls: number;
-    flashTokens: number;
-    decisionCalls: number;
-    ttsLiteCalls: number;
-    ttsFlashCalls: number;
-    liveSessions: number | null;
-    liveGuardEnabled: boolean;
-  };
-  usage: {
-    flashCalls: number;
-    flashTokens: number;
-    flashCached: number;
-    decisionCalls: number;
-    decisionCached: number;
-    ttsLiteCalls: number;
-    ttsLiteCached: number;
-    ttsFlashCalls: number;
-    ttsFlashCached: number;
-    ttsFlashFallbacks: number;
-    liveSessions: number;
-    cachedHits: number;
-  };
-}
-
 interface StoryState {
   title: string;
   lines: Array<{ speaker: string; ar: string; plain: string; tr: string; en: string }>;
@@ -64,43 +34,14 @@ interface StoryState {
   cached?: boolean;
 }
 
-function BudgetRow({
-  label,
-  used,
-  limit,
-  cached,
-  colorVar,
-  softVar,
-}: {
-  label: string;
-  used: number;
-  limit: number;
-  cached?: number;
-  colorVar: string;
-  softVar: string;
-}) {
-  const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
-  return (
-    <div className="space-y-1">
-      <div className="flex items-center justify-between gap-2 font-mono text-[11px] tabular-nums">
-        <span className="text-[var(--text-soft)]">{label}</span>
-        <span className="text-[var(--muted)]">
-          {used}/{limit}
-          {typeof cached === "number" && cached > 0 ? ` · ${cached} cached` : ""}
-        </span>
-      </div>
-      <div
-        className="h-1.5 w-full overflow-hidden rounded-full"
-        style={{ background: softVar }}
-      >
-        <div
-          className="h-full rounded-full transition-all duration-300"
-          style={{ width: `${pct}%`, background: colorVar }}
-        />
-      </div>
-    </div>
-  );
-}
+const STORY_TOPIC_PRESETS: Array<{ label: string; topic: string }> = [
+  { label: "Café order", topic: "ordering coffee and pastries at a café" },
+  { label: "Taxi ride", topic: "taking a taxi and giving directions" },
+  { label: "Market haggle", topic: "bargaining for fresh produce at the market" },
+  { label: "Family dinner", topic: "dinner at a friend's family home" },
+  { label: "Apartment repair", topic: "calling the landlord about an apartment repair" },
+  { label: "My weak spots", topic: "everyday chat practicing my weak spots" },
+];
 
 export function ChatView({
   dialectId,
@@ -109,6 +50,7 @@ export function ChatView({
   activeUnitId,
   units,
   initialScenarioSlug,
+  bossCallNonce,
 }: {
   dialectId: DialectId;
   scenarios: Array<{ id: string; title: string; setting: string; slug?: string }>;
@@ -116,31 +58,25 @@ export function ChatView({
   activeUnitId?: string;
   units?: LiveUnitSummary[];
   initialScenarioSlug?: string;
+  bossCallNonce?: number;
 }) {
   const [subTab, setSubTab] = useState<"live" | "roleplay" | "story">("live");
-  const [quota, setQuota] = useState<QuotaState | null>(null);
-  const [budgetOpen, setBudgetOpen] = useState(false);
+  const prevBossCallNonceRef = useRef<number>(bossCallNonce ?? 0);
   const [sessionId, setSessionId] = useState<string | undefined>();
   const [scenarioId, setScenarioId] = useState<string>("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [quotaNotice, setQuotaNotice] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [savedKeys, setSavedKeys] = useState<Record<string, boolean>>({});
 
-  const [topic, setTopic] = useState("ordering coffee and making weekend plans");
+  const [topic, setTopic] = useState(STORY_TOPIC_PRESETS[0]!.topic);
   const [story, setStory] = useState<StoryState | null>(null);
   const [storyLoading, setStoryLoading] = useState(false);
   const [showPlainStory, setShowPlainStory] = useState(false);
   const [showStoryAnswer, setShowStoryAnswer] = useState(false);
-
-  const loadQuota = () => {
-    fetch("/api/ai/quota")
-      .then((r) => r.json())
-      .then((d: QuotaState) => setQuota(d))
-      .catch(() => undefined);
-  };
 
   useEffect(() => {
     setMessages([]);
@@ -149,13 +85,25 @@ export function ChatView({
     setStory(null);
     setSavedKeys({});
     setError(null);
-    loadQuota();
+    setQuotaNotice(null);
   }, [dialectId]);
+
+  useEffect(() => {
+    if (
+      typeof bossCallNonce === "number" &&
+      bossCallNonce > 0 &&
+      bossCallNonce !== prevBossCallNonceRef.current
+    ) {
+      prevBossCallNonceRef.current = bossCallNonce;
+      setSubTab("live");
+    }
+  }, [bossCallNonce]);
 
   const sendTurn = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim() || sending) return;
     setError(null);
+    setQuotaNotice(null);
     const text = input.trim();
     setInput("");
     setSending(true);
@@ -172,6 +120,13 @@ export function ChatView({
       });
       const data = await res.json();
       if (!res.ok) {
+        if (data.quotaBlocked || res.status === 429) {
+          setQuotaNotice(
+            data.reply?.notice ??
+              "You've reached today's text chat limit — Live Voice stays open anytime."
+          );
+          return;
+        }
         setError(data.reply?.notice ?? data.error ?? "Failed to send message.");
         return;
       }
@@ -181,7 +136,6 @@ export function ChatView({
         { role: "user", arabicPlain: text, english: text, feedback: data.feedback },
         data.assistantMessage,
       ]);
-      loadQuota();
     } catch {
       setError("Network error — could not send message.");
     } finally {
@@ -191,6 +145,7 @@ export function ChatView({
 
   const saveVocab = async (v: { ar: string; plain: string; tr: string; en: string }) => {
     const key = `${dialectId}:${v.plain || v.ar}`;
+    setError(null);
     try {
       const res = await fetch("/api/lexemes/save", {
         method: "POST",
@@ -204,11 +159,11 @@ export function ChatView({
         }),
       });
       if (!res.ok) {
-        setError("Could not save word to your FSRS queue.");
+        setError("Could not save word right now.");
         return;
       }
       setSavedKeys((prev) => ({ ...prev, [key]: true }));
-      setSavedNotice(`Saved "${v.en}" to your FSRS queue!`);
+      setSavedNotice(`Saved for review: "${v.en}"`);
       setTimeout(() => setSavedNotice(null), 2600);
     } catch {
       setError("Network error — could not save word.");
@@ -216,35 +171,52 @@ export function ChatView({
   };
 
   const generateStory = async () => {
+    const trimmed = topic.trim();
+    if (trimmed.length < 2) {
+      setError("Pick a topic or write a few words first.");
+      return;
+    }
     setError(null);
+    setQuotaNotice(null);
     setStoryLoading(true);
     setShowStoryAnswer(false);
     try {
       const res = await fetch("/api/ai/story", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ dialectId, topic }),
+        body: JSON.stringify({ dialectId, topic: trimmed }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error ?? "Could not generate story.");
+        if (data.quotaBlocked || res.status === 429) {
+          setQuotaNotice(
+            data.error ??
+              "You've reached today's story limit — Live Voice stays open anytime."
+          );
+          return;
+        }
+        setError(data.error ?? "Could not create story.");
         return;
       }
       setStory(data.story);
-      loadQuota();
     } catch {
-      setError("Network error — could not generate story.");
+      setError("Network error — could not create story.");
     } finally {
       setStoryLoading(false);
     }
   };
 
+  const activeTabStyle = {
+    background: "var(--raised-surface)",
+    boxShadow: "var(--raised-shadow)",
+  } as const;
+
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-[54rem] flex-col gap-4 animate-fade-up">
-      {/* Sub-mode tabs: Voice Studio first (default, unlimited) */}
+      {/* Unified 3-mode switcher under one crisp neutral raised capsule */}
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
         <div
-          className="grid w-full grid-cols-3 gap-1 rounded-[16px] border border-[var(--border-strong)] bg-white/[0.03] p-1 sm:w-auto sm:inline-grid"
+          className="grid w-full grid-cols-3 gap-1 rounded-[16px] border border-[var(--border)] bg-[var(--bg-elevated)] p-1 sm:inline-grid sm:w-auto"
           role="tablist"
           aria-label="Conversation modes"
         >
@@ -253,45 +225,45 @@ export function ChatView({
             role="tab"
             aria-selected={subTab === "live"}
             onClick={() => setSubTab("live")}
-            className={`inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-[12px] px-2 text-[0.8rem] font-semibold transition sm:px-4 sm:text-[0.82rem] ${
+            style={subTab === "live" ? activeTabStyle : undefined}
+            className={`inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-[12px] px-2 text-[0.82rem] font-semibold transition sm:px-4 ${
               subTab === "live"
-                ? "border border-[var(--voice-line)] bg-[var(--voice-soft)] text-[var(--voice)]"
-                : "border border-transparent text-[var(--muted)] hover:text-[var(--text)]"
+                ? "border border-[var(--border-strong)] text-[var(--text)]"
+                : "border border-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
             }`}
           >
             <Mic className="h-4 w-4 shrink-0" />
-            <span className="sm:hidden">Voice</span>
-            <span className="hidden sm:inline">Voice Studio</span>
+            <span>Voice</span>
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={subTab === "roleplay"}
             onClick={() => setSubTab("roleplay")}
-            className={`inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-[12px] px-2 text-[0.8rem] font-semibold transition sm:px-4 sm:text-[0.82rem] ${
+            style={subTab === "roleplay" ? activeTabStyle : undefined}
+            className={`inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-[12px] px-2 text-[0.82rem] font-semibold transition sm:px-4 ${
               subTab === "roleplay"
-                ? "border border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
-                : "border border-transparent text-[var(--muted)] hover:text-[var(--text)]"
+                ? "border border-[var(--border-strong)] text-[var(--text)]"
+                : "border border-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
             }`}
           >
             <MessageSquare className="h-4 w-4 shrink-0" />
-            <span className="sm:hidden">Chat</span>
-            <span className="hidden sm:inline">Text Chat</span>
+            <span>Chat</span>
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={subTab === "story"}
             onClick={() => setSubTab("story")}
-            className={`inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-[12px] px-2 text-[0.8rem] font-semibold transition sm:px-4 sm:text-[0.82rem] ${
+            style={subTab === "story" ? activeTabStyle : undefined}
+            className={`inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-[12px] px-2 text-[0.82rem] font-semibold transition sm:px-4 ${
               subTab === "story"
-                ? "border border-[var(--note-line)] bg-[var(--note-soft)] text-[var(--note)]"
-                : "border border-transparent text-[var(--muted)] hover:text-[var(--text)]"
+                ? "border border-[var(--border-strong)] text-[var(--text)]"
+                : "border border-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
             }`}
           >
             <BookOpen className="h-4 w-4 shrink-0" />
-            <span className="sm:hidden">Story</span>
-            <span className="hidden sm:inline">i+1 Story</span>
+            <span>Stories</span>
           </button>
         </div>
 
@@ -302,91 +274,9 @@ export function ChatView({
         )}
       </div>
 
-      {/* Collapsible AI Quota Headroom Drawer */}
-      {quota && (
-        <div className="surface-card overflow-hidden rounded-[14px] border border-[var(--border)] bg-white/[0.02]">
-          <button
-            type="button"
-            onClick={() => setBudgetOpen((v) => !v)}
-            aria-expanded={budgetOpen}
-            className="flex min-h-[46px] w-full items-center justify-between gap-2 px-3.5 py-2 text-left text-[11px] text-[var(--muted)] hover:text-[var(--text-soft)]"
-          >
-            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-mono tabular-nums">
-              <span className="voice-pill inline-flex items-center gap-1 rounded-full border border-[var(--voice-line)] bg-[var(--voice-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--voice)]">
-                Live · Unlimited
-              </span>
-              <span>
-                Flash {quota.usage.flashCalls}/{quota.limits.flashCalls}
-              </span>
-              <span>·</span>
-              <span>
-                Decision {quota.usage.decisionCalls}/{quota.limits.decisionCalls}
-              </span>
-              <span className="hidden sm:inline">· {quota.usage.cachedHits} cached</span>
-            </div>
-            {budgetOpen ? (
-              <ChevronUp className="h-4 w-4 shrink-0" />
-            ) : (
-              <ChevronDown className="h-4 w-4 shrink-0" />
-            )}
-          </button>
-          {budgetOpen && (
-            <div className="space-y-3 border-t border-[var(--border)] px-3.5 py-3">
-              {!quota.configured && (
-                <div className="note-card rounded-[10px] border border-[var(--note-line)] bg-[var(--note-soft)] px-3 py-2 text-[0.76rem] text-[var(--note)]">
-                  GEMINI_API_KEY is not configured yet — cached clips and stories stay available.
-                </div>
-              )}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[var(--voice-line)] bg-[var(--voice-soft)] px-3 py-2 font-mono text-[11px]">
-                <span className="font-semibold text-[var(--voice)]">Gemini 4 Live Voice</span>
-                <span className="text-[var(--text)]">
-                  Unlimited · {quota.usage.liveSessions} call
-                  {quota.usage.liveSessions === 1 ? "" : "s"} today
-                </span>
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <BudgetRow
-                  label="Flash-Lite calls"
-                  used={quota.usage.flashCalls}
-                  limit={quota.limits.flashCalls}
-                  cached={quota.usage.flashCached}
-                  colorVar="var(--accent)"
-                  softVar="var(--accent-soft)"
-                />
-                <BudgetRow
-                  label="Flash-Lite tokens"
-                  used={quota.usage.flashTokens}
-                  limit={quota.limits.flashTokens}
-                  colorVar="var(--accent)"
-                  softVar="var(--accent-soft)"
-                />
-                <BudgetRow
-                  label="Decision-2"
-                  used={quota.usage.decisionCalls}
-                  limit={quota.limits.decisionCalls}
-                  cached={quota.usage.decisionCached}
-                  colorVar="var(--correct)"
-                  softVar="var(--correct-soft)"
-                />
-                <BudgetRow
-                  label="TTS-Lite"
-                  used={quota.usage.ttsLiteCalls}
-                  limit={quota.limits.ttsLiteCalls}
-                  cached={quota.usage.ttsLiteCached}
-                  colorVar="var(--voice)"
-                  softVar="var(--voice-soft)"
-                />
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2 font-mono text-[11px] tabular-nums text-[var(--muted)]">
-                <span>
-                  TTS-Flash fallback {quota.usage.ttsFlashCalls}/{quota.limits.ttsFlashCalls}
-                </span>
-                <span className="text-[var(--correct-strong)]">
-                  {quota.usage.cachedHits} cache hit{quota.usage.cachedHits === 1 ? "" : "s"} today
-                </span>
-              </div>
-            </div>
-          )}
+      {quotaNotice && (
+        <div className="note-card rounded-[12px] px-4 py-3 text-[0.84rem] leading-relaxed text-[var(--text-soft)]">
+          {quotaNotice}
         </div>
       )}
 
@@ -399,12 +289,11 @@ export function ChatView({
       {subTab === "live" && (
         <LiveVoicePanel
           dialectId={dialectId}
-          liveUsed={quota?.usage.liveSessions ?? 0}
-          onSessionStarted={loadQuota}
           activeUnitId={activeUnitId}
           units={units}
           onInspectWord={onInspectWord}
           initialScenarioSlug={initialScenarioSlug}
+          bossCallNonce={bossCallNonce}
         />
       )}
 
@@ -412,11 +301,11 @@ export function ChatView({
         <div className="surface-card flex flex-col gap-4 rounded-[20px] border border-[var(--border)] bg-[var(--panel)] p-4 sm:p-6">
           <div className="flex flex-col gap-3 border-b border-[var(--border)] pb-3.5 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <h2 className="m-0 text-[1.12rem] font-semibold text-[var(--text)]">
+              <h2 className="font-display-serif m-0 text-[1.24rem] font-semibold text-[var(--text)]">
                 {dialectId === "shami" ? "Shami" : "Algerian Darja"} Tutor Chat
               </h2>
-              <p className="m-0 mt-0.5 text-[0.78rem] text-[var(--muted)]">
-                Strict anti-Fusha coaching with <code className="font-mono">gemini-3.5-flash-lite</code> &amp; response caching.
+              <p className="m-0 mt-0.5 text-[0.82rem] text-[var(--muted)]">
+                Instant street-dialect feedback — real spoken Arabic, never textbook.
               </p>
             </div>
             <select
@@ -448,7 +337,7 @@ export function ChatView({
                   {dialectId === "shami" ? "يَلَّا، كِيفَك اليُوم؟" : "وَاش رَاك، لَابَاس؟"}
                 </span>
                 <p className="m-0 max-w-[26rem] text-[0.84rem] leading-relaxed text-[var(--muted)]">
-                  Reply in Arabic or Arabizi (even broken!). Get instant naturalness coaching, dialect-leak checks, and 1-tap FSRS saving.
+                  Reply in Arabic or Arabizi — even broken. Get instant street-dialect feedback and save useful words for review.
                 </p>
               </div>
             ) : (
@@ -489,21 +378,21 @@ export function ChatView({
                         {m.arabicPlain}
                       </div>
                       {m.feedback && (
-                        <div className="mt-1.5 space-y-2 border-t border-white/10 pt-2.5 text-[0.78rem]">
+                        <div className="mt-1.5 space-y-2 border-t border-white/10 pt-2.5 text-[0.8rem]">
                           <div className="flex flex-wrap gap-1.5">
                             {typeof m.feedback.naturalnessScore === "number" && (
-                              <span className="rounded-full border border-[var(--correct-line)] bg-[var(--correct-soft)] px-2.5 py-0.5 font-mono text-[10px] text-[var(--correct-strong)]">
-                                naturalness {m.feedback.naturalnessScore}/10
+                              <span className="rounded-full border border-[var(--correct-line)] bg-[var(--correct-soft)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--correct-strong)]">
+                                Naturalness {m.feedback.naturalnessScore}/10
                               </span>
                             )}
                             {m.feedback.fushaLeaks?.length ? (
-                              <span className="rounded-full border border-[var(--error-line)] bg-[var(--error-soft)] px-2.5 py-0.5 text-[10px] text-[var(--error-strong)]">
-                                Fusha leak: {m.feedback.fushaLeaks.join(", ")}
+                              <span className="rounded-full border border-[var(--error-line)] bg-[var(--error-soft)] px-2.5 py-0.5 text-[11px] text-[var(--error-strong)]">
+                                Formal Arabic: {m.feedback.fushaLeaks.join(", ")}
                               </span>
                             ) : null}
                             {m.feedback.dialectLeaks?.length ? (
-                              <span className="rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-2.5 py-0.5 text-[10px] text-[var(--note)]">
-                                Dialect leak: {m.feedback.dialectLeaks.join(", ")}
+                              <span className="rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-2.5 py-0.5 text-[11px] text-[var(--note)]">
+                                Other dialect: {m.feedback.dialectLeaks.join(", ")}
                               </span>
                             ) : null}
                           </div>
@@ -525,7 +414,12 @@ export function ChatView({
                                     type="button"
                                     disabled={isSaved}
                                     onClick={() => void saveVocab(v)}
-                                    className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] transition ${
+                                    aria-label={
+                                      isSaved
+                                        ? `Saved for review: ${v.en}`
+                                        : `Save word: ${v.en}`
+                                    }
+                                    className={`inline-flex min-h-[42px] flex-wrap items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] transition ${
                                       isSaved
                                         ? "border-[var(--correct-line)] bg-[var(--correct-soft)] text-[var(--correct-strong)]"
                                         : "border-[var(--accent-line)] bg-black/50 text-[var(--text)] hover:bg-[var(--accent-soft)]"
@@ -540,6 +434,9 @@ export function ChatView({
                                       {v.ar}
                                     </span>
                                     <span className="text-[var(--muted)]">{v.en}</span>
+                                    <span className="font-mono text-[11px] opacity-85">
+                                      {isSaved ? "· Saved for review" : "· Save word"}
+                                    </span>
                                   </button>
                                 );
                               })}
@@ -559,11 +456,7 @@ export function ChatView({
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder={
-                dialectId === "shami"
-                  ? "Arabic or Arabizi (e.g. mar7aba, baddi 2ahwe)"
-                  : "Arabic or Arabizi (e.g. salam, rani 7ab 9ahwa)"
-              }
+              placeholder="Type Arabic or Arabizi..."
               className="min-h-[48px] min-w-0 flex-1 rounded-[12px] border border-[var(--border-strong)] bg-black/70 px-3.5 py-2.5 text-[1rem] text-[var(--text)] placeholder:text-[var(--muted)]/60 focus:border-[var(--accent)] focus:outline-none"
             />
             <button
@@ -580,41 +473,67 @@ export function ChatView({
 
       {subTab === "story" && (
         <div className="surface-card flex flex-col gap-4 rounded-[20px] border border-[var(--border)] bg-[var(--panel)] p-4 sm:p-6">
-          <div>
-            <h2 className="m-0 text-[1.12rem] font-semibold text-[var(--text)]">
-              i+1 Story Factory
+          <div className="space-y-1">
+            <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--note)]">
+              Stories at Your Level
+            </span>
+            <h2 className="font-display-serif m-0 text-[1.28rem] font-semibold text-[var(--text)]">
+              Story Maker
             </h2>
-            <p className="m-0 mt-1 text-[0.82rem] leading-relaxed text-[var(--muted)]">
-              Builds a 6-line spoken dialogue using words you know plus fresh Tier-1 targets. Cached for 30 days.
+            <p className="m-0 text-[0.84rem] leading-relaxed text-[var(--muted)]">
+              Creates a 6-line spoken dialogue built around words you know plus a few fresh expressions.
             </p>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <input
-              type="text"
+
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Story topic presets">
+            {STORY_TOPIC_PRESETS.map((preset) => {
+              const active = topic.trim().toLowerCase() === preset.topic.toLowerCase();
+              return (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => setTopic(preset.topic)}
+                  className={`inline-flex min-h-[40px] items-center rounded-full border px-3.5 py-1.5 text-[0.82rem] font-medium transition ${
+                    active
+                      ? "border-[var(--border-strong)] bg-[var(--panel-raised)] text-[var(--text)]"
+                      : "border-[var(--border)] bg-white/[0.025] text-[var(--text-soft)] hover:border-[var(--border-hover)] hover:bg-white/[0.05]"
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-col gap-2.5">
+            <textarea
               aria-label="Story topic"
+              rows={2}
+              maxLength={120}
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
-              className="min-h-[48px] min-w-0 flex-1 rounded-[12px] border border-[var(--border-strong)] bg-black/70 px-3.5 py-2.5 text-[1rem] text-[var(--text)] focus:border-[var(--note)] focus:outline-none"
+              placeholder="Describe a moment or everyday scene you want to practice…"
+              className="min-h-[76px] w-full resize-none rounded-[14px] border border-[var(--border-strong)] bg-black/70 px-3.5 py-3 text-[1rem] leading-snug text-[var(--text)] placeholder:text-[var(--muted)]/60 focus:border-[var(--accent)] focus:outline-none"
             />
             <button
               type="button"
-              disabled={storyLoading}
+              disabled={storyLoading || topic.trim().length < 2}
               onClick={() => void generateStory()}
-              className="button button--primary min-h-[48px] shrink-0 justify-center px-5"
+              className="button button--primary min-h-[50px] w-full justify-center px-5 sm:w-auto sm:self-end"
             >
               {storyLoading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <Sparkles className="h-4 w-4" />
               )}
-              Generate
+              Create story
             </button>
           </div>
 
           {story && (
             <div className="flex flex-col gap-3.5 animate-fade-up">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
-                <h3 className="m-0 text-[1.05rem] font-semibold text-[var(--text)]">
+                <h3 className="font-display-serif m-0 text-[1.12rem] font-semibold text-[var(--text)]">
                   {story.title}
                 </h3>
                 <button
@@ -622,7 +541,7 @@ export function ChatView({
                   onClick={() => setShowPlainStory((v) => !v)}
                   className="min-h-[40px] rounded-full border border-[var(--border-strong)] bg-white/[0.04] px-3.5 text-[0.78rem] font-medium text-[var(--text-soft)] hover:text-[var(--text)]"
                 >
-                  {showPlainStory ? "Show harakat" : "Plain mode"}
+                  {showPlainStory ? "Show vowels" : "Plain script"}
                 </button>
               </div>
 
@@ -633,7 +552,7 @@ export function ChatView({
                     className="surface-card rounded-[14px] border border-[var(--border)] bg-black/40 px-3.5 py-3"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-strong)]">
+                      <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-strong)]">
                         {line.speaker}
                       </div>
                       <SpeakButton
@@ -661,7 +580,7 @@ export function ChatView({
 
               {story.keyNotes?.length > 0 && (
                 <div className="note-card space-y-1.5 rounded-[14px] border border-[var(--note-line)] bg-[var(--note-soft)] p-3.5 text-[0.82rem]">
-                  <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--note)]">
+                  <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--note)]">
                     Street Notes
                   </div>
                   <ul className="m-0 list-disc space-y-1 pl-4 text-[var(--text-soft)]">
@@ -676,7 +595,7 @@ export function ChatView({
 
               <div className="note-card rounded-[14px] border border-[var(--note-line)] bg-[var(--note-soft)] p-3.5 text-[0.84rem]">
                 <div className="font-semibold text-[var(--text)]">
-                  Comprehension check:{" "}
+                  Quick check:{" "}
                   <span className="font-normal text-[var(--text-soft)]">
                     {story.question.promptEn}
                   </span>

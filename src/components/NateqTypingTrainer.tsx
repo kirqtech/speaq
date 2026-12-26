@@ -9,6 +9,7 @@ import {
   HelpCircle,
   RotateCcw,
   SkipForward,
+  SlidersHorizontal,
   Zap,
 } from "lucide-react";
 import type { DialectId } from "@/db/schema";
@@ -60,7 +61,6 @@ interface ReviewEntry {
 interface CompletedFeedbackPill {
   arabic: string;
   en: string;
-  de: string | null;
   dialectId: DialectId;
   notes?: string | null;
 }
@@ -225,6 +225,7 @@ export function NateqTypingTrainer({
   );
   const [inkEnabled, setInkEnabled] = useState(prefs.invisibleInkDefault);
   const [autoAdvance, setAutoAdvance] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const [inkPeek, setInkPeek] = useState(false);
 
   const [typedInput, setTypedInput] = useState("");
@@ -266,6 +267,7 @@ export function NateqTypingTrainer({
   const [syncWarning, setSyncWarning] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const optionsRef = useRef<HTMLDivElement>(null);
   const startTimeRef = useRef<number | null>(null);
   const endTimeRef = useRef<number | null>(null);
   const cardStartTimeRef = useRef<number>(Date.now());
@@ -291,6 +293,26 @@ export function NateqTypingTrainer({
     if (status === "finished") return;
     requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
   }, [status]);
+
+  useEffect(() => {
+    if (!optionsOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (optionsRef.current && !optionsRef.current.contains(e.target as Node)) {
+        setOptionsOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOptionsOpen(false);
+      }
+    };
+    window.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [optionsOpen]);
 
   // Clear timers on unmount
   useEffect(() => {
@@ -428,7 +450,6 @@ export function NateqTypingTrainer({
     setFeedbackPill({
       arabic: item.expectedArabic,
       en: item.expectedEn || item.promptEn || "",
-      de: item.promptDe ?? null,
       dialectId: item.dialectId,
       notes: item.regionNote ?? item.grammarNote ?? null,
     });
@@ -922,6 +943,10 @@ export function NateqTypingTrainer({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
+        if (optionsOpen) {
+          setOptionsOpen(false);
+          return;
+        }
         onExit();
         return;
       }
@@ -970,7 +995,7 @@ export function NateqTypingTrainer({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [status, missedEntries, initialExercises, scriptMode, onExit, restartWith, showHint, focusInput]);
+  }, [status, optionsOpen, missedEntries, initialExercises, scriptMode, onExit, restartWith, showHint, focusInput]);
 
   // Live stats calculations
   const liveWpm = useMemo(() => {
@@ -1022,24 +1047,24 @@ export function NateqTypingTrainer({
 
   return (
     <div className="mx-auto flex w-full max-w-[54rem] flex-col gap-3.5 py-2 animate-fade-up">
-      {/* Top Bar: Exit + Title + Script/Ink/Harakat/Auto Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2.5 min-w-0">
+      {/* Top Bar: Exit + Title + Script / collapsed mobile Options */}
+      <div className="flex flex-nowrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
             onClick={onExit}
-            className="glass-pill"
+            className="glass-pill min-h-[40px] shrink-0 sm:min-h-[2.3rem]"
             title="Exit (Esc)"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Exit</span>
           </button>
-          <span className="truncate text-xs font-medium uppercase tracking-[0.14em] text-[var(--muted)]">
+          <span className="hidden truncate text-xs font-medium uppercase tracking-[0.14em] text-[var(--muted)] sm:inline">
             {title}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           {/* Script toggle: abc / عربي */}
           <div
             className="inline-flex items-center gap-0.5 rounded-full border border-[var(--mid-border)] bg-[var(--mid-surface)] p-[3px]"
@@ -1054,7 +1079,7 @@ export function NateqTypingTrainer({
                 hideHint();
                 focusInput();
               }}
-              className={`rounded-full px-2.5 py-1 font-mono text-[11px] font-medium transition ${
+              className={`min-h-[34px] rounded-full px-2.5 py-1 font-mono text-[11px] font-medium transition sm:min-h-0 ${
                 scriptMode === "latin"
                   ? "bg-white/10 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]"
                   : "text-[var(--faint)] hover:text-[var(--text-soft)]"
@@ -1070,7 +1095,7 @@ export function NateqTypingTrainer({
                 hideHint();
                 focusInput();
               }}
-              className={`arabic-inline rounded-full px-2.5 py-1 text-xs font-medium transition ${
+              className={`arabic-inline min-h-[34px] rounded-full px-2.5 py-1 text-xs font-medium transition sm:min-h-0 ${
                 scriptMode === "arabic"
                   ? "bg-white/10 text-[var(--accent-strong)] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]"
                   : "text-[var(--faint)] hover:text-[var(--text-soft)]"
@@ -1080,59 +1105,141 @@ export function NateqTypingTrainer({
             </button>
           </div>
 
-          {/* Full / Plain harakat toggle */}
-          <button
-            type="button"
-            onClick={() => {
-              setHarakatMode((m) => (m === "full" ? "plain" : "full"));
-              focusInput();
-            }}
-            className={`glass-pill font-mono text-[11px] ${
-              harakatMode === "plain" ? "border-[var(--accent-line)] text-[var(--accent-strong)]" : ""
-            }`}
-            title="Toggle vowel marks (Full / Plain)"
-          >
-            {harakatMode === "full" ? "Full" : "Plain"}
-          </button>
+          {/* Mobile compact Options popover */}
+          <div ref={optionsRef} className="relative sm:hidden">
+            <button
+              type="button"
+              onClick={() => setOptionsOpen((v) => !v)}
+              aria-expanded={optionsOpen}
+              aria-haspopup="menu"
+              className={`glass-pill min-h-[40px] px-3 font-mono text-[11px] ${
+                optionsOpen || harakatMode === "plain" || inkEnabled || autoAdvance
+                  ? "border-[var(--accent-line)] text-[var(--accent-strong)]"
+                  : ""
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span>Options</span>
+            </button>
+            {optionsOpen && (
+              <div
+                role="menu"
+                className="overlay-surface absolute right-0 top-[calc(100%+0.45rem)] z-40 flex w-[13.5rem] flex-col gap-1 rounded-[14px] p-2 animate-fade-up"
+              >
+                <button
+                  type="button"
+                  role="menuitemcheckbox"
+                  aria-checked={harakatMode === "plain"}
+                  onClick={() => {
+                    setHarakatMode((m) => (m === "full" ? "plain" : "full"));
+                    setOptionsOpen(false);
+                    focusInput();
+                  }}
+                  className="flex min-h-[42px] items-center justify-between rounded-[10px] px-3 py-2 text-left text-[0.8rem] text-[var(--text-soft)] hover:bg-white/[0.05]"
+                >
+                  <span>Vowel marks</span>
+                  <span className="font-mono text-[11px] text-[var(--accent-strong)]">
+                    {harakatMode === "full" ? "Full" : "Plain"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitemcheckbox"
+                  aria-checked={inkEnabled}
+                  onClick={() => {
+                    setInkEnabled((v) => !v);
+                    setOptionsOpen(false);
+                    focusInput();
+                  }}
+                  className="flex min-h-[42px] items-center justify-between rounded-[10px] px-3 py-2 text-left text-[0.8rem] text-[var(--text-soft)] hover:bg-white/[0.05]"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    {inkEnabled ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                    Flash veil
+                  </span>
+                  <span className="font-mono text-[11px] text-[var(--accent-strong)]">
+                    {inkEnabled ? "On" : "Off"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitemcheckbox"
+                  aria-checked={autoAdvance}
+                  onClick={() => {
+                    setAutoAdvance((v) => !v);
+                    setOptionsOpen(false);
+                    focusInput();
+                  }}
+                  className="flex min-h-[42px] items-center justify-between rounded-[10px] px-3 py-2 text-left text-[0.8rem] text-[var(--text-soft)] hover:bg-white/[0.05]"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <Zap className="h-3.5 w-3.5" />
+                    Auto-advance
+                  </span>
+                  <span className="font-mono text-[11px] text-[var(--accent-strong)]">
+                    {autoAdvance ? "On" : "Off"}
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
 
-          {/* Flash / Invisible Ink toggle (Alt+F) */}
-          <button
-            type="button"
-            onClick={() => {
-              setInkEnabled((v) => !v);
-              focusInput();
-            }}
-            aria-pressed={inkEnabled}
-            className={`glass-pill font-mono text-[11px] ${
-              inkEnabled
-                ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)] shadow-[0_0_18px_-4px_var(--accent-glow)]"
-                : ""
-            }`}
-            title="Flash / Invisible Ink (Alt+F)"
-          >
-            {inkEnabled ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-            <span>Flash</span>
-            <span className="hidden border-l border-white/10 pl-1.5 text-[9px] opacity-75 sm:inline">
-              Alt+F
-            </span>
-          </button>
+          {/* Desktop inline toggles */}
+          <div className="hidden items-center gap-1.5 sm:flex">
+            {/* Full / Plain harakat toggle */}
+            <button
+              type="button"
+              onClick={() => {
+                setHarakatMode((m) => (m === "full" ? "plain" : "full"));
+                focusInput();
+              }}
+              className={`glass-pill min-h-[2.3rem] font-mono text-[11px] ${
+                harakatMode === "plain" ? "border-[var(--accent-line)] text-[var(--accent-strong)]" : ""
+              }`}
+              title="Toggle vowel marks (Full / Plain)"
+            >
+              {harakatMode === "full" ? "Full" : "Plain"}
+            </button>
 
-          {/* Optional Auto-Advance toggle (default off so Space/Enter matches Nateq muscle memory) */}
-          <button
-            type="button"
-            onClick={() => {
-              setAutoAdvance((v) => !v);
-              focusInput();
-            }}
-            aria-pressed={autoAdvance}
-            className={`glass-pill font-mono text-[11px] ${
-              autoAdvance ? "border-[var(--accent-line)] text-[var(--accent-strong)]" : ""
-            }`}
-            title="Auto-advance immediately on exact match (otherwise Space / Enter)"
-          >
-            <Zap className="h-3 w-3" />
-            <span>Auto</span>
-          </button>
+            {/* Flash / Invisible Ink toggle (Alt+F) */}
+            <button
+              type="button"
+              onClick={() => {
+                setInkEnabled((v) => !v);
+                focusInput();
+              }}
+              aria-pressed={inkEnabled}
+              className={`glass-pill min-h-[2.3rem] font-mono text-[11px] ${
+                inkEnabled
+                  ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)] shadow-[0_0_18px_-4px_var(--accent-glow)]"
+                  : ""
+              }`}
+              title="Flash / Invisible Ink (Alt+F)"
+            >
+              {inkEnabled ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+              <span>Flash</span>
+              <span className="border-l border-white/10 pl-1.5 text-[9px] opacity-75">
+                Alt+F
+              </span>
+            </button>
+
+            {/* Optional Auto-Advance toggle (default off so Space/Enter matches Nateq muscle memory) */}
+            <button
+              type="button"
+              onClick={() => {
+                setAutoAdvance((v) => !v);
+                focusInput();
+              }}
+              aria-pressed={autoAdvance}
+              className={`glass-pill min-h-[2.3rem] font-mono text-[11px] ${
+                autoAdvance ? "border-[var(--accent-line)] text-[var(--accent-strong)]" : ""
+              }`}
+              title="Auto-advance immediately on exact match (otherwise Space / Enter)"
+            >
+              <Zap className="h-3 w-3" />
+              <span>Auto</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -1230,50 +1337,6 @@ export function NateqTypingTrainer({
         className="nateq-stage relative flex min-h-[22rem] cursor-text flex-col items-center justify-center px-5 py-8 sm:min-h-[25rem] sm:px-10"
         onClick={focusInput}
       >
-        {/* Hidden focus-capture input (16px avoids iOS zoom) */}
-        <input
-          ref={inputRef}
-          type="text"
-          value={typedInput}
-          onChange={(e) => applyNewInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "?") {
-              e.preventDefault();
-              showHint(false);
-              return;
-            }
-            if (e.key === " ") {
-              e.preventDefault();
-              handleSpacePress();
-              return;
-            }
-            if (e.key === "Enter") {
-              e.preventDefault();
-              handleSubmit();
-              return;
-            }
-            if (e.key === "Tab") {
-              e.preventDefault();
-              // Avoid accidental full-round wipe on stray Tab; use Restart button or Shift+Tab
-              if (e.shiftKey) {
-                restartWith(initialExercises, true);
-              } else {
-                showHint(false);
-              }
-            }
-          }}
-          onFocus={() => setIsFocused(true)}
-          onBlur={() => setIsFocused(false)}
-          autoCapitalize="off"
-          autoCorrect="off"
-          autoComplete="off"
-          spellCheck={false}
-          enterKeyHint="done"
-          aria-label="Arabic typing input"
-          className="fixed left-[-9999px] top-0 h-px w-px opacity-0 pointer-events-none"
-          style={{ fontSize: "16px" }}
-        />
-
         {/* Top-left/right subtle stage metadata */}
         <div className="mb-3 flex w-full items-center justify-between text-[11px] font-mono text-[var(--faint)]">
           <span className="uppercase tracking-[0.14em]">
@@ -1293,7 +1356,8 @@ export function NateqTypingTrainer({
                 showHint(false);
                 focusInput();
               }}
-              className="inline-flex h-7 items-center gap-1 rounded-full border border-[var(--border-glass)] bg-white/[0.03] px-2.5 text-[11px] text-[var(--muted)] transition hover:border-[var(--border-hover)] hover:text-white"
+              aria-label="Show hint"
+              className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 rounded-full border border-[var(--border-glass)] bg-white/[0.03] px-2.5 text-[11px] text-[var(--muted)] transition hover:border-[var(--border-hover)] hover:text-white sm:h-7 sm:min-h-[28px] sm:min-w-0"
               title="Show hint (or type ?)"
             >
               <HelpCircle className="h-3.5 w-3.5" />
@@ -1303,19 +1367,21 @@ export function NateqTypingTrainer({
               type="button"
               onClick={clearCurrentInput}
               disabled={!typedInput.length}
-              className="inline-flex h-7 items-center gap-1 rounded-full border border-[var(--border-glass)] bg-white/[0.03] px-2.5 text-[11px] text-[var(--muted)] transition hover:border-[var(--border-hover)] hover:text-white disabled:opacity-35"
+              aria-label="Clear current word"
+              className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 rounded-full border border-[var(--border-glass)] bg-white/[0.03] px-2.5 text-[11px] text-[var(--muted)] transition hover:border-[var(--border-hover)] hover:text-white disabled:opacity-35 sm:h-7 sm:min-h-[28px] sm:min-w-0"
               title="Clear current word"
             >
-              <Eraser className="h-3 w-3" />
+              <Eraser className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
               <span className="hidden sm:inline">Clear</span>
             </button>
             <button
               type="button"
               onClick={handleSkipWord}
-              className="inline-flex h-7 items-center gap-1 rounded-full border border-[var(--border-glass)] bg-white/[0.03] px-2.5 text-[11px] text-[var(--muted)] transition hover:border-[var(--border-hover)] hover:text-white"
+              aria-label="Skip word"
+              className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 rounded-full border border-[var(--border-glass)] bg-white/[0.03] px-2.5 text-[11px] text-[var(--muted)] transition hover:border-[var(--border-hover)] hover:text-white sm:h-7 sm:min-h-[28px] sm:min-w-0"
               title="Skip word"
             >
-              <SkipForward className="h-3 w-3" />
+              <SkipForward className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
             </button>
           </div>
         </div>
@@ -1337,8 +1403,51 @@ export function NateqTypingTrainer({
           </InvisibleInk>
         </div>
 
-        {/* Active Typing Display + Floating `?` Hint Tooltip */}
+        {/* Active Typing Display + Overlaid Transparent Focus Input + Floating `?` Hint Tooltip */}
         <div className="relative mt-7 flex min-h-[3.2rem] w-full items-baseline justify-center sm:mt-9">
+          {/* Overlaid transparent input anchors Android/iOS keyboards right to the active prompt */}
+          <input
+            ref={inputRef}
+            type="text"
+            value={typedInput}
+            onChange={(e) => applyNewInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "?") {
+                e.preventDefault();
+                showHint(false);
+                return;
+              }
+              if (e.key === " ") {
+                e.preventDefault();
+                handleSpacePress();
+                return;
+              }
+              if (e.key === "Enter") {
+                e.preventDefault();
+                handleSubmit();
+                return;
+              }
+              if (e.key === "Tab") {
+                e.preventDefault();
+                // Avoid accidental full-round wipe on stray Tab; use Restart button or Shift+Tab
+                if (e.shiftKey) {
+                  restartWith(initialExercises, true);
+                } else {
+                  showHint(false);
+                }
+              }
+            }}
+            onFocus={() => setIsFocused(true)}
+            onBlur={() => setIsFocused(false)}
+            autoCapitalize="off"
+            autoCorrect="off"
+            autoComplete="off"
+            spellCheck={false}
+            enterKeyHint="done"
+            aria-label="Arabic typing input"
+            className="absolute inset-0 z-[5] h-full w-full cursor-text border-0 bg-transparent text-[16px] text-transparent caret-transparent opacity-0 outline-none"
+          />
+
           {/* Floating `?` Hint Tooltip */}
           <div
             className={`prompt-hint ${hintState.visible ? "is-visible" : ""} ${
@@ -1432,7 +1541,7 @@ export function NateqTypingTrainer({
           </div>
         )}
 
-        {/* Floating Meaning Feedback Pill (flashes Arabic + EN + DE of word just completed!) */}
+        {/* Floating Meaning Feedback Pill (flashes Arabic + EN of word just completed!) */}
         <div className="mt-4 flex min-h-[2.45rem] w-full items-center justify-center">
           <div
             className={`word-feedback-pill ${feedbackVisible && feedbackPill ? "is-visible" : ""}`}
@@ -1453,19 +1562,19 @@ export function NateqTypingTrainer({
 
         {/* Subtle keyboard legend & focus indicator */}
         <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-[var(--faint)]">
-          <span>
+          <span className="hidden sm:inline">
             <kbd>space</kbd> / <kbd>enter</kbd> submit
           </span>
-          <span>
+          <span className="hidden sm:inline">
             <kbd>?</kbd> hint
           </span>
-          <span>
+          <span className="hidden sm:inline">
             <kbd>esc</kbd> exit
           </span>
           {!isFocused && (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] text-[var(--accent-strong)]">
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
-              click to focus
+              tap to focus
             </span>
           )}
         </div>
@@ -1682,7 +1791,7 @@ export function NateqTypingTrainer({
               >
                 <RotateCcw className="h-4 w-4" />
                 <span>New Round</span>
-                <kbd className="!border-black/20 !bg-black/15 !text-black/80">enter</kbd>
+                <kbd className="hidden !border-black/20 !bg-black/15 !text-black/80 sm:inline">enter</kbd>
               </button>
 
               {missedEntries.length > 0 && (
@@ -1704,11 +1813,11 @@ export function NateqTypingTrainer({
               <button type="button" onClick={onExit} className="button button--ghost">
                 <ArrowLeft className="h-4 w-4" />
                 <span>Back</span>
-                <kbd>esc</kbd>
+                <kbd className="hidden sm:inline">esc</kbd>
               </button>
             </div>
 
-            <p className="mt-4 text-[11px] text-[var(--faint)]">
+            <p className="mt-4 hidden text-[11px] text-[var(--faint)] sm:block">
               {missedEntries.length > 0 ? (
                 <>
                   <kbd>enter</kbd> new round · <kbd>tab</kbd>+<kbd>enter</kbd> repeat missed · <kbd>esc</kbd> exit

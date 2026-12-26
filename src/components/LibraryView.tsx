@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, BookOpen, CheckCircle2, GitCompare, Loader2, Network, Swords } from "lucide-react";
+import { ArrowLeft, BookOpen, CheckCircle2, ChevronDown, GitCompare, Loader2, Network, Swords } from "lucide-react";
 import type { DialectId, PassageLine, PassageQuestion } from "@/db/schema";
 import { applyHarakatStage } from "@/lib/arabic/translit";
+import { splitBidiSegments } from "@/lib/bidi";
+import { friendlyPassageFormat, friendlyVerbTense, splitCulturalNote } from "@/lib/copy";
 import { ClickableArabic } from "./ClickableArabic";
 import { SpeakButton } from "./SpeakButton";
+
+export type LibrarySubTab = "passages" | "verbs" | "roots" | "contrast";
 
 interface PassageDTO {
   id: string;
@@ -14,7 +18,6 @@ interface PassageDTO {
   cefrBand: string;
   difficulty: number;
   culturalNote: string;
-  germanNote: string | null;
   lines: PassageLine[];
   questions: PassageQuestion[];
   progress: { bestScorePct: number; completedPlain: boolean; readsCount: number } | null;
@@ -25,7 +28,6 @@ interface VerbDTO {
   lemmaAr: string;
   root: string | null;
   meaningEn: string;
-  meaningDe: string | null;
   verbClass: string;
   conjugations: Record<string, Record<string, { ar: string; plain: string; tr: string }> | undefined>;
   notes: string | null;
@@ -47,15 +49,41 @@ interface ContrastDTO {
   trapNote: string;
 }
 
+function BidiText({ text, className = "" }: { text: string; className?: string }) {
+  const segments = splitBidiSegments(text);
+  return (
+    <span className={className}>
+      {segments.map((seg, i) =>
+        seg.isArabic ? (
+          <bdi key={i} dir="rtl" lang="ar" className="arabic-inline px-[0.12em]">
+            {seg.text}
+          </bdi>
+        ) : (
+          <span key={i}>{seg.text}</span>
+        )
+      )}
+    </span>
+  );
+}
+
+const HARAKAT_LABELS: Record<0 | 1 | 2, string> = {
+  0: "Vowels: Full",
+  1: "Vowels: Half",
+  2: "Vowels: Off",
+};
+
 export function LibraryView({
   dialectId,
   onInspectWord,
+  initialSubTab,
 }: {
   dialectId: DialectId;
   onInspectWord: (word: string) => void;
+  initialSubTab?: LibrarySubTab;
 }) {
-  const [subTab, setSubTab] = useState<"passages" | "verbs" | "roots" | "contrast">("passages");
+  const [subTab, setSubTab] = useState<LibrarySubTab>(initialSubTab ?? "passages");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [passages, setPassages] = useState<PassageDTO[]>([]);
   const [verbs, setVerbs] = useState<VerbDTO[]>([]);
   const [roots, setRoots] = useState<RootFamilyDTO[]>([]);
@@ -65,26 +93,60 @@ export function LibraryView({
   const [harakatStage, setHarakatStage] = useState<0 | 1 | 2>(0);
   const [showTr, setShowTr] = useState(false);
   const [showEn, setShowEn] = useState(false);
+  const [showKeyWords, setShowKeyWords] = useState(false);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [submittedQuiz, setSubmittedQuiz] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const [selectedVerbId, setSelectedVerbId] = useState<string | null>(null);
   const [activeTense, setActiveTense] = useState<string>("present");
   const [contrastQuery, setContrastQuery] = useState("");
 
   useEffect(() => {
+    if (initialSubTab) {
+      setSubTab(initialSubTab);
+      if (initialSubTab !== "passages") setActivePassage(null);
+    }
+  }, [initialSubTab]);
+
+  useEffect(() => {
+    const controller = new AbortController();
     setLoading(true);
+    setLoadError(null);
     setActivePassage(null);
-    fetch(`/api/library?dialect=${dialectId}`)
-      .then((r) => r.json())
+
+    fetch(`/api/library?dialect=${dialectId}`, { signal: controller.signal })
+      .then(async (r) => {
+        const d = await r.json();
+        if (!r.ok) {
+          throw new Error(d?.error ?? "Failed to load library.");
+        }
+        return d;
+      })
       .then((d) => {
+        const nextVerbs: VerbDTO[] = d.verbs ?? [];
         setPassages(d.passages ?? []);
-        setVerbs(d.verbs ?? []);
+        setVerbs(nextVerbs);
         setRoots(d.rootFamilies ?? []);
         setContrasts(d.contrasts ?? []);
-        setSelectedVerbId(d.verbs?.[0]?.id ?? null);
+        setSelectedVerbId(nextVerbs[0]?.id ?? null);
+        const firstConjugations = nextVerbs[0]?.conjugations;
+        if (firstConjugations && !firstConjugations.present) {
+          const firstKey = Object.keys(firstConjugations).find((k) => Boolean(firstConjugations[k]));
+          if (firstKey) setActiveTense(firstKey);
+        } else {
+          setActiveTense("present");
+        }
       })
-      .finally(() => setLoading(false));
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setLoadError(err instanceof Error ? err.message : "Failed to load library.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+
+    return () => controller.abort();
   }, [dialectId]);
 
   if (loading) {
@@ -95,7 +157,15 @@ export function LibraryView({
     );
   }
 
-  // Active passage reader view
+  if (loadError) {
+    return (
+      <div className="surface-card mx-auto max-w-[36rem] p-6 text-center">
+        <p className="m-0 text-[0.9rem] text-[var(--error-strong)]">{loadError}</p>
+      </div>
+    );
+  }
+
+  // Active Apple-Books passage reader
   if (activePassage) {
     const score = submittedQuiz
       ? Math.round(
@@ -105,75 +175,164 @@ export function LibraryView({
         )
       : 0;
 
+    const cycleHarakat = () => {
+      setHarakatStage((prev) => (prev === 0 ? 1 : prev === 1 ? 2 : 0));
+    };
+
     const submitPassageQuiz = async () => {
       setSubmittedQuiz(true);
+      setSaveError(null);
       const correct = activePassage.questions.filter((q) => answers[q.id] === q.correctIndex).length;
       const pct = Math.round((correct / Math.max(1, activePassage.questions.length)) * 100);
-      await fetch("/api/passages/progress", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          passageId: activePassage.id,
-          dialectId,
-          scorePct: pct,
-          wasPlain: harakatStage === 2,
-        }),
-      });
+      try {
+        const res = await fetch("/api/passages/progress", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            passageId: activePassage.id,
+            dialectId,
+            scorePct: pct,
+            wasPlain: harakatStage === 2,
+          }),
+        });
+        if (!res.ok) {
+          setSaveError("Could not save this score right now.");
+        }
+      } catch {
+        setSaveError("Could not save this score right now.");
+      }
     };
 
     return (
-      <div className="mx-auto flex w-full max-w-[48rem] flex-col gap-4 animate-fade-up">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <button type="button" onClick={() => setActivePassage(null)} className="glass-pill">
+      <div className="mx-auto flex w-full max-w-[44rem] flex-col gap-5 pb-12 animate-fade-up">
+        <div className="flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => setActivePassage(null)}
+            className="glass-pill min-h-[40px]"
+          >
             <ArrowLeft className="h-3.5 w-3.5" /> Library
           </button>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {([0, 1, 2] as const).map((st) => (
-              <button
-                key={st}
-                type="button"
-                onClick={() => setHarakatStage(st)}
-                className={`rounded-full border px-2.5 py-1 font-mono text-[10px] uppercase ${
-                  harakatStage === st
-                    ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
-                    : "border-[var(--border)] bg-black/40 text-[var(--muted)]"
-                }`}
-              >
-                {st === 0 ? "full" : st === 1 ? "partial" : "plain"}
-              </button>
-            ))}
-            <button type="button" onClick={() => setShowTr((v) => !v)} className="glass-pill text-[11px]">
-              {showTr ? "Hide tr" : "Arabizi"}
-            </button>
-            <button type="button" onClick={() => setShowEn((v) => !v)} className="glass-pill text-[11px]">
-              {showEn ? "Hide EN" : "Translate"}
-            </button>
-          </div>
+          <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
+            {friendlyPassageFormat(activePassage.format)} · {activePassage.cefrBand}
+          </span>
         </div>
 
-        <div className="nateq-stage p-5 sm:p-7">
-          <div className="mb-4 border-b border-[var(--border)] pb-3.5">
-            <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--accent)]">
-              <span>{activePassage.format}</span>
-              <span>·</span>
-              <span>{activePassage.cefrBand}</span>
-              <span>·</span>
-              <span>tap any Arabic word to inspect</span>
-            </div>
-            <h2 className="m-0 mt-1 text-[1.4rem] font-semibold">{activePassage.title}</h2>
-            <p className="m-0 mt-1 text-[0.78rem] text-[var(--muted)]">{activePassage.culturalNote}</p>
-          </div>
+        {/* Compact floating reader controls pill */}
+        <div
+          className="sticky top-3 z-20 mx-auto inline-flex max-w-full items-center gap-1 rounded-full border border-[var(--border-strong)] bg-[color-mix(in_srgb,var(--panel-raised)_94%,transparent)] p-1 shadow-[0_14px_34px_-12px_rgba(0,0,0,0.85)] backdrop-blur-md"
+          role="toolbar"
+          aria-label="Reading display controls"
+        >
+          <button
+            type="button"
+            onClick={cycleHarakat}
+            aria-label={`Change vowel marks (currently ${HARAKAT_LABELS[harakatStage]})`}
+            className={`min-h-[40px] whitespace-nowrap rounded-full px-3.5 text-[12px] font-medium transition-colors sm:px-4 ${
+              harakatStage === 2
+                ? "bg-[var(--accent-soft)] text-[var(--accent-strong)]"
+                : "text-[var(--text-soft)] hover:bg-[var(--panel-soft)] hover:text-[var(--text)]"
+            }`}
+          >
+            {HARAKAT_LABELS[harakatStage]}
+          </button>
+          <span aria-hidden="true" className="h-5 w-px bg-[var(--border)]" />
+          <button
+            type="button"
+            onClick={() => setShowTr((v) => !v)}
+            aria-pressed={showTr}
+            className={`min-h-[40px] whitespace-nowrap rounded-full px-3.5 text-[12px] font-medium transition-colors sm:px-4 ${
+              showTr
+                ? "bg-[var(--accent-soft)] text-[var(--accent-strong)]"
+                : "text-[var(--text-soft)] hover:bg-[var(--panel-soft)] hover:text-[var(--text)]"
+            }`}
+          >
+            Arabizi
+          </button>
+          <span aria-hidden="true" className="h-5 w-px bg-[var(--border)]" />
+          <button
+            type="button"
+            onClick={() => setShowEn((v) => !v)}
+            aria-pressed={showEn}
+            className={`min-h-[40px] whitespace-nowrap rounded-full px-3.5 text-[12px] font-medium transition-colors sm:px-4 ${
+              showEn
+                ? "bg-[var(--accent-soft)] text-[var(--accent-strong)]"
+                : "text-[var(--text-soft)] hover:bg-[var(--panel-soft)] hover:text-[var(--text)]"
+            }`}
+          >
+            English
+          </button>
+        </div>
 
-          <div className="mb-6 flex flex-col gap-3">
+        {/* Calm open reading column */}
+        {(() => {
+          const parsedNote = splitCulturalNote(activePassage.culturalNote);
+          return (
+        <article className="px-1 pt-2 sm:px-4">
+          <header className="mb-6 border-b border-[var(--border)] pb-5">
+            <h2 className="font-display-serif m-0 text-[1.75rem] font-medium leading-[1.15] text-[var(--text)] sm:text-[2.1rem]">
+              {activePassage.title}
+            </h2>
+            {parsedNote.note && (
+              <p className="m-0 mt-2.5 max-w-[38rem] text-[0.9rem] leading-relaxed text-[var(--muted)]">
+                <BidiText text={parsedNote.note} />
+              </p>
+            )}
+            {parsedNote.keyWords.length > 0 && (
+              <div className="mt-3.5">
+                <button
+                  type="button"
+                  onClick={() => setShowKeyWords((v) => !v)}
+                  aria-expanded={showKeyWords}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[var(--border)] bg-white/[0.025] px-3.5 text-[12px] font-medium text-[var(--text-soft)] transition-colors hover:border-[var(--border-hover)] hover:text-[var(--text)]"
+                >
+                  <span className="tabular-nums">Key words ({parsedNote.keyWords.length})</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 text-[var(--muted)] transition-transform duration-200 ${
+                      showKeyWords ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+                <div className={`accordion-grid${showKeyWords ? " is-open" : ""}`} aria-hidden={!showKeyWords}>
+                  <div>
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      {parsedNote.keyWords.map((kw, idx) => (
+                        <button
+                          key={`${kw.ar}-${idx}`}
+                          type="button"
+                          dir="ltr"
+                          onClick={() => onInspectWord(kw.ar)}
+                          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--panel)] px-2.5 py-1 text-[12px] transition-colors hover:border-[var(--border-hover)]"
+                        >
+                          <bdi dir="rtl" lang="ar" className="arabic-inline font-semibold text-[var(--text)]">
+                            {kw.ar}
+                          </bdi>
+                          <span className="text-[var(--muted)]">{kw.en}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+            <p className="m-0 mt-3 text-[11px] uppercase tracking-[0.12em] text-[var(--faint)]">
+              Tap any Arabic word to inspect
+            </p>
+          </header>
+
+          <div className="divide-y divide-[var(--border)]">
             {activePassage.lines.map((line, i) => (
-              <div key={i} className="nateq-card px-4 py-3">
+              <div key={i} className="py-5 first:pt-2">
                 {line.speaker && (
-                  <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)]">
+                  <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-strong)]">
                     {line.speaker}
                   </div>
                 )}
-                <div className="flex items-start justify-between gap-2">
-                  <div className="text-[1.45rem] font-medium leading-[1.85] text-[var(--text)]" dir="rtl">
+                <div className="flex items-start justify-between gap-3">
+                  <div
+                    className="arabic-reading min-w-0 flex-1 text-[1.5rem] font-medium leading-[1.88] text-[var(--text)] sm:text-[1.65rem]"
+                    dir="rtl"
+                  >
                     <ClickableArabic
                       text={applyHarakatStage(line.ar, line.plain, harakatStage, "adaptive")}
                       onInspect={onInspectWord}
@@ -183,34 +342,50 @@ export function LibraryView({
                     text={line.ar}
                     dialectId={dialectId}
                     variant="icon"
-                    className="mt-1.5"
+                    className="mt-1 shrink-0"
                   />
                 </div>
-                {showTr && <div className="mt-1 font-mono text-[11px] text-[var(--accent-strong)]">{line.tr}</div>}
-                {showEn && <div className="mt-0.5 text-[0.78rem] text-[var(--text-soft)]">{line.en}</div>}
+                {showTr && (
+                  <div className="mt-1.5 text-[0.84rem] font-medium text-[var(--accent-strong)]">
+                    {line.tr}
+                  </div>
+                )}
+                {showEn && (
+                  <div className="mt-1 text-[0.9rem] leading-relaxed text-[var(--text-soft)]">
+                    <BidiText text={line.en} />
+                  </div>
+                )}
               </div>
             ))}
           </div>
 
-          {/* Comprehension Questions */}
-          <div className="border-t border-[var(--border)] pt-5">
-            <h3 className="m-0 mb-3 text-[1rem] font-semibold">Comprehension Check</h3>
-            <div className="flex flex-col gap-4">
+          {/* Comprehension Check */}
+          <section className="mt-8 border-t border-[var(--border)] pt-7">
+            <h3 className="font-display-serif m-0 mb-4 text-[1.35rem] font-medium text-[var(--text)]">
+              Comprehension Check
+            </h3>
+            <div className="divide-y divide-[var(--border)]">
               {activePassage.questions.map((q, qi) => (
-                <div key={q.id} className="nateq-card p-4">
-                  <div className="mb-2.5 text-[0.86rem] font-medium text-[var(--text)]">
-                    {qi + 1}. {q.promptEn}
+                <div key={q.id} className="py-5 first:pt-0">
+                  <div className="mb-3 text-[0.92rem] font-medium leading-relaxed text-[var(--text)]">
+                    {qi + 1}. <BidiText text={q.promptEn} />
                   </div>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {q.options.map((opt, oi) => {
                       const picked = answers[q.id] === oi;
                       const right = oi === q.correctIndex;
-                      let cls = "border-[var(--border)] bg-black/40 hover:border-[var(--border-hover)]";
+                      let cls =
+                        "border-[var(--border)] bg-[var(--panel)] text-[var(--text-soft)] hover:border-[var(--border-hover)] hover:text-[var(--text)]";
                       if (submittedQuiz) {
-                        if (right) cls = "border-[var(--correct-line)] bg-[var(--correct-soft)]";
-                        else if (picked) cls = "border-[var(--error)] bg-[var(--error-soft)]";
+                        if (right) {
+                          cls = "border-[var(--correct-line)] bg-[var(--correct-soft)] text-[var(--text)]";
+                        } else if (picked) {
+                          cls = "border-[var(--error-line)] bg-[var(--error-soft)] text-[var(--text)]";
+                        } else {
+                          cls = "border-[var(--border)] bg-transparent text-[var(--muted)] opacity-60";
+                        }
                       } else if (picked) {
-                        cls = "border-[var(--accent-line)] bg-[var(--accent-soft)]";
+                        cls = "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--text)]";
                       }
                       return (
                         <button
@@ -218,24 +393,33 @@ export function LibraryView({
                           type="button"
                           disabled={submittedQuiz}
                           onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: oi }))}
-                          className={`rounded-[10px] border px-3 py-2 text-left text-[0.8rem] ${cls}`}
+                          className={`min-h-[44px] rounded-[12px] border px-3.5 py-2.5 text-left text-[0.86rem] leading-snug transition-colors ${cls}`}
                         >
-                          {opt}
+                          <BidiText text={opt} />
                         </button>
                       );
                     })}
                   </div>
                   {submittedQuiz && (
-                    <p className="m-0 mt-2 text-[0.75rem] text-[var(--muted)]">{q.explanation}</p>
+                    <p className="m-0 mt-2.5 text-[0.82rem] leading-relaxed text-[var(--muted)]">
+                      <BidiText text={q.explanation} />
+                    </p>
                   )}
                 </div>
               ))}
             </div>
-            <div className="mt-4 flex items-center justify-between">
+
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
               {submittedQuiz ? (
-                <span className="font-mono text-[0.9rem] text-[var(--accent-strong)]">
-                  Score: {score}% {harakatStage === 2 && score >= 66 ? "· Unvoweled mastery logged ✓" : ""}
-                </span>
+                <div className="flex flex-col gap-1">
+                  <span className="text-[0.95rem] font-medium text-[var(--accent-strong)] tabular-nums">
+                    Score: {score}%{" "}
+                    {harakatStage === 2 && score >= 66 ? "· Unvoweled reading logged" : ""}
+                  </span>
+                  {saveError && (
+                    <span className="text-[12px] text-[var(--error-strong)]">{saveError}</span>
+                  )}
+                </div>
               ) : (
                 <span />
               )}
@@ -244,14 +428,16 @@ export function LibraryView({
                   type="button"
                   disabled={Object.keys(answers).length < activePassage.questions.length}
                   onClick={() => void submitPassageQuiz()}
-                  className="button button--primary"
+                  className="button button--primary min-h-[44px] px-5"
                 >
                   Check answers
                 </button>
               )}
             </div>
-          </div>
-        </div>
+          </section>
+        </article>
+          );
+        })()}
       </div>
     );
   }
@@ -260,33 +446,60 @@ export function LibraryView({
   const filteredContrasts = contrasts.filter((c) => {
     const q = contrastQuery.trim().toLowerCase();
     if (!q) return true;
-    return `${c.english} ${c.category} ${c.shamiAr} ${c.algerianAr} ${c.trapNote}`.toLowerCase().includes(q);
+    return `${c.english} ${c.category} ${c.shamiAr} ${c.algerianAr} ${c.trapNote}`
+      .toLowerCase()
+      .includes(q);
   });
 
+  const subTabs: Array<[LibrarySubTab, string, typeof BookOpen]> = [
+    ["passages", "Passages", BookOpen],
+    ["verbs", "Verbs", Swords],
+    ["roots", "Roots", Network],
+    ["contrast", "Traps", GitCompare],
+  ];
+
+  const selectVerb = (verb: VerbDTO) => {
+    setSelectedVerbId(verb.id);
+    if (verb.conjugations.present) {
+      setActiveTense("present");
+    } else {
+      const firstKey = Object.keys(verb.conjugations).find((k) => Boolean(verb.conjugations[k]));
+      setActiveTense(firstKey ?? "present");
+    }
+  };
+
   return (
-    <div className="mx-auto flex w-full max-w-[60rem] flex-col gap-4 animate-fade-up">
-      <div className="mode-tabs w-fit max-w-full overflow-x-auto">
-        {(
-          [
-            ["passages", `Passages (${passages.length})`, BookOpen],
-            ["verbs", `Verbs (${verbs.length})`, Swords],
-            ["roots", `Roots (${roots.length})`, Network],
-            ["contrast", `Traps (${contrasts.length})`, GitCompare],
-          ] as Array<[typeof subTab, string, typeof BookOpen]>
-        ).map(([id, label, Icon]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setSubTab(id)}
-            className={`mode-tab ${subTab === id ? "is-active" : ""}`}
-          >
-            <Icon className="h-3.5 w-3.5" /> {label}
-          </button>
-        ))}
+    <div className="mx-auto flex w-full max-w-[60rem] flex-col gap-5 animate-fade-up">
+      {/* Equal 4-column pill bar — never clips on 412px */}
+      <div
+        className="grid w-full max-w-[32rem] grid-cols-4 gap-1 rounded-full border border-[var(--border-strong)] bg-[color-mix(in_srgb,var(--bg-elevated)_82%,transparent)] p-1 shadow-[var(--specular-rim)]"
+        role="tablist"
+        aria-label="Library sections"
+      >
+        {subTabs.map(([id, label, Icon]) => {
+          const active = subTab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setSubTab(id)}
+              className={`inline-flex min-h-[42px] min-w-0 items-center justify-center gap-1.5 rounded-full px-1.5 text-[12px] font-medium transition-colors sm:px-3 sm:text-[13px] ${
+                active
+                  ? "border border-[var(--border-strong)] bg-[var(--panel-raised)] text-[var(--text)] shadow-[0_2px_8px_rgba(0,0,0,0.42)]"
+                  : "border border-transparent text-[var(--muted)] hover:bg-[var(--panel-soft)] hover:text-[var(--text-soft)]"
+              }`}
+            >
+              <Icon className="hidden h-3.5 w-3.5 shrink-0 min-[400px]:inline" />
+              <span className="truncate">{label}</span>
+            </button>
+          );
+        })}
       </div>
 
       {subTab === "passages" && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
           {passages.map((p) => (
             <button
               key={p.id}
@@ -295,30 +508,41 @@ export function LibraryView({
                 setActivePassage(p);
                 setAnswers({});
                 setSubmittedQuiz(false);
-                // Show Arabizi + English by default on A0+ starter passages so zero-vocab learners aren't stranded!
+                setSaveError(null);
+                setShowKeyWords(false);
                 setShowTr(p.difficulty <= 1);
                 setShowEn(p.difficulty <= 1);
               }}
-              className="nateq-card nateq-card-hover flex flex-col justify-between gap-3 p-4 text-left"
+              className="nateq-card nateq-card-hover flex flex-col justify-between gap-4 p-4.5 text-left"
             >
               <div>
-                <div className="mb-1.5 flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider">
-                  <span className="text-[var(--muted)]">{p.format} · {p.cefrBand}</span>
+                <div className="mb-2 flex items-center justify-between gap-2 text-[11px] font-medium uppercase tracking-[0.1em]">
+                  <span className="text-[var(--muted)]">
+                    {friendlyPassageFormat(p.format)} · {p.cefrBand}
+                  </span>
                   {p.progress?.completedPlain && (
-                    <span className="inline-flex items-center gap-1 text-[var(--text-soft)]">
-                      <CheckCircle2 className="h-3 w-3 text-[var(--accent)]" /> plain
+                    <span className="inline-flex items-center gap-1 text-[var(--correct-strong)]">
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Plain
                     </span>
                   )}
                 </div>
-                <h3 className="m-0 text-[0.98rem] font-semibold text-[var(--text)]">{p.title}</h3>
-                <p className="m-0 mt-1 text-[0.74rem] text-[var(--muted)]">{p.culturalNote}</p>
+                <h3 className="font-display-serif m-0 text-[1.12rem] font-medium leading-snug text-[var(--text)]">
+                  {p.title}
+                </h3>
+                <p className="m-0 mt-1.5 line-clamp-3 text-[0.8rem] leading-relaxed text-[var(--muted)]">
+                  <BidiText text={splitCulturalNote(p.culturalNote).note} />
+                </p>
               </div>
-              <div className="flex items-center justify-between font-mono text-[10.5px] text-[var(--muted)]">
-                <span>{p.lines.length} lines · 3 questions</span>
+              <div className="flex items-center justify-between text-[12px] text-[var(--muted)] tabular-nums">
+                <span>
+                  {p.lines.length} lines · {p.questions.length} questions
+                </span>
                 {p.progress ? (
-                  <span className="text-[var(--accent-strong)]">best {Math.round(p.progress.bestScorePct)}%</span>
+                  <span className="font-medium text-[var(--accent-strong)]">
+                    Best {Math.round(p.progress.bestScorePct)}%
+                  </span>
                 ) : (
-                  <span>Read →</span>
+                  <span className="text-[var(--text-soft)]">Read →</span>
                 )}
               </div>
             </button>
@@ -327,101 +551,127 @@ export function LibraryView({
       )}
 
       {subTab === "verbs" && activeVerb && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-[15rem_1fr]">
-          <div className="flex max-h-[34rem] flex-row gap-1.5 overflow-x-auto md:flex-col md:overflow-y-auto">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-[15.5rem_1fr]">
+          <div className="flex max-h-[34rem] flex-row gap-2 overflow-x-auto pb-1 md:flex-col md:overflow-y-auto md:pb-0">
             {verbs.map((v) => (
               <button
                 key={v.id}
                 type="button"
-                onClick={() => {
-                  setSelectedVerbId(v.id);
-                  setActiveTense("present");
-                }}
-                className={`nateq-card shrink-0 px-3 py-2.5 text-left ${
+                onClick={() => selectVerb(v)}
+                className={`nateq-card min-h-[44px] shrink-0 px-3.5 py-3 text-left ${
                   activeVerb.id === v.id ? "nateq-card-active" : "nateq-card-hover"
                 }`}
               >
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="arabic-inline text-[1.15rem] font-semibold" lang="ar">{v.lemmaAr}</span>
-                  <span className="font-mono text-[10px] text-[var(--muted)]">{v.verbClass}</span>
+                <div className="flex items-baseline justify-between gap-2.5">
+                  <span className="arabic-inline text-[1.2rem] font-semibold" lang="ar">
+                    {v.lemmaAr}
+                  </span>
+                  <span className="text-[11px] text-[var(--muted)]">{v.verbClass}</span>
                 </div>
-                <div className="text-[0.72rem] text-[var(--text-soft)]">{v.meaningEn}</div>
+                <div className="mt-0.5 text-[0.78rem] text-[var(--text-soft)]">
+                  <BidiText text={v.meaningEn} />
+                </div>
               </button>
             ))}
           </div>
 
-          <div className="nateq-stage p-5 sm:p-6">
-            <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border)] pb-3.5">
+          <div className="surface-card p-5 sm:p-6">
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border)] pb-4">
               <div>
-                <div className="arabic-inline text-[2rem] font-bold text-[var(--accent)]" lang="ar">
+                <div className="arabic-inline text-[2.1rem] font-bold text-[var(--accent-strong)]" lang="ar">
                   {activeVerb.lemmaAr}
                 </div>
-                <div className="text-[0.95rem] font-medium">{activeVerb.meaningEn}</div>
+                <div className="text-[0.98rem] font-medium text-[var(--text)]">
+                  <BidiText text={activeVerb.meaningEn} />
+                </div>
               </div>
               {activeVerb.root && (
-                <span className="rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-3 py-1 font-mono text-[12px]">
-                  root <span className="arabic-inline ml-1" lang="ar">{activeVerb.root}</span>
+                <span className="rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-3 py-1.5 text-[12px] text-[var(--text-soft)]">
+                  Root{" "}
+                  <span className="arabic-inline ml-1 text-[0.95rem] font-semibold text-[var(--text)]" lang="ar">
+                    {activeVerb.root}
+                  </span>
                 </span>
               )}
             </div>
 
-            <div className="mb-4 flex flex-wrap gap-1.5">
+            <div className="mb-5 grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
               {Object.keys(activeVerb.conjugations).map((t) =>
                 activeVerb.conjugations[t] ? (
                   <button
                     key={t}
                     type="button"
                     onClick={() => setActiveTense(t)}
-                    className={`rounded-full border px-3 py-1 font-mono text-[11px] ${
+                    className={`min-h-[40px] rounded-full border px-2.5 text-center text-[11.5px] font-medium leading-tight transition-colors sm:px-3.5 sm:text-[12px] ${
                       activeTense === t
                         ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
-                        : "border-[var(--border)] bg-black/40 text-[var(--muted)]"
+                        : "border-[var(--border)] bg-[var(--panel-soft)] text-[var(--muted)] hover:border-[var(--border-hover)] hover:text-[var(--text-soft)]"
                     }`}
                   >
-                    {t}
+                    {friendlyVerbTense(t)}
                   </button>
                 ) : null
               )}
             </div>
 
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-x-8 divide-y divide-[var(--border)] sm:grid-cols-2 sm:divide-y-0">
               {Object.entries(activeVerb.conjugations[activeTense] ?? {}).map(([pronoun, form]) => (
-                <div key={pronoun} className="nateq-card flex items-center justify-between gap-3 px-3.5 py-2.5">
+                <div
+                  key={pronoun}
+                  className="flex items-center justify-between gap-3 py-3 sm:border-b sm:border-[var(--border)]"
+                >
                   <div>
-                    <div className="font-mono text-[10px] uppercase tracking-wider text-[var(--muted)]">{pronoun}</div>
-                    <div className="font-mono text-[11px] text-[var(--accent-strong)]">{form.tr}</div>
+                    <div className="text-[11px] font-medium uppercase tracking-[0.1em] text-[var(--muted)]">
+                      {pronoun}
+                    </div>
+                    <div className="mt-0.5 text-[0.82rem] text-[var(--accent-strong)]">
+                      {form.tr}
+                    </div>
                   </div>
-                  <ClickableArabic text={form.ar} onInspect={onInspectWord} className="text-[1.35rem] font-semibold" />
+                  <ClickableArabic
+                    text={form.ar}
+                    onInspect={onInspectWord}
+                    className="text-[1.4rem] font-semibold text-[var(--text)]"
+                  />
                 </div>
               ))}
             </div>
+
             {activeVerb.notes && (
-              <p className="m-0 mt-4 rounded-lg bg-black/40 p-3 text-[0.76rem] text-[var(--muted)]">{activeVerb.notes}</p>
+              <p className="m-0 mt-5 border-t border-[var(--border)] pt-4 text-[0.84rem] leading-relaxed text-[var(--muted)]">
+                <BidiText text={activeVerb.notes} />
+              </p>
             )}
           </div>
         </div>
       )}
 
       {subTab === "roots" && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
           {roots.map((rf) => (
-            <div key={rf.root} className="nateq-card p-4">
-              <div className="mb-2.5 flex items-center justify-between border-b border-white/5 pb-2">
-                <span className="arabic-inline text-[1.4rem] font-bold text-[var(--accent)]" lang="ar">
+            <div key={rf.root} className="surface-card p-4.5">
+              <div className="mb-2 flex items-baseline justify-between border-b border-[var(--border)] pb-2.5">
+                <span className="arabic-inline text-[1.45rem] font-bold text-[var(--accent-strong)]" lang="ar">
                   {rf.root}
                 </span>
-                <span className="font-mono text-[10px] text-[var(--muted)]">{rf.members.length} linked</span>
+                <span className="text-[11px] text-[var(--muted)] tabular-nums">
+                  {rf.members.length} related
+                </span>
               </div>
-              <div className="flex flex-col gap-1.5">
+              <div className="divide-y divide-[var(--border)]">
                 {rf.members.slice(0, 6).map((m) => (
                   <button
                     key={m.id}
                     type="button"
                     onClick={() => onInspectWord(m.ar)}
-                    className="flex items-center justify-between gap-2 rounded-lg bg-black/35 px-2.5 py-1.5 text-left hover:bg-white/[0.04]"
+                    className="flex min-h-[42px] w-full items-center justify-between gap-3 py-2 text-left transition-colors hover:text-[var(--text)]"
                   >
-                    <span className="text-[0.74rem] text-[var(--text-soft)] truncate">{m.en}</span>
-                    <span className="arabic-inline shrink-0 text-[1.08rem] font-semibold" lang="ar">{m.ar}</span>
+                    <span className="truncate text-[0.82rem] text-[var(--text-soft)]">
+                      <BidiText text={m.en} />
+                    </span>
+                    <span className="arabic-inline shrink-0 text-[1.15rem] font-semibold text-[var(--text)]" lang="ar">
+                      {m.ar}
+                    </span>
                   </button>
                 ))}
               </div>
@@ -431,42 +681,65 @@ export function LibraryView({
       )}
 
       {subTab === "contrast" && (
-        <div className="flex flex-col gap-3">
-          <input
-            type="text"
-            value={contrastQuery}
-            onChange={(e) => setContrastQuery(e.target.value)}
-            placeholder="Filter contrast pairs & false friends..."
-            className="w-full max-w-[24rem] rounded-full border border-[var(--border-strong)] bg-black/70 px-4 py-2 text-[0.84rem] focus:border-[var(--accent)] focus:outline-none"
-          />
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <input
+              type="text"
+              value={contrastQuery}
+              onChange={(e) => setContrastQuery(e.target.value)}
+              placeholder="Filter dialect traps & false friends..."
+              className="min-h-[44px] w-full max-w-[24rem] rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-4 py-2 text-[0.88rem] text-[var(--text)] placeholder:text-[var(--faint)] focus:border-[var(--accent)] focus:outline-none"
+            />
+            <span className="text-[12px] text-[var(--muted)] tabular-nums">
+              {filteredContrasts.length} of {contrasts.length} pairs
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {filteredContrasts.map((c) => (
-              <div key={c.id} className="nateq-card p-4">
-                <div className="mb-2 flex items-center justify-between gap-2 text-[0.74rem]">
-                  <strong className="text-[var(--text)]">{c.english}</strong>
-                  <span className="rounded-full border border-white/10 bg-black/40 px-2 py-0.5 font-mono text-[10px] text-[var(--muted)]">
+              <div key={c.id} className="surface-card flex flex-col p-4.5">
+                <div className="mb-3 flex items-baseline justify-between gap-2">
+                  <strong className="text-[0.94rem] font-semibold text-[var(--text)]">
+                    <BidiText text={c.english} />
+                  </strong>
+                  <span className="shrink-0 text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--muted)]">
                     {c.category}
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-2 text-center">
-                  <div className="rounded-lg border border-white/[0.08] bg-white/[0.025] p-2">
-                    <div className="flex items-center justify-center gap-1.5 font-mono text-[9px] uppercase text-[var(--muted)]">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+
+                {/* Split hairline comparison: Shami | Darja */}
+                <div className="grid grid-cols-2 divide-x divide-[var(--border)] border-y border-[var(--border)] py-3 text-center">
+                  <div className="px-2">
+                    <div className="flex items-center justify-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.1em] text-[var(--muted)]">
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ background: dialectId === "shami" ? "var(--accent)" : "#1ea67a" }}
+                      />
                       Shami
                     </div>
-                    <div className="arabic-inline text-[1.2rem] font-semibold" lang="ar">{c.shamiAr}</div>
-                    <div className="font-mono text-[10px] text-[var(--muted)]">{c.shamiTr}</div>
+                    <div className="arabic-inline mt-1 text-[1.3rem] font-semibold text-[var(--text)]" lang="ar">
+                      {c.shamiAr}
+                    </div>
+                    <div className="mt-0.5 text-[12px] text-[var(--muted)]">{c.shamiTr}</div>
                   </div>
-                  <div className="rounded-lg border border-white/[0.08] bg-white/[0.025] p-2">
-                    <div className="flex items-center justify-center gap-1.5 font-mono text-[9px] uppercase text-[var(--muted)]">
-                      <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
+                  <div className="px-2">
+                    <div className="flex items-center justify-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.1em] text-[var(--muted)]">
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ background: dialectId === "algerian" ? "var(--accent)" : "#df7d54" }}
+                      />
                       Darja
                     </div>
-                    <div className="arabic-inline text-[1.2rem] font-semibold" lang="ar">{c.algerianAr}</div>
-                    <div className="font-mono text-[10px] text-[var(--muted)]">{c.algerianTr}</div>
+                    <div className="arabic-inline mt-1 text-[1.3rem] font-semibold text-[var(--text)]" lang="ar">
+                      {c.algerianAr}
+                    </div>
+                    <div className="mt-0.5 text-[12px] text-[var(--muted)]">{c.algerianTr}</div>
                   </div>
                 </div>
-                <p className="m-0 mt-2 text-[0.73rem] text-[var(--muted)]">{c.trapNote}</p>
+
+                <p className="m-0 mt-3 text-[0.82rem] leading-relaxed text-[var(--text-soft)]">
+                  <BidiText text={c.trapNote} />
+                </p>
               </div>
             ))}
           </div>

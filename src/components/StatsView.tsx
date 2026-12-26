@@ -5,15 +5,12 @@ import {
   AlertTriangle,
   BookOpen,
   CheckCircle2,
-  Cpu,
-  Flame,
   Loader2,
   Mic,
-  ShieldCheck,
-  Sparkles,
-  TrendingUp,
 } from "lucide-react";
 import type { DialectId } from "@/db/schema";
+import { splitBidiSegments } from "@/lib/bidi";
+import { friendlyErrorTag, friendlyErrorTip, friendlyModeName } from "@/lib/copy";
 
 interface StatsPayload {
   dialectId: DialectId;
@@ -121,39 +118,23 @@ interface StatsPayload {
     wpm: number | null;
     startedAt: string;
   }>;
-  aiQuota?: {
-    date?: string;
-    cacheHitRatePct?: number;
-    limits: {
-      flashCalls: number;
-      flashTokens?: number;
-      decisionCalls: number;
-      ttsLiteCalls?: number;
-      ttsFlashCalls?: number;
-      liveSessions: number | null;
-      liveGuardEnabled?: boolean;
-      ttsCalls?: number;
-      totalTokens: number;
-    };
-    usage: {
-      flashCalls: number;
-      flashTokens?: number;
-      decisionCalls: number;
-      liveSessions: number;
-      flashCached: number;
-      decisionCached: number;
-      ttsLiteCalls?: number;
-      ttsLiteCached?: number;
-      ttsFlashCalls?: number;
-      ttsFlashCached?: number;
-      ttsCalls?: number;
-      ttsCached?: number;
-      ttsFlashFallbacks?: number;
-      cachedHits?: number;
-      totalTokens: number;
-    };
-    configured?: boolean;
-  };
+}
+
+function BidiText({ text, className = "" }: { text: string; className?: string }) {
+  const segments = splitBidiSegments(text);
+  return (
+    <span className={className}>
+      {segments.map((seg, i) =>
+        seg.isArabic ? (
+          <bdi key={i} dir="rtl" lang="ar" className="arabic-inline px-[0.12em]">
+            {seg.text}
+          </bdi>
+        ) : (
+          <span key={i}>{seg.text}</span>
+        )
+      )}
+    </span>
+  );
 }
 
 function clampPct(value: number): number {
@@ -168,10 +149,10 @@ function formatDuration(sec: number): string {
   return m > 0 ? `${m}m ${String(rem).padStart(2, "0")}s` : `${rem}s`;
 }
 
-function formatEta(days: number | null | undefined): string {
-  if (days === 0) return "Complete";
-  if (days == null) return "Study a few sessions to calibrate ETA";
-  return `~${days}d`;
+function formatEtaSummary(days: number | null | undefined, paceText: string): string {
+  if (days === 0) return "Goal reached";
+  if (days == null) return "Study a few more days to estimate";
+  return paceText;
 }
 
 function ReadinessRadar({
@@ -179,8 +160,8 @@ function ReadinessRadar({
 }: {
   axes: { listening: number; reading: number; recall: number; grammar: number; speaking: number };
 }) {
-  const cx = 180;
-  const cy = 166;
+  const cx = 200;
+  const cy = 164;
   const maxR = 88;
   const labelR = 114;
 
@@ -193,10 +174,10 @@ function ReadinessRadar({
     anchor: "middle" | "start" | "end";
     dy: number;
   }> = [
-    { key: "listening", label: "Listening", value: axes.listening, color: "var(--voice)", angleDeg: -90, anchor: "middle", dy: -6 },
+    { key: "listening", label: "Listening", value: axes.listening, color: "var(--voice)", angleDeg: -90, anchor: "middle", dy: -8 },
     { key: "reading", label: "Reading", value: axes.reading, color: "var(--correct)", angleDeg: -18, anchor: "start", dy: 0 },
-    { key: "recall", label: "Recall", value: axes.recall, color: "var(--accent)", angleDeg: 54, anchor: "start", dy: 6 },
-    { key: "grammar", label: "Grammar", value: axes.grammar, color: "var(--note)", angleDeg: 126, anchor: "end", dy: 6 },
+    { key: "recall", label: "Recall", value: axes.recall, color: "var(--accent)", angleDeg: 54, anchor: "start", dy: 8 },
+    { key: "grammar", label: "Grammar", value: axes.grammar, color: "var(--note)", angleDeg: 126, anchor: "end", dy: 8 },
     { key: "speaking", label: "Speaking", value: axes.speaking, color: "var(--voice)", angleDeg: 198, anchor: "end", dy: 0 },
   ];
 
@@ -217,27 +198,27 @@ function ReadinessRadar({
       .join(" ");
 
   const dataCoords = items.map((item) => {
-    const r = maxR * Math.max(0.04, clampPct(item.value) / 100);
+    const r = maxR * Math.max(0.05, clampPct(item.value) / 100);
     return { ...item, ...pointAt(item.angleDeg, r) };
   });
 
   const dataPolygon = dataCoords.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
 
   return (
-    <div className="mx-auto w-full max-w-[23rem]">
+    <div className="mx-auto w-full max-w-[25rem]">
       <svg
-        viewBox="0 0 360 320"
+        viewBox="0 0 400 320"
         className="h-auto w-full overflow-visible"
         role="img"
-        aria-label="5-axis dialect readiness radar chart"
+        aria-label="5-axis dialect readiness chart"
       >
         {[0.25, 0.5, 0.75, 1].map((fraction) => (
           <polygon
             key={fraction}
             points={ringPoints(fraction)}
-            fill={fraction === 1 ? "rgba(255,255,255,0.02)" : "none"}
-            stroke="rgba(255,255,255,0.085)"
-            strokeWidth={fraction === 1 ? 1.2 : 0.85}
+            fill={fraction === 1 ? "rgba(244,242,236,0.018)" : "none"}
+            stroke={fraction === 1 ? "rgba(244,242,236,0.12)" : "rgba(244,242,236,0.065)"}
+            strokeWidth={fraction === 1 ? 1.15 : 0.85}
           />
         ))}
 
@@ -250,7 +231,7 @@ function ReadinessRadar({
               y1={cy}
               x2={outer.x}
               y2={outer.y}
-              stroke="rgba(255,255,255,0.075)"
+              stroke="rgba(244,242,236,0.065)"
               strokeWidth={1}
             />
           );
@@ -258,7 +239,7 @@ function ReadinessRadar({
 
         <polygon
           points={dataPolygon}
-          fill="rgba(var(--accent-rgb), 0.18)"
+          fill="rgba(var(--accent-rgb), 0.16)"
           stroke="var(--accent)"
           strokeWidth={2}
           strokeLinejoin="round"
@@ -266,15 +247,15 @@ function ReadinessRadar({
 
         {dataCoords.map((p) => (
           <g key={p.key}>
-            <circle cx={p.x} cy={p.y} r={5.5} fill="var(--bg-elevated)" stroke={p.color} strokeWidth={2.2} />
-            <circle cx={p.x} cy={p.y} r={2} fill={p.color} />
+            <circle cx={p.x} cy={p.y} r={5.2} fill="var(--bg-elevated)" stroke={p.color} strokeWidth={2.1} />
+            <circle cx={p.x} cy={p.y} r={1.8} fill={p.color} />
           </g>
         ))}
 
         {items.map((item) => {
           const lp = pointAt(item.angleDeg, labelR);
           const lx =
-            item.anchor === "start" ? lp.x + 2 : item.anchor === "end" ? lp.x - 2 : lp.x;
+            item.anchor === "start" ? lp.x + 4 : item.anchor === "end" ? lp.x - 4 : lp.x;
           const ly = lp.y + item.dy;
           return (
             <g key={`label-${item.key}`}>
@@ -283,19 +264,19 @@ function ReadinessRadar({
                 y={ly - 7}
                 textAnchor={item.anchor}
                 fill="var(--text-soft)"
-                fontSize="11.5"
-                fontWeight="600"
+                fontSize="12"
+                fontWeight="500"
               >
                 {item.label}
               </text>
               <text
                 x={lx}
-                y={ly + 9}
+                y={ly + 10}
                 textAnchor={item.anchor}
                 fill={item.color}
-                fontSize="11.5"
-                fontFamily="var(--font-mono)"
-                fontWeight="500"
+                fontSize="12"
+                fontWeight="600"
+                style={{ fontVariantNumeric: "tabular-nums" }}
               >
                 {clampPct(item.value)}%
               </text>
@@ -315,18 +296,18 @@ function PlainScriptSparkline({
   const hasData = points.some((p) => p.totalReviews > 0);
   if (!hasData) {
     return (
-      <div className="flex min-h-[8.5rem] items-center justify-center rounded-[var(--radius-sm)] border border-white/[0.06] bg-white/[0.02] px-4 text-center text-[0.78rem] text-[var(--muted)]">
-        Complete a few plain-reading reviews to plot your 8-week trend.
+      <div className="flex min-h-[7rem] items-center justify-center py-4 text-center text-[0.82rem] text-[var(--muted)]">
+        Read a few unvoweled passages or cards to chart your 8-week trend.
       </div>
     );
   }
 
-  const w = 320;
-  const h = 122;
-  const padL = 28;
-  const padR = 12;
+  const w = 360;
+  const h = 132;
+  const padL = 38;
+  const padR = 14;
   const padT = 14;
-  const padB = 26;
+  const padB = 28;
   const plotW = w - padL - padR;
   const plotH = h - padT - padB;
   const stepX = points.length > 1 ? plotW / (points.length - 1) : plotW;
@@ -347,11 +328,11 @@ function PlainScriptSparkline({
       viewBox={`0 0 ${w} ${h}`}
       className="h-auto w-full"
       role="img"
-      aria-label="8-week plain script review percentage sparkline"
+      aria-label="8-week plain script reading trend"
     >
       <defs>
         <linearGradient id="plainTrendFill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="var(--correct)" stopOpacity="0.32" />
+          <stop offset="0%" stopColor="var(--correct)" stopOpacity="0.28" />
           <stop offset="100%" stopColor="var(--correct)" stopOpacity="0.02" />
         </linearGradient>
       </defs>
@@ -365,17 +346,17 @@ function PlainScriptSparkline({
               y1={y}
               x2={w - padR}
               y2={y}
-              stroke="rgba(255,255,255,0.07)"
+              stroke="rgba(244,242,236,0.08)"
               strokeDasharray={tick === 50 ? "3 3" : undefined}
               strokeWidth={1}
             />
             <text
-              x={padL - 5}
-              y={y + 3}
+              x={padL - 7}
+              y={y + 4}
               textAnchor="end"
               fill="var(--faint)"
-              fontSize="8.5"
-              fontFamily="var(--font-mono)"
+              fontSize="11"
+              style={{ fontVariantNumeric: "tabular-nums" }}
             >
               {tick}%
             </text>
@@ -391,7 +372,7 @@ function PlainScriptSparkline({
           <circle
             cx={c.x}
             cy={c.y}
-            r={c.totalReviews > 0 ? 3.2 : 2}
+            r={c.totalReviews > 0 ? 3.4 : 2.1}
             fill={c.totalReviews > 0 ? "var(--correct-strong)" : "var(--bg-elevated)"}
             stroke="var(--correct)"
             strokeWidth={1.3}
@@ -404,8 +385,8 @@ function PlainScriptSparkline({
               y={h - 6}
               textAnchor="middle"
               fill="var(--muted)"
-              fontSize="8.5"
-              fontFamily="var(--font-mono)"
+              fontSize="11"
+              style={{ fontVariantNumeric: "tabular-nums" }}
             >
               {c.label}
             </text>
@@ -435,14 +416,14 @@ export function StatsView({
       .then(async (r) => {
         const data = await r.json();
         if (!r.ok) {
-          throw new Error(data?.error ?? "Failed to load stats.");
+          throw new Error(data?.error ?? "Failed to load progress.");
         }
         return data as StatsPayload;
       })
       .then((d) => setStats(d))
       .catch((err: unknown) => {
         if (err instanceof DOMException && err.name === "AbortError") return;
-        setError(err instanceof Error ? err.message : "Failed to load stats.");
+        setError(err instanceof Error ? err.message : "Failed to load progress.");
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -463,7 +444,7 @@ export function StatsView({
     return (
       <div className="surface-card mx-auto max-w-[36rem] p-6 text-center">
         <p className="m-0 text-[0.9rem] text-[var(--error-strong)]">
-          {error ?? "Could not load progress stats."}
+          {error ?? "Could not load your progress journal."}
         </p>
       </div>
     );
@@ -486,7 +467,6 @@ export function StatsView({
     reading_plain: 0,
     listening: 0,
   };
-  const fullFourMastered = stats.cards.fullFourMastered ?? 0;
   const totalReviews = stats.cards.totalCorrect + stats.cards.totalWrong;
 
   const totalFade = Math.max(
@@ -517,7 +497,7 @@ export function StatsView({
     totalPassages: 0,
   };
 
-  // Build full 14-day calendar for review load bars (rolling overdue cards into today)
+  // Build full 14-day calendar for upcoming reviews (rolling overdue items into today)
   const todayIso = new Date().toISOString().slice(0, 10);
   const forecastLookup = new Map<string, number>();
   let overdueCount = 0;
@@ -548,84 +528,94 @@ export function StatsView({
   const latestPlainPct =
     activeTrendWeeks.length > 0 ? activeTrendWeeks[activeTrendWeeks.length - 1]!.plainPct : null;
 
-  // AI headroom metrics
-  const ai = stats.aiQuota;
-  const flashCallsLimit = ai?.limits.flashCalls ?? 250;
-  const flashTokensLimit = ai?.limits.flashTokens ?? ai?.limits.totalTokens ?? 250000;
-  const decisionLimit = ai?.limits.decisionCalls ?? 500;
-  const ttsLiteLimit = ai?.limits.ttsLiteCalls ?? ai?.limits.ttsCalls ?? 400;
-  const ttsFlashLimit = ai?.limits.ttsFlashCalls ?? 60;
-  const flashCallsUsed = ai?.usage.flashCalls ?? 0;
-  const flashTokensUsed = ai?.usage.flashTokens ?? ai?.usage.totalTokens ?? 0;
-  const decisionUsed = ai?.usage.decisionCalls ?? 0;
-  const ttsLiteUsed = ai?.usage.ttsLiteCalls ?? ai?.usage.ttsCalls ?? 0;
-  const ttsFlashUsed = ai?.usage.ttsFlashCalls ?? ai?.usage.ttsFlashFallbacks ?? 0;
-  const liveSessionsUsed = ai?.usage.liveSessions ?? 0;
-  const cacheHitRatePct = ai?.cacheHitRatePct ?? 0;
+  const trackRows = [
+    { label: "Recognition", count: trackMastery.recognition, color: "var(--accent)" },
+    { label: "Recall", count: trackMastery.production, color: "var(--note)" },
+    { label: "Plain reading", count: trackMastery.reading_plain, color: "var(--correct)" },
+    { label: "Listening", count: trackMastery.listening, color: "var(--voice)" },
+  ];
+
+  const kpis = [
+    {
+      label: "Streak",
+      val: `${stats.streak}d`,
+      sub: "active days",
+      valClass: "text-[var(--text)]",
+    },
+    {
+      label: "Retention",
+      val: `${stats.retentionPct}%`,
+      sub: `${totalReviews.toLocaleString()} reviews`,
+      valClass: "text-[var(--text)]",
+    },
+    {
+      label: "Mastered",
+      val: `${tier1Mastered}`,
+      sub: `of ${stats.lexTotals.tier1} core words`,
+      valClass: "text-[var(--correct-strong)]",
+    },
+    {
+      label: "Avg Memory",
+      val: `${stats.cards.avgStability.toFixed(1)}d`,
+      sub: "average recall",
+      valClass: "text-[var(--text)]",
+    },
+  ];
 
   return (
-    <div className="mx-auto flex w-full max-w-[58rem] flex-col gap-4 pb-8 animate-fade-up sm:gap-5">
-      {/* Hero 5-Axis Dialect Readiness Radar */}
-      <section className="hero-surface p-4 sm:p-6">
-        <div className="grid grid-cols-1 items-center gap-5 md:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
+    <div className="mx-auto flex w-full max-w-[58rem] flex-col gap-7 pb-10 animate-fade-up sm:gap-9">
+      {/* 1. Hero Readiness */}
+      <section className="hero-surface hero-lattice overflow-hidden p-5 sm:p-7">
+        <div className="relative z-10 grid grid-cols-1 items-center gap-6 md:grid-cols-[minmax(0,1.02fr)_minmax(0,0.98fr)] md:gap-8">
           <ReadinessRadar axes={axes} />
 
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="flex flex-col gap-5">
+            <div className="flex items-start justify-between gap-4">
               <div>
-                <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-strong)]">
-                  CEFR Progress Cockpit
+                <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--accent-strong)]">
+                  Progress Journal
                 </span>
-                <h2 className="m-0 mt-1 text-[1.25rem] font-semibold tracking-tight text-[var(--text)]">
-                  {dialectId === "algerian" ? "Algerian Darja" : "Shami Arabic"} Readiness
+                <h2 className="font-display-serif m-0 mt-1 text-[1.7rem] font-medium leading-[1.12] text-[var(--text)] sm:text-[1.95rem]">
+                  {dialectId === "algerian" ? "Algerian Darja" : "Shami Arabic"}
                 </h2>
-                <p className="m-0 mt-1 text-[0.8rem] text-[var(--muted)]">
-                  Unified multi-track truth across FSRS memory, plain reading, grammar &amp; live calls.
+                <p className="m-0 mt-1.5 text-[0.84rem] leading-relaxed text-[var(--muted)]">
+                  Readiness across listening, reading, recall, grammar, and live calls.
                 </p>
               </div>
-              <div className="flex flex-col items-end rounded-[var(--radius-sm)] border border-[var(--accent-line)] bg-[var(--accent-soft)] px-3 py-2">
-                <span className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-strong)]">
-                  Index
-                </span>
-                <strong className="font-mono text-[1.35rem] leading-none text-[var(--text)] tabular-nums">
+              <div className="shrink-0 text-right">
+                <div className="font-display-serif text-[2.4rem] font-medium leading-none text-[var(--text)] tabular-nums sm:text-[2.75rem]">
                   {overallReadiness}%
-                </strong>
+                </div>
+                <div className="mt-1 text-[11px] uppercase tracking-[0.1em] text-[var(--muted)]">
+                  Overall
+                </div>
               </div>
             </div>
 
-            {/* Solid per-track counts */}
-            <div className="grid grid-cols-2 gap-2">
-              {[
-                { label: "Recognition", count: trackMastery.recognition, color: "var(--accent)" },
-                { label: "Production", count: trackMastery.production, color: "var(--note)" },
-                { label: "Plain Read", count: trackMastery.reading_plain, color: "var(--correct)" },
-                { label: "Listening", count: trackMastery.listening, color: "var(--voice)" },
-              ].map((t) => (
-                <div
-                  key={t.label}
-                  className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-white/[0.06] bg-white/[0.025] px-3 py-2"
-                >
-                  <span className="flex min-w-0 items-center gap-1.5 text-[0.74rem] text-[var(--text-soft)]">
+            <div className="divide-y divide-[var(--border)] border-y border-[var(--border)]">
+              {trackRows.map((t) => (
+                <div key={t.label} className="flex items-center justify-between gap-3 py-2.5">
+                  <span className="flex min-w-0 items-center gap-2.5 text-[0.86rem] text-[var(--text-soft)]">
                     <span
                       className="h-2 w-2 shrink-0 rounded-full"
                       style={{ background: t.color }}
                     />
                     <span className="truncate">{t.label}</span>
                   </span>
-                  <span className="font-mono text-[0.82rem] font-medium text-[var(--text)] tabular-nums">
-                    {t.count}
+                  <span className="text-[0.9rem] font-medium text-[var(--text)] tabular-nums">
+                    {t.count.toLocaleString()}
                   </span>
                 </div>
               ))}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 text-[0.74rem] text-[var(--muted)]">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--correct-line)] bg-[var(--correct-soft)] px-2.5 py-1 font-mono text-[11px] text-[var(--correct-strong)] tabular-nums">
-                <BookOpen className="h-3.5 w-3.5" />
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[0.78rem] text-[var(--muted)]">
+              <span className="inline-flex items-center gap-1.5 tabular-nums">
+                <BookOpen className="h-3.5 w-3.5 text-[var(--correct)]" />
                 {passageStats.completedPlain}/{passageStats.totalPassages} plain passages
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--voice-line)] bg-[var(--voice-soft)] px-2.5 py-1 font-mono text-[11px] text-[var(--voice)] tabular-nums">
-                <Mic className="h-3.5 w-3.5" />
+              <span className="inline-flex items-center gap-1.5 tabular-nums">
+                <Mic className="h-3.5 w-3.5 text-[var(--voice)]" />
                 {voiceStats.count} live call{voiceStats.count === 1 ? "" : "s"}
               </span>
             </div>
@@ -633,301 +623,293 @@ export function StatsView({
         </div>
       </section>
 
-      {/* Top 4 Honest KPI Cards */}
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[
-          {
-            label: "Streak",
-            val: `${stats.streak}d`,
-            sub: "active days",
-            icon: Flame,
-            valClass: "text-[var(--text)]",
-            iconClass: "text-[var(--note)]",
-          },
-          {
-            label: "Retention",
-            val: `${stats.retentionPct}%`,
-            sub: `${totalReviews} reviews`,
-            icon: TrendingUp,
-            valClass: "text-[var(--text)]",
-            iconClass: "text-[var(--accent-strong)]",
-          },
-          {
-            label: "True Mastered",
-            val: `${stats.cards.mastered}`,
-            sub: `3-track · ${fullFourMastered} full 4-track`,
-            icon: ShieldCheck,
-            valClass: "text-[var(--correct-strong)]",
-            iconClass: "text-[var(--correct)]",
-          },
-          {
-            label: "Avg Stability",
-            val: `${stats.cards.avgStability.toFixed(1)}d`,
-            sub: `${stats.lexTotals.total.toLocaleString()} total pool`,
-            icon: Sparkles,
-            valClass: "text-[var(--text)]",
-            iconClass: "text-[var(--voice)]",
-          },
-        ].map((k) => {
-          const Icon = k.icon;
-          return (
-            <div key={k.label} className="surface-card flex flex-col gap-1.5 p-3.5 sm:p-4">
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-[10px] font-semibold uppercase tracking-[0.13em] text-[var(--muted)]">
-                  {k.label}
-                </span>
-                <Icon className={`h-3.5 w-3.5 shrink-0 ${k.iconClass}`} />
-              </div>
-              <strong className={`font-mono text-[1.55rem] font-medium leading-tight tabular-nums ${k.valClass}`}>
-                {k.val}
-              </strong>
-              <span className="font-mono text-[10.5px] leading-snug text-[var(--muted)] tabular-nums">
-                {k.sub}
-              </span>
-            </div>
-          );
-        })}
+      {/* 2. Typographic Display KPI Row (open on canvas) */}
+      <section
+        aria-label="Key progress metrics"
+        className="grid grid-cols-2 border-y border-[var(--border)] sm:grid-cols-4"
+      >
+        {kpis.map((k, idx) => (
+          <div
+            key={k.label}
+            className={`flex flex-col gap-1 px-4 py-5 sm:px-5 ${
+              idx % 2 === 0 ? "border-r border-[var(--border)]" : ""
+            } ${
+              idx >= 2 ? "border-t border-[var(--border)] sm:border-t-0" : ""
+            } ${
+              idx < 3 ? "sm:border-r sm:border-[var(--border)]" : "sm:border-r-0"
+            }`}
+          >
+            <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
+              {k.label}
+            </span>
+            <strong
+              className={`font-display-serif text-[2rem] font-medium leading-[1.08] tabular-nums sm:text-[2.25rem] ${k.valClass}`}
+            >
+              {k.val}
+            </strong>
+            <span className="text-[12px] text-[var(--muted)] tabular-nums">{k.sub}</span>
+          </div>
+        ))}
       </section>
 
-      {/* A0 / A1 / A2 Band Readiness & Honest Forecast */}
-      <section className="surface-card p-4 sm:p-5">
-        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+      {/* 3. Your Arabic Progress */}
+      <section className="surface-card p-5 sm:p-6">
+        <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--border)] pb-4">
           <div>
-            <h3 className="m-0 text-[0.98rem] font-semibold text-[var(--text)]">
-              CEFR Band Readiness &amp; Honest Forecast
+            <h3 className="font-display-serif m-0 text-[1.35rem] font-medium text-[var(--text)]">
+              Your Arabic Progress
             </h3>
-            <p className="m-0 mt-0.5 text-[0.76rem] text-[var(--muted)]">
-              Counts only core 3-track mastered Tier-1 lexemes (stability ≥ 5d, reps ≥ 2).
+            <p className="m-0 mt-1 text-[0.82rem] text-[var(--muted)]">
+              Core words mastered across listening, reading, and recall.
             </p>
           </div>
-          <span className="font-mono text-[11px] text-[var(--correct-strong)] tabular-nums">
-            {tier1Mastered}/{stats.lexTotals.tier1} Tier-1 ({tier1Pct}%)
+          <span className="text-[0.82rem] font-medium text-[var(--correct-strong)] tabular-nums">
+            {tier1Mastered}/{stats.lexTotals.tier1} core ({tier1Pct}%)
           </span>
         </div>
 
-        <div className="flex flex-col gap-3">
-          {unitBands.length === 0 ? (
-            <p className="m-0 text-[0.8rem] text-[var(--muted)]">
-              No unit bands found for this dialect yet.
-            </p>
-          ) : (
-            unitBands.map((b) => (
-              <div key={b.band} className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between gap-2 text-[0.78rem]">
-                  <span className="flex items-center gap-2 font-medium text-[var(--text-soft)]">
-                    <span className="inline-flex min-w-[2.4rem] justify-center rounded-md border border-white/[0.1] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text)]">
-                      {b.band}
-                    </span>
-                    <span className="text-[var(--muted)]">{b.totalUnits} units</span>
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-2 md:gap-9">
+          {/* Left: A0/A1/A2 band bars + honest ETA */}
+          <div className="flex flex-col justify-between gap-6">
+            <div className="flex flex-col gap-4">
+              {unitBands.length === 0 ? (
+                <p className="m-0 text-[0.84rem] text-[var(--muted)]">
+                  No level bands available for this dialect yet.
+                </p>
+              ) : (
+                unitBands.map((b) => (
+                  <div key={b.band} className="flex flex-col gap-2">
+                    <div className="flex items-baseline justify-between gap-3 text-[0.84rem]">
+                      <span className="flex items-baseline gap-2.5">
+                        <span className="font-semibold text-[var(--text)]">{b.band}</span>
+                        <span className="text-[12px] text-[var(--muted)]">
+                          {b.totalUnits} unit{b.totalUnits === 1 ? "" : "s"}
+                        </span>
+                      </span>
+                      <span className="text-[12px] text-[var(--text-soft)] tabular-nums">
+                        {b.mastered}/{b.totalTier1}{" "}
+                        <span className="font-medium text-[var(--correct-strong)]">
+                          {b.pct}%
+                        </span>
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-[rgba(244,242,236,0.075)]">
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{
+                          width: `${b.pct}%`,
+                          background: b.pct >= 100 ? "var(--correct)" : "var(--accent)",
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {cefrForecast && (
+              <div className="divide-y divide-[var(--border)] border-t border-[var(--border)] pt-2">
+                <div className="flex items-baseline justify-between gap-4 py-2.5">
+                  <div className="min-w-0">
+                    <div className="text-[0.84rem] font-medium text-[var(--text-soft)]">
+                      A1 pace{" "}
+                      <span className="text-[12px] font-normal text-[var(--muted)]">
+                        · {cefrForecast.remainingA1} words left
+                      </span>
+                    </div>
+                    <div className="mt-0.5 text-[12px] text-[var(--muted)]">
+                      {formatEtaSummary(
+                        cefrForecast.etaDaysA1,
+                        `${cefrForecast.masteredPerDay.toFixed(1)} words/day · ${cefrForecast.activeDaysLast14}/14 active days`
+                      )}
+                    </div>
+                  </div>
+                  <span className="shrink-0 text-[0.95rem] font-semibold text-[var(--correct-strong)] tabular-nums">
+                    {cefrForecast.etaDaysA1 === 0
+                      ? "Done"
+                      : cefrForecast.etaDaysA1 != null
+                        ? `~${cefrForecast.etaDaysA1}d`
+                        : "—"}
                   </span>
-                  <span className="font-mono text-[11.5px] text-[var(--text-soft)] tabular-nums">
-                    {b.mastered}/{b.totalTier1}{" "}
-                    <span className="text-[var(--correct-strong)]">({b.pct}%)</span>
+                </div>
+
+                <div className="flex items-baseline justify-between gap-4 py-2.5">
+                  <div className="min-w-0">
+                    <div className="text-[0.84rem] font-medium text-[var(--text-soft)]">
+                      A2 pace{" "}
+                      <span className="text-[12px] font-normal text-[var(--muted)]">
+                        · {cefrForecast.remainingA2} words left
+                      </span>
+                    </div>
+                    <div className="mt-0.5 text-[12px] text-[var(--muted)]">
+                      {formatEtaSummary(
+                        cefrForecast.etaDaysA2,
+                        `${cefrForecast.avgCardsPerActiveDay.toFixed(1)} cards per active day`
+                      )}
+                    </div>
+                  </div>
+                  <span className="shrink-0 text-[0.95rem] font-semibold text-[var(--accent-strong)] tabular-nums">
+                    {cefrForecast.etaDaysA2 === 0
+                      ? "Done"
+                      : cefrForecast.etaDaysA2 != null
+                        ? `~${cefrForecast.etaDaysA2}d`
+                        : "—"}
                   </span>
                 </div>
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
-                  <div
-                    className="h-full rounded-full transition-all duration-300"
-                    style={{
-                      width: `${b.pct}%`,
-                      background: b.pct >= 100 ? "var(--correct)" : "var(--accent)",
-                    }}
-                  />
-                </div>
               </div>
-            ))
-          )}
-        </div>
-
-        {cefrForecast && (
-          <div className="mt-4 grid grid-cols-1 gap-2.5 border-t border-[var(--border)] pt-4 sm:grid-cols-2">
-            <div className="rounded-[var(--radius-sm)] border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
-                  A1 ETA ({cefrForecast.remainingA1} left)
-                </span>
-                <span className="font-mono text-[12px] font-medium text-[var(--correct-strong)] tabular-nums">
-                  {cefrForecast.etaDaysA1 === 0 ? "Complete" : cefrForecast.etaDaysA1 != null ? `~${cefrForecast.etaDaysA1}d` : "Calibrating"}
-                </span>
-              </div>
-              <p className="m-0 mt-1 text-[0.73rem] text-[var(--muted)]">
-                {cefrForecast.etaDaysA1 == null
-                  ? formatEta(null)
-                  : `${cefrForecast.masteredPerDay.toFixed(2)} mastered/day · ${cefrForecast.activeDaysLast14}/14 active days`}
-              </p>
-            </div>
-
-            <div className="rounded-[var(--radius-sm)] border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
-                  A2 ETA ({cefrForecast.remainingA2} left)
-                </span>
-                <span className="font-mono text-[12px] font-medium text-[var(--accent-strong)] tabular-nums">
-                  {cefrForecast.etaDaysA2 === 0 ? "Complete" : cefrForecast.etaDaysA2 != null ? `~${cefrForecast.etaDaysA2}d` : "Calibrating"}
-                </span>
-              </div>
-              <p className="m-0 mt-1 text-[0.73rem] text-[var(--muted)]">
-                {cefrForecast.etaDaysA2 == null
-                  ? formatEta(null)
-                  : `${cefrForecast.avgCardsPerActiveDay.toFixed(1)} cards/active day pace`}
-              </p>
-            </div>
-          </div>
-        )}
-      </section>
-
-      {/* Harakat Fade Pipeline + Plain-Script Trend Sparkline */}
-      <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div className="surface-card flex flex-col justify-between gap-4 p-4 sm:p-5">
-          <div>
-            <h3 className="m-0 text-[0.96rem] font-semibold text-[var(--text)]">
-              Adaptive Harakat Fade Pipeline
-            </h3>
-            <p className="m-0 mt-1 text-[0.76rem] text-[var(--muted)]">
-              Vowels fade out automatically as FSRS card stability grows.
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-3">
-            <div className="flex h-3.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
-              <div
-                className="h-full transition-all"
-                style={{
-                  width: `${(stats.cards.plainStage / totalFade) * 100}%`,
-                  background: "var(--correct)",
-                }}
-                title={`Plain unvoweled: ${stats.cards.plainStage}`}
-              />
-              <div
-                className="h-full transition-all"
-                style={{
-                  width: `${(stats.cards.partialStage / totalFade) * 100}%`,
-                  background: "rgba(var(--accent-rgb), 0.65)",
-                }}
-                title={`Partial harakat: ${stats.cards.partialStage}`}
-              />
-              <div
-                className="h-full bg-white/20 transition-all"
-                style={{ width: `${(stats.cards.fullStage / totalFade) * 100}%` }}
-                title={`Full harakat: ${stats.cards.fullStage}`}
-              />
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 font-mono text-[11px] tabular-nums">
-              <div className="rounded-[var(--radius-sm)] border border-[var(--correct-line)] bg-[var(--correct-soft)] px-2.5 py-2">
-                <div className="text-[10px] text-[var(--correct-strong)]">Plain</div>
-                <div className="mt-0.5 text-[0.95rem] font-medium text-[var(--text)]">
-                  {stats.cards.plainStage}
-                </div>
-              </div>
-              <div className="rounded-[var(--radius-sm)] border border-[var(--accent-line)] bg-[var(--accent-soft)] px-2.5 py-2">
-                <div className="text-[10px] text-[var(--accent-strong)]">Partial</div>
-                <div className="mt-0.5 text-[0.95rem] font-medium text-[var(--text)]">
-                  {stats.cards.partialStage}
-                </div>
-              </div>
-              <div className="rounded-[var(--radius-sm)] border border-white/[0.09] bg-white/[0.03] px-2.5 py-2">
-                <div className="text-[10px] text-[var(--muted)]">Full</div>
-                <div className="mt-0.5 text-[0.95rem] font-medium text-[var(--text)]">
-                  {stats.cards.fullStage}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="surface-card flex flex-col gap-3 p-4 sm:p-5">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <h3 className="m-0 text-[0.96rem] font-semibold text-[var(--text)]">
-                Plain-Script Fluency Trend
-              </h3>
-              <p className="m-0 mt-0.5 text-[0.76rem] text-[var(--muted)]">
-                Share of unvoweled reviews across the last 8 weeks.
-              </p>
-            </div>
-            {latestPlainPct != null && (
-              <span className="shrink-0 rounded-full border border-[var(--correct-line)] bg-[var(--correct-soft)] px-2.5 py-1 font-mono text-[11px] text-[var(--correct-strong)] tabular-nums">
-                {latestPlainPct}% plain
-              </span>
             )}
           </div>
-          <PlainScriptSparkline points={plainTrend} />
+
+          {/* Right: Harakat Fade bar + 8-week Plain-Script sparkline */}
+          <div className="flex flex-col gap-6 md:border-l md:border-[var(--border)] md:pl-8">
+            <div className="flex flex-col gap-3">
+              <div>
+                <h4 className="m-0 text-[0.96rem] font-semibold text-[var(--text)]">
+                  Vowel Fade
+                </h4>
+                <p className="m-0 mt-0.5 text-[12px] text-[var(--muted)]">
+                  Short vowels drop away automatically as words grow familiar.
+                </p>
+              </div>
+
+              <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[rgba(244,242,236,0.075)]">
+                <div
+                  className="h-full transition-all"
+                  style={{
+                    width: `${(stats.cards.plainStage / totalFade) * 100}%`,
+                    background: "var(--correct)",
+                  }}
+                  title={`Plain unvoweled: ${stats.cards.plainStage}`}
+                />
+                <div
+                  className="h-full transition-all"
+                  style={{
+                    width: `${(stats.cards.partialStage / totalFade) * 100}%`,
+                    background: "rgba(var(--accent-rgb), 0.7)",
+                  }}
+                  title={`Partial vowels: ${stats.cards.partialStage}`}
+                />
+                <div
+                  className="h-full bg-[rgba(244,242,236,0.24)] transition-all"
+                  style={{ width: `${(stats.cards.fullStage / totalFade) * 100}%` }}
+                  title={`Full vowels: ${stats.cards.fullStage}`}
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-3 pt-0.5">
+                {[
+                  { label: "Plain", count: stats.cards.plainStage, color: "var(--correct)" },
+                  { label: "Partial", count: stats.cards.partialStage, color: "var(--accent)" },
+                  { label: "Full", count: stats.cards.fullStage, color: "rgba(244,242,236,0.34)" },
+                ].map((stage) => (
+                  <div key={stage.label}>
+                    <div className="flex items-center gap-1.5 text-[12px] text-[var(--muted)]">
+                      <span
+                        className="h-2 w-2 shrink-0 rounded-full"
+                        style={{ background: stage.color }}
+                      />
+                      {stage.label}
+                    </div>
+                    <div className="mt-0.5 text-[1.15rem] font-medium text-[var(--text)] tabular-nums">
+                      {stage.count.toLocaleString()}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="border-t border-[var(--border)] pt-5">
+              <div className="mb-2 flex items-baseline justify-between gap-2">
+                <div>
+                  <h4 className="m-0 text-[0.96rem] font-semibold text-[var(--text)]">
+                    Plain-Script Reading
+                  </h4>
+                  <p className="m-0 mt-0.5 text-[12px] text-[var(--muted)]">
+                    Unvoweled share over the last 8 weeks
+                  </p>
+                </div>
+                {latestPlainPct != null && (
+                  <span className="shrink-0 text-[0.84rem] font-semibold text-[var(--correct-strong)] tabular-nums">
+                    {latestPlainPct}% plain
+                  </span>
+                )}
+              </div>
+              <PlainScriptSparkline points={plainTrend} />
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* Rule-by-Rule Mastery Matrix */}
-      <section className="surface-card p-4 sm:p-5">
-        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="m-0 text-[0.98rem] font-semibold text-[var(--text)]">
-              Rule-by-Rule Mastery Matrix
-            </h3>
-            <p className="m-0 mt-0.5 text-[0.76rem] text-[var(--muted)]">
-              Three clean recoveries cure an active rule pattern automatically.
-            </p>
+      {/* 4. Patterns & Recent Activity */}
+      <section className="surface-card divide-y divide-[var(--border)] overflow-hidden">
+        <div className="px-5 py-5 sm:px-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-display-serif m-0 text-[1.35rem] font-medium text-[var(--text)]">
+                Patterns &amp; Recent Activity
+              </h3>
+              <p className="m-0 mt-1 text-[0.82rem] text-[var(--muted)]">
+                Three clean checks clear a grammar or sound pattern.
+              </p>
+            </div>
+            {hasWeakSpots && (
+              <button
+                type="button"
+                onClick={onStartMistakes}
+                className="button button--accent min-h-[44px] px-4 text-[0.82rem]"
+              >
+                Practice weak spots
+              </button>
+            )}
           </div>
-          {hasWeakSpots && (
-            <button
-              type="button"
-              onClick={onStartMistakes}
-              className="button button--accent min-h-[44px] px-4 text-[0.8rem]"
-            >
-              Drill weak spots
-            </button>
-          )}
-        </div>
 
-        {ruleMatrix.length === 0 ? (
-          <p className="m-0 py-5 text-center text-[0.8rem] text-[var(--muted)]">
-            No error patterns logged yet — negation wraps, Fusha leaks, gender flips &amp; throat consonants are tracked automatically.
-          </p>
-        ) : (
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {ruleMatrix.map((rule) => {
-              const isCured = rule.status === "cured";
-              const isShaky = rule.status === "shaky";
-              const cardBorder = isCured
-                ? "border-[var(--correct-line)] bg-[var(--correct-soft)]"
-                : isShaky
-                  ? "border-[var(--note-line)] bg-[var(--note-soft)]"
-                  : "border-[var(--error-line)] bg-[var(--error-soft)]";
-              const badgeColor = isCured
-                ? "text-[var(--correct-strong)]"
-                : isShaky
-                  ? "text-[var(--note)]"
-                  : "text-[var(--error-strong)]";
-              const dotColor = isCured
-                ? "var(--correct)"
-                : isShaky
-                  ? "var(--note)"
-                  : "var(--error)";
+          {ruleMatrix.length === 0 ? (
+            <p className="m-0 py-4 text-[0.84rem] text-[var(--muted)]">
+              No patterns logged yet — negation, formal slips, gender agreement, and throat sounds are tracked as you practice.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-x-8 divide-y divide-[var(--border)] sm:grid-cols-2 sm:divide-y-0">
+              {ruleMatrix.map((rule) => {
+                const isCured = rule.status === "cured";
+                const isShaky = rule.status === "shaky";
+                const statusColor = isCured
+                  ? "text-[var(--correct-strong)]"
+                  : isShaky
+                    ? "text-[var(--note)]"
+                    : "text-[var(--error-strong)]";
+                const dotColor = isCured
+                  ? "var(--correct)"
+                  : isShaky
+                    ? "var(--note)"
+                    : "var(--error)";
+                const noteText =
+                  rule.sampleExplanation?.trim() || friendlyErrorTip(rule.errorTag);
 
-              return (
-                <div
-                  key={rule.errorTag}
-                  className={`flex flex-col gap-1.5 rounded-[var(--radius-sm)] border px-3.5 py-3 ${cardBorder}`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className={`inline-flex items-center gap-1.5 text-[0.8rem] font-semibold ${badgeColor}`}>
-                        {isCured ? (
-                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                        ) : (
-                          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                        )}
-                        <span className="truncate">{rule.label}</span>
+                return (
+                  <div
+                    key={rule.errorTag}
+                    className="flex flex-col gap-1.5 py-3.5 sm:border-t sm:border-[var(--border)]"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className={`inline-flex items-center gap-1.5 text-[0.88rem] font-medium ${statusColor}`}>
+                          {isCured ? (
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                          ) : (
+                            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                          )}
+                          <span className="truncate">{friendlyErrorTag(rule.errorTag)}</span>
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-[var(--muted)] tabular-nums">
+                          {rule.totalMisses} {rule.totalMisses === 1 ? "miss" : "misses"} ·{" "}
+                          {isCured ? "Cleared" : isShaky ? "Recovering" : "Needs practice"}
+                        </div>
                       </div>
-                      <div className="mt-0.5 font-mono text-[10px] text-[var(--muted)]">
-                        {rule.errorTag} · {rule.totalMisses}x
-                      </div>
-                    </div>
 
-                    <div className="flex shrink-0 flex-col items-end gap-1">
-                      <span className={`font-mono text-[10px] font-medium uppercase tracking-wider ${badgeColor}`}>
-                        {isCured ? "Cured" : isShaky ? "Shaky" : "Active"}
-                      </span>
-                      <div className="flex items-center gap-1" title={`Recovery streak: ${Math.min(3, rule.recoveryStreak)}/3`}>
+                      <div
+                        className="mt-1 flex shrink-0 items-center gap-1"
+                        title={`Recovery streak: ${Math.min(3, rule.recoveryStreak)} of 3`}
+                      >
                         {[0, 1, 2].map((step) => (
                           <span
                             key={step}
@@ -936,284 +918,232 @@ export function StatsView({
                               background:
                                 step < Math.min(3, rule.recoveryStreak) || isCured
                                   ? dotColor
-                                  : "rgba(255,255,255,0.12)",
+                                  : "rgba(244,242,236,0.12)",
                             }}
                           />
                         ))}
                       </div>
                     </div>
+                    <p className="m-0 line-clamp-2 text-[0.8rem] leading-relaxed text-[var(--text-soft)]">
+                      <BidiText text={noteText} />
+                    </p>
                   </div>
-                  <p className="m-0 line-clamp-2 text-[0.73rem] leading-relaxed text-[var(--text-soft)]">
-                    {rule.sampleExplanation}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* Recent Live Boss Calls */}
-      <section className="surface-card p-4 sm:p-5">
-        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="m-0 text-[0.98rem] font-semibold text-[var(--text)]">
-              Recent Live Boss Calls
-            </h3>
-            <p className="m-0 mt-0.5 text-[0.76rem] text-[var(--muted)]">
-              Voice debrief scores across Fluency, Dialect Purity &amp; Vocab Reuse.
-            </p>
-          </div>
-          {voiceStats.count > 0 && (
-            <div className="flex flex-wrap items-center gap-2 font-mono text-[10.5px] tabular-nums">
-              <span className="rounded-full border border-[var(--voice-line)] bg-[var(--voice-soft)] px-2.5 py-0.5 text-[var(--voice)]">
-                F {voiceStats.avgFluencyScore ?? "—"}
-              </span>
-              <span className="rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-2.5 py-0.5 text-[var(--accent-strong)]">
-                P {voiceStats.avgPurityScore ?? "—"}
-              </span>
-              <span className="rounded-full border border-[var(--correct-line)] bg-[var(--correct-soft)] px-2.5 py-0.5 text-[var(--correct-strong)]">
-                R {voiceStats.avgVocabReuseScore ?? "—"}
-              </span>
+                );
+              })}
             </div>
           )}
         </div>
 
-        {voiceStats.recent.length === 0 ? (
-          <div className="rounded-[var(--radius-sm)] border border-[var(--voice-line)] bg-[var(--voice-soft)] px-4 py-4 text-[0.8rem] text-[var(--text-soft)]">
-            No live calls recorded yet. Start a voice session in Converse to unlock Fluency, Purity &amp; Reuse scorecards.
+        {/* Live Boss Calls */}
+        <div className="px-5 py-5 sm:px-6">
+          <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <h4 className="m-0 text-[1rem] font-semibold text-[var(--text)]">
+                Live Boss Calls
+              </h4>
+              <p className="m-0 mt-0.5 text-[12px] text-[var(--muted)]">
+                Scored on Fluency, Dialect Purity, and Vocabulary Reuse.
+              </p>
+            </div>
+            {voiceStats.count > 0 && (
+              <div className="flex flex-wrap items-center gap-4 text-[12px] tabular-nums">
+                <span className="text-[var(--voice)]">
+                  Fluency {voiceStats.avgFluencyScore ?? "—"}
+                </span>
+                <span className="text-[var(--accent-strong)]">
+                  Purity {voiceStats.avgPurityScore ?? "—"}
+                </span>
+                <span className="text-[var(--correct-strong)]">
+                  Reuse {voiceStats.avgVocabReuseScore ?? "—"}
+                </span>
+              </div>
+            )}
           </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {voiceStats.recent.map((call) => {
-              const bars = [
-                { label: "Fluency", val: call.fluencyScore, color: "var(--voice)" },
-                { label: "Purity", val: call.purityScore, color: "var(--accent)" },
-                { label: "Reuse", val: call.vocabReuseScore, color: "var(--correct)" },
-              ];
-              return (
-                <div
-                  key={call.id}
-                  className="rounded-[var(--radius-sm)] border border-white/[0.07] bg-white/[0.025] p-3.5"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="truncate text-[0.84rem] font-semibold text-[var(--text)]">
-                        {call.scenarioTitle}
-                      </div>
-                      <div className="mt-0.5 font-mono text-[10.5px] text-[var(--muted)] tabular-nums">
-                        {call.mode} · {formatDuration(call.durationSec)} ·{" "}
-                        {new Date(call.completedAt).toLocaleDateString()}
-                      </div>
-                    </div>
-                    {call.savedVocabCount > 0 && (
-                      <span className="shrink-0 rounded-full border border-[var(--correct-line)] bg-[var(--correct-soft)] px-2 py-0.5 font-mono text-[10px] text-[var(--correct-strong)] tabular-nums">
-                        +{call.savedVocabCount}
-                      </span>
-                    )}
-                  </div>
 
-                  <div className="mt-3 flex flex-col gap-1.5">
-                    {bars.map((b) => (
-                      <div key={b.label} className="flex items-center gap-2">
-                        <span className="w-12 shrink-0 text-[10.5px] text-[var(--muted)]">
-                          {b.label}
-                        </span>
-                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.07]">
-                          <div
-                            className="h-full rounded-full"
-                            style={{
-                              width: `${b.val != null ? clampPct(b.val) : 0}%`,
-                              background: b.color,
-                            }}
-                          />
-                        </div>
-                        <span className="w-7 shrink-0 text-right font-mono text-[10.5px] text-[var(--text-soft)] tabular-nums">
-                          {b.val != null ? Math.round(b.val) : "—"}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* 12-Week Consistency Heatmap + 14-Day FSRS Review Load */}
-      <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div className="surface-card p-4 sm:p-5">
-          <div className="mb-3 flex items-baseline justify-between gap-2">
-            <h3 className="m-0 text-[0.95rem] font-semibold text-[var(--text)]">
-              12-Week Consistency
-            </h3>
-            <span className="font-mono text-[10.5px] text-[var(--muted)] tabular-nums">
-              {stats.streak}d streak
-            </span>
-          </div>
-          <div className="grid grid-cols-12 gap-1.5 sm:grid-cols-[repeat(21,minmax(0,1fr))]">
-            {heatDays.map((d) => {
-              const level =
-                d.count === 0
-                  ? "bg-white/[0.04]"
-                  : d.count < 10
-                    ? "bg-[var(--accent)]/30"
-                    : d.count < 30
-                      ? "bg-[var(--accent)]/60"
-                      : "bg-[var(--accent)]";
-              return (
-                <div
-                  key={d.date}
-                  title={`${d.date}: ${d.count} cards`}
-                  className={`aspect-square rounded-[4px] ${level}`}
-                />
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="surface-card p-4 sm:p-5">
-          <div className="mb-3 flex items-baseline justify-between gap-2">
-            <h3 className="m-0 text-[0.95rem] font-semibold text-[var(--text)]">
-              14-Day FSRS Review Load
-            </h3>
-            <span className="font-mono text-[10.5px] text-[var(--muted)] tabular-nums">
-              {totalDue14} due{overdueCount > 0 ? ` (${overdueCount} overdue)` : ""}
-            </span>
-          </div>
-          {totalDue14 === 0 ? (
-            <p className="m-0 py-8 text-center text-[0.8rem] text-[var(--muted)]">
-              Complete your first lesson to populate the review curve.
+          {voiceStats.recent.length === 0 ? (
+            <p className="m-0 py-3 text-[0.84rem] leading-relaxed text-[var(--muted)]">
+              No live calls recorded yet. Start a voice session in Talk to unlock Fluency, Purity &amp; Reuse scorecards.
             </p>
           ) : (
-            <div className="flex h-32 items-end gap-1 sm:gap-1.5">
-              {forecastDays.map((f, idx) => (
-                <div key={f.day} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
+            <div className="grid grid-cols-1 gap-x-8 divide-y divide-[var(--border)] sm:grid-cols-2 sm:divide-y-0">
+              {voiceStats.recent.map((call) => {
+                const bars = [
+                  { label: "Fluency", val: call.fluencyScore, color: "var(--voice)" },
+                  { label: "Purity", val: call.purityScore, color: "var(--accent)" },
+                  { label: "Reuse", val: call.vocabReuseScore, color: "var(--correct)" },
+                ];
+                return (
                   <div
-                    className="w-full rounded-t-[4px] transition-all"
-                    style={{
-                      height:
-                        f.count === 0
-                          ? "3px"
-                          : `${Math.max(12, Math.round((f.count / maxForecast) * 86))}%`,
-                      background:
-                        f.count === 0 ? "rgba(255,255,255,0.08)" : "rgba(var(--accent-rgb), 0.72)",
-                    }}
-                    title={`${f.day}: ${f.count} due`}
+                    key={call.id}
+                    className="py-3.5 sm:border-t sm:border-[var(--border)]"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="truncate text-[0.9rem] font-medium text-[var(--text)]">
+                          {call.scenarioTitle}
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-[var(--muted)] tabular-nums">
+                          {friendlyModeName(call.mode)} · {formatDuration(call.durationSec)} ·{" "}
+                          {new Date(call.completedAt).toLocaleDateString()}
+                        </div>
+                      </div>
+                      {call.savedVocabCount > 0 && (
+                        <span className="shrink-0 text-[12px] font-medium text-[var(--correct-strong)] tabular-nums">
+                          +{call.savedVocabCount} saved
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="mt-3 flex flex-col gap-1.5">
+                      {bars.map((b) => (
+                        <div key={b.label} className="flex items-center gap-2.5">
+                          <span className="w-14 shrink-0 text-[11px] text-[var(--muted)]">
+                            {b.label}
+                          </span>
+                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[rgba(244,242,236,0.08)]">
+                            <div
+                              className="h-full rounded-full"
+                              style={{
+                                width: `${b.val != null ? clampPct(b.val) : 0}%`,
+                                background: b.color,
+                              }}
+                            />
+                          </div>
+                          <span className="w-7 shrink-0 text-right text-[11px] text-[var(--text-soft)] tabular-nums">
+                            {b.val != null ? Math.round(b.val) : "—"}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* 12-Week Heatmap + Upcoming Reviews */}
+        <div className="grid grid-cols-1 gap-8 px-5 py-5 md:grid-cols-2 md:gap-9 sm:px-6">
+          <div>
+            <div className="mb-3 flex items-baseline justify-between gap-2">
+              <h4 className="m-0 text-[1rem] font-semibold text-[var(--text)]">
+                12-Week Consistency
+              </h4>
+              <span className="text-[12px] text-[var(--muted)] tabular-nums">
+                {stats.streak}d streak
+              </span>
+            </div>
+            <div className="grid grid-cols-12 gap-1.5 sm:grid-cols-[repeat(21,minmax(0,1fr))]">
+              {heatDays.map((d) => {
+                const level =
+                  d.count === 0
+                    ? "bg-[rgba(244,242,236,0.045)]"
+                    : d.count < 10
+                      ? "bg-[var(--accent)]/30"
+                      : d.count < 30
+                        ? "bg-[var(--accent)]/60"
+                        : "bg-[var(--accent)]";
+                return (
+                  <div
+                    key={d.date}
+                    title={`${d.date}: ${d.count} cards`}
+                    className={`aspect-square rounded-[4px] ${level}`}
                   />
-                  <span className="font-mono text-[8.5px] text-[var(--muted)] tabular-nums">
-                    {idx % 2 === 0 ? f.day.slice(8) : ""}
-                  </span>
-                </div>
-              ))}
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="md:border-l md:border-[var(--border)] md:pl-8">
+            <div className="mb-3 flex items-baseline justify-between gap-2">
+              <h4 className="m-0 text-[1rem] font-semibold text-[var(--text)]">
+                Upcoming Reviews
+              </h4>
+              <span className="text-[12px] text-[var(--muted)] tabular-nums">
+                {totalDue14} due{overdueCount > 0 ? ` (${overdueCount} overdue)` : ""}
+              </span>
+            </div>
+            {totalDue14 === 0 ? (
+              <p className="m-0 py-6 text-[0.84rem] text-[var(--muted)]">
+                Nothing scheduled yet. Finish a lesson to build your next two weeks of reviews.
+              </p>
+            ) : (
+              <div className="flex h-32 items-end gap-1 sm:gap-1.5">
+                {forecastDays.map((f, idx) => (
+                  <div
+                    key={f.day}
+                    className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5"
+                  >
+                    <div
+                      className="w-full rounded-t-[4px] transition-all"
+                      style={{
+                        height:
+                          f.count === 0
+                            ? "3px"
+                            : `${Math.max(12, Math.round((f.count / maxForecast) * 82))}%`,
+                        background:
+                          f.count === 0
+                            ? "rgba(244,242,236,0.09)"
+                            : "rgba(var(--accent-rgb), 0.72)",
+                      }}
+                      title={`${f.day}: ${f.count} due`}
+                    />
+                    <span className="text-[11px] leading-none text-[var(--muted)] tabular-nums">
+                      {idx % 3 === 0 || idx === forecastDays.length - 1 ? f.day.slice(8) : ""}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Recent Sessions */}
+        <div className="px-5 py-5 sm:px-6">
+          <h4 className="m-0 mb-3 text-[1rem] font-semibold text-[var(--text)]">
+            Recent Sessions
+          </h4>
+          {stats.recentSessions.length === 0 ? (
+            <p className="m-0 text-[0.84rem] text-[var(--muted)]">No completed sessions yet.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-[0.84rem]">
+                <thead>
+                  <tr className="border-b border-[var(--border)] text-[11px] font-medium uppercase tracking-[0.1em] text-[var(--muted)]">
+                    <th className="py-2.5 pr-3">Session</th>
+                    <th className="py-2.5 pr-3">Accuracy</th>
+                    <th className="py-2.5 pr-3">Cards</th>
+                    <th className="py-2.5 pr-3">Speed</th>
+                    <th className="py-2.5 text-right">Date</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border)] tabular-nums">
+                  {stats.recentSessions.map((s) => (
+                    <tr key={s.id}>
+                      <td className="py-3 pr-3 font-medium text-[var(--text-soft)]">
+                        {friendlyModeName(s.mode)}
+                      </td>
+                      <td className="py-3 pr-3 text-[var(--correct-strong)]">
+                        {Math.round(s.accuracyPct)}%
+                      </td>
+                      <td className="py-3 pr-3 text-[var(--text)]">{s.cardsSeen}</td>
+                      <td className="py-3 pr-3 text-[var(--muted)]">
+                        {s.wpm ? `${Math.round(s.wpm)} wpm` : "—"}
+                      </td>
+                      <td className="py-3 text-right text-[var(--muted)]">
+                        {new Date(s.startedAt).toLocaleDateString(undefined, {
+                          month: "short",
+                          day: "numeric",
+                        })}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
       </section>
-
-      {/* Recent Sessions */}
-      <section className="surface-card p-4 sm:p-5">
-        <h3 className="m-0 mb-3 text-[0.95rem] font-semibold text-[var(--text)]">
-          Recent Sessions
-        </h3>
-        {stats.recentSessions.length === 0 ? (
-          <p className="m-0 text-[0.8rem] text-[var(--muted)]">No completed sessions yet.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-[0.76rem]">
-              <thead>
-                <tr className="border-b border-[var(--border)] font-mono text-[10px] uppercase tracking-wider text-[var(--muted)]">
-                  <th className="py-2 pr-2">Mode</th>
-                  <th className="py-2 pr-2">Acc</th>
-                  <th className="py-2 pr-2">Cards</th>
-                  <th className="py-2 pr-2">WPM</th>
-                  <th className="py-2 text-right">Date</th>
-                </tr>
-              </thead>
-              <tbody className="font-mono tabular-nums">
-                {stats.recentSessions.map((s) => (
-                  <tr key={s.id} className="border-b border-white/[0.04] last:border-b-0">
-                    <td className="py-2 pr-2 text-[var(--text-soft)]">{s.mode}</td>
-                    <td className="py-2 pr-2 text-[var(--correct-strong)]">
-                      {Math.round(s.accuracyPct)}%
-                    </td>
-                    <td className="py-2 pr-2 text-[var(--text)]">{s.cardsSeen}</td>
-                    <td className="py-2 pr-2 text-[var(--muted)]">
-                      {s.wpm ? Math.round(s.wpm) : "—"}
-                    </td>
-                    <td className="py-2 text-right text-[var(--muted)]">
-                      {new Date(s.startedAt).toLocaleDateString(undefined, {
-                        month: "short",
-                        day: "numeric",
-                      })}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      {/* AI Headroom & Cache Hit Strip */}
-      {ai && (
-        <section className="surface-card p-4 sm:p-5">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Cpu className="h-4 w-4 text-[var(--voice)]" />
-              <h3 className="m-0 text-[0.92rem] font-semibold text-[var(--text)]">
-                AI Headroom &amp; Cache
-              </h3>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 font-mono text-[10.5px] tabular-nums">
-              <span className="rounded-full border border-[var(--voice-line)] bg-[var(--voice-soft)] px-2.5 py-0.5 text-[var(--voice)]">
-                Live · Unlimited ({liveSessionsUsed})
-              </span>
-              <span className="rounded-full border border-[var(--correct-line)] bg-[var(--correct-soft)] px-2.5 py-0.5 text-[var(--correct-strong)]">
-                Cache {cacheHitRatePct}%
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-            {[
-              { label: "Flash-Lite", used: flashCallsUsed, limit: flashCallsLimit, color: "var(--accent)" },
-              {
-                label: "Flash Tokens",
-                used: flashTokensUsed,
-                limit: flashTokensLimit,
-                fmt: (n: number) => (n >= 1000 ? `${Math.round(n / 1000)}k` : `${n}`),
-                color: "var(--note)",
-              },
-              { label: "Decision-2", used: decisionUsed, limit: decisionLimit, color: "var(--accent-strong)" },
-              { label: "TTS-Lite", used: ttsLiteUsed, limit: ttsLiteLimit, color: "var(--voice)" },
-              { label: "TTS-Flash", used: ttsFlashUsed, limit: ttsFlashLimit, color: "var(--correct)" },
-            ].map((m) => {
-              const pct = m.limit > 0 ? Math.min(100, Math.round((m.used / m.limit) * 100)) : 0;
-              const fmt = m.fmt ?? ((n: number) => `${n}`);
-              return (
-                <div
-                  key={m.label}
-                  className="rounded-[var(--radius-sm)] border border-white/[0.06] bg-white/[0.02] px-2.5 py-2"
-                >
-                  <div className="text-[10px] text-[var(--muted)]">{m.label}</div>
-                  <div className="mt-0.5 font-mono text-[11.5px] font-medium text-[var(--text)] tabular-nums">
-                    {fmt(m.used)}
-                    <span className="text-[var(--faint)]">/{fmt(m.limit)}</span>
-                  </div>
-                  <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-white/[0.08]">
-                    <div
-                      className="h-full rounded-full"
-                      style={{ width: `${pct}%`, background: m.color }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
     </div>
   );
 }

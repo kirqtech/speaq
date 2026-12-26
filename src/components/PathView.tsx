@@ -3,20 +3,19 @@
 import { useMemo, useState } from "react";
 import {
   BookOpen,
-  CheckCircle2,
+  Check,
   ChevronDown,
-  ChevronUp,
   Flame,
   Loader2,
   Lock,
   Mic,
-  Play,
   Sparkles,
   Target,
   X,
 } from "lucide-react";
 import type { DialectId } from "@/db/schema";
 import { splitBidiSegments } from "@/lib/bidi";
+import { friendlyErrorTag } from "@/lib/copy";
 import { STAGE_LABELS } from "@/lib/engine/adaptive-policy";
 import type { UserPrefsDTO } from "@/lib/types-client";
 
@@ -93,6 +92,7 @@ export interface CurriculumPayload {
     totalStages: number;
     completedStages: number;
     tier1Lexemes: number;
+    tier1Count?: number;
     totalLexemes: number;
     nateqPoolTotal: number;
     verbCount: number;
@@ -105,7 +105,14 @@ export interface CurriculumPayload {
     seenCount: number;
     masteredCount: number;
     plainReadyCount: number;
+    trackMastery?: {
+      recognition: number;
+      production: number;
+      reading_plain: number;
+      listening: number;
+    };
     a1ReadinessPct: number;
+    a2ReadinessPct?: number;
     todayCards: number;
     todayGoal: number;
   };
@@ -123,7 +130,10 @@ export interface StartSessionParams {
     | "reading_plain"
     | "placement"
     | "mistakes"
-    | "morphology";
+    | "morphology"
+    | "listening"
+    | "ear_pairs"
+    | "dialogue_sprint";
   skillId?: string;
   unitId?: string;
   stageNumber?: number;
@@ -169,51 +179,46 @@ function CollapsibleGrammarCard({
 }) {
   return (
     <div
-      className="animate-fade-up mb-4 rounded-[16px] border p-4 sm:p-5"
+      className="rounded-[14px] p-4 sm:p-5"
       style={{
-        borderColor: "color-mix(in srgb, var(--note, #d4a359) 38%, transparent)",
-        background:
-          "linear-gradient(180deg, color-mix(in srgb, var(--note, #d4a359) 10%, transparent) 0%, rgba(12, 10, 8, 0.72) 100%)",
+        background: "linear-gradient(180deg, var(--note-soft) 0%, rgba(245, 241, 234, 0.02) 100%)",
+        border: "1px solid var(--note-line)",
       }}
     >
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
           <p
-            className="m-0 font-mono text-[10px] font-semibold uppercase tracking-[0.16em]"
-            style={{ color: "var(--note, #d4a359)" }}
+            className="m-0 text-[11px] font-medium uppercase tracking-[0.1em]"
+            style={{ color: "var(--note)" }}
           >
-            Grammar Card
+            Grammar note
           </p>
-          <h3 className="m-0 mt-0.5 text-[1.08rem] font-semibold text-[var(--text)]">
+          <h3 className="font-display-serif m-0 mt-0.5 text-[1.18rem] font-medium text-[var(--text)]">
             {note.title}
           </h3>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full border border-white/10 bg-black/35 text-[var(--muted)] transition-colors hover:text-[var(--text)]"
-          aria-label="Collapse grammar card"
+          className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full bg-white/[0.04] text-[var(--muted)] transition-colors hover:bg-white/[0.08] hover:text-[var(--text)]"
+          aria-label="Close grammar note"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
-      <p className="m-0 text-[0.82rem] leading-relaxed text-[var(--text-soft)]">
+      <p className="m-0 text-[0.86rem] leading-relaxed text-[var(--text-soft)]">
         <BidiText text={note.summary} />
       </p>
 
       {note.englishHook && (
         <p
-          className="m-0 mt-2 rounded-[10px] border px-3 py-2 text-[0.76rem] leading-relaxed"
-          style={{
-            borderColor: "color-mix(in srgb, var(--note, #d4a359) 24%, transparent)",
-            background: "rgba(0, 0, 0, 0.3)",
-            color: "var(--text-soft)",
-          }}
+          className="m-0 mt-3 rounded-[10px] px-3.5 py-2.5 text-[0.8rem] leading-relaxed text-[var(--text-soft)]"
+          style={{ background: "rgba(0, 0, 0, 0.24)" }}
         >
           <span
-            className="mr-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider"
-            style={{ color: "var(--note, #d4a359)" }}
+            className="mr-1.5 text-[11px] font-semibold uppercase tracking-[0.06em]"
+            style={{ color: "var(--note)" }}
           >
             Think of it:
           </span>
@@ -221,30 +226,28 @@ function CollapsibleGrammarCard({
         </p>
       )}
 
-      <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="mt-4 divide-y divide-[var(--border)] border-t border-[var(--border)]">
         {note.rules.map((r, i) => (
-          <div
-            key={i}
-            className="rounded-[12px] border border-white/[0.08] bg-black/40 p-3"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[0.78rem]">
+          <div key={i} className="flex flex-col gap-1 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[0.82rem]">
               <span className="font-semibold text-[var(--text)]">{r.label}</span>
-              <code
-                className="font-mono text-[11px]"
-                style={{ color: "var(--note, #d4a359)" }}
-              >
+              <code className="font-mono text-[11.5px]" style={{ color: "var(--note)" }}>
                 {r.pattern}
               </code>
             </div>
-            <div className="mt-1.5 flex items-baseline justify-between gap-2">
-              <span className="arabic-inline text-[1.22rem] font-semibold text-[var(--text)]" lang="ar">
+            <div className="mt-0.5 flex items-baseline justify-between gap-3">
+              <span
+                className="arabic-inline text-[1.24rem] font-semibold text-[var(--text)]"
+                lang="ar"
+                dir="rtl"
+              >
                 {r.exampleAr}
               </span>
-              <span className="font-mono text-[11px] text-[var(--muted)]">{r.exampleTr}</span>
+              <span className="text-[12px] text-[var(--muted)]">{r.exampleTr}</span>
             </div>
-            <div className="mt-0.5 text-[0.74rem] text-[var(--text-soft)]/85">{r.exampleEn}</div>
+            <div className="text-[0.8rem] text-[var(--text-soft)]">{r.exampleEn}</div>
             {r.note && (
-              <div className="mt-1 text-[0.71rem] text-[var(--muted)]">
+              <div className="text-[12px] text-[var(--muted)]">
                 <BidiText text={r.note} />
               </div>
             )}
@@ -253,8 +256,11 @@ function CollapsibleGrammarCard({
       </div>
 
       {note.pitfalls.length > 0 && (
-        <div className="mt-3 rounded-[10px] border border-[var(--error-line)] bg-[var(--error-soft)] p-3 text-[0.76rem]">
-          <strong className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-[var(--error-strong)]">
+        <div
+          className="mt-3 rounded-[10px] px-3.5 py-3 text-[0.8rem]"
+          style={{ background: "var(--error-soft)" }}
+        >
+          <strong className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--error-strong)]">
             Watch out
           </strong>
           <ul className="m-0 list-disc space-y-1 pl-4 text-[var(--text-soft)]">
@@ -293,6 +299,11 @@ export function PathView({
   const [openGrammarUnitIds, setOpenGrammarUnitIds] = useState<Record<string, boolean>>({});
 
   const summary = curriculum.summary;
+  const coreWordTotal = summary.tier1Count ?? summary.tier1Lexemes;
+  const readinessPct =
+    targetCefr === "A1"
+      ? summary.a1ReadinessPct
+      : (summary.a2ReadinessPct ?? summary.a1ReadinessPct);
 
   const bandCounts = useMemo(() => {
     const counts: Record<CefrFilter, number> = { ALL: curriculum.units.length, A0: 0, A1: 0, A2: 0 };
@@ -314,70 +325,47 @@ export function PathView({
   };
 
   return (
-    <div className="animate-fade-up flex flex-col gap-4">
-      {/* Compact Progress Strip */}
-      <div className="stats-pill-bar grid grid-cols-2 items-center gap-3 px-4 py-3 sm:grid-cols-5 sm:px-5">
-        <div className="flex flex-col">
-          <span
-            className="font-mono text-[1.2rem] font-medium leading-tight tabular-nums"
-            style={{
-              color: summary.a1ReadinessPct === 100 ? "var(--correct)" : "var(--accent)",
-            }}
-          >
-            {summary.a1ReadinessPct}%
-          </span>
-          <span className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
-            {targetCefr} readiness
-          </span>
-        </div>
-        <div className="flex flex-col">
-          <span className="font-mono text-[1.2rem] font-medium leading-tight tabular-nums text-[var(--text)]">
-            {summary.dueCount}
-          </span>
-          <span className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
-            FSRS due
-          </span>
-        </div>
-        <div className="flex flex-col">
-          <span className="font-mono text-[1.2rem] font-medium leading-tight tabular-nums text-[var(--text)]">
-            {summary.masteredCount}/{summary.tier1Lexemes}
-          </span>
-          <span className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
-            Core mastered
-          </span>
-        </div>
-        <div className="flex flex-col">
-          <span className="font-mono text-[1.2rem] font-medium leading-tight tabular-nums text-[var(--text)]">
-            {summary.completedStages}/{summary.totalStages}
-          </span>
-          <span className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
-            Stages done
-          </span>
-        </div>
-        <div className="col-span-2 flex flex-col gap-1 sm:col-span-1">
-          <div className="flex justify-between font-mono text-[10px] text-[var(--muted)]">
-            <span>{summary.totalLexemes.toLocaleString()} words</span>
-            <span>{summary.passageCount ?? 0} stories</span>
-          </div>
-          <div className="progress-track">
-            <div
-              className="progress-fill"
+    <div className="animate-fade-up flex flex-col gap-5 sm:gap-6">
+      {/* Sleek Open Progress Header (no box soup) */}
+      <header className="flex flex-col gap-3 px-0.5 pt-1">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <div className="flex items-baseline gap-2.5">
+            <h1 className="font-display-serif m-0 text-[1.6rem] font-medium leading-tight text-[var(--text)] sm:text-[1.95rem]">
+              {targetCefr} Readiness
+            </h1>
+            <span
+              className="font-display-serif text-[1.6rem] font-medium tabular-nums leading-tight sm:text-[1.95rem]"
               style={{
-                width: `${summary.a1ReadinessPct}%`,
-                background:
-                  summary.a1ReadinessPct === 100
-                    ? "linear-gradient(90deg, var(--correct) 0%, var(--correct-strong) 100%)"
-                    : undefined,
+                color: readinessPct === 100 ? "var(--correct)" : "var(--accent-strong)",
               }}
-            />
+            >
+              {readinessPct}%
+            </span>
           </div>
-        </div>
-      </div>
 
-      {/* CEFR Band Filter Pills */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="m-0 text-[12.5px] tabular-nums text-[var(--muted)]">
+            {summary.masteredCount} of {coreWordTotal} core words · {summary.dueCount} ready to review
+          </p>
+        </div>
+
+        <div className="progress-track">
+          <div
+            className="progress-fill"
+            style={{
+              width: `${readinessPct}%`,
+              background:
+                readinessPct === 100
+                  ? "linear-gradient(90deg, var(--correct) 0%, var(--correct-strong) 100%)"
+                  : undefined,
+            }}
+          />
+        </div>
+      </header>
+
+      {/* Quiet CEFR Filter Row */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div
-          className="inline-flex items-center gap-1.5 overflow-x-auto pb-0.5"
+          className="inline-flex items-center gap-1 overflow-x-auto"
           role="group"
           aria-label="Filter units by CEFR band"
         >
@@ -389,44 +377,55 @@ export function PathView({
                 key={id}
                 type="button"
                 onClick={() => setCefrFilter(id)}
-                className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[0.78rem] font-medium transition-colors ${
+                className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium transition-colors ${
                   active
-                    ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
-                    : "border-[var(--border)] bg-white/[0.02] text-[var(--muted)] hover:border-[var(--border-hover)] hover:text-[var(--text-soft)]"
+                    ? "bg-white/[0.08] text-[var(--text)]"
+                    : "bg-transparent text-[var(--muted)] hover:bg-white/[0.03] hover:text-[var(--text-soft)]"
                 }`}
               >
                 <span>{label}</span>
-                <span className="font-mono text-[10px] opacity-75">{count}</span>
+                <span className="text-[11px] tabular-nums opacity-70">{count}</span>
               </button>
             );
           })}
         </div>
 
-        <span className="hidden font-mono text-[11px] text-[var(--muted)] sm:inline">
-          {filteredUnits.length} {filteredUnits.length === 1 ? "unit" : "units"} shown
+        <span className="hidden text-[12px] tabular-nums text-[var(--muted)] sm:inline">
+          {filteredUnits.length} {filteredUnits.length === 1 ? "unit" : "units"}
         </span>
       </div>
 
-      {/* Active unrecovered error banner */}
+      {/* Active Gap Banner with Humanized Error Tags */}
       {curriculum.activeErrors && curriculum.activeErrors.length > 0 && (
-        <div className="nateq-card flex flex-wrap items-center justify-between gap-3 border-[var(--error-line)] bg-[var(--error-soft)] px-4 py-3 text-[0.78rem]">
-          <div className="flex flex-wrap items-center gap-2">
+        <div
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] px-4 py-3 text-[12.5px]"
+          style={{ background: "var(--error-soft)" }}
+        >
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <Flame className="h-4 w-4 shrink-0 text-[var(--error-strong)]" />
-            <span className="font-medium text-[var(--text)]">Active rule gaps:</span>
-            {curriculum.activeErrors.slice(0, 3).map((e) => (
-              <span
-                key={e.errorTag}
-                className="rounded-full border border-[var(--error-line)] bg-black/40 px-2 py-0.5 font-mono text-[10px] text-[var(--error-strong)]"
-              >
-                {e.errorTag} · {e.totalMisses}x ({e.recoveryStreak}/3)
-              </span>
-            ))}
+            <span className="font-semibold text-[var(--text)]">Focus gaps:</span>
+            <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[var(--text-soft)]">
+              {curriculum.activeErrors.slice(0, 3).map((e, i) => (
+                <span key={e.errorTag} dir="ltr" className="inline-flex items-center gap-1 whitespace-nowrap">
+                  {i > 0 && (
+                    <span aria-hidden="true" className="mr-0.5 text-[var(--muted)]">
+                      ·
+                    </span>
+                  )}
+                  <BidiText text={friendlyErrorTag(e.errorTag)} />
+                  <span className="tabular-nums text-[var(--muted)]">
+                    ({e.totalMisses}× · {e.recoveryStreak}/3)
+                  </span>
+                </span>
+              ))}
+            </span>
           </div>
           <button
             type="button"
             disabled={Boolean(startingMode)}
             onClick={onStartAiAdaptiveLesson}
-            className="button button--accent min-h-[40px] text-[0.76rem]"
+            className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition-colors hover:bg-white/[0.06]"
+            style={{ color: "var(--error-strong)" }}
           >
             {startingMode === "ai_custom" ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -438,18 +437,18 @@ export function PathView({
         </div>
       )}
 
-      {/* Unit Tree */}
+      {/* Vertical Timeline Spine (NO outer bordered cards around units) */}
       {curriculum.units.length === 0 ? (
-        <div className="nateq-stage p-8 text-center">
-          <p className="m-0 text-[var(--text-soft)]">
+        <div className="py-12 text-center">
+          <p className="m-0 text-[0.9rem] text-[var(--text-soft)]">
             Curriculum tables are ready — run{" "}
             <code className="font-mono text-[var(--accent-strong)]">npm run curriculum:seed</code>{" "}
             to populate Shami &amp; Algerian Darja.
           </p>
         </div>
       ) : filteredUnits.length === 0 ? (
-        <div className="nateq-stage p-8 text-center">
-          <p className="m-0 text-[0.86rem] text-[var(--muted)]">
+        <div className="py-12 text-center">
+          <p className="m-0 text-[0.9rem] text-[var(--muted)]">
             No {cefrFilter} units in this dialect yet.
           </p>
           <button
@@ -461,89 +460,116 @@ export function PathView({
           </button>
         </div>
       ) : (
-        <div className="flex flex-col gap-3">
-          {filteredUnits.map((unit) => {
+        <div className="flex flex-col">
+          {filteredUnits.map((unit, idx) => {
             const open = expandedUnitId === unit.id;
             const locked = !unit.unlocked;
             const unitComplete = unit.progressPct === 100;
+            const prevComplete = idx > 0 && filteredUnits[idx - 1]?.progressPct === 100;
+            const isLast = idx === filteredUnits.length - 1;
             const grammarOpen = Boolean(openGrammarUnitIds[unit.id]);
 
             return (
               <section
                 key={unit.id}
-                className={`nateq-stage overflow-hidden p-0 ${locked ? "opacity-75" : ""}`}
-                style={
-                  unitComplete
-                    ? {
-                        borderColor: "color-mix(in srgb, var(--correct) 32%, transparent)",
-                      }
-                    : undefined
-                }
+                className={`relative flex gap-3.5 sm:gap-5 ${locked ? "opacity-75" : ""}`}
               >
-                <button
-                  type="button"
-                  onClick={() => onToggleUnit(open ? null : unit.id)}
-                  className="flex min-h-[72px] w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-white/[0.02] sm:px-5 sm:py-4"
-                >
-                  <div className="flex min-w-0 flex-1 items-start gap-3">
-                    <span
-                      className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border font-mono text-[0.85rem] font-semibold"
-                      style={
-                        unitComplete
+                {/* Left Vertical Timeline Rail */}
+                <div className="relative flex w-6 shrink-0 flex-col items-center sm:w-7" aria-hidden="true">
+                  <span
+                    className="h-[26px] w-[1.5px] shrink-0"
+                    style={{
+                      background:
+                        idx === 0
+                          ? "transparent"
+                          : prevComplete
+                            ? "color-mix(in srgb, var(--correct) 55%, transparent)"
+                            : "var(--border-strong)",
+                    }}
+                  />
+                  <span
+                    className="relative z-[1] grid h-6 w-6 shrink-0 place-items-center rounded-full transition-colors"
+                    style={
+                      unitComplete
+                        ? {
+                            background: "var(--correct)",
+                            color: "var(--ink-on-accent)",
+                          }
+                        : locked
                           ? {
-                              borderColor: "color-mix(in srgb, var(--correct) 40%, transparent)",
-                              background: "var(--correct-soft)",
-                              color: "var(--correct)",
+                              border: "1.5px solid var(--border-strong)",
+                              background: "var(--bg)",
                             }
-                          : locked
-                            ? {
-                                borderColor: "var(--border)",
-                                background: "rgba(0,0,0,0.45)",
-                                color: "var(--muted)",
-                              }
-                            : {
-                                borderColor: "var(--accent-line)",
-                                background: "var(--accent-soft)",
-                                color: "var(--accent-strong)",
-                              }
-                      }
-                    >
-                      {unitComplete ? (
-                        <CheckCircle2 className="h-4.5 w-4.5" />
-                      ) : (
-                        String(unit.unitNumber).padStart(2, "0")
-                      )}
-                    </span>
+                          : {
+                              border: "2px solid var(--accent)",
+                              background: "var(--bg)",
+                            }
+                    }
+                  >
+                    {unitComplete ? (
+                      <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+                    ) : !locked ? (
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ background: "var(--accent)" }}
+                      />
+                    ) : null}
+                  </span>
+                  {!isLast && (
+                    <span
+                      className="w-[1.5px] flex-1"
+                      style={{
+                        background: unitComplete
+                          ? "color-mix(in srgb, var(--correct) 55%, transparent)"
+                          : "var(--border-strong)",
+                      }}
+                    />
+                  )}
+                </div>
 
+                {/* Right Open Unit Content + Hairline Divider */}
+                <div
+                  className={`min-w-0 flex-1 ${!isLast ? "border-b border-[var(--border)]" : ""}`}
+                >
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    onClick={() => onToggleUnit(open ? null : unit.id)}
+                    className="flex min-h-[76px] w-full items-center justify-between gap-3 py-4 text-left transition-colors hover:bg-white/[0.015] sm:pr-1"
+                  >
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="rounded-full border border-white/10 bg-black/50 px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--muted)]">
-                          {unit.cefrBand}
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-[var(--muted)]">
+                        <span className="font-medium tabular-nums">
+                          Unit {String(unit.unitNumber).padStart(2, "0")}
                         </span>
+                        <span aria-hidden="true">·</span>
+                        <span>{unit.cefrBand}</span>
                         {locked && (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-black/50 px-2 py-0.5 font-mono text-[10px] text-[var(--muted)]">
-                            <Lock className="h-2.5 w-2.5" /> Locked
-                          </span>
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="inline-flex items-center gap-1">
+                              <Lock className="h-3 w-3" /> Locked
+                            </span>
+                          </>
                         )}
                         {unitComplete && (
-                          <span
-                            className="rounded-full px-2 py-0.5 font-mono text-[10px] font-medium"
-                            style={{
-                              background: "var(--correct-soft)",
-                              color: "var(--correct)",
-                            }}
-                          >
-                            Mastered
-                          </span>
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span style={{ color: "var(--correct)" }} className="font-medium">
+                              Done
+                            </span>
+                          </>
                         )}
                       </div>
-                      <h2 className="m-0 mt-1 text-[1.04rem] font-semibold leading-snug tracking-tight text-[var(--text)] sm:text-[1.1rem]">
+
+                      <h2 className="font-display-serif m-0 mt-1 text-[1.18rem] font-medium leading-snug text-[var(--text)] sm:text-[1.32rem]">
                         <BidiText text={unit.title} />
                       </h2>
-                      <p className="m-0 mt-0.5 text-[0.76rem] text-[var(--muted)]">
+                      <p className="m-0 mt-0.5 text-[12.5px] leading-snug text-[var(--muted)]">
                         <BidiText text={unit.subtitle} />
                       </p>
-                      <div className="mt-2 flex items-center gap-2 sm:hidden">
+
+                      <div className="mt-2.5 flex items-center gap-2.5 sm:hidden">
                         <div className="progress-track flex-1">
                           <div
                             className="progress-fill"
@@ -556,199 +582,150 @@ export function PathView({
                           />
                         </div>
                         <span
-                          className="font-mono text-[10.5px] tabular-nums"
+                          className="text-[11px] font-medium tabular-nums"
                           style={{ color: unitComplete ? "var(--correct)" : "var(--text-soft)" }}
                         >
                           {unit.progressPct}%
                         </span>
                       </div>
                     </div>
-                  </div>
 
-                  <div className="flex shrink-0 items-center gap-3">
-                    <div className="hidden w-24 flex-col gap-1 sm:flex">
-                      <span
-                        className="text-right font-mono text-[11px] tabular-nums"
-                        style={{ color: unitComplete ? "var(--correct)" : "var(--text-soft)" }}
-                      >
-                        {unit.progressPct}%
-                      </span>
-                      <div className="progress-track">
-                        <div
-                          className="progress-fill"
-                          style={{
-                            width: `${unit.progressPct}%`,
-                            background: unitComplete
-                              ? "linear-gradient(90deg, var(--correct) 0%, var(--correct-strong) 100%)"
-                              : undefined,
-                          }}
-                        />
-                      </div>
-                    </div>
-                    {open ? (
-                      <ChevronUp className="h-4.5 w-4.5 text-[var(--muted)]" />
-                    ) : (
-                      <ChevronDown className="h-4.5 w-4.5 text-[var(--muted)]" />
-                    )}
-                  </div>
-                </button>
-
-                {open && (
-                  <div className="animate-fade-up border-t border-[var(--border)] px-4 py-4 sm:px-5">
-                    <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                      <p className="m-0 max-w-[38rem] text-[0.8rem] leading-relaxed text-[var(--text-soft)]">
-                        <BidiText text={unit.goalSummary} />
-                      </p>
-
-                      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-                        {unit.grammarNote && (
-                          <button
-                            type="button"
-                            onClick={() => toggleGrammar(unit.id)}
-                            aria-expanded={grammarOpen}
-                            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[10px] border px-3 text-[0.76rem] font-medium transition-colors sm:px-3.5 sm:text-[0.78rem]"
-                            style={{
-                              borderColor:
-                                "color-mix(in srgb, var(--note, #d4a359) 38%, transparent)",
-                              background: grammarOpen
-                                ? "color-mix(in srgb, var(--note, #d4a359) 18%, transparent)"
-                                : "color-mix(in srgb, var(--note, #d4a359) 9%, transparent)",
-                              color: "var(--note, #d4a359)",
-                            }}
-                          >
-                            <BookOpen className="h-3.5 w-3.5" />
-                            Grammar Card
-                          </button>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => onStartBossCall(unit.id)}
-                          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[10px] border px-3 text-[0.76rem] font-medium transition-colors sm:px-3.5 sm:text-[0.78rem]"
-                          style={{
-                            borderColor:
-                              "color-mix(in srgb, var(--voice, #2dd4bf) 38%, transparent)",
-                            background:
-                              "color-mix(in srgb, var(--voice, #2dd4bf) 10%, transparent)",
-                            color: "var(--voice, #2dd4bf)",
-                          }}
+                    <div className="flex shrink-0 items-center gap-3.5">
+                      <div className="hidden w-20 flex-col gap-1.5 sm:flex">
+                        <span
+                          className="text-right text-[11.5px] font-medium tabular-nums"
+                          style={{ color: unitComplete ? "var(--correct)" : "var(--text-soft)" }}
                         >
-                          <Mic className="h-3.5 w-3.5" />
-                          Boss Call
-                        </button>
-
-                        {unit.progressPct < 100 && (
-                          <button
-                            type="button"
-                            disabled={Boolean(startingMode)}
-                            onClick={() =>
-                              onStartSession({ mode: "placement", unitId: unit.id, count: 14 })
-                            }
-                            className="button button--ghost col-span-2 min-h-[44px] px-3.5 text-[0.78rem] sm:col-span-1"
-                          >
-                            {startingMode === unit.id ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <Target className="h-3.5 w-3.5" />
-                            )}
-                            {locked ? "Unlock test" : "Test out"}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {grammarOpen && unit.grammarNote && (
-                      <CollapsibleGrammarCard
-                        note={unit.grammarNote}
-                        onClose={() => toggleGrammar(unit.id)}
-                      />
-                    )}
-
-                    <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
-                      {unit.skills.map((skill) => {
-                        const nextStage = Math.min(skill.stageCount, skill.stageCompleted + 1);
-                        const done = skill.stageCompleted >= skill.stageCount;
-                        const isLoading = startingMode === skill.id;
-                        const hasMoreWaves =
-                          nextStage === 1 &&
-                          (skill.tier1Count ?? 0) > 0 &&
-                          (skill.introducedCount ?? 0) < (skill.tier1Count ?? 0);
-
-                        return (
+                          {unit.progressPct}%
+                        </span>
+                        <div className="progress-track">
                           <div
-                            key={skill.id}
-                            className="nateq-card flex flex-col justify-between gap-3 p-4"
-                            style={
-                              done
-                                ? {
-                                    borderColor:
-                                      "color-mix(in srgb, var(--correct) 34%, transparent)",
-                                  }
-                                : undefined
-                            }
+                            className="progress-fill"
+                            style={{
+                              width: `${unit.progressPct}%`,
+                              background: unitComplete
+                                ? "linear-gradient(90deg, var(--correct) 0%, var(--correct-strong) 100%)"
+                                : undefined,
+                            }}
+                          />
+                        </div>
+                      </div>
+                      <ChevronDown
+                        className={`h-4 w-4 text-[var(--muted)] transition-transform duration-200 ${
+                          open ? "rotate-180" : ""
+                        }`}
+                      />
+                    </div>
+                  </button>
+
+                  {/* Smooth CSS Grid Accordion */}
+                  <div className={`accordion-grid${open ? " is-open" : ""}`} aria-hidden={!open}>
+                    <div>
+                      <div className="flex flex-col gap-4 pb-5 pt-1">
+                        {/* Goal & Unit Actions */}
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                          <p className="m-0 max-w-[36rem] text-[0.84rem] leading-relaxed text-[var(--text-soft)]">
+                            <BidiText text={unit.goalSummary} />
+                          </p>
+
+                          <div className="flex flex-wrap items-center gap-3 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => onStartBossCall(unit.id)}
+                              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold transition-opacity hover:opacity-90"
+                              style={{
+                                border: "1px solid var(--voice-line)",
+                                background: "var(--voice-soft)",
+                                color: "var(--voice)",
+                              }}
+                            >
+                              <Mic className="h-3.5 w-3.5" />
+                              Boss Call
+                            </button>
+
+                            {unit.grammarNote && (
+                              <button
+                                type="button"
+                                onClick={() => toggleGrammar(unit.id)}
+                                aria-expanded={grammarOpen}
+                                className="inline-flex min-h-[40px] items-center gap-1.5 bg-transparent px-1 text-[12.5px] font-medium transition-opacity hover:opacity-80"
+                                style={{ color: "var(--note)" }}
+                              >
+                                <BookOpen className="h-3.5 w-3.5" />
+                                Grammar
+                              </button>
+                            )}
+
+                            {unit.progressPct < 100 && (
+                              <button
+                                type="button"
+                                disabled={Boolean(startingMode)}
+                                onClick={() =>
+                                  onStartSession({ mode: "placement", unitId: unit.id, count: 14 })
+                                }
+                                className="inline-flex min-h-[40px] items-center gap-1.5 bg-transparent px-1 text-[12.5px] font-medium text-[var(--muted)] transition-colors hover:text-[var(--text)] disabled:opacity-50"
+                              >
+                                {startingMode === unit.id ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <Target className="h-3.5 w-3.5" />
+                                )}
+                                {locked ? "Unlock test" : "Test out"}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Collapsible Grammar Note */}
+                        {unit.grammarNote && (
+                          <div
+                            className={`accordion-grid${grammarOpen ? " is-open" : ""}`}
+                            aria-hidden={!grammarOpen}
                           >
                             <div>
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="rounded-full border border-white/10 bg-black/40 px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-wider text-[var(--muted)]">
-                                  {skill.skillType}
-                                </span>
-                                <div className="flex items-center gap-0.5">
-                                  {Array.from({ length: skill.stageCount }, (_, i) => {
-                                    const st = i + 1;
-                                    const cleared = i < skill.stageCompleted;
-                                    const clickable = !locked && st <= skill.stageCompleted + 1;
-                                    return (
-                                      <button
-                                        key={st}
-                                        type="button"
-                                        disabled={!clickable || Boolean(startingMode)}
-                                        title={`Stage ${st}: ${STAGE_LABELS[st]?.name ?? ""}`}
-                                        onClick={() =>
-                                          onStartSession({
-                                            mode: "lesson",
-                                            skillId: skill.id,
-                                            stageNumber: st,
-                                            count: st === 5 ? 6 : 10,
-                                          })
-                                        }
-                                        className={`grid min-h-[28px] min-w-[24px] place-items-center border-0 bg-transparent p-0 ${
-                                          clickable ? "cursor-pointer" : "cursor-default"
-                                        }`}
-                                      >
-                                        <span
-                                          className="block h-1.5 w-4 rounded-full transition-opacity"
-                                          style={{
-                                            background: cleared
-                                              ? "var(--correct)"
-                                              : clickable
-                                                ? "rgba(255,255,255,0.28)"
-                                                : "rgba(255,255,255,0.1)",
-                                          }}
-                                        />
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                              <h3 className="m-0 mt-1.5 text-[0.95rem] font-semibold text-[var(--text)]">
-                                {skill.title}
-                              </h3>
-                              <p className="m-0 mt-0.5 text-[0.76rem] leading-relaxed text-[var(--muted)]">
-                                <BidiText text={skill.description} />
-                              </p>
+                              <CollapsibleGrammarCard
+                                note={unit.grammarNote}
+                                onClose={() => toggleGrammar(unit.id)}
+                              />
                             </div>
+                          </div>
+                        )}
 
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="font-mono text-[10.5px] text-[var(--muted)]">
-                                {hasMoreWaves && (skill.introducedCount ?? 0) > 0
-                                  ? `${skill.introducedCount}/${skill.tier1Count} words`
-                                  : `${STAGE_LABELS[nextStage]?.short ?? `Stage ${nextStage}`} · ${skill.stageCompleted}/${skill.stageCount}`}
-                                {skill.bestAccuracy > 0 ? ` · ${Math.round(skill.bestAccuracy)}%` : ""}
-                              </span>
-                              {!locked && (
+                        {/* Borderless Tonal Skill Rows */}
+                        <div className="flex flex-col gap-1.5">
+                          {unit.skills.map((skill) => {
+                            const nextStage = Math.min(skill.stageCount, skill.stageCompleted + 1);
+                            const done = skill.stageCompleted >= skill.stageCount;
+                            const isLoading = startingMode === skill.id;
+                            const hasMoreWaves =
+                              nextStage === 1 &&
+                              (skill.tier1Count ?? 0) > 0 &&
+                              (skill.introducedCount ?? 0) < (skill.tier1Count ?? 0);
+
+                            const metaText = done
+                              ? skill.bestAccuracy > 0
+                                ? `Completed · ${Math.round(skill.bestAccuracy)}%`
+                                : "Completed"
+                              : hasMoreWaves && (skill.introducedCount ?? 0) > 0
+                                ? `${STAGE_LABELS[nextStage]?.short ?? "Learn"} · ${skill.introducedCount}/${skill.tier1Count} words`
+                                : `${STAGE_LABELS[nextStage]?.short ?? `Stage ${nextStage}`} · ${skill.stageCompleted}/${skill.stageCount}${skill.bestAccuracy > 0 ? ` · ${Math.round(skill.bestAccuracy)}%` : ""}`;
+
+                            return (
+                              <div
+                                key={skill.id}
+                                className="flex min-h-[52px] items-center justify-between gap-2 rounded-[12px] bg-white/[0.025] pr-1.5 transition-colors hover:bg-white/[0.045]"
+                                style={
+                                  done
+                                    ? {
+                                        background:
+                                          "color-mix(in srgb, var(--correct) 6%, rgba(245, 241, 234, 0.015))",
+                                      }
+                                    : undefined
+                                }
+                              >
                                 <button
                                   type="button"
-                                  disabled={Boolean(startingMode)}
+                                  disabled={locked || Boolean(startingMode)}
                                   onClick={() =>
                                     onStartSession({
                                       mode: "lesson",
@@ -757,32 +734,72 @@ export function PathView({
                                       count: nextStage === 5 ? 6 : 10,
                                     })
                                   }
-                                  className={`button min-h-[44px] px-4 text-[0.8rem] ${
-                                    done ? "button--ghost" : "button--primary"
-                                  }`}
-                                  title={STAGE_LABELS[nextStage]?.focus}
+                                  className="flex min-h-[48px] min-w-0 flex-1 items-center gap-2.5 bg-transparent px-3.5 py-2.5 text-left disabled:cursor-default"
                                 >
-                                  {isLoading ? (
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                  ) : (
-                                    <>
-                                      <Play className="h-3 w-3 fill-current" />
-                                      {done
-                                        ? "Review"
-                                        : hasMoreWaves && (skill.introducedCount ?? 0) > 0
-                                          ? "Continue"
-                                          : `${STAGE_LABELS[nextStage]?.short ?? `S${nextStage}`}`}
-                                    </>
+                                  {isLoading && (
+                                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[var(--accent-strong)]" />
                                   )}
+                                  <div className="min-w-0 flex-1">
+                                    <div className="text-[0.91rem] font-medium leading-snug text-[var(--text)]">
+                                      {skill.title}
+                                    </div>
+                                    <div className="mt-0.5 text-[11.5px] leading-snug text-[var(--muted)]">
+                                      {metaText}
+                                    </div>
+                                  </div>
                                 </button>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
+
+                                <div
+                                  className="flex shrink-0 items-center"
+                                  role="group"
+                                  aria-label={`${skill.title} stages`}
+                                >
+                                  {Array.from({ length: skill.stageCount }, (_, i) => {
+                                    const st = i + 1;
+                                    const cleared = i < skill.stageCompleted;
+                                    const isNext = !locked && st === skill.stageCompleted + 1;
+                                    const clickable = !locked && st <= skill.stageCompleted + 1;
+                                    return (
+                                      <button
+                                        key={st}
+                                        type="button"
+                                        disabled={!clickable || Boolean(startingMode)}
+                                        title={`Stage ${st}: ${STAGE_LABELS[st]?.name ?? ""}`}
+                                        aria-label={`${skill.title}, Stage ${st}: ${STAGE_LABELS[st]?.name ?? ""}`}
+                                        onClick={() =>
+                                          onStartSession({
+                                            mode: "lesson",
+                                            skillId: skill.id,
+                                            stageNumber: st,
+                                            count: st === 5 ? 6 : 10,
+                                          })
+                                        }
+                                        className={`grid min-h-[36px] min-w-[20px] place-items-center border-0 bg-transparent p-0 sm:min-w-[26px] ${
+                                          clickable ? "cursor-pointer" : "cursor-default"
+                                        }`}
+                                      >
+                                        <span
+                                          className="block h-2 w-2 rounded-full transition-colors"
+                                          style={{
+                                            background: cleared
+                                              ? "var(--correct)"
+                                              : isNext
+                                                ? "var(--accent)"
+                                                : "rgba(245, 241, 234, 0.16)",
+                                          }}
+                                        />
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
                     </div>
                   </div>
-                )}
+                </div>
               </section>
             );
           })}

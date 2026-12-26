@@ -14,8 +14,32 @@ import {
 } from "lucide-react";
 import type { DialectId } from "@/db/schema";
 import type { ExerciseItem, ExerciseKind } from "@/lib/engine/types";
+import { friendlyErrorTag } from "@/lib/copy";
+import { splitBidiSegments } from "@/lib/bidi";
 import { ClickableArabic } from "../ClickableArabic";
 import { SpeakButton } from "../SpeakButton";
+
+export function BidiText({
+  text,
+  className = "",
+}: {
+  text: string;
+  className?: string;
+}) {
+  return (
+    <span dir="ltr" className={className}>
+      {splitBidiSegments(text).map((seg, idx) =>
+        seg.isArabic ? (
+          <bdi key={idx} dir="rtl" lang="ar" className="arabic-inline font-semibold">
+            {seg.text}
+          </bdi>
+        ) : (
+          <span key={idx}>{seg.text}</span>
+        )
+      )}
+    </span>
+  );
+}
 
 export interface DeepCoachState {
   ruleTitle: string;
@@ -74,7 +98,9 @@ export interface GrammarNoteDTO {
 export interface AudioCueController {
   status: "idle" | "loading" | "playing" | "blocked" | "error";
   error: string | null;
+  hasSpeechFallback: boolean;
   play: (slow?: boolean, isAutoPlay?: boolean) => Promise<void>;
+  playSpeechFallback: (slow?: boolean) => boolean;
   stop: () => void;
 }
 
@@ -189,6 +215,13 @@ function stopSharedCue() {
     sharedAudioEl.currentTime = 0;
     sharedAudioEl = null;
   }
+  if (typeof window !== "undefined" && "speechSynthesis" in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // ignore synthesis cancel errors
+    }
+  }
   if (sharedStopCb) {
     sharedStopCb();
     sharedStopCb = null;
@@ -198,32 +231,106 @@ function stopSharedCue() {
 export function useAudioCue(text: string | undefined, dialectId: DialectId): AudioCueController {
   const [status, setStatus] = useState<AudioCueController["status"]>("idle");
   const [error, setError] = useState<string | null>(null);
+  const [hasSpeechFallback, setHasSpeechFallback] = useState(false);
   const mountedRef = useRef(true);
-  const currentTextRef = useRef(text);
-  currentTextRef.current = text;
+  const normalizedText = (text ?? "").trim();
+  const currentTextRef = useRef(normalizedText);
+  const playTokenRef = useRef(0);
+  currentTextRef.current = normalizedText;
 
   useEffect(() => {
     mountedRef.current = true;
+    setHasSpeechFallback(
+      typeof window !== "undefined" &&
+        "speechSynthesis" in window &&
+        typeof window.SpeechSynthesisUtterance === "function"
+    );
     return () => {
       mountedRef.current = false;
+      playTokenRef.current += 1;
       stopSharedCue();
     };
   }, []);
 
   useEffect(() => {
+    playTokenRef.current += 1;
+    stopSharedCue();
     setStatus("idle");
     setError(null);
-  }, [text, dialectId]);
+  }, [normalizedText, dialectId]);
 
   const stop = useCallback(() => {
+    playTokenRef.current += 1;
     stopSharedCue();
     if (mountedRef.current) setStatus("idle");
   }, []);
 
+  const playSpeechFallback = useCallback(
+    (slow = false): boolean => {
+      const clean = currentTextRef.current;
+      if (
+        !clean ||
+        typeof window === "undefined" ||
+        !("speechSynthesis" in window) ||
+        typeof window.SpeechSynthesisUtterance !== "function"
+      ) {
+        return false;
+      }
+
+      stopSharedCue();
+      const token = ++playTokenRef.current;
+
+      try {
+        const utterance = new SpeechSynthesisUtterance(clean);
+        const voices = window.speechSynthesis.getVoices();
+        const preferredLang = dialectId === "algerian" ? "ar-DZ" : "ar-LB";
+        const matchVoice =
+          voices.find((v) => v.lang.toLowerCase() === preferredLang.toLowerCase()) ??
+          voices.find((v) => v.lang.toLowerCase().startsWith("ar"));
+        utterance.lang = matchVoice?.lang ?? "ar";
+        if (matchVoice) utterance.voice = matchVoice;
+        utterance.rate = slow ? 0.78 : 0.96;
+
+        sharedStopCb = () => {
+          if (mountedRef.current) setStatus("idle");
+        };
+        utterance.onend = () => {
+          if (playTokenRef.current !== token) return;
+          sharedStopCb = null;
+          if (mountedRef.current) setStatus("idle");
+        };
+        utterance.onerror = () => {
+          if (playTokenRef.current !== token) return;
+          sharedStopCb = null;
+          if (mountedRef.current) {
+            setError("Audio couldn't play on this device.");
+            setStatus("error");
+          }
+        };
+
+        if (mountedRef.current) {
+          setError(null);
+          setStatus("playing");
+        }
+        window.speechSynthesis.speak(utterance);
+        return true;
+      } catch {
+        if (mountedRef.current) {
+          setError("Audio couldn't play on this device.");
+          setStatus("error");
+        }
+        return false;
+      }
+    },
+    [dialectId]
+  );
+
   const play = useCallback(
     async (slow = false, isAutoPlay = false) => {
-      const clean = (currentTextRef.current ?? "").trim();
+      const clean = currentTextRef.current.trim();
       if (!clean) return;
+      currentTextRef.current = clean;
+      const token = ++playTokenRef.current;
 
       stopSharedCue();
       if (mountedRef.current) setError(null);
@@ -239,10 +346,12 @@ export function useAudioCue(text: string | undefined, dialectId: DialectId): Aud
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ textArabic: clean, dialectId }),
           });
+          if (!mountedRef.current || currentTextRef.current !== clean || playTokenRef.current !== token) {
+            return;
+          }
           if (!res.ok) {
-            const errData = (await res.json().catch(() => ({}))) as { error?: string };
             if (mountedRef.current) {
-              setError(errData.error ?? "Audio unavailable");
+              setError("Audio is unavailable right now.");
               setStatus("error");
             }
             return;
@@ -250,9 +359,14 @@ export function useAudioCue(text: string | undefined, dialectId: DialectId): Aud
           const blob = await res.blob();
           url = URL.createObjectURL(blob);
           audioCueCache.set(cacheKey, url);
+          if (!mountedRef.current || currentTextRef.current !== clean || playTokenRef.current !== token) {
+            return;
+          }
         }
 
-        if (!mountedRef.current) return;
+        if (!mountedRef.current || currentTextRef.current !== clean || playTokenRef.current !== token) {
+          return;
+        }
 
         const audio = new Audio(url);
         audio.playbackRate = slow ? 0.78 : 1.0;
@@ -275,32 +389,38 @@ export function useAudioCue(text: string | undefined, dialectId: DialectId): Aud
             sharedStopCb = null;
           }
           if (mountedRef.current) {
-            setError("Could not play audio");
+            setError("Audio is unavailable right now.");
             setStatus("error");
           }
         };
 
         await audio.play();
-        if (mountedRef.current) setStatus("playing");
+        if (mountedRef.current && currentTextRef.current === clean && playTokenRef.current === token) {
+          setStatus("playing");
+        } else {
+          audio.pause();
+          audio.currentTime = 0;
+        }
       } catch (err) {
+        if (!mountedRef.current || currentTextRef.current !== clean || playTokenRef.current !== token) {
+          return;
+        }
         const isAutoplayBlock =
           isAutoPlay ||
           (err instanceof DOMException && err.name === "NotAllowedError");
-        if (mountedRef.current) {
-          if (isAutoplayBlock) {
-            setStatus("blocked");
-            setError(null);
-          } else {
-            setStatus("error");
-            setError("Audio unavailable");
-          }
+        if (isAutoplayBlock) {
+          setStatus("blocked");
+          setError(null);
+        } else {
+          setStatus("error");
+          setError("Audio is unavailable right now.");
         }
       }
     },
     [dialectId]
   );
 
-  return { status, error, play, stop };
+  return { status, error, hasSpeechFallback, play, playSpeechFallback, stop };
 }
 
 export function VoiceOrbControls({
@@ -320,8 +440,8 @@ export function VoiceOrbControls({
   const isError = audioCue.status === "error";
 
   return (
-    <div className="voice-card flex w-full max-w-[28rem] flex-col items-center gap-3 rounded-[18px] border border-[var(--voice-line)] bg-[var(--voice-soft)] px-4 py-5 text-center">
-      <div className="flex items-center justify-center gap-3">
+    <div className="flex w-full max-w-[28rem] flex-col items-center gap-3 py-3 text-center">
+      <div className="flex items-center justify-center gap-3.5">
         <button
           type="button"
           onClick={() => {
@@ -329,12 +449,17 @@ export function VoiceOrbControls({
             void audioCue.play(false, false);
           }}
           aria-label={isPlaying ? "Replay audio" : "Play audio"}
-          className={`relative flex h-16 w-16 items-center justify-center rounded-full border border-[var(--voice-line)] bg-[var(--panel-raised)] text-[var(--voice)] transition active:scale-95 ${
-            isBlocked
-              ? "ring-2 ring-[var(--voice)] ring-offset-2 ring-offset-[var(--bg)] shadow-[0_0_24px_-4px_var(--voice)]"
-              : isPlaying
-                ? "bg-[var(--voice-soft)] shadow-[0_0_20px_-4px_var(--voice)]"
-                : "hover:border-[var(--voice)]"
+          data-active={isPlaying}
+          className={`voice-orb h-[4.5rem] w-[4.5rem] cursor-pointer transition active:scale-95 ${
+            isPlaying
+              ? "is-playing"
+              : isBlocked
+                ? "is-active ring-2 ring-[var(--voice)] ring-offset-2 ring-offset-[var(--panel)]"
+                : isError
+                  ? "is-idle border-[var(--error-line)] text-[var(--error-strong)]"
+                  : isLoading
+                    ? "is-active"
+                    : "is-idle hover:border-[var(--voice)]"
           }`}
         >
           {isLoading ? (
@@ -353,7 +478,7 @@ export function VoiceOrbControls({
             void audioCue.play(true, false);
           }}
           aria-label="Play slowly at 0.78x"
-          className="voice-pill inline-flex min-h-[3rem] items-center gap-1.5 rounded-full border border-[var(--voice-line)] bg-[var(--panel)] px-4 py-2 font-mono text-[0.78rem] font-medium text-[var(--text-soft)] transition hover:border-[var(--voice)] hover:text-[var(--voice)] active:scale-95"
+          className="voice-pill inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-full border border-[var(--voice-line)] bg-[var(--panel-raised)] px-4 py-2 font-mono text-[0.78rem] font-medium text-[var(--text-soft)] transition hover:border-[var(--voice)] hover:text-[var(--voice)] active:scale-95"
         >
           <Snail className="h-4 w-4 text-[var(--voice)]" />
           <span>0.78×</span>
@@ -365,7 +490,7 @@ export function VoiceOrbControls({
           {isBlocked
             ? "Tap the speaker to play"
             : isError
-              ? audioCue.error ?? "Audio unavailable"
+              ? audioCue.error ?? "Audio is unavailable right now."
               : isPlaying
                 ? "Listening…"
                 : promptLabel ?? "Listen carefully"}
@@ -374,27 +499,53 @@ export function VoiceOrbControls({
           {subLabel ?? "Space replay · Shift+Space slow"}
         </span>
       </div>
+
+      {isError && audioCue.hasSpeechFallback && (
+        <button
+          type="button"
+          onClick={() => {
+            onTapCue?.();
+            audioCue.playSpeechFallback(false);
+          }}
+          className="inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--panel-raised)] px-4 py-1.5 font-mono text-[0.74rem] text-[var(--text-soft)] transition hover:border-[var(--voice-line)] hover:text-[var(--voice)]"
+        >
+          <Volume2 className="h-3.5 w-3.5 text-[var(--voice)]" />
+          <span>Try device voice</span>
+        </button>
+      )}
     </div>
   );
 }
 
 export function ArabiziLegendStrip({
   entries,
+  compact = false,
 }: {
   entries: NonNullable<ExerciseItem["arabiziLegend"]>;
+  compact?: boolean;
 }) {
   if (!entries.length) return null;
   return (
-    <div className="flex w-full flex-wrap items-center justify-center gap-2 border-t border-[var(--border)] pt-3">
+    <div
+      dir="ltr"
+      className={`flex w-full flex-wrap items-center justify-center ${
+        compact ? "gap-x-3 gap-y-1" : "gap-2 border-t border-[var(--border)] pt-3"
+      }`}
+    >
       {entries.map((entry) => (
         <span
           key={entry.symbol}
-          className="note-pill inline-flex items-center gap-1.5 rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-2.5 py-1 text-[0.74rem] text-[var(--text-soft)]"
+          dir="ltr"
+          className={`inline-flex items-center gap-1 text-[0.74rem] text-[var(--text-soft)] ${
+            compact
+              ? ""
+              : "note-pill rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-2.5 py-1"
+          }`}
         >
           <code className="font-mono font-semibold text-[var(--note)]">{entry.symbol}</code>
-          <span className="arabic-inline text-[0.98rem] text-[var(--text)]" lang="ar">
+          <bdi className="arabic-inline text-[0.98rem] text-[var(--text)]" dir="rtl" lang="ar">
             {entry.arabic}
-          </span>
+          </bdi>
           <span className="text-[var(--muted)]">({entry.sound})</span>
         </span>
       ))}
@@ -442,7 +593,9 @@ export function RuleIntroBanner({
         <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--note)]">
           New pattern · {intro.title}
         </div>
-        <div className="mt-0.5 text-[var(--text-soft)]">{intro.summary}</div>
+        <div className="mt-0.5 text-[var(--text-soft)]">
+          <BidiText text={intro.summary} />
+        </div>
       </div>
       <div className="shrink-0 text-right">
         <div className="arabic-inline text-[1.1rem] font-semibold text-[var(--text)]" lang="ar">
@@ -560,21 +713,28 @@ export function AnswerFeedbackBanner({
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-start gap-2.5">
           {feedback.wasCorrect ? (
-            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--correct)]" />
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--correct)] animate-check-pop" />
           ) : isIntroStage ? (
             <HelpCircle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--warn)]" />
           ) : (
             <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--error-strong)]" />
           )}
           <div className="min-w-0 flex-1">
-            <div className="text-[0.92rem] font-semibold text-[var(--text)]">
-              {feedback.wasCorrect
-                ? feedback.aiJudged
-                  ? "Accepted — natural paraphrase"
-                  : "Clean!"
-                : isIntroStage
-                  ? "Missed on first look — we'll retry it cleanly"
-                  : feedback.diagnosis?.title ?? "Review this one"}
+            <div className="flex flex-wrap items-center gap-2 text-[0.92rem] font-semibold text-[var(--text)]">
+              <span>
+                {feedback.wasCorrect
+                  ? feedback.aiJudged
+                    ? "Accepted — natural phrasing"
+                    : "Clean!"
+                  : isIntroStage
+                    ? "First look — we'll bring it back shortly"
+                    : feedback.diagnosis?.title ?? "Review this one"}
+              </span>
+              {!feedback.wasCorrect && feedback.diagnosis?.tag && (
+                <span className="rounded-full border border-[var(--border-strong)] bg-black/25 px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--text-soft)]">
+                  {friendlyErrorTag(feedback.diagnosis.tag)}
+                </span>
+              )}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-[0.84rem]">
               <span className="arabic-inline text-[1.2rem] font-semibold text-[var(--text)]" lang="ar">
@@ -589,22 +749,22 @@ export function AnswerFeedbackBanner({
             </div>
             {feedback.wasCorrect && feedback.softNote && (
               <p className="m-0 mt-1.5 font-mono text-[11px] text-[var(--warn)]">
-                {feedback.softNote}
+                <BidiText text={feedback.softNote} />
               </p>
             )}
             {!feedback.wasCorrect && feedback.diagnosis?.explanation && (
               <p className="m-0 mt-1.5 text-[0.82rem] text-[var(--text-soft)]">
-                {feedback.diagnosis.explanation}
+                <BidiText text={feedback.diagnosis.explanation} />
               </p>
             )}
             {current.memoryTip && !feedback.wasCorrect && (
               <p className="m-0 mt-1.5 font-mono text-[11px] text-[var(--note)]">
-                Tip: {current.memoryTip}
+                Tip: <BidiText text={current.memoryTip} />
               </p>
             )}
             {feedback.coachingQuotaBlocked && (
               <p className="m-0 mt-1.5 font-mono text-[11px] text-[var(--muted)]">
-                Daily Flash-Lite coaching limit reached — showing deterministic rule feedback.
+                Extra coaching is paused for today — here&apos;s the quick rule note instead.
               </p>
             )}
             {current.exampleAr && (

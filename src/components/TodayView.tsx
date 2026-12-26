@@ -1,8 +1,9 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   ArrowLeftRight,
-  Clock,
+  ChevronRight,
   Flame,
   Headphones,
   Keyboard,
@@ -10,7 +11,6 @@ import {
   Mic,
   Play,
   RefreshCw,
-  Target,
 } from "lucide-react";
 import type { DialectId } from "@/db/schema";
 import { STAGE_LABELS } from "@/lib/engine/adaptive-policy";
@@ -52,6 +52,12 @@ function getActiveUnit(curriculum: CurriculumPayload, expandedUnitId: string | n
   );
 }
 
+function getGreetingForHour(hour: number): string {
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
 export function TodayView({
   curriculum,
   activeDialect,
@@ -75,12 +81,23 @@ export function TodayView({
   onOpenTabProgress: () => void;
   onSwitchDialect: (dialect: DialectId) => void;
 }) {
+  const [greeting, setGreeting] = useState("Welcome back");
+
+  useEffect(() => {
+    setGreeting(getGreetingForHour(new Date().getHours()));
+  }, []);
+
   const summary = curriculum.summary;
   const activeUnit = getActiveUnit(curriculum, expandedUnitId);
   const dialectMeta = DIALECT_META[activeDialect];
   const otherDialect: DialectId = activeDialect === "algerian" ? "shami" : "algerian";
   const otherMeta = DIALECT_META[otherDialect];
   const activeErrorCount = summary.activeErrorTagsCount ?? curriculum.activeErrors?.length ?? 0;
+  const coreWordTotal = summary.tier1Count ?? summary.tier1Lexemes;
+  const readinessPct =
+    targetCefr === "A1"
+      ? summary.a1ReadinessPct
+      : (summary.a2ReadinessPct ?? summary.a1ReadinessPct);
 
   const firstUnit = curriculum.units[0];
   const nextIncompleteSkill =
@@ -96,11 +113,11 @@ export function TodayView({
   if (summary.dueCount >= 5) {
     const waveSize = Math.min(20, summary.dueCount);
     hero = {
-      eyebrow: "FSRS review wave · ~5 min",
-      title: `Clear ${summary.dueCount} due cards before new words`,
+      eyebrow: "Smart review · 5 min",
+      title: `Review ${summary.dueCount} cards before new words`,
       description:
-        "Timed retrieval locks fragile phrases into long-term memory and advances harakat fading.",
-      ctaLabel: "Review Due Cards",
+        "A quick round locks fragile phrases into memory and gradually fades vowel marks.",
+      ctaLabel: `Review ${waveSize} Cards`,
       progressLabel: `${summary.todayCards} / ${summary.todayGoal} cards today`,
       progressPct: Math.min(100, Math.round((summary.todayCards / Math.max(1, summary.todayGoal)) * 100)),
       loadingKey: "review",
@@ -121,11 +138,11 @@ export function TodayView({
   } else if (summary.seenCount < 25 && firstUnit?.skills[0]) {
     const firstSkill = firstUnit.skills[0];
     hero = {
-      eyebrow: "Start here · ~3 min",
+      eyebrow: "Unit 01 · Start here · 3 min",
       title: `Your first ${dialectMeta.shortName} conversation`,
       description:
-        "Every phrase is taught first with audio and meaning — zero alphabet drills, zero cold quizzing.",
-      ctaLabel: "Continue Lesson",
+        "Every phrase is introduced with audio and meaning first — no alphabet drills or cold quizzes.",
+      ctaLabel: "Start First Lesson",
       progressLabel: `${Math.min(summary.seenCount, 10)} / 10 survival phrases`,
       progressPct: Math.min(100, Math.round((summary.seenCount / 10) * 100)),
       loadingKey: firstSkill.id,
@@ -151,7 +168,7 @@ export function TodayView({
       (nextIncompleteSkill.introducedCount ?? 0) < (nextIncompleteSkill.tier1Count ?? 0);
 
     hero = {
-      eyebrow: `Unit ${String(ownerUnit?.unitNumber ?? 1).padStart(2, "0")} · ${stageInfo?.short ?? `Stage ${nextStage}`} · ~6 min`,
+      eyebrow: `Unit ${String(ownerUnit?.unitNumber ?? 1).padStart(2, "0")} · ${stageInfo?.short ?? `Stage ${nextStage}`} · 6 min`,
       title: nextIncompleteSkill.title,
       description: stageInfo?.focus ?? nextIncompleteSkill.description,
       ctaLabel: "Continue Lesson",
@@ -181,9 +198,9 @@ export function TodayView({
       eyebrow: `${targetCefr} path complete`,
       title: "Train unvoweled street speed",
       description:
-        "Every curriculum stage is cleared. Sharpen real-time fluency with plain-script reading and live calls.",
-      ctaLabel: "Continue Lesson",
-      progressLabel: `${summary.masteredCount} / ${summary.tier1Lexemes} core words mastered`,
+        "Every stage is cleared. Sharpen real-time fluency with plain-script reading and live calls.",
+      ctaLabel: "Practice Street Reading",
+      progressLabel: `${summary.masteredCount} / ${coreWordTotal} core words mastered`,
       progressPct: 100,
       loadingKey: "reading_plain",
       isComplete: true,
@@ -198,33 +215,117 @@ export function TodayView({
   const isHeroLoading = startingMode === hero.loadingKey;
   const unitComplete = (activeUnit?.progressPct ?? 0) === 100;
 
+  const quickModes = [
+    {
+      key: "boss_call",
+      title: "Live Boss Call",
+      subtitle: "Unlimited voice",
+      icon: Mic,
+      iconColor: "var(--voice)",
+      washBg: undefined,
+      loading: false,
+      onClick: () => onStartBossCall(activeUnit?.id),
+    },
+    {
+      key: "mistakes",
+      title: "Mistake Repair",
+      subtitle:
+        activeErrorCount > 0
+          ? `${activeErrorCount} rule ${activeErrorCount === 1 ? "gap" : "gaps"}`
+          : "All clear",
+      icon: Flame,
+      iconColor: activeErrorCount > 0 ? "var(--warn)" : "var(--muted)",
+      washBg: activeErrorCount > 0 ? "var(--warn-soft)" : undefined,
+      loading: startingMode === "mistakes",
+      onClick: () => onStartSession({ mode: "mistakes", count: 12 }),
+    },
+    {
+      key: "ear_pairs",
+      title: "Ear & Pairs",
+      subtitle: summary.dueCount > 0 ? `${summary.dueCount} ready` : `${summary.contrastCount} pairs`,
+      icon: Headphones,
+      iconColor: "var(--accent-strong)",
+      washBg: undefined,
+      loading: startingMode === "ear_pairs",
+      onClick: () => onStartSession({ mode: "ear_pairs", count: 12 }),
+    },
+    {
+      key: "nateq_drill",
+      title: "Speed Typing",
+      subtitle: "Speed & script",
+      icon: Keyboard,
+      iconColor: "var(--note)",
+      washBg: undefined,
+      loading: startingMode === "nateq_drill",
+      onClick: () => onStartSession({ mode: "nateq_drill", count: 16 }),
+    },
+  ];
+
   return (
-    <div className="animate-fade-up flex flex-col gap-4 sm:gap-5">
-      {/* Serene Single-Focus Hero Card */}
-      <section className="hero-surface nateq-stage relative overflow-hidden p-5 sm:p-7">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-          <div className="max-w-[36rem]">
-            <div className="mb-2.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-strong)]">
-              <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-2.5 py-0.5">
-                <Clock className="h-3 w-3 shrink-0" />
-                Next 6 min
-              </span>
-              <span className="whitespace-nowrap text-[var(--muted)]">{hero.eyebrow}</span>
-            </div>
+    <div className="animate-fade-up flex flex-col gap-6 lg:gap-7">
+      {/* Open Canvas Editorial Greeting (no box) */}
+      <header className="flex items-end justify-between gap-4 px-0.5 pt-1">
+        <div className="relative min-w-0">
+          <span
+            aria-hidden="true"
+            lang="ar"
+            dir="rtl"
+            className="arabic-inline pointer-events-none absolute -top-3 left-0 select-none text-[2.9rem] font-semibold leading-none text-[var(--text)]/[0.048] sm:-top-4 sm:text-[3.5rem]"
+          >
+            {dialectMeta.nativeName}
+          </span>
+          <p className="relative z-[1] m-0 text-[12px] font-medium text-[var(--muted)]">
+            {greeting} · {dialectMeta.shortName}
+          </p>
+          <h1 className="font-display-serif relative z-[1] m-0 mt-0.5 text-[2rem] font-medium leading-[1.05] text-[var(--text)] sm:text-[2.45rem]">
+            Marhaba
+          </h1>
+        </div>
 
-            <h1 className="m-0 text-balance text-[1.45rem] font-semibold leading-[1.2] tracking-tight text-[var(--text)] sm:text-[1.8rem]">
-              {hero.title}
-            </h1>
+        <div className="flex shrink-0 items-center gap-2.5 pb-0.5 sm:gap-3">
+          <button
+            type="button"
+            onClick={onOpenTabProgress}
+            className="inline-flex min-h-[40px] items-center px-1 text-[12px] font-medium tabular-nums text-[var(--muted)] transition-colors hover:text-[var(--text-soft)]"
+          >
+            {targetCefr} {readinessPct}%
+          </button>
+          <DailyRing
+            count={summary.todayCards}
+            goal={summary.todayGoal}
+            size={20}
+            showLabel
+            label="Today"
+            className="lg:hidden"
+            onClick={onOpenTabProgress}
+          />
+        </div>
+      </header>
 
-            <p className="m-0 mt-2 text-[0.86rem] leading-relaxed text-[var(--text-soft)]/85">
-              <BidiText text={hero.description} />
+      {/* Asymmetric Desktop Bento / Serene Stacked Mobile */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:items-start lg:gap-8">
+        {/* ONE Elevated Hero Focus Surface */}
+        <section className="hero-surface hero-lattice flex flex-col justify-between gap-7 overflow-hidden p-6 sm:p-8 lg:min-h-[372px] lg:p-9">
+          <div className="relative z-[1]">
+            <p className="m-0 text-[12px] font-medium tracking-[0.02em] text-[var(--accent-strong)]">
+              {hero.eyebrow}
             </p>
 
-            <div className="mt-4 flex max-w-[22rem] flex-col gap-1.5">
-              <div className="flex items-center justify-between font-mono text-[10.5px] text-[var(--muted)]">
+            <h2 className="font-display-serif m-0 mt-3 text-balance text-[1.65rem] font-medium leading-[1.14] text-[var(--text)] sm:text-[2.15rem]">
+              {hero.title}
+            </h2>
+
+            <p className="m-0 mt-3 max-w-[34rem] text-[0.92rem] leading-relaxed text-[var(--text-soft)]">
+              <BidiText text={hero.description} />
+            </p>
+          </div>
+
+          <div className="relative z-[1] flex flex-col gap-5">
+            <div className="flex max-w-[24rem] flex-col gap-2">
+              <div className="flex items-center justify-between text-[11.5px] text-[var(--muted)]">
                 <span>{hero.progressLabel}</span>
                 <span
-                  className="tabular-nums"
+                  className="font-medium tabular-nums"
                   style={{ color: hero.isComplete ? "var(--correct)" : "var(--accent-strong)" }}
                 >
                   {hero.progressPct}%
@@ -242,314 +343,171 @@ export function TodayView({
                 />
               </div>
             </div>
-          </div>
 
-          <div className="flex shrink-0 flex-col items-stretch gap-2 sm:min-w-[13.5rem] sm:items-end">
-            <button
-              type="button"
-              disabled={Boolean(startingMode)}
-              onClick={hero.onStart}
-              className="button button--primary min-h-[52px] w-full rounded-[14px] px-6 text-[0.94rem] font-semibold sm:w-auto"
-            >
-              {isHeroLoading ? (
-                <Loader2 className="h-4.5 w-4.5 animate-spin" />
-              ) : (
-                <>
-                  {hero.loadingKey === "review" ? (
-                    <RefreshCw className="h-4 w-4" />
-                  ) : (
-                    <Play className="h-4 w-4 fill-current" />
-                  )}
-                  {hero.ctaLabel}
-                </>
-              )}
-            </button>
-
-            {hero.secondary && (
+            <div className="flex flex-col items-stretch gap-1.5 sm:items-start">
               <button
                 type="button"
-                onClick={hero.secondary.onClick}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-transparent px-3 font-mono text-[11px] text-[var(--muted)] transition-colors hover:text-[var(--text-soft)]"
+                disabled={Boolean(startingMode)}
+                onClick={hero.onStart}
+                className="button button--primary min-h-[50px] w-full rounded-[12px] px-7 text-[0.94rem] font-semibold sm:w-auto"
               >
-                <Target className="h-3 w-3 text-[var(--accent)]" />
-                {hero.secondary.label}
+                {isHeroLoading ? (
+                  <Loader2 className="h-4.5 w-4.5 animate-spin" />
+                ) : (
+                  <>
+                    {hero.loadingKey === "review" ? (
+                      <RefreshCw className="h-4 w-4" />
+                    ) : (
+                      <Play className="h-4 w-4 fill-current" />
+                    )}
+                    {hero.ctaLabel}
+                  </>
+                )}
               </button>
-            )}
-          </div>
-        </div>
-      </section>
 
-      {/* Quick-Start 2x2 Grid on Android / 4-across on Desktop */}
-      <section aria-label="Quick practice modes" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {/* Live Boss Call */}
-        <button
-          type="button"
-          onClick={() => onStartBossCall(activeUnit?.id)}
-          className="nateq-card flex min-h-[132px] flex-col justify-between gap-3 rounded-[18px] p-4 text-left transition-transform active:scale-[0.985]"
-          style={{
-            borderColor: "color-mix(in srgb, var(--voice, #2dd4bf) 34%, transparent)",
-            background:
-              "linear-gradient(180deg, color-mix(in srgb, var(--voice, #2dd4bf) 11%, transparent) 0%, rgba(12, 14, 18, 0.72) 100%)",
-          }}
-        >
-          <div className="flex w-full items-start justify-between gap-2">
-            <span
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border"
-              style={{
-                borderColor: "color-mix(in srgb, var(--voice, #2dd4bf) 38%, transparent)",
-                background: "color-mix(in srgb, var(--voice, #2dd4bf) 14%, transparent)",
-                color: "var(--voice, #2dd4bf)",
-              }}
-            >
-              <Mic className="h-4.5 w-4.5" />
-            </span>
-          </div>
-          <div>
-            <span
-              className="mb-1.5 inline-block rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-medium"
-              style={{
-                borderColor: "color-mix(in srgb, var(--voice, #2dd4bf) 32%, transparent)",
-                background: "rgba(0, 0, 0, 0.35)",
-                color: "var(--voice, #2dd4bf)",
-              }}
-            >
-              Unlimited · Live
-            </span>
-            <h2 className="m-0 text-[0.96rem] font-semibold text-[var(--text)]">Live Boss Call</h2>
-            <p className="m-0 mt-0.5 text-[0.73rem] text-[var(--muted)]">
-              {activeUnit ? `Unit ${String(activeUnit.unitNumber).padStart(2, "0")} check` : "Real-time voice"}
-            </p>
-          </div>
-        </button>
-
-        {/* Mistake Repair */}
-        <button
-          type="button"
-          disabled={Boolean(startingMode)}
-          onClick={() => onStartSession({ mode: "mistakes", count: 12 })}
-          className="nateq-card nateq-card-hover flex min-h-[132px] flex-col justify-between gap-3 rounded-[18px] p-4 text-left transition-transform active:scale-[0.985]"
-          style={
-            activeErrorCount > 0
-              ? {
-                  borderColor: "var(--warn-line)",
-                  background:
-                    "linear-gradient(180deg, rgba(245, 158, 11, 0.085) 0%, rgba(16, 12, 10, 0.7) 100%)",
-                }
-              : undefined
-          }
-        >
-          <div className="flex w-full items-start justify-between gap-2">
-            <span
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border"
-              style={
-                activeErrorCount > 0
-                  ? {
-                      borderColor: "var(--error-line)",
-                      background: "var(--error-soft)",
-                      color: "var(--warn)",
-                    }
-                  : {
-                      borderColor: "var(--border)",
-                      background: "rgba(255,255,255,0.03)",
-                      color: "var(--muted)",
-                    }
-              }
-            >
-              {startingMode === "mistakes" ? (
-                <Loader2 className="h-4.5 w-4.5 animate-spin" />
-              ) : (
-                <Flame className="h-4.5 w-4.5" />
+              {hero.secondary && (
+                <button
+                  type="button"
+                  onClick={hero.secondary.onClick}
+                  className="inline-flex min-h-[40px] items-center justify-center bg-transparent px-1 text-[13px] font-medium text-[var(--muted)] transition-colors hover:text-[var(--text-soft)] sm:justify-start"
+                >
+                  {hero.secondary.label}
+                </button>
               )}
-            </span>
-            <span
-              className="rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums"
-              style={
-                activeErrorCount > 0
-                  ? {
-                      borderColor: "var(--warn-line)",
-                      background: "rgba(0,0,0,0.4)",
-                      color: "var(--warn)",
-                    }
-                  : {
-                      borderColor: "var(--border)",
-                      background: "rgba(0,0,0,0.35)",
-                      color: "var(--muted)",
-                    }
-              }
-            >
-              {activeErrorCount > 0 ? `${activeErrorCount} gaps` : "Clear"}
-            </span>
-          </div>
-          <div>
-            <h2 className="m-0 text-[0.96rem] font-semibold text-[var(--text)]">Mistake Repair</h2>
-            <p className="m-0 mt-0.5 text-[0.73rem] text-[var(--muted)]">
-              Targeted rule &amp; word fixes
-            </p>
-          </div>
-        </button>
-
-        {/* Ear & Pairs */}
-        <button
-          type="button"
-          disabled={Boolean(startingMode)}
-          onClick={() =>
-            summary.dueCount > 0
-              ? onStartSession({ mode: "review", count: 12 })
-              : onStartSession({ mode: "contrast", count: 12 })
-          }
-          className="nateq-card nateq-card-hover flex min-h-[132px] flex-col justify-between gap-3 rounded-[18px] p-4 text-left transition-transform active:scale-[0.985]"
-        >
-          <div className="flex w-full items-start justify-between gap-2">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border border-[var(--border)] bg-white/[0.03] text-[var(--text-soft)]">
-              {startingMode === "review" || startingMode === "contrast" ? (
-                <Loader2 className="h-4.5 w-4.5 animate-spin" />
-              ) : (
-                <Headphones className="h-4.5 w-4.5" />
-              )}
-            </span>
-            <span className="rounded-full border border-white/10 bg-black/40 px-2 py-0.5 font-mono text-[10px] text-[var(--muted)] tabular-nums">
-              {summary.dueCount > 0 ? `${summary.dueCount} due` : `${summary.contrastCount} pairs`}
-            </span>
-          </div>
-          <div>
-            <h2 className="m-0 text-[0.96rem] font-semibold text-[var(--text)]">Ear &amp; Pairs</h2>
-            <p className="m-0 mt-0.5 text-[0.73rem] text-[var(--muted)]">
-              {summary.dueCount > 0 ? "Audio-first quick review" : "Darja ↔ Shami contrast"}
-            </p>
-          </div>
-        </button>
-
-        {/* Speed Typing */}
-        <button
-          type="button"
-          disabled={Boolean(startingMode)}
-          onClick={() => onStartSession({ mode: "nateq_drill", count: 16 })}
-          className="nateq-card nateq-card-hover flex min-h-[132px] flex-col justify-between gap-3 rounded-[18px] p-4 text-left transition-transform active:scale-[0.985]"
-        >
-          <div className="flex w-full items-start justify-between gap-2">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)]">
-              {startingMode === "nateq_drill" ? (
-                <Loader2 className="h-4.5 w-4.5 animate-spin" />
-              ) : (
-                <Keyboard className="h-4.5 w-4.5" />
-              )}
-            </span>
-            <span className="rounded-full border border-white/10 bg-black/40 px-2 py-0.5 font-mono text-[10px] text-[var(--muted)]">
-              Nateq
-            </span>
-          </div>
-          <div>
-            <h2 className="m-0 text-[0.96rem] font-semibold text-[var(--text)]">Speed Typing</h2>
-            <p className="m-0 mt-0.5 text-[0.73rem] text-[var(--muted)]">
-              Arabizi &amp; plain script
-            </p>
-          </div>
-        </button>
-      </section>
-
-      {/* Unit & Streak Snapshot Strip */}
-      <section className="nateq-card grid grid-cols-1 divide-y divide-[var(--border)] overflow-hidden rounded-[18px] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        {/* Active Unit Progress */}
-        <button
-          type="button"
-          onClick={onOpenTabPath}
-          className="flex min-h-[76px] flex-col justify-center gap-2 p-4 text-left transition-colors hover:bg-white/[0.02]"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
-              {activeUnit
-                ? `Unit ${String(activeUnit.unitNumber).padStart(2, "0")} · ${activeUnit.cefrBand}`
-                : "Active Unit"}
-            </span>
-            <span
-              className="font-mono text-[11px] tabular-nums"
-              style={{ color: unitComplete ? "var(--correct)" : "var(--accent-strong)" }}
-            >
-              {activeUnit?.progressPct ?? 0}%
-            </span>
-          </div>
-          <div className="truncate text-[0.88rem] font-semibold text-[var(--text)]">
-            {activeUnit ? <BidiText text={activeUnit.title} /> : "Open Path"}
-          </div>
-          <div className="progress-track">
-            <div
-              className="progress-fill"
-              style={{
-                width: `${activeUnit?.progressPct ?? 0}%`,
-                background: unitComplete
-                  ? "linear-gradient(90deg, var(--correct) 0%, var(--correct-strong) 100%)"
-                  : undefined,
-              }}
-            />
-          </div>
-        </button>
-
-        {/* Daily Goal Ring Progress */}
-        <div className="flex min-h-[76px] items-center justify-between gap-3 p-4">
-          <div className="flex items-center gap-3">
-            <DailyRing
-              count={summary.todayCards}
-              goal={summary.todayGoal}
-              size={28}
-              onClick={onOpenTabProgress}
-            />
-            <div>
-              <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
-                Daily goal
-              </div>
-              <div className="mt-0.5 text-[0.94rem] font-semibold tabular-nums text-[var(--text)]">
-                {summary.todayCards} <span className="font-normal text-[var(--muted)]">/ {summary.todayGoal}</span>
-              </div>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onOpenTabProgress}
-            className="rounded-full border border-white/10 bg-black/40 px-2.5 py-1 font-mono text-[10px] text-[var(--muted)] transition-colors hover:border-[var(--border-hover)] hover:text-[var(--text-soft)]"
+        </section>
+
+        {/* Right Rail: Quick Practice + 2 Hairline Footer Rows */}
+        <div className="flex flex-col gap-5 lg:gap-4">
+          <section
+            aria-label="Quick practice modes"
+            className="grid grid-cols-2 gap-2.5 lg:grid-cols-1 lg:gap-0 lg:divide-y lg:divide-[var(--border)] lg:border-t lg:border-b lg:border-[var(--border)]"
           >
-            {targetCefr} · {summary.a1ReadinessPct}%
-          </button>
-        </div>
+            {quickModes.map((item) => {
+              const Icon = item.icon;
+              const disabled = item.key !== "boss_call" && Boolean(startingMode);
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  disabled={disabled}
+                  onClick={item.onClick}
+                  className="group relative flex min-h-[112px] flex-col justify-between gap-4 overflow-hidden rounded-[16px] bg-white/[0.028] p-4 text-left transition-colors hover:bg-white/[0.05] active:scale-[0.985] disabled:opacity-60 lg:min-h-[64px] lg:flex-row lg:items-center lg:justify-start lg:gap-3.5 lg:rounded-none lg:bg-transparent lg:px-2 lg:py-3 lg:hover:bg-white/[0.028] lg:active:scale-100"
+                >
+                  {item.washBg && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 lg:hidden"
+                      style={{ background: item.washBg }}
+                    />
+                  )}
+                  <span
+                    className="relative z-[1] inline-flex shrink-0 items-center"
+                    style={{ color: item.iconColor }}
+                  >
+                    {item.loading ? (
+                      <Loader2 className="h-[18px] w-[18px] animate-spin" />
+                    ) : (
+                      <Icon className="h-[18px] w-[18px]" strokeWidth={1.8} />
+                    )}
+                  </span>
+                  <div className="relative z-[1] min-w-0 flex-1">
+                    <div className="truncate text-[0.94rem] font-semibold leading-tight text-[var(--text)]">
+                      {item.title}
+                    </div>
+                    <div className="mt-1 truncate text-[12px] leading-snug text-[var(--muted)]">
+                      {item.subtitle}
+                    </div>
+                  </div>
+                  <ChevronRight className="relative z-[1] hidden h-4 w-4 shrink-0 text-[var(--faint)] transition-transform group-hover:translate-x-0.5 lg:block" />
+                </button>
+              );
+            })}
+          </section>
 
-        {/* Dialect Switch Teaser */}
-        <button
-          type="button"
-          onClick={() => onSwitchDialect(otherDialect)}
-          className="flex min-h-[76px] items-center justify-between gap-3 p-4 text-left transition-colors hover:bg-white/[0.02]"
-        >
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
+          {/* Two Clean Hairline Rows: Active Unit & Dialect Bridge */}
+          <section
+            aria-label="Current unit and dialect bridge"
+            className="divide-y divide-[var(--border)] border-t border-b border-[var(--border)] lg:border-t-0"
+          >
+            <button
+              type="button"
+              onClick={onOpenTabPath}
+              className="group flex min-h-[72px] w-full items-center justify-between gap-4 px-1 py-3.5 text-left transition-colors hover:bg-white/[0.02] lg:px-2"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2 text-[11.5px] text-[var(--muted)]">
+                  <span>
+                    {activeUnit
+                      ? `Unit ${String(activeUnit.unitNumber).padStart(2, "0")} · ${activeUnit.cefrBand}`
+                      : "Active unit"}
+                  </span>
+                  <span
+                    className="font-medium tabular-nums"
+                    style={{ color: unitComplete ? "var(--correct)" : "var(--text-soft)" }}
+                  >
+                    {activeUnit?.progressPct ?? 0}%
+                  </span>
+                </div>
+                <div className="mt-1 truncate text-[0.92rem] font-semibold text-[var(--text)]">
+                  {activeUnit ? <BidiText text={activeUnit.title} /> : "Open learning path"}
+                </div>
+                <div className="progress-track mt-2">
+                  <div
+                    className="progress-fill"
+                    style={{
+                      width: `${activeUnit?.progressPct ?? 0}%`,
+                      background: unitComplete
+                        ? "linear-gradient(90deg, var(--correct) 0%, var(--correct-strong) 100%)"
+                        : undefined,
+                    }}
+                  />
+                </div>
+              </div>
+              <ChevronRight className="h-4 w-4 shrink-0 text-[var(--faint)] transition-transform group-hover:translate-x-0.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onSwitchDialect(otherDialect)}
+              className="group flex min-h-[68px] w-full items-center justify-between gap-4 px-1 py-3.5 text-left transition-colors hover:bg-white/[0.02] lg:px-2"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 text-[11.5px] text-[var(--muted)]">
+                  <span
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{ background: dialectMeta.accent }}
+                  />
+                  <span>{dialectMeta.shortName}</span>
+                  <ArrowLeftRight className="h-3 w-3 opacity-60" />
+                  <span
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{ background: otherMeta.accent }}
+                  />
+                  <span>{otherMeta.shortName}</span>
+                </div>
+                <div className="mt-1 truncate text-[0.92rem] font-semibold text-[var(--text)]">
+                  Bridge to {otherMeta.shortName}{" "}
+                  <span
+                    className="arabic-inline ml-1 text-[0.96rem] font-normal text-[var(--muted)]"
+                    lang="ar"
+                    dir="rtl"
+                  >
+                    {otherMeta.nativeName}
+                  </span>
+                </div>
+              </div>
               <span
-                className="h-2 w-2 rounded-full"
-                style={{ background: dialectMeta.accent }}
-              />
-              <span>{dialectMeta.shortName}</span>
-              <ArrowLeftRight className="h-3 w-3 opacity-60" />
-              <span
-                className="h-2 w-2 rounded-full"
-                style={{ background: otherMeta.accent }}
-              />
-              <span>{otherMeta.shortName}</span>
-            </div>
-            <div className="mt-1 truncate text-[0.88rem] font-semibold text-[var(--text)]">
-              Bridge to {otherMeta.shortName}{" "}
-              <span className="arabic-inline ml-1 text-[0.95rem] font-normal text-[var(--muted)]" lang="ar" dir="rtl">
-                {otherMeta.nativeName}
+                className="shrink-0 text-[12px] font-medium transition-opacity group-hover:opacity-80"
+                style={{ color: otherMeta.accent }}
+              >
+                Switch
               </span>
-            </div>
-          </div>
-          <span
-            className="shrink-0 rounded-full border px-2.5 py-1 font-mono text-[10px] font-semibold"
-            style={{
-              borderColor: `color-mix(in srgb, ${otherMeta.accent} 40%, transparent)`,
-              background: `color-mix(in srgb, ${otherMeta.accent} 12%, transparent)`,
-              color: otherMeta.accent,
-            }}
-          >
-            Switch
-          </span>
-        </button>
-      </section>
+            </button>
+          </section>
+        </div>
+      </div>
     </div>
   );
 }
