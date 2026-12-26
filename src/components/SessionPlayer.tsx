@@ -1,71 +1,36 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ArrowLeft,
-  ArrowRight,
-  BookOpen,
-  CheckCircle2,
-  Eye,
-  EyeOff,
-  HelpCircle,
-  Loader2,
-  RotateCcw,
-  Sparkles,
-  XCircle,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Eye, EyeOff, Loader2 } from "lucide-react";
 import type { DialectId } from "@/db/schema";
-import { matchArabiziInput, matchArabicScript } from "@/lib/arabic/translit";
+import { playTactile } from "@/lib/audio/tactile";
 import type { ExerciseItem, ExerciseOption } from "@/lib/engine/types";
 import type { UserPrefsDTO } from "@/lib/types-client";
-import { InvisibleInk } from "./InvisibleInk";
-import { ClickableArabic } from "./ClickableArabic";
 import { SpeakButton } from "./SpeakButton";
-
-interface DeepCoachState {
-  ruleTitle: string;
-  whyWrong: string;
-  memoryHook: string;
-  contrastPair: { wrong: string; right: string; gloss: string };
-}
-
-interface AnswerFeedbackState {
-  wasCorrect: boolean;
-  verdict: string;
-  aiJudged?: boolean;
-  softNote?: string | null;
-  coachingQuotaBlocked?: boolean;
-  diagnosis?: {
-    tag: string;
-    title: string;
-    explanation: string;
-  } | null;
-  nextDueDays: number;
-  nextHarakatStage: number;
-  userAnswer: string;
-}
-
-interface ReviewEntry {
-  exercise: ExerciseItem;
-  userAnswer: string;
-  wasCorrect: boolean;
-  explanation?: string;
-  isRetry?: boolean;
-}
-
-interface WaveInfoDTO {
-  batch: number;
-  totalBatches: number;
-  introducedCount: number;
-  totalInSkill: number;
-  completesSkillStage1: boolean;
-}
-
-function cleanTileDisplay(raw: string, isMorph: boolean): string {
-  if (!isMorph) return raw;
-  // Strip leading/trailing hyphen spoilers so morpheme chips don't give away slot order
-  return raw.replace(/^-+|-+$/g, "").trim() || raw;
-}
+import { ChoiceAndListenViews } from "./exercises/ChoiceAndListenViews";
+import { ProductionAndMorphViews } from "./exercises/ProductionAndMorphViews";
+import { SessionSummaryView } from "./exercises/SessionSummaryView";
+import { TeachCardView } from "./exercises/TeachCardView";
+import {
+  AnswerFeedbackBanner,
+  CLITIC_ROLE_ORDER,
+  HintLadderBar,
+  RuleIntroBanner,
+  StageMetaHeader,
+  hasManualSubmit,
+  isChoiceViewKind,
+  isEarFirstKind,
+  isTypingKind,
+  maskClozeVoweled,
+  resolveCliticExpectedTexts,
+  useAudioCue,
+  type AnswerFeedbackState,
+  type CliticSlotRole,
+  type DeepCoachState,
+  type GrammarNoteDTO,
+  type ReviewEntry,
+  type WaveInfoDTO,
+} from "./exercises/helpers";
 
 export function SessionPlayer({
   sessionId: initialSessionId,
@@ -91,20 +56,7 @@ export function SessionPlayer({
   unitId?: string | null;
   stageNumber?: number;
   exercises: ExerciseItem[];
-  grammarNote?: {
-    title: string;
-    summary: string;
-    englishHook: string;
-    rules: Array<{
-      label: string;
-      pattern: string;
-      exampleAr: string;
-      exampleTr: string;
-      exampleEn: string;
-      note?: string;
-    }>;
-    pitfalls: string[];
-  } | null;
+  grammarNote?: GrammarNoteDTO | null;
   waveInfo?: WaveInfoDTO | null;
   prefs: UserPrefsDTO;
   onExit: () => void;
@@ -121,12 +73,14 @@ export function SessionPlayer({
   const [inkEnabled, setInkEnabled] = useState(prefs.invisibleInkDefault);
   const [inkRevealed, setInkRevealed] = useState(false);
   const [showFullHarakatPeek, setShowFullHarakatPeek] = useState(false);
-  // Progressive 3-level hint ladder: 0 = hidden, 1 = gentle nudge (free!), 2 = skeleton (free), 3 = full answer (Hard)
+  // Progressive 3-level hint ladder: 0 = hidden, 1 = nudge (free), 2 = shape (free), 3 = reveal (Hard)
   const [hintLevel, setHintLevel] = useState<0 | 1 | 2 | 3>(0);
 
   const [typedInput, setTypedInput] = useState("");
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
   const [pickedTileIds, setPickedTileIds] = useState<string[]>([]);
+  const [cliticAssignments, setCliticAssignments] = useState<Record<number, string>>({});
+  const [dialogueAudioText, setDialogueAudioText] = useState<string | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
   const [aiChecking, setAiChecking] = useState(false);
   const [feedback, setFeedback] = useState<AnswerFeedbackState | null>(null);
@@ -140,7 +94,7 @@ export function SessionPlayer({
     waveSavedOnly?: boolean;
   } | null>(null);
 
-  // First-attempt map guarantees retries/remedials NEVER inflate the mastery gate!
+  // First-attempt map guarantees retries/remedials NEVER inflate the mastery gate
   const [firstAttempts, setFirstAttempts] = useState<Map<string, boolean>>(() => new Map());
   const [streak, setStreak] = useState(0);
   const [bestStreak, setBestStreak] = useState(0);
@@ -156,6 +110,19 @@ export function SessionPlayer({
   const inputRef = useRef<HTMLInputElement>(null);
   const current = queue[currentIndex];
   const baseKey = (id: string) => id.replace(/:retry$/, "");
+  const sfx = prefs.soundEffects;
+
+  const activeAudioText = useMemo(() => {
+    if (!current) return undefined;
+    if (current.kind === "dialogue_sprint") return dialogueAudioText ?? current.expectedArabic;
+    if (current.kind === "cloze") return current.exampleAr ?? current.expectedArabic;
+    if (current.kind === "register_swap" && !feedback) {
+      return current.promptArabic ?? current.expectedArabic;
+    }
+    return current.expectedArabic || current.promptArabic;
+  }, [current, dialogueAudioText, feedback]);
+
+  const audioCue = useAudioCue(activeAudioText, dialectId);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -169,6 +136,8 @@ export function SessionPlayer({
     setTypedInput("");
     setSelectedOptionId(null);
     setPickedTileIds([]);
+    setCliticAssignments({});
+    setDialogueAudioText(undefined);
     setHintLevel(0);
     setInkRevealed(false);
     setShowFullHarakatPeek(false);
@@ -176,37 +145,11 @@ export function SessionPlayer({
     setDeepCoach(null);
     setCoachError(null);
     setRemedialAdded(false);
-    if (
-      current &&
-      (current.kind === "type_arabizi" ||
-        current.kind === "type_arabic" ||
-        current.kind === "free_translate")
-    ) {
-      setTimeout(() => inputRef.current?.focus(), 60);
+    if (current && isTypingKind(current)) {
+      window.setTimeout(() => inputRef.current?.focus(), 60);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentIndex, current?.id]);
-
-  const liveMatch = useMemo(() => {
-    if (
-      !current ||
-      (current.kind !== "type_arabizi" &&
-        current.kind !== "type_arabic" &&
-        current.kind !== "free_translate")
-    ) {
-      return null;
-    }
-    if (current.kind === "type_arabic" || /[\u0600-\u06FF]/.test(typedInput)) {
-      return matchArabicScript(current.expectedArabic, typedInput);
-    }
-    return matchArabiziInput(
-      current.expectedArabic,
-      current.expectedTranslit,
-      typedInput,
-      dialectId,
-      prefs.arabiziSettings,
-      true
-    );
-  }, [current, typedInput, dialectId, prefs.arabiziSettings]);
 
   const quizTotalCount = useMemo(
     () => baseExercises.filter((e) => e.kind !== "teach_card").length,
@@ -223,11 +166,13 @@ export function SessionPlayer({
   const accuracyPct = firstTryCount > 0 ? Math.round((firstTryCorrect / firstTryCount) * 100) : 100;
 
   const advanceHint = useCallback(() => {
+    playTactile("hint", sfx);
     setInkRevealed(true);
     setHintLevel((prev) => (prev >= 3 ? 3 : ((prev + 1) as 0 | 1 | 2 | 3)));
-  }, []);
+  }, [sfx]);
 
   const finishSession = useCallback(async () => {
+    playTactile("complete", sfx);
     setFinished(true);
     const avgMs = responseTimes.length
       ? Math.round(responseTimes.reduce((a, b) => a + b, 0) / responseTimes.length)
@@ -267,6 +212,7 @@ export function SessionPlayer({
       onCompleted();
     }
   }, [
+    sfx,
     responseTimes,
     reviewLog,
     sessionStartMs,
@@ -286,6 +232,8 @@ export function SessionPlayer({
     async (override?: {
       userInput?: string;
       option?: ExerciseOption;
+      selectedOptionCorrect?: boolean;
+      selectedTrapReason?: string;
       allowAiJudge?: boolean;
       alreadyKnown?: boolean;
     }) => {
@@ -294,12 +242,14 @@ export function SessionPlayer({
       if (feedback && !allowAiJudge) return;
 
       let userInput = override?.userInput ?? "";
-      let selectedOptionCorrect: boolean | undefined;
-      let selectedTrapReason: string | undefined;
+      let selectedOptionCorrect = override?.selectedOptionCorrect;
+      let selectedTrapReason = override?.selectedTrapReason;
+      let expectedTileOrder = current.expectedTileOrder;
 
       if (current.kind === "teach_card") {
         userInput = override?.alreadyKnown ? "already_known" : "learned";
         selectedOptionCorrect = true;
+        playTactile("tap", sfx);
       } else if (override?.option) {
         userInput = override.option.arabic ?? override.option.label;
         selectedOptionCorrect = override.option.isCorrect;
@@ -317,11 +267,31 @@ export function SessionPlayer({
           .filter((t): t is string => Boolean(t));
         userInput = chosen.join("|");
         if (!chosen.length) return;
-      } else if (
-        current.kind === "type_arabizi" ||
-        current.kind === "type_arabic" ||
-        current.kind === "free_translate"
-      ) {
+      } else if (current.kind === "clitic_surgery") {
+        const targetCount = (current.cliticSlots ?? []).filter((c) => !c.isDistractor).length;
+        const slotCount = Math.max(targetCount, CLITIC_ROLE_ORDER.length);
+        const chosen: string[] = [];
+        for (let i = 0; i < slotCount; i++) {
+          const cid = cliticAssignments[i];
+          if (!cid) continue;
+          const chip = current.cliticSlots?.find((c) => c.id === cid);
+          if (chip) chosen.push(chip.text);
+        }
+        if (!chosen.length) return;
+        userInput = chosen.join("|");
+        const resolved = resolveCliticExpectedTexts(current);
+        if (resolved.length > 0) expectedTileOrder = resolved;
+        else {
+          expectedTileOrder = [...(current.cliticSlots ?? [])]
+            .filter((c) => !c.isDistractor)
+            .sort(
+              (a, b) =>
+                CLITIC_ROLE_ORDER.indexOf(a.slotRole as CliticSlotRole) -
+                CLITIC_ROLE_ORDER.indexOf(b.slotRole as CliticSlotRole)
+            )
+            .map((c) => c.text);
+        }
+      } else if (isTypingKind(current) && !allowAiJudge) {
         userInput = typedInput.trim();
         if (!userInput) return;
       }
@@ -348,11 +318,11 @@ export function SessionPlayer({
             expectedPlain: current.expectedPlain,
             expectedTranslit: current.expectedTranslit,
             expectedEn: current.expectedEn,
-            expectedTileOrder: current.expectedTileOrder,
+            expectedTileOrder,
             errorTagTarget: current.morphMeta?.errorTagTarget ?? null,
             stageNumber,
             alreadyKnown: override?.alreadyKnown,
-            // Only full answer reveal (level 3) grades as Hard! Gentle nudge/skeleton stays guilt-free!
+            // Only full reveal (level 3) grades as Hard; nudge and shape stay guilt-free
             usedHint: hintLevel >= 3,
             responseMs,
             allowAiJudge,
@@ -368,6 +338,7 @@ export function SessionPlayer({
           return;
         }
 
+        playTactile(data.wasCorrect ? "correct" : "wrong", sfx);
         setInkRevealed(true);
         setFeedback({
           wasCorrect: data.wasCorrect,
@@ -394,7 +365,7 @@ export function SessionPlayer({
               isRetry: isRetryCard,
             },
           ]);
-          // Record first attempt ONLY on original base quiz items (never retries or remedial drills)
+          // First attempt recorded ONLY on original base quiz items (never retries/remedials)
           if (!isRetryCard) {
             setFirstAttempts((prev) => {
               if (prev.has(key)) return prev;
@@ -423,7 +394,7 @@ export function SessionPlayer({
             }
           }
         } else if (data.wasCorrect) {
-          // Cleanly flip first-attempt score and cancel any queued retry for this item
+          // Semantic override flips first-attempt score and cancels queued retry
           setFirstAttempts((prev) => {
             const next = new Map(prev);
             next.set(key, true);
@@ -431,7 +402,9 @@ export function SessionPlayer({
           });
           setReviewLog((prev) =>
             prev.map((entry) =>
-              entry.exercise.id === current.id ? { ...entry, wasCorrect: true, explanation: undefined } : entry
+              entry.exercise.id === current.id
+                ? { ...entry, wasCorrect: true, explanation: undefined }
+                : entry
             )
           );
           setQueue((prev) => prev.filter((item) => item.id !== `${current.id}:retry`));
@@ -445,7 +418,9 @@ export function SessionPlayer({
       current,
       submitting,
       feedback,
+      sfx,
       pickedTileIds,
+      cliticAssignments,
       typedInput,
       cardStartTime,
       dialectId,
@@ -459,26 +434,64 @@ export function SessionPlayer({
   );
 
   const goNext = useCallback(() => {
+    playTactile("tap", sfx);
+    audioCue.stop();
     setFeedback(null);
     setSelectedOptionId(null);
     setTypedInput("");
     setPickedTileIds([]);
+    setCliticAssignments({});
     setHintLevel(0);
     setInkRevealed(false);
     setShowFullHarakatPeek(false);
     setDeepCoach(null);
     setCoachError(null);
     setRemedialAdded(false);
-    if (currentIndex + 1 >= queue.length) {
-      void finishSession();
-    } else {
-      setCurrentIndex((i) => i + 1);
+    if (currentIndex + 1 >= queue.length) void finishSession();
+    else setCurrentIndex((i) => i + 1);
+  }, [sfx, audioCue, currentIndex, queue.length, finishSession]);
+
+  const explainRule = useCallback(async () => {
+    if (!current || !feedback) return;
+    setCoachLoading(true);
+    setCoachError(null);
+    try {
+      const res = await fetch("/api/ai/coach", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          dialectId,
+          userAnswer: feedback.userAnswer || "(blank)",
+          expectedArabic: current.expectedArabic,
+          expectedTranslit: current.expectedTranslit[0] ?? "",
+          meaningEn: current.expectedEn,
+          errorTag: feedback.diagnosis?.tag ?? null,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.explanation) setDeepCoach(data.explanation);
+      else if (res.status === 429) setCoachError(data.error ?? "Daily AI explanation limit reached.");
+      else setCoachError(data.error ?? "Could not fetch explanation right now.");
+    } finally {
+      setCoachLoading(false);
     }
-  }, [currentIndex, queue.length, finishSession]);
+  }, [current, feedback, dialectId]);
+
+  const displayedArabic = showFullHarakatPeek
+    ? current?.promptArabicFull ?? current?.promptArabic
+    : current?.promptArabic;
+  const canToggleVowels = Boolean(
+    current?.promptArabicFull &&
+      current.promptArabicFull !== current.promptArabic &&
+      (current.kind !== "cloze" || maskClozeVoweled(current))
+  );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (finished) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      const inField = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+
       if (e.key === "Escape") {
         onExit();
         return;
@@ -493,9 +506,35 @@ export function SessionPlayer({
         setShowGrammarDrawer((v) => !v);
         return;
       }
-      if (e.key === "?" && current && current.kind !== "teach_card" && !feedback) {
-        const tag = (e.target as HTMLElement | null)?.tagName;
-        if (tag !== "INPUT" && tag !== "TEXTAREA") {
+      if (
+        e.key === "Tab" &&
+        !e.shiftKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        current &&
+        current.kind !== "teach_card" &&
+        !feedback &&
+        (!inField || e.target === inputRef.current)
+      ) {
+        e.preventDefault();
+        advanceHint();
+        return;
+      }
+      if (!inField && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (e.key === " ") {
+          e.preventDefault();
+          playTactile("tap", sfx);
+          void audioCue.play(e.shiftKey, false);
+          return;
+        }
+        if (e.key.toLowerCase() === "v" && canToggleVowels) {
+          e.preventDefault();
+          playTactile("tap", sfx);
+          setShowFullHarakatPeek((v) => !v);
+          return;
+        }
+        if (e.key === "?" && current && current.kind !== "teach_card" && !feedback) {
           e.preventDefault();
           advanceHint();
           return;
@@ -503,37 +542,32 @@ export function SessionPlayer({
       }
       if (current?.kind === "teach_card") {
         if (e.repeat || submitting) return;
-        const targetTag = (e.target as HTMLElement | null)?.tagName;
-        const inField = targetTag === "INPUT" || targetTag === "TEXTAREA";
-        if ((e.key === "Enter" || e.key === " ") && !inField && targetTag !== "BUTTON") {
+        if (e.key === "Enter" && !inField && tag !== "BUTTON") {
           e.preventDefault();
           void submitAnswer({ alreadyKnown: false });
           return;
         }
-        if (
-          !e.metaKey &&
-          !e.ctrlKey &&
-          !e.altKey &&
-          e.key.toLowerCase() === "k" &&
-          !inField
-        ) {
+        if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === "k" && !inField) {
           e.preventDefault();
           void submitAnswer({ alreadyKnown: true });
           return;
         }
       }
-      if (
-        feedback &&
-        (e.key === "Enter" || (e.key === " " && document.activeElement?.tagName !== "INPUT"))
-      ) {
+      if (feedback && e.key === "Enter") {
         e.preventDefault();
         goNext();
         return;
       }
-      if (!feedback && current?.options && ["1", "2", "3", "4"].includes(e.key)) {
-        const idx = Number(e.key) - 1;
-        const opt = current.options[idx];
-        if (opt && document.activeElement?.tagName !== "INPUT") {
+      if (
+        !feedback &&
+        current &&
+        current.kind !== "dialogue_sprint" &&
+        current.options &&
+        ["1", "2", "3", "4"].includes(e.key) &&
+        !inField
+      ) {
+        const opt = current.options[Number(e.key) - 1];
+        if (opt) {
           e.preventDefault();
           void submitAnswer({ option: opt });
         }
@@ -541,7 +575,20 @@ export function SessionPlayer({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [finished, feedback, current, grammarNote, submitting, onExit, goNext, submitAnswer, advanceHint]);
+  }, [
+    finished,
+    feedback,
+    current,
+    grammarNote,
+    submitting,
+    canToggleVowels,
+    sfx,
+    audioCue,
+    onExit,
+    goNext,
+    submitAnswer,
+    advanceHint,
+  ]);
 
   const progressPct = queue.length
     ? Math.min(100, Math.round(((currentIndex + (feedback ? 1 : 0)) / queue.length) * 100))
@@ -556,13 +603,6 @@ export function SessionPlayer({
     current && current.kind !== "teach_card"
       ? queue.slice(0, currentIndex + 1).filter((e) => e.kind !== "teach_card").length
       : 0;
-  const completedQuizCount = queue
-    .slice(0, currentIndex)
-    .filter((e) => e.kind !== "teach_card").length;
-
-  const displayedArabic = showFullHarakatPeek
-    ? current?.promptArabicFull ?? current?.promptArabic
-    : current?.promptArabic;
 
   const matchedInlineRule = useMemo(() => {
     if (!grammarNote || !current || current.kind !== "teach_card") return null;
@@ -577,164 +617,56 @@ export function SessionPlayer({
     );
   }, [grammarNote, current]);
 
-  // Results Screen
   if (finished) {
-    const firstTryMistakes = reviewLog.filter((r) => !r.isRetry && !r.wasCorrect);
-    const list = reviewTab === "mistakes" ? firstTryMistakes : reviewLog;
-    const mins = Math.max(0.1, elapsedSec / 60);
-    const chars = reviewLog
-      .filter((r) => r.wasCorrect)
-      .reduce((acc, r) => acc + r.exercise.expectedPlain.length, 0);
-    const wpm = chars > 0 ? Math.round(chars / 5 / mins) : 0;
-
-    const statusLine = skillUnlocked
-      ? "Mastery gate passed — next stage unlocked"
-      : passedGate?.waveSavedOnly && passedGate.passed && waveInfo
-        ? `Wave ${waveInfo.batch}/${waveInfo.totalBatches} complete — ${waveInfo.introducedCount}/${waveInfo.totalInSkill} words learned`
-        : passedGate && !passedGate.passed
-          ? `First-try accuracy ${accuracyPct}% — need ${passedGate.required}% to unlock`
-          : "Round complete";
-
     return (
-      <div className="mx-auto w-full max-w-[44rem] py-4 animate-fade-up">
-        <div className="nateq-stage p-6 text-center sm:p-9">
-          <p className="m-0 mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-[var(--accent)]">
-            {statusLine}
-          </p>
-          <div className="mb-3 flex items-baseline justify-center gap-2.5">
-            <span className="font-mono text-[4rem] font-normal leading-none tracking-[-0.06em] text-[var(--accent)] sm:text-[5rem]">
-              {accuracyPct}%
-            </span>
-            <span className="text-[0.9rem] font-medium text-[var(--muted)]">first-try</span>
-          </div>
-
-          <div className="my-5 grid grid-cols-2 gap-2.5 border-y border-[var(--border)] py-4 sm:grid-cols-4">
-            {[
-              ["first-try", `${firstTryCorrect} / ${firstTryCount || quizTotalCount}`],
-              ["best streak", `${bestStreak}`],
-              ["pace", `${wpm} wpm`],
-              ["time", `${elapsedSec}s`],
-            ].map(([label, value]) => (
-              <div key={label} className="nateq-card flex flex-col gap-1 p-3">
-                <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
-                  {label}
-                </span>
-                <strong className="font-mono text-[1.1rem] font-medium text-[var(--text-soft)]">
-                  {value}
-                </strong>
-              </div>
-            ))}
-          </div>
-
-          <div className="nateq-card mx-auto mb-6 max-w-[36rem] p-4 text-left">
-            <div className="mb-3 flex items-center gap-2 border-b border-[var(--border)] pb-2.5">
-              <button
-                type="button"
-                onClick={() => setReviewTab("mistakes")}
-                className={`rounded-full px-3 py-1 text-[0.72rem] font-medium ${
-                  reviewTab === "mistakes"
-                    ? "bg-white/10 text-white"
-                    : "text-[var(--muted)] hover:text-white"
-                }`}
-              >
-                Missed ({firstTryMistakes.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setReviewTab("all")}
-                className={`rounded-full px-3 py-1 text-[0.72rem] font-medium ${
-                  reviewTab === "all"
-                    ? "bg-white/10 text-white"
-                    : "text-[var(--muted)] hover:text-white"
-                }`}
-              >
-                All ({reviewLog.length})
-              </button>
-            </div>
-            {list.length === 0 ? (
-              <p className="py-4 text-center text-[0.8rem] text-[var(--muted)]">
-                Clean first-try round — zero misses.
-              </p>
-            ) : (
-              <ul className="m-0 flex max-h-[15rem] list-none flex-col gap-2 overflow-y-auto p-0">
-                {list.map((entry, idx) => (
-                  <li
-                    key={idx}
-                    className={`rounded-[10px] border border-white/5 bg-white/[0.02] px-3 py-2.5 border-l-[3px] ${
-                      entry.wasCorrect ? "border-l-[var(--correct)]" : "border-l-[var(--error)]"
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="arabic-inline text-[1.2rem] font-semibold" lang="ar">
-                        {entry.exercise.expectedArabic}
-                      </span>
-                      <span className="font-mono text-[11px] text-[var(--text-soft)]">
-                        {entry.exercise.expectedTranslit[0]}
-                      </span>
-                    </div>
-                    <div className="mt-0.5 text-[0.76rem] text-[var(--muted)]">
-                      {entry.exercise.expectedEn}
-                    </div>
-                    {!entry.wasCorrect && entry.explanation && (
-                      <div className="mt-1 text-[0.72rem] text-[var(--error-strong)]">
-                        {entry.explanation}
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-2.5">
-            {firstTryMistakes.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  const retryItems = firstTryMistakes.map((m, i) => ({
-                    ...m.exercise,
-                    id: `${m.exercise.id}:mr:${i}`,
-                  }));
-                  // Fresh practice state so we NEVER overwrite the completed lesson session!
-                  setActiveSessionId(null);
-                  setBaseExercises(retryItems);
-                  setQueue(retryItems);
-                  setCurrentIndex(0);
-                  setReviewLog([]);
-                  setFirstAttempts(new Map());
-                  setResponseTimes([]);
-                  setStreak(0);
-                  setBestStreak(0);
-                  setSessionStartMs(Date.now());
-                  setElapsedSec(0);
-                  setFinished(false);
-                }}
-                className="button button--accent"
-              >
-                <RotateCcw className="h-4 w-4" /> Practice missed
-              </button>
-            )}
-            <button type="button" onClick={onExit} className="button button--primary">
-              Back to Path <ArrowRight className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      </div>
+      <SessionSummaryView
+        accuracyPct={accuracyPct}
+        firstTryCorrect={firstTryCorrect}
+        firstTryCount={firstTryCount}
+        quizTotalCount={quizTotalCount}
+        bestStreak={bestStreak}
+        elapsedSec={elapsedSec}
+        reviewLog={reviewLog}
+        reviewTab={reviewTab}
+        skillUnlocked={skillUnlocked}
+        passedGate={passedGate}
+        waveInfo={waveInfo}
+        onChangeReviewTab={setReviewTab}
+        onPracticeMissed={(mistakes) => {
+          const retryItems = mistakes.map((m, i) => ({
+            ...m.exercise,
+            id: `${m.exercise.id}:mr:${i}`,
+          }));
+          // Fresh practice state so we NEVER overwrite the completed lesson session
+          setActiveSessionId(null);
+          setBaseExercises(retryItems);
+          setQueue(retryItems);
+          setCurrentIndex(0);
+          setReviewLog([]);
+          setFirstAttempts(new Map());
+          setResponseTimes([]);
+          setStreak(0);
+          setBestStreak(0);
+          setSessionStartMs(Date.now());
+          setElapsedSec(0);
+          setFinished(false);
+        }}
+        onExit={onExit}
+      />
     );
   }
 
   if (!current) {
     return (
-      <div className="nateq-stage mx-auto max-w-[36rem] p-8 text-center">
+      <div className="hero-surface nateq-stage mx-auto max-w-[36rem] p-8 text-center">
         <p className="text-[var(--muted)]">No exercises found for this mode yet.</p>
-        <button type="button" onClick={onExit} className="button button--primary mt-4">
+        <button type="button" onClick={onExit} className="button button--primary mt-4 min-h-[3rem]">
           Back
         </button>
       </div>
     );
   }
 
-  const remainingTiles = current.tiles?.filter((t) => !pickedTileIds.includes(t.id)) ?? [];
   const statusTag =
     current.reinforcementSource && current.reinforcementSource !== "current"
       ? current.reinforcementSource === "remedial_burst"
@@ -750,38 +682,54 @@ export function SessionPlayer({
 
   const hintText =
     hintLevel === 1
-      ? current.hintLevels?.nudge ?? current.expectedTranslit[0]
+      ? current.hintLevels?.nudge ?? current.expectedTranslit[0] ?? null
       : hintLevel === 2
-        ? current.hintLevels?.skeleton ?? current.expectedTranslit[0]
+        ? current.hintLevels?.skeleton ?? current.expectedTranslit[0] ?? null
         : hintLevel === 3
-          ? current.hintLevels?.full ?? current.expectedTranslit[0]
+          ? current.hintLevels?.full ?? current.expectedTranslit[0] ?? null
           : null;
 
+  const manualSubmitDisabled =
+    submitting ||
+    (current.kind === "tile_build" || current.kind === "morphology_snap"
+      ? pickedTileIds.length === 0
+      : current.kind === "clitic_surgery"
+        ? Object.keys(cliticAssignments).length === 0
+        : !typedInput.trim());
+
+  const showChoiceOrListen = isChoiceViewKind(current.kind);
+
   return (
-    <div className="mx-auto flex w-full max-w-[54rem] flex-col gap-3 pb-24 sm:pb-6">
-      {/* Calm top bar */}
+    <div className="mx-auto flex w-full max-w-[54rem] flex-col gap-3 overflow-x-hidden pb-28 sm:pb-6">
+      {/* Top bar */}
       <div className="flex items-center justify-between gap-2">
-        <button type="button" onClick={onExit} className="glass-pill">
-          <ArrowLeft className="h-3.5 w-3.5" />
-          <span className="max-w-[11rem] truncate sm:max-w-[18rem]">{title}</span>
+        <button
+          type="button"
+          onClick={onExit}
+          className="glass-pill min-h-[2.75rem] sm:min-h-[2.15rem]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+          <span className="max-w-[9.5rem] truncate sm:max-w-[18rem]">{title}</span>
         </button>
         <div className="flex items-center gap-1.5">
           {grammarNote && (
             <button
               type="button"
               onClick={() => setShowGrammarDrawer((v) => !v)}
-              className="glass-pill"
+              className="glass-pill min-h-[2.75rem] sm:min-h-[2.15rem]"
               title="Grammar rule (F1)"
             >
               <BookOpen className="h-3.5 w-3.5 text-[var(--accent)]" />
               <span className="hidden sm:inline">Rule</span>
             </button>
           )}
-          {current.invisibleInkEligible && (
+          {current.invisibleInkEligible && !isEarFirstKind(current.kind) && (
             <button
               type="button"
               onClick={() => setInkEnabled((v) => !v)}
-              className={`glass-pill ${inkEnabled ? "border-[var(--accent-line)] text-[var(--accent-strong)]" : ""}`}
+              className={`glass-pill min-h-[2.75rem] sm:min-h-[2.15rem] ${
+                inkEnabled ? "border-[var(--accent-line)] text-[var(--accent-strong)]" : ""
+              }`}
               title="Invisible Ink veil (Alt+F)"
             >
               {inkEnabled ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
@@ -792,7 +740,7 @@ export function SessionPlayer({
       </div>
 
       {/* Slim stats & progress */}
-      <div className="stats-pill-bar relative flex items-center justify-between gap-4 overflow-hidden px-5 py-2.5">
+      <div className="stats-pill-bar relative flex items-center justify-between gap-3 overflow-hidden px-4 py-2.5 sm:px-5">
         <div className="flex items-center gap-5 sm:gap-7">
           <div className="flex flex-col">
             <span className="font-mono text-[1rem] font-medium tabular-nums text-[var(--accent)]">
@@ -821,16 +769,9 @@ export function SessionPlayer({
         </div>
         <div className="flex items-center gap-2 font-mono text-[0.72rem] tabular-nums text-[var(--muted)]">
           {current.kind === "teach_card" ? (
-            <>
-              <span className="text-[var(--accent-strong)]">
-                Learn {teachPosition}/{teachTotal}
-              </span>
-              {waveInfo && waveInfo.totalBatches > 1 && (
-                <span className="hidden sm:inline">
-                  · Wave {waveInfo.batch}/{waveInfo.totalBatches}
-                </span>
-              )}
-            </>
+            <span className="text-[var(--accent-strong)]">
+              Learn {teachPosition}/{teachTotal}
+            </span>
           ) : teachTotal > 0 ? (
             <span>
               {quizPosition} / {quizQueueTotal} quiz
@@ -846,9 +787,21 @@ export function SessionPlayer({
         </div>
       </div>
 
-      {/* Collapsible grammar reference drawer — shows ALL rules & pitfalls */}
+      {/* Wave banner */}
+      {waveInfo && waveInfo.totalBatches > 1 && (
+        <div className="note-pill flex items-center justify-between gap-2 rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-4 py-1.5 font-mono text-[0.72rem] text-[var(--text-soft)]">
+          <span className="font-semibold text-[var(--note)]">
+            Wave {waveInfo.batch}/{waveInfo.totalBatches}
+          </span>
+          <span className="text-[var(--muted)]">
+            {waveInfo.introducedCount}/{waveInfo.totalInSkill} words introduced
+          </span>
+        </div>
+      )}
+
+      {/* Collapsible grammar reference drawer */}
       {showGrammarDrawer && grammarNote && (
-        <div className="nateq-card border-[var(--accent-line)] p-4 text-[0.8rem] animate-fade-up">
+        <div className="surface-card nateq-card border-[var(--accent-line)] p-4 text-[0.8rem] animate-fade-up">
           <div className="mb-1 font-semibold text-[var(--accent-strong)]">{grammarNote.title}</div>
           <p className="m-0 text-[var(--text-soft)]">{grammarNote.summary}</p>
           {grammarNote.englishHook && (
@@ -884,168 +837,143 @@ export function SessionPlayer({
         </div>
       )}
 
-      {/* Calm Main Stage */}
-      <div className="nateq-stage flex min-h-[22rem] flex-col items-center justify-center px-5 py-8 transition-opacity sm:min-h-[25rem] sm:px-9 sm:py-10">
-        {/* De-badged meta row: 1 modality label + max 1 subtle status text */}
-        <div className="mb-5 flex w-full max-w-[44rem] items-center justify-between gap-2 font-mono text-[0.68rem] text-[var(--muted)]">
-          <div className="flex items-center gap-2.5">
-            <span className="rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--accent-strong)]">
-              {current.promptBadge}
-            </span>
-            {statusTag && (
-              <span className="text-[10px] uppercase tracking-[0.1em] text-[var(--muted)]">
-                {statusTag}
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-1.5">
-            {current.promptArabicFull && current.promptArabicFull !== displayedArabic && (
-              <button
-                type="button"
-                onClick={() => setShowFullHarakatPeek((v) => !v)}
-                className="rounded-full border border-[var(--border)] px-2.5 py-1 text-[10px] uppercase tracking-wider text-[var(--text-soft)] hover:border-[var(--border-hover)]"
-              >
-                {showFullHarakatPeek ? "hide vowels" : "vowels"}
-              </button>
-            )}
-            {current.kind !== "teach_card" && !feedback && (
-              <button
-                type="button"
-                onClick={advanceHint}
-                className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] px-2.5 py-1 text-[10px] uppercase tracking-wider text-[var(--muted)] hover:border-[var(--border-hover)] hover:text-white"
-              >
-                <HelpCircle className="h-3 w-3" />
-                {hintLevel === 0 ? "hint" : hintLevel === 1 ? "more" : hintLevel === 2 ? "reveal" : "shown"}
-              </button>
-            )}
-          </div>
-        </div>
+      {/* Main Exercise Stage */}
+      <div className="hero-surface nateq-stage flex min-h-[21rem] w-full flex-col items-center justify-center overflow-x-hidden px-4 py-6 sm:min-h-[25rem] sm:px-9 sm:py-10">
+        <StageMetaHeader
+          promptBadge={current.promptBadge}
+          statusTag={statusTag}
+          canToggleVowels={canToggleVowels}
+          showFullHarakatPeek={showFullHarakatPeek}
+          onToggleVowels={() => {
+            playTactile("tap", sfx);
+            setShowFullHarakatPeek((v) => !v);
+          }}
+          canHint={current.kind !== "teach_card" && !feedback}
+          hintLevel={hintLevel}
+          onAdvanceHint={advanceHint}
+        />
 
-        {/* Inline morphology rule intro (first time seeing a drillKind) */}
-        {current.grammarRuleIntro && !feedback && (
-          <div className="mb-4 flex w-full max-w-[38rem] flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-3 text-[0.78rem]">
-            <div className="min-w-0 flex-1">
-              <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--accent)]">
-                {current.grammarRuleIntro.title}
-              </div>
-              <div className="mt-0.5 text-[var(--text-soft)]">{current.grammarRuleIntro.summary}</div>
-            </div>
-            <div className="text-right">
-              <div className="arabic-inline text-[1.05rem] font-semibold" lang="ar">
-                {current.grammarRuleIntro.exampleAr}
-              </div>
-              <div className="font-mono text-[10px] text-[var(--muted)]">
-                {current.grammarRuleIntro.exampleTr}
-              </div>
-            </div>
-          </div>
-        )}
+        {current.grammarRuleIntro && !feedback && <RuleIntroBanner intro={current.grammarRuleIntro} />}
 
-        <p className="m-0 mb-3 text-center text-[0.88rem] text-[var(--muted)]">
+        <p className="m-0 mb-3 text-center text-[0.9rem] text-[var(--muted)]">
           {current.promptQuestion}
         </p>
 
-        {/* FLATTENED, CALM TEACH CARD (no nested glowing boxes, 2 SpeakButtons total!) */}
-        {current.kind === "teach_card" && (
-          <div
-            key={current.id}
-            className="my-2 flex w-full max-w-[34rem] flex-col items-center gap-4 text-center animate-fade-up"
+        {hintLevel > 0 && !feedback && <HintLadderBar hintLevel={hintLevel} hintText={hintText} />}
+
+        {current.kind === "teach_card" ? (
+          <TeachCardView
+            current={current}
+            dialectId={dialectId}
+            displayedArabic={displayedArabic}
+            matchedInlineRule={matchedInlineRule}
+            onInspectWord={onInspectWord}
+          />
+        ) : showChoiceOrListen ? (
+          <ChoiceAndListenViews
+            current={current}
+            dialectId={dialectId}
+            arabiziSettings={prefs.arabiziSettings}
+            displayedArabic={displayedArabic}
+            showFullHarakatPeek={showFullHarakatPeek}
+            inkEnabled={inkEnabled}
+            inkRevealed={inkRevealed}
+            feedback={Boolean(feedback)}
+            submitting={submitting}
+            selectedOptionId={selectedOptionId}
+            typedInput={typedInput}
+            inputRef={inputRef}
+            audioCue={audioCue}
+            onSelectOption={(opt) => void submitAnswer({ option: opt })}
+            onChangeTypedInput={setTypedInput}
+            onSubmitTyped={() => void submitAnswer()}
+            onInspectWord={onInspectWord}
+            onTapCue={() => playTactile("tap", sfx)}
+          />
+        ) : (
+          <ProductionAndMorphViews
+            current={current}
+            dialectId={dialectId}
+            arabiziSettings={prefs.arabiziSettings}
+            displayedArabic={displayedArabic}
+            inkEnabled={inkEnabled}
+            inkRevealed={inkRevealed}
+            feedback={Boolean(feedback)}
+            submitting={submitting}
+            typedInput={typedInput}
+            pickedTileIds={pickedTileIds}
+            cliticAssignments={cliticAssignments}
+            hintLevel={hintLevel}
+            inputRef={inputRef}
+            audioCue={audioCue}
+            onChangeTypedInput={setTypedInput}
+            onSubmitTyped={() => void submitAnswer()}
+            onPickTile={(id) => setPickedTileIds((prev) => [...prev, id])}
+            onRemoveTile={(id) => setPickedTileIds((prev) => prev.filter((x) => x !== id))}
+            onChangeCliticAssignments={setCliticAssignments}
+            onFinishDialogue={(userInput, allCorrect, trapReason) =>
+              void submitAnswer({
+                userInput,
+                selectedOptionCorrect: allCorrect,
+                selectedTrapReason: trapReason,
+              })
+            }
+            onSetDialogueAudioText={setDialogueAudioText}
+            onTapCue={() => playTactile("tap", sfx)}
+            onTileCue={() => playTactile("tile", sfx)}
+            onOutcomeCue={(ok) => playTactile(ok ? "correct" : "wrong", sfx)}
+          />
+        )}
+
+        {!feedback && current.kind !== "teach_card" && isIntroStage && hintLevel < 3 && (
+          <button
+            type="button"
+            onClick={advanceHint}
+            className="mt-4 min-h-[2.75rem] rounded-full border border-white/10 bg-white/[0.02] px-4 py-1 text-[0.76rem] text-[var(--muted)] hover:border-[var(--note-line)] hover:text-[var(--text)] sm:min-h-[2rem]"
           >
-            <div className="arabic-display font-semibold text-[var(--text)]" lang="ar" dir="rtl">
-              {current.promptArabic}
-            </div>
+            {hintLevel === 0 ? "Need a nudge?" : hintLevel === 1 ? "Show letter shape" : "Reveal sound"}
+          </button>
+        )}
 
-            <div className="flex items-center justify-center gap-2">
-              <SpeakButton text={current.expectedArabic} dialectId={dialectId} hotkey="s" label="Listen" />
-              <SpeakButton text={current.expectedArabic} dialectId={dialectId} slow label="Slow" />
-            </div>
+        {feedback && (
+          <AnswerFeedbackBanner
+            current={current}
+            dialectId={dialectId}
+            feedback={feedback}
+            isIntroStage={isIntroStage}
+            remedialAdded={remedialAdded}
+            deepCoach={deepCoach}
+            coachLoading={coachLoading}
+            coachError={coachError}
+            aiChecking={aiChecking}
+            onExplainRule={() => void explainRule()}
+            onOverride={() =>
+              void submitAnswer({ userInput: feedback.userAnswer, allowAiJudge: true })
+            }
+            onInspectWord={onInspectWord}
+          />
+        )}
+      </div>
 
-            {current.promptTranslit && (
-              <div className="font-mono text-[1.05rem] tracking-[0.04em] text-[var(--accent-strong)]">
-                {current.promptTranslit}
-              </div>
-            )}
-
-            <div>
-              <div className="text-[1.45rem] font-semibold tracking-tight text-[var(--text)] sm:text-[1.7rem]">
-                {current.promptEn}
-              </div>
-              {current.literalGloss && (
-                <div className="mt-1 font-mono text-[11px] text-[var(--muted)]">
-                  Literal: {current.literalGloss}
-                </div>
-              )}
-            </div>
-
-            {/* Targeted Arabizi symbol legend (shown ONLY for special letters inside this word!) */}
-            {current.arabiziLegend && current.arabiziLegend.length > 0 && (
-              <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-[var(--border)] pt-3 text-[0.74rem] text-[var(--muted)]">
-                {current.arabiziLegend.map((entry) => (
-                  <span key={entry.symbol} className="inline-flex items-center gap-1.5">
-                    <code className="font-mono font-semibold text-[var(--text-soft)]">{entry.symbol}</code>
-                    <span className="arabic-inline text-[0.95rem]" lang="ar">{entry.arabic}</span>
-                    <span>({entry.sound})</span>
-                  </span>
-                ))}
-              </div>
-            )}
-
-            {(current.grammarNote || current.regionNote) && (
-              <div className="w-full border-t border-[var(--border)] pt-3 text-left text-[0.8rem] leading-relaxed text-[var(--text-soft)]">
-                {current.grammarNote && <div>{current.grammarNote}</div>}
-                {current.regionNote && (
-                  <div className="mt-1 font-mono text-[11px] text-[var(--muted)]">
-                    Region: {current.regionNote}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {matchedInlineRule && (
-              <div className="flex w-full items-center justify-between gap-3 border-t border-[var(--border)] pt-3 text-left text-[0.78rem]">
-                <div className="min-w-0">
-                  <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--accent)]">
-                    Pattern · {matchedInlineRule.label}:
-                  </span>{" "}
-                  <code className="font-mono text-[11px] text-[var(--text-soft)]">
-                    {matchedInlineRule.pattern}
-                  </code>
-                </div>
-                <span className="shrink-0 text-[var(--muted)]">{matchedInlineRule.exampleEn}</span>
-              </div>
-            )}
-
-            {current.exampleAr && (
-              <div className="w-full border-t border-[var(--border)] pt-3.5 text-center">
-                <div className="mb-1 flex items-center justify-center gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--muted)]">
-                  <span>Example</span>
-                </div>
-                <div className="arabic-reading text-[1.35rem] font-medium" dir="rtl">
-                  {onInspectWord ? (
-                    <ClickableArabic text={current.exampleAr} onInspect={onInspectWord} />
-                  ) : (
-                    <span className="arabic-inline" lang="ar">{current.exampleAr}</span>
-                  )}
-                </div>
-                {current.exampleTr && (
-                  <div className="mt-0.5 font-mono text-[11px] text-[var(--text-soft)]">
-                    {current.exampleTr}
-                  </div>
-                )}
-                {current.exampleEn && (
-                  <div className="mt-0.5 text-[0.8rem] text-[var(--muted)]">
-                    {current.exampleEn}
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="mt-2 flex w-full flex-col gap-2 sm:flex-row sm:justify-center">
+      {/* Sticky mobile/desktop thumb-zone action dock */}
+      <div className="thumb-dock fixed right-0 bottom-0 left-0 z-30 border-t border-[var(--border)] bg-[var(--bg-elevated)]/95 px-4 py-3 pb-[max(0.8rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+        <div className="mx-auto flex w-full max-w-[42rem] items-center justify-end gap-2.5">
+          {current.kind === "teach_card" ? (
+            <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-center">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void submitAnswer({ alreadyKnown: true })}
+                className="button button--ghost min-h-[2.9rem] w-full sm:w-auto sm:min-w-[11rem]"
+              >
+                Already know this
+                <kbd className="hidden text-[10px] leading-none sm:inline">k</kbd>
+              </button>
               <button
                 type="button"
                 disabled={submitting}
                 onClick={() => void submitAnswer({ alreadyKnown: false })}
-                className="button button--primary min-h-[2.85rem] flex-1 sm:flex-initial sm:min-w-[14rem]"
+                className="button button--primary min-h-[3rem] w-full flex-1 sm:w-auto sm:flex-initial sm:min-w-[14rem]"
               >
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Got it — practice"}
                 <kbd className="hidden border-black/20 bg-black/15 text-[10px] leading-none text-black/80 sm:inline">
@@ -1053,460 +981,26 @@ export function SessionPlayer({
                 </kbd>
                 <ArrowRight className="h-4 w-4" />
               </button>
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => void submitAnswer({ alreadyKnown: true })}
-                className="button button--ghost min-h-[2.85rem]"
-              >
-                Already know this
-                <kbd className="hidden text-[10px] leading-none sm:inline">k</kbd>
-              </button>
             </div>
-          </div>
-        )}
-
-        {/* Arabic display prompt with Invisible Ink */}
-        {current.promptArabic && current.kind !== "cloze" && current.kind !== "teach_card" && (
-          <div key={current.id} className="my-2 flex w-full max-w-[40rem] flex-col items-center gap-2.5 animate-fade-up">
-            <InvisibleInk
-              text={displayedArabic ?? ""}
-              enabled={current.invisibleInkEligible && inkEnabled}
-              concealed={!inkRevealed && !feedback}
-              dialect={dialectId}
-            >
-              {displayedArabic}
-            </InvisibleInk>
-            <div className="flex items-center gap-1.5">
-              <SpeakButton text={current.expectedArabic} dialectId={dialectId} hotkey="s" label="Listen" />
-              <SpeakButton text={current.expectedArabic} dialectId={dialectId} slow variant="icon" />
-            </div>
-          </div>
-        )}
-
-        {/* Cloze sentence (now with SpeakButton & ClickableArabic & peek vowels!) */}
-        {current.kind === "cloze" && current.sentenceParts && (
-          <div className="my-4 flex flex-col items-center gap-2.5 animate-fade-up">
-            <div
-              dir="rtl"
-              lang="ar"
-              className="arabic-reading flex flex-wrap items-center justify-center gap-2 text-[1.75rem] font-semibold text-[var(--text)] sm:text-[2.15rem]"
-            >
-              {onInspectWord ? (
-                <ClickableArabic text={current.sentenceParts.before} onInspect={onInspectWord} />
-              ) : (
-                <span>{current.sentenceParts.before}</span>
-              )}
-              <span className="inline-block min-w-[4.5rem] rounded-[10px] border border-dashed border-[var(--accent-line)] bg-[var(--accent-soft)] px-3 py-0.5 text-center text-[var(--accent-strong)]">
-                {feedback ? current.sentenceParts.blank : "___"}
-              </span>
-              {onInspectWord ? (
-                <ClickableArabic text={current.sentenceParts.after} onInspect={onInspectWord} />
-              ) : (
-                <span>{current.sentenceParts.after}</span>
-              )}
-            </div>
-            {current.exampleAr && (
-              <SpeakButton text={current.exampleAr} dialectId={dialectId} label="Hear sentence" />
-            )}
-          </div>
-        )}
-
-        {/* English prompt for production modes */}
-        {(current.kind === "arabic_choice" ||
-          current.kind === "tile_build" ||
-          current.kind === "morphology_snap" ||
-          current.kind === "free_translate" ||
-          current.kind === "type_arabic" ||
-          current.kind === "contrast_pick") && (
-          <div className="my-2 text-center">
-            <div className="text-[1.45rem] font-semibold tracking-tight text-[var(--text)] sm:text-[1.8rem]">
-              {current.promptEn}
-            </div>
-            {current.kind === "free_translate" && current.grammarNote && (
-              <div className="mt-1 font-mono text-[11px] text-[var(--muted)]">
-                {current.grammarNote}
-              </div>
-            )}
-            {current.morphMeta?.root && (
-              <div className="mt-1 font-mono text-[11px] text-[var(--muted)]">
-                Root: <span className="arabic-inline text-[1.05rem] text-[var(--text-soft)]" lang="ar">{current.morphMeta.root}</span>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Progressive Hint Ladder display */}
-        {hintLevel > 0 && hintText && !feedback && (
-          <div className="mb-3 flex items-center gap-2 rounded-full border border-[var(--accent-line)] bg-[var(--bg-elevated)] px-3.5 py-1 font-mono text-[0.78rem] text-[var(--text-soft)] animate-fade-up">
-            <span className="text-[10px] uppercase tracking-wider text-[var(--muted)]">
-              {hintLevel === 1 ? "nudge" : hintLevel === 2 ? "shape" : "answer"}
-            </span>
-            <span className={hintLevel === 3 ? "text-[var(--accent-strong)]" : ""}>{hintText}</span>
-          </div>
-        )}
-
-        {/* Multiple-choice options */}
-        {current.options && (
-          <div
-            key={`opts:${current.id}`}
-            className="mt-5 grid w-full max-w-[42rem] grid-cols-1 gap-2.5 sm:grid-cols-2"
-          >
-            {current.options.map((opt, idx) => {
-              const chosen = selectedOptionId === opt.id;
-              let stateCls = "nateq-card-hover";
-              if (feedback) {
-                if (opt.isCorrect) {
-                  stateCls = "border-[var(--correct-line)] bg-[var(--correct-soft)]";
-                } else if (chosen) {
-                  stateCls = "border-[var(--error)] bg-[var(--error-soft)] animate-word-nudge";
-                } else {
-                  stateCls = "opacity-45";
-                }
-              }
-              return (
-                <button
-                  key={`${current.id}:${opt.id}:${idx}`}
-                  type="button"
-                  disabled={Boolean(feedback) || submitting}
-                  onClick={() => void submitAnswer({ option: opt })}
-                  className={`nateq-card flex min-h-[3.5rem] items-center justify-between gap-3 px-4 py-3 text-left ${stateCls}`}
-                >
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/10 bg-black/40 font-mono text-[11px] text-[var(--muted)]">
-                    {idx + 1}
-                  </span>
-                  <div className="flex flex-1 flex-col items-end text-right sm:items-start sm:text-left">
-                    {opt.arabic ? (
-                      <span className="arabic-inline w-full text-right text-[1.4rem] font-semibold text-[var(--text)]" lang="ar">
-                        {opt.arabic}
-                      </span>
-                    ) : (
-                      <span className="w-full text-left text-[0.9rem] font-medium text-[var(--text)]">
-                        {opt.label}
-                      </span>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {/* RTL Word-Tile Builder & Morphology Surgery (clean unhyphenated chip labels!) */}
-        {(current.kind === "tile_build" || current.kind === "morphology_snap") && current.tiles && (
-          <div className="mt-5 flex w-full max-w-[42rem] flex-col gap-4">
-            <div
-              dir="rtl"
-              className="flex min-h-[4rem] flex-wrap items-center justify-center gap-2 rounded-[14px] border border-[var(--border-strong)] bg-black/50 p-3"
-            >
-              {pickedTileIds.length === 0 ? (
-                <span className="font-mono text-[0.75rem] text-[var(--muted)]/65" dir="ltr">
-                  Tap Arabic pieces below right-to-left…
-                </span>
-              ) : (
-                pickedTileIds.map((id) => {
-                  const tile = current.tiles!.find((t) => t.id === id);
-                  if (!tile) return null;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      disabled={Boolean(feedback)}
-                      onClick={() => setPickedTileIds((prev) => prev.filter((x) => x !== id))}
-                      className="arabic-inline rounded-[10px] border border-[var(--accent-line)] bg-[var(--accent-soft)] px-3.5 py-2 text-[1.25rem] font-semibold text-[var(--text)]"
-                      lang="ar"
-                    >
-                      {cleanTileDisplay(tile.text, current.kind === "morphology_snap")}
-                    </button>
-                  );
-                })
-              )}
-            </div>
-            <div dir="rtl" className="flex flex-wrap items-center justify-center gap-2">
-              {remainingTiles.map((tile) => (
-                <button
-                  key={tile.id}
-                  type="button"
-                  disabled={Boolean(feedback)}
-                  onClick={() => setPickedTileIds((prev) => [...prev, tile.id])}
-                  className="arabic-inline nateq-card nateq-card-hover px-3.5 py-2 text-[1.25rem] font-medium text-[var(--text)]"
-                  lang="ar"
-                >
-                  {cleanTileDisplay(tile.text, current.kind === "morphology_snap")}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Free Typing */}
-        {(current.kind === "type_arabizi" ||
-          current.kind === "type_arabic" ||
-          current.kind === "free_translate") && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void submitAnswer();
-            }}
-            className="mt-5 flex w-full max-w-[30rem] flex-col items-center gap-3"
-          >
-            <input
-              ref={inputRef}
-              type="text"
-              dir={current.kind === "type_arabic" ? "rtl" : "ltr"}
-              lang={current.kind === "type_arabic" ? "ar" : "en"}
-              value={typedInput}
-              disabled={Boolean(feedback)}
-              onChange={(e) => setTypedInput(e.target.value)}
-              placeholder={
-                current.kind === "type_arabic"
-                  ? "اكتب هنا..."
-                  : current.kind === "free_translate"
-                    ? "Arabic or Arabizi..."
-                    : "Type Arabizi (hint: ?)..."
-              }
-              autoComplete="off"
-              autoCorrect="off"
-              autoCapitalize="off"
-              spellCheck={false}
-              className={`w-full rounded-[14px] border bg-black/70 px-4 py-3 text-center text-[1.25rem] focus:outline-none ${
-                current.kind === "type_arabic"
-                  ? "font-[var(--font-arabic)]"
-                  : "font-mono tracking-[0.06em]"
-              } ${
-                !typedInput
-                  ? "border-[var(--border-strong)] text-[var(--text)] focus:border-[var(--accent)]"
-                  : liveMatch?.complete
-                    ? "border-[var(--correct)] text-[var(--text)]"
-                    : !liveMatch || liveMatch.validPrefix || current.kind === "free_translate"
-                      ? "border-[var(--accent-line)] text-[var(--text)]"
-                      : "border-[var(--error-line)] text-[var(--error-strong)]"
-              }`}
-            />
-            {liveMatch?.complete && !feedback && (
-              <span className="font-mono text-[11px] text-[var(--text-soft)]">
-                Exact match — hit Enter
-              </span>
-            )}
-          </form>
-        )}
-
-        {/* Friendly nudge button during Stage 1 */}
-        {!feedback && current.kind !== "teach_card" && isIntroStage && hintLevel < 3 && (
-          <button
-            type="button"
-            onClick={advanceHint}
-            className="mt-4 rounded-full border border-white/10 bg-white/[0.02] px-3.5 py-1 text-[0.74rem] text-[var(--muted)] hover:border-[var(--accent-line)] hover:text-[var(--text)]"
-          >
-            {hintLevel === 0 ? "Need a nudge?" : hintLevel === 1 ? "Show letter shape" : "Reveal sound"}
-          </button>
-        )}
-
-        {/* Harmonized feedback panel (zero Darja blue/green clash!) */}
-        {feedback && (
-          <div
-            className={`mt-6 w-full max-w-[42rem] rounded-[14px] border p-4 animate-fade-up ${
-              feedback.wasCorrect
-                ? "feedback-panel-ok"
-                : isIntroStage
-                  ? "feedback-panel-warn"
-                  : "feedback-panel-err"
-            }`}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-2.5">
-                {feedback.wasCorrect ? (
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--correct)]" />
-                ) : isIntroStage ? (
-                  <HelpCircle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--warn)]" />
-                ) : (
-                  <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--error-strong)]" />
-                )}
-                <div>
-                  <div className="text-[0.9rem] font-semibold text-[var(--text)]">
-                    {feedback.wasCorrect
-                      ? feedback.aiJudged
-                        ? "Accepted — natural paraphrase"
-                        : "Clean!"
-                      : isIntroStage
-                        ? "Missed on first look — we'll retry it cleanly"
-                        : feedback.diagnosis?.title ?? "Review this one"}
-                  </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 text-[0.84rem]">
-                    <span className="arabic-inline text-[1.2rem] font-semibold text-[var(--text)]" lang="ar">
-                      {current.expectedArabic}
-                    </span>
-                    <SpeakButton text={current.expectedArabic} dialectId={dialectId} variant="icon" />
-                    <span className="font-mono text-[12px] text-[var(--text-soft)]">
-                      {current.expectedTranslit[0]}
-                    </span>
-                    <span className="text-[var(--muted)]">— {current.expectedEn}</span>
-                  </div>
-                  {feedback.wasCorrect && feedback.softNote && (
-                    <p className="m-0 mt-1.5 font-mono text-[11px] text-[var(--warn)]">
-                      {feedback.softNote}
-                    </p>
-                  )}
-                  {!feedback.wasCorrect && feedback.diagnosis?.explanation && (
-                    <p className="m-0 mt-1.5 text-[0.8rem] text-[var(--text-soft)]">
-                      {feedback.diagnosis.explanation}
-                    </p>
-                  )}
-                  {feedback.coachingQuotaBlocked && (
-                    <p className="m-0 mt-1.5 font-mono text-[11px] text-[var(--muted)]">
-                      Daily Flash-Lite coaching limit reached — showing deterministic rule feedback.
-                    </p>
-                  )}
-                  {current.exampleAr && (
-                    <div className="mt-2.5 border-t border-white/[0.07] pt-2 text-[0.76rem]">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="arabic-reading text-[1.05rem] text-[var(--text)]">
-                          {onInspectWord ? (
-                            <ClickableArabic text={current.exampleAr} onInspect={onInspectWord} />
-                          ) : (
-                            <span className="arabic-inline" lang="ar">{current.exampleAr}</span>
-                          )}
-                        </div>
-                        <SpeakButton text={current.exampleAr} dialectId={dialectId} variant="icon" />
-                      </div>
-                      <div className="text-[var(--muted)]">{current.exampleEn}</div>
-                    </div>
-                  )}
-                  {remedialAdded && (
-                    <div className="mt-2 font-mono text-[11px] text-[var(--warn)]">
-                      ↳ Queued a quick rule-repair drill next.
-                    </div>
-                  )}
-                </div>
-              </div>
-              <span className="shrink-0 rounded-full border border-white/10 bg-black/35 px-2 py-0.5 font-mono text-[10px] text-[var(--muted)]">
-                {feedback.nextDueDays > 0
-                  ? `+${feedback.nextDueDays}d`
-                  : !feedback.wasCorrect
-                    ? "retry"
-                    : "soon"}
-              </span>
-            </div>
-
-            {deepCoach && (
-              <div className="mt-3 rounded-[10px] border border-[var(--accent-line)] bg-black/40 p-3 text-[0.78rem] animate-fade-up">
-                <div className="font-semibold text-[var(--text)]">{deepCoach.ruleTitle}</div>
-                <p className="m-0 mt-1 text-[var(--text-soft)]">{deepCoach.whyWrong}</p>
-                {deepCoach.memoryHook && (
-                  <p className="m-0 mt-1 font-mono text-[11px] text-[var(--accent-strong)]">
-                    Hook: {deepCoach.memoryHook}
-                  </p>
-                )}
-              </div>
-            )}
-
-            {coachError && (
-              <p className="m-0 mt-2 font-mono text-[11px] text-[var(--warn)]">{coachError}</p>
-            )}
-
-            {!feedback.wasCorrect && (
-              <div className="mt-3 flex flex-wrap justify-end gap-2">
-                {!deepCoach && (
-                  <button
-                    type="button"
-                    disabled={coachLoading}
-                    onClick={async () => {
-                      setCoachLoading(true);
-                      setCoachError(null);
-                      try {
-                        const res = await fetch("/api/ai/coach", {
-                          method: "POST",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({
-                            dialectId,
-                            userAnswer: feedback.userAnswer || "(blank)",
-                            expectedArabic: current.expectedArabic,
-                            expectedTranslit: current.expectedTranslit[0] ?? "",
-                            meaningEn: current.expectedEn,
-                            errorTag: feedback.diagnosis?.tag ?? null,
-                          }),
-                        });
-                        const data = await res.json();
-                        if (res.ok && data.explanation) {
-                          setDeepCoach(data.explanation);
-                        } else if (res.status === 429) {
-                          setCoachError(data.error ?? "Daily AI explanation limit reached.");
-                        } else {
-                          setCoachError(data.error ?? "Could not fetch explanation right now.");
-                        }
-                      } finally {
-                        setCoachLoading(false);
-                      }
-                    }}
-                    className="button button--accent button--small"
-                  >
-                    {coachLoading ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <BookOpen className="h-3.5 w-3.5" />
-                    )}
-                    Explain rule
-                  </button>
-                )}
-                {!feedback.aiJudged &&
-                  (current.kind === "type_arabizi" ||
-                    current.kind === "type_arabic" ||
-                    current.kind === "tile_build") && (
-                    <button
-                      type="button"
-                      disabled={aiChecking}
-                      onClick={() =>
-                        void submitAnswer({ userInput: feedback.userAnswer, allowAiJudge: true })
-                      }
-                      className="button button--ghost button--small"
-                    >
-                      {aiChecking ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />
-                      )}
-                      My answer also works?
-                    </button>
-                  )}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Sticky mobile/desktop thumb-zone action bar */}
-      <div className="fixed right-0 bottom-0 left-0 z-30 border-t border-[var(--border)] bg-[var(--bg-elevated)]/92 px-4 py-3 pb-[max(0.8rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
-        <div className="mx-auto flex w-full max-w-[42rem] items-center justify-end gap-2.5">
-          {feedback ? (
+          ) : feedback ? (
             <button
               type="button"
               onClick={goNext}
-              className="button button--primary min-h-[2.8rem] w-full sm:w-auto sm:min-w-[10rem]"
+              className="button button--primary min-h-[3rem] w-full sm:w-auto sm:min-w-[11rem]"
             >
               {currentIndex + 1 >= queue.length ? "Finish round" : "Continue"}
               <ArrowRight className="h-4 w-4" />
             </button>
-          ) : (
-            (current.kind === "tile_build" ||
-              current.kind === "morphology_snap" ||
-              current.kind === "type_arabizi" ||
-              current.kind === "type_arabic" ||
-              current.kind === "free_translate") && (
-              <button
-                type="button"
-                disabled={
-                  submitting ||
-                  (current.kind === "tile_build" || current.kind === "morphology_snap"
-                    ? pickedTileIds.length === 0
-                    : !typedInput.trim())
-                }
-                onClick={() => void submitAnswer()}
-                className="button button--primary min-h-[2.8rem] w-full sm:w-auto sm:min-w-[10rem]"
-              >
-                {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Check"}
-              </button>
-            )
-          )}
+          ) : hasManualSubmit(current) ? (
+            <button
+              type="button"
+              disabled={manualSubmitDisabled}
+              onClick={() => void submitAnswer()}
+              className="button button--primary min-h-[3rem] w-full sm:w-auto sm:min-w-[11rem]"
+            >
+              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Check"}
+            </button>
+          ) : null}
         </div>
       </div>
     </div>

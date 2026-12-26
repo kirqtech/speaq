@@ -1,9 +1,34 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Loader2, Mic, MicOff, PhoneOff } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  AlertTriangle,
+  BookmarkCheck,
+  BookmarkPlus,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  Coffee,
+  Car,
+  Crosshair,
+  HeartPulse,
+  History,
+  LifeBuoy,
+  Loader2,
+  Mic,
+  MicOff,
+  PhoneOff,
+  RefreshCw,
+  ShoppingBag,
+  Sparkles,
+  Sun,
+  Trophy,
+  Volume2,
+} from "lucide-react";
 import { GoogleGenAI, Modality } from "@google/genai";
-import type { DialectId } from "@/db/schema";
+import type { DialectId, VoiceScorecard } from "@/db/schema";
+import { ClickableArabic } from "./ClickableArabic";
 
 const WORKLET_PROCESSOR_SOURCE = `
 class PcmCaptureProcessor extends AudioWorkletProcessor {
@@ -87,125 +112,864 @@ function base64Pcm16ToFloat32(base64: string): Float32Array {
   return out;
 }
 
+function computeAnalyserRms(analyser: AnalyserNode | null, buffer: Uint8Array<ArrayBuffer>): number {
+  if (!analyser) return 0;
+  analyser.getByteTimeDomainData(buffer);
+  let sumSq = 0;
+  for (let i = 0; i < buffer.length; i += 1) {
+    const centered = (buffer[i]! - 128) / 128;
+    sumSq += centered * centered;
+  }
+  return Math.sqrt(sumSq / buffer.length);
+}
+
+function hasArabicScript(text: string): boolean {
+  return /[\u0600-\u06FF]/.test(text);
+}
+
+function clampScore(value: number | null | undefined): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(100, Math.round(value)));
+}
+
+function formatDuration(sec: number): string {
+  const safe = Math.max(0, Math.floor(sec));
+  const mins = Math.floor(safe / 60);
+  const rem = safe % 60;
+  return `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+}
+
+function formatSessionDate(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return "";
+  return dt.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function safeTeardown(fn: () => void) {
+  try {
+    fn();
+  } catch {
+    // Resource may already be stopped or closed during teardown.
+  }
+}
+
+export type LiveUnitSummary = {
+  id: string;
+  unitNumber: number;
+  title: string;
+};
+
+type RegisterMode = "street" | "polite" | "natural";
+type PaceMode = "slow" | "natural" | "brisk";
+type CallMode = "boss" | "scenario" | "free";
+
+type PresetKey = "cafe" | "taxi" | "pharmacy" | "market" | "weekend" | "boss";
+
+type ScenarioPreset = {
+  key: PresetKey;
+  label: string;
+  subtitle: string;
+  mode: CallMode;
+  slugs: Record<DialectId, string>;
+  contexts: Record<DialectId, string>;
+};
+
+const SCENARIO_PRESETS: ScenarioPreset[] = [
+  {
+    key: "cafe",
+    label: "Café Order",
+    subtitle: "Coffee, sugar & quick banter",
+    mode: "scenario",
+    slugs: {
+      algerian: "algiers-cafe-order",
+      shami: "cafe-order-beirut",
+    },
+    contexts: {
+      algerian: "Ordering coffee or mint tea at a neighborhood café in Algiers and chatting casually with the waiter.",
+      shami: "Ordering coffee and pastries at a cozy café in Beirut or Amman and chatting lightly with the barista.",
+    },
+  },
+  {
+    key: "taxi",
+    label: "Taxi & Directions",
+    subtitle: "Route, turns & fare",
+    mode: "scenario",
+    slugs: {
+      algerian: "yassir-taxi-algiers",
+      shami: "taxi-damascus-directions",
+    },
+    contexts: {
+      algerian: "Taking a taxi across Algiers, giving clear turn-by-turn directions, and confirming the fare.",
+      shami: "Riding in a taxi across Damascus or Amman, explaining where to drop you off, and checking the fare.",
+    },
+  },
+  {
+    key: "pharmacy",
+    label: "Pharmacy",
+    subtitle: "Symptoms & quick advice",
+    mode: "scenario",
+    slugs: {
+      algerian: "pharmacy-algiers-sick",
+      shami: "pharmacy-and-market-errands",
+    },
+    contexts: {
+      algerian: "Visiting an Algiers pharmacy to describe a headache or cold and ask how to take the medicine.",
+      shami: "Stopping at a neighborhood pharmacy to describe simple symptoms and ask for medicine.",
+    },
+  },
+  {
+    key: "market",
+    label: "Market Haggle",
+    subtitle: "Prices, discounts & banter",
+    mode: "scenario",
+    slugs: {
+      algerian: "hanout-grocery-run",
+      shami: "pharmacy-and-market-errands",
+    },
+    contexts: {
+      algerian: "Buying produce at a local hanout or street market in Algiers, asking prices, and politely bargaining down.",
+      shami: "Shopping in a lively souq or produce stand, asking prices, and playfully bargaining for a better deal.",
+    },
+  },
+  {
+    key: "weekend",
+    label: "Weekend Plans",
+    subtitle: "Timing, spots & invites",
+    mode: "scenario",
+    slugs: {
+      algerian: "weekend-beach-tipaza",
+      shami: "making-weekend-plans",
+    },
+    contexts: {
+      algerian: "Making relaxed weekend plans with a friend in Algiers — choosing a time, spot, and ride.",
+      shami: "Planning a weekend meetup with a friend — suggesting times, cafés, and inviting another friend.",
+    },
+  },
+  {
+    key: "boss",
+    label: "Unit Boss Call",
+    subtitle: "Test active unit goals",
+    mode: "boss",
+    slugs: {
+      algerian: "",
+      shami: "",
+    },
+    contexts: {
+      algerian: "Unit Boss Call in Algerian Darja: hold a natural everyday street conversation hitting key vocabulary and follow-ups.",
+      shami: "Unit Boss Call in Shami: hold a natural everyday street conversation hitting key vocabulary and follow-ups.",
+    },
+  },
+];
+
+const REGISTER_OPTIONS: Array<{ value: RegisterMode; label: string }> = [
+  { value: "street", label: "Street" },
+  { value: "natural", label: "Natural" },
+  { value: "polite", label: "Polite" },
+];
+
+const PACE_OPTIONS: Array<{ value: PaceMode; label: string }> = [
+  { value: "slow", label: "Slow" },
+  { value: "natural", label: "Natural" },
+  { value: "brisk", label: "Brisk" },
+];
+
 type TranscriptLine = {
   id: number;
   speaker: "you" | "partner" | "system";
   text: string;
+  tsMs: number;
   active: boolean;
 };
+
+type TargetWord = {
+  ar: string;
+  plain: string;
+  tr: string;
+  en: string;
+};
+
+type CallMetadata = {
+  dialectId: DialectId;
+  unitId?: string;
+  unitTitle?: string | null;
+  scenarioSlug?: string;
+  scenarioTitle: string;
+  mode: CallMode;
+  targetWords: TargetWord[];
+  activeErrorTags: string[];
+};
+
+type DebriefState = {
+  loading: boolean;
+  error: string | null;
+  notice: string | null;
+  quotaBlocked: boolean;
+  configError: boolean;
+  shortCall: boolean;
+  sessionId: string | null;
+  scorecard: VoiceScorecard | null;
+  durationSec: number;
+  scenarioTitle: string;
+  dialectId: DialectId;
+};
+
+type VoiceSessionRecord = {
+  id: string;
+  scenarioTitle: string;
+  mode: string;
+  durationSec: number;
+  fluencyScore: number | null;
+  purityScore: number | null;
+  vocabReuseScore: number | null;
+  scorecardJson: VoiceScorecard | null;
+  completedAt: string | null;
+};
+
+function presetIcon(key: PresetKey) {
+  switch (key) {
+    case "cafe":
+      return Coffee;
+    case "taxi":
+      return Car;
+    case "pharmacy":
+      return HeartPulse;
+    case "market":
+      return ShoppingBag;
+    case "weekend":
+      return Sun;
+    case "boss":
+      return Trophy;
+  }
+}
+
+function findPresetBySlug(slug: string | undefined): PresetKey | null {
+  if (!slug) return null;
+  const hit = SCENARIO_PRESETS.find(
+    (p) => p.slugs.algerian === slug || p.slugs.shami === slug
+  );
+  return hit ? hit.key : null;
+}
+
+function ScoreBar({
+  label,
+  value,
+  colorVar,
+  softVar,
+}: {
+  label: string;
+  value: number;
+  colorVar: string;
+  softVar: string;
+}) {
+  const pct = clampScore(value);
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2 text-[0.78rem]">
+        <span className="font-medium text-[var(--text-soft)]">{label}</span>
+        <span className="font-mono text-[0.78rem] font-semibold tabular-nums" style={{ color: colorVar }}>
+          {pct}%
+        </span>
+      </div>
+      <div
+        className="h-2.5 w-full overflow-hidden rounded-full border border-white/[0.06]"
+        style={{ background: softVar }}
+        role="progressbar"
+        aria-label={label}
+        aria-valuenow={pct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
+        <div
+          className="h-full rounded-full transition-all duration-500 ease-out"
+          style={{ width: `${pct}%`, background: colorVar }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function ScorecardView({
+  scorecard,
+  dialectId,
+  scenarioTitle,
+  durationSec,
+  completedAt,
+  notice,
+  onInspectWord,
+  savedStates,
+  onSaveVocab,
+}: {
+  scorecard: VoiceScorecard;
+  dialectId: DialectId;
+  scenarioTitle: string;
+  durationSec: number;
+  completedAt?: string | null;
+  notice?: string | null;
+  onInspectWord?: (word: string) => void;
+  savedStates: Record<string, "saving" | "saved" | "error">;
+  onSaveVocab: (item: { ar: string; plain: string; tr: string; en: string }) => void;
+}) {
+  return (
+    <div className="space-y-4 text-left">
+      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--border)] pb-3">
+        <div className="min-w-0">
+          <h3 className="m-0 break-words text-[1.05rem] font-semibold text-[var(--text)]">
+            {scenarioTitle}
+          </h3>
+          <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[11px] tabular-nums text-[var(--muted)]">
+            <span className="inline-flex items-center gap-1">
+              <Clock className="h-3 w-3" /> {formatDuration(durationSec)}
+            </span>
+            {completedAt ? <span>· {formatSessionDate(completedAt)}</span> : null}
+          </div>
+        </div>
+        <span className="voice-pill inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--voice-line)] bg-[var(--voice-soft)] px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-[var(--voice)]">
+          <Sparkles className="h-3 w-3" /> Debrief
+        </span>
+      </div>
+
+      {notice && (
+        <div className="note-card rounded-[12px] border border-[var(--note-line)] bg-[var(--note-soft)] px-3.5 py-2.5 text-[0.78rem] text-[var(--text-soft)]">
+          {notice}
+        </div>
+      )}
+
+      {scorecard.summary && (
+        <p className="m-0 text-[0.86rem] leading-relaxed text-[var(--text-soft)]">
+          {scorecard.summary}
+        </p>
+      )}
+
+      {/* 3 crisp horizontal score bars */}
+      <div className="surface-card space-y-3 rounded-[14px] border border-[var(--border)] bg-white/[0.025] p-3.5">
+        <ScoreBar
+          label="Fluency"
+          value={scorecard.fluencyScore}
+          colorVar="var(--voice)"
+          softVar="var(--voice-soft)"
+        />
+        <ScoreBar
+          label="Dialect Purity"
+          value={scorecard.purityScore}
+          colorVar="var(--correct)"
+          softVar="var(--correct-soft)"
+        />
+        <ScoreBar
+          label="Vocab Reuse"
+          value={scorecard.vocabReuseScore}
+          colorVar="var(--accent)"
+          softVar="var(--accent-soft)"
+        />
+      </div>
+
+      {/* Strengths */}
+      {scorecard.strengths?.length > 0 && (
+        <div className="space-y-2">
+          <h4 className="m-0 font-mono text-[11px] uppercase tracking-wider text-[var(--correct-strong)]">
+            Strengths
+          </h4>
+          <div className="flex flex-wrap gap-2">
+            {scorecard.strengths.map((s, idx) => (
+              <span
+                key={idx}
+                className="inline-flex items-start gap-1.5 rounded-[12px] border border-[var(--correct-line)] bg-[var(--correct-soft)] px-3 py-1.5 text-[0.8rem] leading-snug text-[var(--correct-strong)]"
+              >
+                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>{s}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Exact Fixes */}
+      {scorecard.fixes?.length > 0 && (
+        <div className="space-y-2">
+          <h4 className="m-0 font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
+            Exact Fixes
+          </h4>
+          <div className="space-y-2.5">
+            {scorecard.fixes.map((fix, idx) => (
+              <div
+                key={idx}
+                className="surface-card space-y-2 rounded-[14px] border border-[var(--border)] bg-white/[0.02] p-3.5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--muted)]">
+                    You said → Natural street form
+                  </span>
+                  {fix.errorTag && (
+                    <span className="rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-2 py-0.5 font-mono text-[10px] text-[var(--note)]">
+                      {fix.errorTag}
+                    </span>
+                  )}
+                </div>
+                <div className="space-y-1 text-[0.86rem]">
+                  <div className="text-[var(--muted)] line-through" dir="auto">
+                    {fix.said}
+                  </div>
+                  <div
+                    className="text-[1.08rem] font-semibold leading-[1.7] text-[var(--accent-strong)]"
+                    dir="auto"
+                  >
+                    {onInspectWord && hasArabicScript(fix.better) ? (
+                      <ClickableArabic text={fix.better} onInspect={onInspectWord} />
+                    ) : (
+                      fix.better
+                    )}
+                  </div>
+                </div>
+                {fix.why && (
+                  <p className="m-0 text-[0.78rem] leading-relaxed text-[var(--text-soft)]">
+                    {fix.why}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Fusha / Dialect Leaks */}
+      {scorecard.leaks?.length > 0 && (
+        <div className="space-y-2">
+          <h4 className="m-0 font-mono text-[11px] uppercase tracking-wider text-[var(--error-strong)]">
+            Fusha &amp; Dialect Leaks
+          </h4>
+          <div className="space-y-2">
+            {scorecard.leaks.map((leak, idx) => {
+              const isFusha = leak.kind === "fusha";
+              return (
+                <div
+                  key={idx}
+                  className={`flex flex-wrap items-start justify-between gap-2 rounded-[12px] border px-3.5 py-2.5 text-[0.8rem] ${
+                    isFusha
+                      ? "border-[var(--error-line)] bg-[var(--error-soft)] text-[var(--error-strong)]"
+                      : "border-[var(--note-line)] bg-[var(--note-soft)] text-[var(--note)]"
+                  }`}
+                >
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                      <span className="font-mono text-[10px] uppercase tracking-wider">
+                        {isFusha ? "Fusha leak" : "Other dialect"}
+                      </span>
+                    </div>
+                    <div className="text-[0.88rem] text-[var(--text)]" dir="auto">
+                      <span className="line-through opacity-75">{leak.token}</span>
+                      <span className="mx-2 opacity-60">→</span>
+                      <strong className="leading-[1.7]">
+                        {onInspectWord && hasArabicScript(leak.suggestion) ? (
+                          <ClickableArabic text={leak.suggestion} onInspect={onInspectWord} />
+                        ) : (
+                          leak.suggestion
+                        )}
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Save to FSRS */}
+      {scorecard.saveableVocab?.length > 0 && (
+        <div className="space-y-2">
+          <h4 className="m-0 font-mono text-[11px] uppercase tracking-wider text-[var(--accent-strong)]">
+            Save to FSRS Queue
+          </h4>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {scorecard.saveableVocab.map((item, idx) => {
+              const key = `${dialectId}:${item.plain || item.ar}`;
+              const st = savedStates[key];
+              const isSaved = st === "saved";
+              const isSaving = st === "saving";
+              const isErr = st === "error";
+              return (
+                <button
+                  key={`${key}:${idx}`}
+                  type="button"
+                  disabled={isSaved || isSaving}
+                  onClick={() => onSaveVocab(item)}
+                  className={`flex min-h-[48px] w-full items-center justify-between gap-2 rounded-[12px] border px-3.5 py-2.5 text-left transition ${
+                    isSaved
+                      ? "border-[var(--correct-line)] bg-[var(--correct-soft)] text-[var(--correct-strong)]"
+                      : isErr
+                        ? "border-[var(--error-line)] bg-[var(--error-soft)] text-[var(--error-strong)]"
+                        : "border-[var(--accent-line)] bg-white/[0.03] text-[var(--text)] hover:bg-[var(--accent-soft)]"
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="text-[1rem] font-semibold leading-[1.65]" dir="rtl" lang="ar">
+                      {item.ar}
+                    </div>
+                    <div className="truncate text-[0.74rem] text-[var(--muted)]">
+                      <span className="font-mono text-[var(--text-soft)]">{item.tr}</span> ·{" "}
+                      {item.en}
+                    </div>
+                  </div>
+                  <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px]">
+                    {isSaving ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : isSaved ? (
+                      <>
+                        <BookmarkCheck className="h-4 w-4" /> Saved
+                      </>
+                    ) : isErr ? (
+                      "Retry"
+                    ) : (
+                      <>
+                        <BookmarkPlus className="h-4 w-4 text-[var(--accent)]" /> Save
+                      </>
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function LiveVoicePanel({
   dialectId,
   liveUsed,
   onSessionStarted,
+  activeUnitId,
+  units,
+  onInspectWord,
+  initialScenarioSlug,
 }: {
   dialectId: DialectId;
   liveUsed?: number;
-  onSessionStarted: () => void;
+  onSessionStarted?: () => void;
+  activeUnitId?: string;
+  units?: LiveUnitSummary[];
+  onInspectWord?: (word: string) => void;
+  initialScenarioSlug?: string;
 }) {
-  const [status, setStatus] = useState<"idle" | "connecting" | "connected" | "error">("idle");
+  const [selectedPreset, setSelectedPreset] = useState<PresetKey>(() => {
+    const matched = findPresetBySlug(initialScenarioSlug);
+    if (matched) return matched;
+    return activeUnitId ? "boss" : "cafe";
+  });
+  const [customScenarioSlug, setCustomScenarioSlug] = useState<string | null>(() => {
+    if (!initialScenarioSlug) return null;
+    return findPresetBySlug(initialScenarioSlug) ? null : initialScenarioSlug;
+  });
+  const [selectedUnitId, setSelectedUnitId] = useState<string>(() => {
+    if (activeUnitId) return activeUnitId;
+    return units?.[0]?.id ?? "";
+  });
+  const [registerMode, setRegisterMode] = useState<RegisterMode>("natural");
+  const [pace, setPace] = useState<PaceMode>("natural");
+
+  const [phase, setPhase] = useState<"setup" | "connecting" | "active" | "debrief" | "error">(
+    "setup"
+  );
   const [muted, setMuted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [activeSpeaker, setActiveSpeaker] = useState<"idle" | "you" | "partner">("idle");
+  const [targetStripOpen, setTargetStripOpen] = useState(false);
+
   const [transcript, setTranscript] = useState<TranscriptLine[]>([]);
+  const [callMeta, setCallMeta] = useState<CallMetadata | null>(null);
+  const [debrief, setDebrief] = useState<DebriefState | null>(null);
+  const [savedVocabMap, setSavedVocabMap] = useState<
+    Record<string, "saving" | "saved" | "error">
+  >({});
+
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historySessions, setHistorySessions] = useState<VoiceSessionRecord[]>([]);
+  const [expandedSessionId, setExpandedSessionId] = useState<string | null>(null);
 
   const mutedRef = useRef(false);
   const errorOccurredRef = useRef(false);
+  const intentionalCloseRef = useRef(false);
   const connectGenRef = useRef(0);
   const lineIdRef = useRef(1);
+  const callStartMsRef = useRef(0);
+  const callTimerRef = useRef<number | null>(null);
+  const transcriptRef = useRef<TranscriptLine[]>([]);
+  const callMetaRef = useRef<CallMetadata | null>(null);
+  const lastDebriefInputRef = useRef<{
+    meta: CallMetadata;
+    durationSec: number;
+    turns: Array<{ speaker: "you" | "partner"; text: string; tsMs: number }>;
+  } | null>(null);
+
   const sessionRef = useRef<{ close?: () => void; sendRealtimeInput?: (p: unknown) => void } | null>(
     null
   );
   const streamRef = useRef<MediaStream | null>(null);
   const ctxInRef = useRef<AudioContext | null>(null);
   const ctxOutRef = useRef<AudioContext | null>(null);
+  const inAnalyserRef = useRef<AnalyserNode | null>(null);
+  const outAnalyserRef = useRef<AnalyserNode | null>(null);
   const workletNodeRef = useRef<AudioNode | null>(null);
   const workletUrlRef = useRef<string | null>(null);
   const activeSourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set());
   const nextPlayTimeRef = useRef(0);
+  const rafRef = useRef<number | null>(null);
+  const transcriptScrollRef = useRef<HTMLDivElement | null>(null);
 
+  const outerRingRef = useRef<HTMLDivElement | null>(null);
+  const midRingRef = useRef<HTMLDivElement | null>(null);
+  const coreOrbRef = useRef<HTMLDivElement | null>(null);
+
+  const prevDialectRef = useRef<DialectId>(dialectId);
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
   mutedRef.current = muted;
+
+  const activeUnit = useMemo(() => {
+    if (!units?.length) return null;
+    return units.find((u) => u.id === selectedUnitId) ?? units.find((u) => u.id === activeUnitId) ?? units[0];
+  }, [units, selectedUnitId, activeUnitId]);
+
+  useEffect(() => {
+    if (activeUnitId) {
+      setSelectedUnitId(activeUnitId);
+    } else if (units?.length && !units.some((u) => u.id === selectedUnitId)) {
+      setSelectedUnitId(units[0]!.id);
+    }
+  }, [activeUnitId, units, selectedUnitId]);
+
+  useEffect(() => {
+    if (!initialScenarioSlug) return;
+    const matched = findPresetBySlug(initialScenarioSlug);
+    if (matched) {
+      setSelectedPreset(matched);
+      setCustomScenarioSlug(null);
+    } else {
+      setCustomScenarioSlug(initialScenarioSlug);
+    }
+  }, [initialScenarioSlug]);
+
+  const stopMeterLoop = useCallback(() => {
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    if (outerRingRef.current) {
+      outerRingRef.current.style.transform = "";
+      outerRingRef.current.style.opacity = "";
+    }
+    if (midRingRef.current) {
+      midRingRef.current.style.transform = "";
+      midRingRef.current.style.opacity = "";
+    }
+    if (coreOrbRef.current) {
+      coreOrbRef.current.style.transform = "";
+      coreOrbRef.current.style.boxShadow = "";
+    }
+  }, []);
 
   const clearPlaybackQueue = useCallback(() => {
     for (const src of activeSourcesRef.current) {
-      try {
+      safeTeardown(() => {
         src.onended = null;
         src.stop();
-      } catch {}
+      });
     }
     activeSourcesRef.current.clear();
     nextPlayTimeRef.current = ctxOutRef.current?.currentTime ?? 0;
   }, []);
 
-  const stopSession = useCallback(
-    (preserveErrorStatus = false) => {
-      connectGenRef.current += 1;
-      clearPlaybackQueue();
-      try {
-        workletNodeRef.current?.disconnect();
-      } catch {}
-      workletNodeRef.current = null;
-      if (workletUrlRef.current) {
-        URL.revokeObjectURL(workletUrlRef.current);
-        workletUrlRef.current = null;
-      }
-      try {
-        sessionRef.current?.close?.();
-      } catch {}
-      sessionRef.current = null;
-      try {
-        streamRef.current?.getTracks().forEach((t) => t.stop());
-      } catch {}
-      streamRef.current = null;
-      try {
-        void ctxInRef.current?.close();
-      } catch {}
-      ctxInRef.current = null;
-      try {
-        void ctxOutRef.current?.close();
-      } catch {}
-      ctxOutRef.current = null;
-      nextPlayTimeRef.current = 0;
-      if (!preserveErrorStatus) {
-        setStatus("idle");
-      }
-    },
-    [clearPlaybackQueue]
-  );
+  const teardownMedia = useCallback(() => {
+    connectGenRef.current += 1;
+    intentionalCloseRef.current = true;
+    if (callTimerRef.current !== null) {
+      window.clearInterval(callTimerRef.current);
+      callTimerRef.current = null;
+    }
+    stopMeterLoop();
+    clearPlaybackQueue();
+    safeTeardown(() => workletNodeRef.current?.disconnect());
+    workletNodeRef.current = null;
+    safeTeardown(() => inAnalyserRef.current?.disconnect());
+    inAnalyserRef.current = null;
+    safeTeardown(() => outAnalyserRef.current?.disconnect());
+    outAnalyserRef.current = null;
+    if (workletUrlRef.current) {
+      URL.revokeObjectURL(workletUrlRef.current);
+      workletUrlRef.current = null;
+    }
+    safeTeardown(() => sessionRef.current?.close?.());
+    sessionRef.current = null;
+    safeTeardown(() => streamRef.current?.getTracks().forEach((t) => t.stop()));
+    streamRef.current = null;
+    safeTeardown(() => void ctxInRef.current?.close());
+    ctxInRef.current = null;
+    safeTeardown(() => void ctxOutRef.current?.close());
+    ctxOutRef.current = null;
+    nextPlayTimeRef.current = 0;
+    setActiveSpeaker("idle");
+  }, [clearPlaybackQueue, stopMeterLoop]);
 
-  useEffect(() => () => stopSession(false), [stopSession]);
+  useEffect(() => () => teardownMedia(), [teardownMedia]);
+
+  const loadHistory = useCallback(async (targetDialect: DialectId) => {
+    setHistoryLoading(true);
+    setHistoryError(null);
+    try {
+      const res = await fetch(
+        `/api/ai/voice-sessions?dialect=${encodeURIComponent(targetDialect)}&limit=20`
+      );
+      const data = (await res.json()) as {
+        sessions?: VoiceSessionRecord[];
+        error?: string;
+      };
+      if (!res.ok) {
+        setHistoryError(data.error ?? "Could not load past calls.");
+        return;
+      }
+      setHistorySessions(Array.isArray(data.sessions) ? data.sessions : []);
+    } catch {
+      setHistoryError("Could not load past calls.");
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (prevDialectRef.current !== dialectId) {
+      prevDialectRef.current = dialectId;
+      teardownMedia();
+      transcriptRef.current = [];
+      callMetaRef.current = null;
+      lastDebriefInputRef.current = null;
+      setTranscript([]);
+      setCallMeta(null);
+      setDebrief(null);
+      setError(null);
+      setMuted(false);
+      setElapsedSec(0);
+      setExpandedSessionId(null);
+      setSavedVocabMap({});
+      setPhase("setup");
+    }
+    void loadHistory(dialectId);
+  }, [dialectId, loadHistory, teardownMedia]);
+
+  useEffect(() => {
+    const el = transcriptScrollRef.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [transcript]);
+
+  const startMeterLoop = useCallback(() => {
+    stopMeterLoop();
+    const reduceMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const inBuf = new Uint8Array(new ArrayBuffer(256));
+    const outBuf = new Uint8Array(new ArrayBuffer(256));
+    let smoothLevel = 0;
+    let lastSpeaker: "idle" | "you" | "partner" = "idle";
+    let holdUntil = 0;
+    const startTs = performance.now();
+
+    const tick = (now: number) => {
+      if (phaseRef.current !== "active") return;
+      const inRms = mutedRef.current ? 0 : computeAnalyserRms(inAnalyserRef.current, inBuf);
+      const outRms = computeAnalyserRms(outAnalyserRef.current, outBuf);
+      const inNorm = Math.min(1, inRms * 4.2);
+      const outNorm = Math.min(1, outRms * 3.8);
+      const target = Math.max(inNorm, outNorm);
+      smoothLevel = smoothLevel * 0.76 + target * 0.24;
+
+      const breath = reduceMotion ? 0 : Math.sin((now - startTs) / 950) * 0.035;
+      const outerScale = reduceMotion ? 1 : 1 + breath + smoothLevel * 0.52;
+      const midScale = reduceMotion ? 1 : 1 + breath * 0.6 + smoothLevel * 0.28;
+      const coreScale = reduceMotion ? 1 : 1 + smoothLevel * 0.1;
+
+      if (outerRingRef.current) {
+        outerRingRef.current.style.transform = `scale(${outerScale.toFixed(3)})`;
+        outerRingRef.current.style.opacity = `${Math.min(0.9, 0.22 + smoothLevel * 0.68).toFixed(3)}`;
+      }
+      if (midRingRef.current) {
+        midRingRef.current.style.transform = `scale(${midScale.toFixed(3)})`;
+        midRingRef.current.style.opacity = `${Math.min(0.95, 0.32 + smoothLevel * 0.6).toFixed(3)}`;
+      }
+      if (coreOrbRef.current) {
+        coreOrbRef.current.style.transform = `scale(${coreScale.toFixed(3)})`;
+        const glowPx = Math.round(24 + smoothLevel * 44);
+        const glowAlpha = (0.24 + smoothLevel * 0.42).toFixed(2);
+        coreOrbRef.current.style.boxShadow = `0 0 ${glowPx}px rgba(var(--voice-rgb), ${glowAlpha}), inset 0 1px 0 rgba(255, 255, 255, 0.18)`;
+      }
+
+      let candidate: "idle" | "you" | "partner" = "idle";
+      if (outNorm > 0.09 && outNorm >= inNorm * 0.9) {
+        candidate = "partner";
+      } else if (inNorm > 0.09) {
+        candidate = "you";
+      }
+
+      if (candidate !== "idle") {
+        holdUntil = now + 260;
+        if (candidate !== lastSpeaker) {
+          lastSpeaker = candidate;
+          setActiveSpeaker(candidate);
+        }
+      } else if (lastSpeaker !== "idle" && now > holdUntil) {
+        lastSpeaker = "idle";
+        setActiveSpeaker("idle");
+      }
+
+      rafRef.current = window.requestAnimationFrame(tick);
+    };
+
+    rafRef.current = window.requestAnimationFrame(tick);
+  }, [stopMeterLoop]);
 
   const appendTranscriptChunk = useCallback(
     (speaker: "you" | "partner", chunk: string, finished?: boolean) => {
       if (!chunk) return;
-      setTranscript((prev) => {
-        const last = prev[prev.length - 1];
-        if (last && last.speaker === speaker && last.active) {
-          const updated: TranscriptLine = {
-            ...last,
-            text: last.text + chunk,
-            active: !finished,
-          };
-          return [...prev.slice(0, -1), updated];
-        }
+      const prev = transcriptRef.current;
+      const last = prev[prev.length - 1];
+      let next: TranscriptLine[];
+      if (last && last.speaker === speaker && last.active) {
+        const updated: TranscriptLine = {
+          ...last,
+          text: last.text + chunk,
+          active: !finished,
+        };
+        next = [...prev.slice(0, -1), updated];
+      } else {
         const closed = prev.map((line) => (line.active ? { ...line, active: false } : line));
+        const tsMs = callStartMsRef.current > 0 ? Math.max(0, Date.now() - callStartMsRef.current) : 0;
         const nextLine: TranscriptLine = {
           id: lineIdRef.current++,
           speaker,
           text: chunk,
+          tsMs,
           active: !finished,
         };
-        return [...closed.slice(-15), nextLine];
-      });
+        next = [...closed.slice(-119), nextLine];
+      }
+      transcriptRef.current = next;
+      setTranscript(next);
     },
     []
   );
 
   const finalizeSpeakerLine = useCallback((speaker?: "you" | "partner") => {
-    setTranscript((prev) =>
-      prev.map((line) =>
-        line.active && (!speaker || line.speaker === speaker) ? { ...line, active: false } : line
-      )
+    const prev = transcriptRef.current;
+    const next = prev.map((line) =>
+      line.active && (!speaker || line.speaker === speaker) ? { ...line, active: false } : line
     );
+    transcriptRef.current = next;
+    setTranscript(next);
   }, []);
 
   const playPcmChunk = useCallback((b64: string) => {
@@ -217,7 +981,11 @@ export function LiveVoicePanel({
     buffer.copyToChannel(floats as Float32Array<ArrayBuffer>, 0);
     const src = outCtx.createBufferSource();
     src.buffer = buffer;
-    src.connect(outCtx.destination);
+    if (outAnalyserRef.current) {
+      src.connect(outAnalyserRef.current);
+    } else {
+      src.connect(outCtx.destination);
+    }
     activeSourcesRef.current.add(src);
     src.onended = () => {
       activeSourcesRef.current.delete(src);
@@ -227,28 +995,235 @@ export function LiveVoicePanel({
     nextPlayTimeRef.current = startAt + buffer.duration;
   }, []);
 
+  const runDebrief = useCallback(
+    async (
+      input: {
+        meta: CallMetadata;
+        durationSec: number;
+        turns: Array<{ speaker: "you" | "partner"; text: string; tsMs: number }>;
+      },
+      forceRun = false
+    ) => {
+      lastDebriefInputRef.current = input;
+      setPhase("debrief");
+
+      if (input.turns.length === 0 || (!forceRun && input.turns.length < 2)) {
+        setDebrief({
+          loading: false,
+          error: null,
+          notice: null,
+          quotaBlocked: false,
+          configError: false,
+          shortCall: true,
+          sessionId: null,
+          scorecard: null,
+          durationSec: input.durationSec,
+          scenarioTitle: input.meta.scenarioTitle,
+          dialectId: input.meta.dialectId,
+        });
+        return;
+      }
+
+      setDebrief({
+        loading: true,
+        error: null,
+        notice: null,
+        quotaBlocked: false,
+        configError: false,
+        shortCall: false,
+        sessionId: null,
+        scorecard: null,
+        durationSec: input.durationSec,
+        scenarioTitle: input.meta.scenarioTitle,
+        dialectId: input.meta.dialectId,
+      });
+
+      try {
+        const res = await fetch("/api/ai/live-debrief", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            dialectId: input.meta.dialectId,
+            unitId: input.meta.unitId ?? null,
+            scenarioSlug: input.meta.scenarioSlug ?? null,
+            scenarioTitle: input.meta.scenarioTitle,
+            mode: input.meta.mode,
+            durationSec: input.durationSec,
+            transcript: input.turns.slice(-120).map((t) => ({
+              speaker: t.speaker,
+              text: t.text.slice(0, 1000),
+              tsMs: t.tsMs,
+            })),
+            targetWords: input.meta.targetWords.map((w) => w.ar).slice(0, 25),
+            savedVocabCount: 0,
+          }),
+        });
+        const data = (await res.json()) as {
+          sessionId?: string | null;
+          scorecard?: VoiceScorecard;
+          quotaBlocked?: boolean;
+          configError?: boolean;
+          notice?: string;
+          error?: string;
+        };
+        if (!res.ok || !data.scorecard) {
+          setDebrief({
+            loading: false,
+            error: data.notice ?? data.error ?? "Could not generate debrief scorecard.",
+            notice: data.notice ?? null,
+            quotaBlocked: Boolean(data.quotaBlocked),
+            configError: Boolean(data.configError),
+            shortCall: false,
+            sessionId: null,
+            scorecard: null,
+            durationSec: input.durationSec,
+            scenarioTitle: input.meta.scenarioTitle,
+            dialectId: input.meta.dialectId,
+          });
+          return;
+        }
+
+        setDebrief({
+          loading: false,
+          error: null,
+          notice: data.notice ?? null,
+          quotaBlocked: Boolean(data.quotaBlocked),
+          configError: Boolean(data.configError),
+          shortCall: false,
+          sessionId: data.sessionId ?? null,
+          scorecard: data.scorecard,
+          durationSec: input.durationSec,
+          scenarioTitle: input.meta.scenarioTitle,
+          dialectId: input.meta.dialectId,
+        });
+        void loadHistory(input.meta.dialectId);
+      } catch {
+        setDebrief({
+          loading: false,
+          error: "Network error while generating your call debrief.",
+          notice: null,
+          quotaBlocked: false,
+          configError: false,
+          shortCall: false,
+          sessionId: null,
+          scorecard: null,
+          durationSec: input.durationSec,
+          scenarioTitle: input.meta.scenarioTitle,
+          dialectId: input.meta.dialectId,
+        });
+      }
+    },
+    [loadHistory]
+  );
+
+  const finishAndDebrief = useCallback(() => {
+    const turns = transcriptRef.current
+      .filter((l): l is TranscriptLine & { speaker: "you" | "partner" } => l.speaker !== "system")
+      .map((l) => ({
+        speaker: l.speaker,
+        text: l.text.trim(),
+        tsMs: l.tsMs,
+      }))
+      .filter((l) => l.text.length > 0);
+    const durationSec =
+      callStartMsRef.current > 0
+        ? Math.max(1, Math.round((Date.now() - callStartMsRef.current) / 1000))
+        : elapsedSec;
+    const meta = callMetaRef.current ?? {
+      dialectId,
+      scenarioTitle: dialectId === "shami" ? "Shami Voice Chat" : "Darja Voice Chat",
+      mode: "free" as CallMode,
+      targetWords: [],
+      activeErrorTags: [],
+    };
+    teardownMedia();
+    void runDebrief({ meta, durationSec, turns });
+  }, [dialectId, elapsedSec, runDebrief, teardownMedia]);
+
   const startLive = async () => {
     const myGen = connectGenRef.current + 1;
     connectGenRef.current = myGen;
     errorOccurredRef.current = false;
+    intentionalCloseRef.current = false;
     setError(null);
+    setMuted(false);
+    setElapsedSec(0);
+    setDebrief(null);
+    setTargetStripOpen(false);
+    transcriptRef.current = [];
     setTranscript([]);
-    setStatus("connecting");
+    setPhase("connecting");
+
+    const preset =
+      SCENARIO_PRESETS.find((p) => p.key === selectedPreset) ?? SCENARIO_PRESETS[0]!;
+    const resolvedUnitId =
+      preset.mode === "boss" ? (activeUnit?.id ?? activeUnitId ?? undefined) : undefined;
+    const resolvedSlug = customScenarioSlug
+      ? customScenarioSlug
+      : preset.slugs[dialectId] || undefined;
+    const resolvedContext = customScenarioSlug ? undefined : preset.contexts[dialectId];
+    const resolvedMode: CallMode = customScenarioSlug ? "scenario" : preset.mode;
+
     try {
+      const tokenPayload: {
+        dialectId: DialectId;
+        unitId?: string;
+        scenarioSlug?: string;
+        scenarioContext?: string;
+        mode: CallMode;
+        pace: PaceMode;
+        registerMode: RegisterMode;
+      } = {
+        dialectId,
+        mode: resolvedMode,
+        pace,
+        registerMode,
+      };
+      if (resolvedUnitId) tokenPayload.unitId = resolvedUnitId;
+      if (resolvedSlug) tokenPayload.scenarioSlug = resolvedSlug;
+      if (resolvedContext) tokenPayload.scenarioContext = resolvedContext;
+
       const res = await fetch("/api/ai/live-token", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ dialectId }),
+        body: JSON.stringify(tokenPayload),
       });
-      const data = await res.json();
+      const data = (await res.json()) as {
+        token?: string;
+        model?: string;
+        unitTitle?: string | null;
+        scenarioTitle?: string | null;
+        targetWords?: TargetWord[];
+        activeErrorTags?: string[];
+        configError?: boolean;
+        notice?: string;
+        error?: string;
+      };
       if (connectGenRef.current !== myGen) return;
-      if (!res.ok || !data.token) {
+      if (!res.ok || !data.token || !data.model) {
         errorOccurredRef.current = true;
         setError(data.notice ?? data.error ?? "Could not obtain ephemeral Live token.");
-        setStatus("error");
+        setPhase("error");
         return;
       }
-      onSessionStarted();
+
+      const fallbackTitle =
+        preset.mode === "boss" && (data.unitTitle ?? activeUnit?.title)
+          ? `Boss Call · ${data.unitTitle ?? activeUnit?.title}`
+          : preset.label;
+      const meta: CallMetadata = {
+        dialectId,
+        unitId: resolvedUnitId,
+        unitTitle: data.unitTitle ?? activeUnit?.title ?? null,
+        scenarioSlug: resolvedSlug,
+        scenarioTitle: data.scenarioTitle ?? fallbackTitle,
+        mode: resolvedMode,
+        targetWords: Array.isArray(data.targetWords) ? data.targetWords : [],
+        activeErrorTags: Array.isArray(data.activeErrorTags) ? data.activeErrorTags : [],
+      };
+      callMetaRef.current = meta;
+      setCallMeta(meta);
+      onSessionStarted?.();
 
       const micStream = await navigator.mediaDevices.getUserMedia({
         audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
@@ -261,6 +1236,14 @@ export function LiveVoicePanel({
 
       const outCtx = new AudioContext({ sampleRate: 24000 });
       ctxOutRef.current = outCtx;
+      if (outCtx.state === "suspended") {
+        void outCtx.resume().catch(() => undefined);
+      }
+      const outAnalyser = outCtx.createAnalyser();
+      outAnalyser.fftSize = 256;
+      outAnalyser.smoothingTimeConstant = 0.72;
+      outAnalyser.connect(outCtx.destination);
+      outAnalyserRef.current = outAnalyser;
       nextPlayTimeRef.current = outCtx.currentTime;
 
       const ai = new GoogleGenAI({
@@ -278,17 +1261,28 @@ export function LiveVoicePanel({
         callbacks: {
           onopen: () => {
             if (connectGenRef.current !== myGen) return;
-            setStatus("connected");
-            setTranscript([
-              {
-                id: lineIdRef.current++,
-                speaker: "system",
-                text:
-                  "Connected — speak naturally in " +
-                  (dialectId === "shami" ? "Shami." : "Algerian Darja."),
-                active: false,
-              },
-            ]);
+            callStartMsRef.current = Date.now();
+            setElapsedSec(0);
+            phaseRef.current = "active";
+            setPhase("active");
+            if (callTimerRef.current !== null) {
+              window.clearInterval(callTimerRef.current);
+            }
+            callTimerRef.current = window.setInterval(() => {
+              setElapsedSec(Math.max(0, Math.floor((Date.now() - callStartMsRef.current) / 1000)));
+            }, 1000);
+            startMeterLoop();
+            const sysLine: TranscriptLine = {
+              id: lineIdRef.current++,
+              speaker: "system",
+              text:
+                "Connected — speak naturally in " +
+                (dialectId === "shami" ? "Shami." : "Algerian Darja."),
+              tsMs: 0,
+              active: false,
+            };
+            transcriptRef.current = [sysLine];
+            setTranscript([sysLine]);
           },
           onmessage: (msg: {
             serverContent?: {
@@ -304,6 +1298,7 @@ export function LiveVoicePanel({
               inputTranscription?: { text?: string; finished?: boolean };
             };
           }) => {
+            if (connectGenRef.current !== myGen) return;
             const sc = msg.serverContent;
             if (!sc) return;
 
@@ -347,21 +1342,34 @@ export function LiveVoicePanel({
             }
           },
           onerror: (ev: unknown) => {
+            if (connectGenRef.current !== myGen || intentionalCloseRef.current) return;
             errorOccurredRef.current = true;
             setError(ev instanceof Error ? ev.message : "Live voice WebSocket error.");
-            stopSession(true);
-            setStatus("error");
+            teardownMedia();
+            setPhase("error");
           },
           onclose: () => {
-            stopSession(errorOccurredRef.current);
+            if (connectGenRef.current !== myGen || intentionalCloseRef.current) return;
+            if (errorOccurredRef.current) {
+              teardownMedia();
+              setPhase("error");
+              return;
+            }
+            const turns = transcriptRef.current.filter(
+              (l) => l.speaker !== "system" && l.text.trim().length > 0
+            );
+            if (turns.length >= 2) {
+              finishAndDebrief();
+            } else {
+              teardownMedia();
+              setPhase("setup");
+            }
           },
         },
       });
 
       if (connectGenRef.current !== myGen) {
-        try {
-          (liveSession as { close?: () => void }).close?.();
-        } catch {}
+        safeTeardown(() => (liveSession as { close?: () => void }).close?.());
         return;
       }
 
@@ -373,7 +1381,16 @@ export function LiveVoicePanel({
       // Use native device sample rate and downsample cleanly to 16kHz PCM for Gemini Live.
       const inCtx = new AudioContext();
       ctxInRef.current = inCtx;
+      if (inCtx.state === "suspended") {
+        void inCtx.resume().catch(() => undefined);
+      }
       const source = inCtx.createMediaStreamSource(micStream);
+      const inAnalyser = inCtx.createAnalyser();
+      inAnalyser.fftSize = 256;
+      inAnalyser.smoothingTimeConstant = 0.72;
+      source.connect(inAnalyser);
+      inAnalyserRef.current = inAnalyser;
+
       const silentGain = inCtx.createGain();
       silentGain.gain.value = 0;
 
@@ -381,11 +1398,11 @@ export function LiveVoicePanel({
         if (mutedRef.current || !sessionRef.current?.sendRealtimeInput) return;
         const downsampled = downsampleTo16k(raw, inCtx.sampleRate);
         const pcmB64 = floatToPcm16Base64(downsampled);
-        try {
-          sessionRef.current.sendRealtimeInput({
+        safeTeardown(() => {
+          sessionRef.current?.sendRealtimeInput?.({
             media: { data: pcmB64, mimeType: "audio/pcm;rate=16000" },
           });
-        } catch {}
+        });
       };
 
       let attachedWorklet = false;
@@ -421,7 +1438,6 @@ export function LiveVoicePanel({
       }
 
       if (!attachedWorklet) {
-        // Fallback only for environments without AudioWorklet support.
         const processor = inCtx.createScriptProcessor(4096, 1, 1);
         processor.onaudioprocess = (ev) => {
           sendChunk(ev.inputBuffer.getChannelData(0));
@@ -432,84 +1448,668 @@ export function LiveVoicePanel({
         workletNodeRef.current = processor;
       }
     } catch (err) {
+      if (connectGenRef.current !== myGen) return;
       errorOccurredRef.current = true;
-      stopSession(true);
+      teardownMedia();
       setError(err instanceof Error ? err.message : "Microphone or Live session failed.");
-      setStatus("error");
+      setPhase("error");
     }
   };
 
+  const handleSaveVocab = useCallback(
+    async (
+      targetDialect: DialectId,
+      item: { ar: string; plain: string; tr: string; en: string }
+    ) => {
+      const key = `${targetDialect}:${item.plain || item.ar}`;
+      setSavedVocabMap((prev) => ({ ...prev, [key]: "saving" }));
+      try {
+        const res = await fetch("/api/lexemes/save", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            dialectId: targetDialect,
+            arabic: item.ar,
+            plain: item.plain || undefined,
+            translit: item.tr,
+            en: item.en,
+          }),
+        });
+        setSavedVocabMap((prev) => ({ ...prev, [key]: res.ok ? "saved" : "error" }));
+      } catch {
+        setSavedVocabMap((prev) => ({ ...prev, [key]: "error" }));
+      }
+    },
+    []
+  );
+
+  const rescuePrompt =
+    dialectId === "shami"
+      ? {
+          tip: "Stuck? Say: 'How do you say… in Shami?'",
+          phraseAr: "كِيف بِيقُولُو… بِالشَّامِي؟",
+          phraseTr: "kif bi2ulu… bi-sh-shami?",
+        }
+      : {
+          tip: "Stuck? Say: 'How do you say… in Darja?'",
+          phraseAr: "كِيفَاش نْقُول… بِالدَّارْجَة؟",
+          phraseTr: "kifash ngul… b-darja?",
+        };
+
+  const speakerLabel =
+    muted && phase === "active"
+      ? "Mic muted"
+      : activeSpeaker === "partner"
+        ? "Partner speaking…"
+        : activeSpeaker === "you"
+          ? "Listening to you…"
+          : phase === "active"
+            ? "Connected · speak naturally"
+            : "Ready when you are";
+
   return (
-    <div className="nateq-stage flex flex-col items-center gap-4 p-7 text-center">
-      <div
-        className={`grid h-16 w-16 place-items-center rounded-full border transition-all ${
-          status === "connected"
-            ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] shadow-[0_0_30px_var(--accent-glow)]"
-            : "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent)]"
-        }`}
-      >
-        <Mic className={`h-7 w-7 ${status === "connected" && !muted ? "animate-pulse" : ""}`} />
-      </div>
-      <div>
-        <h2 className="m-0 text-[1.2rem] font-semibold">Live Voice Partner</h2>
-        <p className="mx-auto mt-1.5 max-w-[30rem] text-[0.8rem] leading-relaxed text-[var(--muted)]">
-          Live voice · ready
-          {typeof liveUsed === "number" && liveUsed > 0
-            ? ` · ${liveUsed} session${liveUsed === 1 ? "" : "s"} today`
-            : ""}
-        </p>
+    <div className="flex w-full min-w-0 flex-col gap-4">
+      {/* Main Studio Card */}
+      <div className="voice-card hero-surface relative flex w-full min-w-0 flex-col gap-5 overflow-hidden rounded-[22px] border border-[var(--voice-line)] bg-[var(--panel)] p-4 sm:p-6">
+        {/* Top studio bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="voice-pill inline-flex items-center gap-1.5 rounded-full border border-[var(--voice-line)] bg-[var(--voice-soft)] px-3 py-1 font-mono text-[11px] font-medium text-[var(--voice)]">
+            <Sparkles className="h-3.5 w-3.5 shrink-0" />
+            Gemini 4 Live · Unlimited Voice
+          </span>
+          {typeof liveUsed === "number" && liveUsed > 0 && (
+            <span className="font-mono text-[11px] tabular-nums text-[var(--muted)]">
+              {liveUsed} call{liveUsed === 1 ? "" : "s"} today
+            </span>
+          )}
+        </div>
+
+        {/* SETUP / CONNECTING / ERROR */}
+        {(phase === "setup" || phase === "connecting" || phase === "error") && (
+          <div className="flex flex-col gap-5">
+            {/* Calm breathing idle orb */}
+            <div className="flex flex-col items-center gap-3 pt-1 text-center">
+              <div className="relative grid h-28 w-28 place-items-center">
+                <div
+                  className="pointer-events-none absolute inset-0 rounded-full border border-[var(--voice-line)] bg-[var(--voice-soft)] opacity-55 motion-safe:animate-pulse"
+                />
+                <div
+                  className="pointer-events-none absolute inset-3 rounded-full border border-[var(--voice-line)] opacity-70"
+                />
+                <div
+                  className="relative grid h-20 w-20 place-items-center rounded-full border border-[var(--voice)] bg-[var(--voice-soft)] text-[var(--voice)]"
+                  style={{
+                    boxShadow: "0 0 36px rgba(var(--voice-rgb), 0.24)",
+                  }}
+                >
+                  {phase === "connecting" ? (
+                    <Loader2 className="h-8 w-8 animate-spin" />
+                  ) : (
+                    <Mic className="h-8 w-8" />
+                  )}
+                </div>
+              </div>
+              <div className="max-w-[28rem]">
+                <h2 className="m-0 text-[1.25rem] font-semibold tracking-tight text-[var(--text)]">
+                  {dialectId === "shami" ? "Shami" : "Darja"} Converse Studio
+                </h2>
+                <p className="m-0 mt-1 text-[0.84rem] leading-relaxed text-[var(--muted)]">
+                  Real-time street conversation with barge-in, live transcript, and instant post-call coaching.
+                </p>
+              </div>
+            </div>
+
+            {/* Scenario Chips */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
+                  Pick a scenario
+                </span>
+                {customScenarioSlug && (
+                  <span className="font-mono text-[10px] text-[var(--voice)]">
+                    Custom: {customScenarioSlug}
+                  </span>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {SCENARIO_PRESETS.map((preset) => {
+                  const Icon = presetIcon(preset.key);
+                  const active = !customScenarioSlug && selectedPreset === preset.key;
+                  const subtitle =
+                    preset.key === "boss" && activeUnit
+                      ? `U${activeUnit.unitNumber}: ${activeUnit.title}`
+                      : preset.subtitle;
+                  return (
+                    <button
+                      key={preset.key}
+                      type="button"
+                      disabled={phase === "connecting"}
+                      onClick={() => {
+                        setCustomScenarioSlug(null);
+                        setSelectedPreset(preset.key);
+                      }}
+                      className={`flex min-h-[58px] w-full min-w-0 flex-col items-start justify-center gap-1 rounded-[14px] border px-3 py-2.5 text-left transition ${
+                        active
+                          ? "border-[var(--voice)] bg-[var(--voice-soft)] text-[var(--text)] shadow-[0_0_20px_-8px_rgba(var(--voice-rgb),0.55)]"
+                          : "border-[var(--border)] bg-white/[0.025] text-[var(--text-soft)] hover:border-[var(--border-hover)] hover:bg-white/[0.05]"
+                      }`}
+                    >
+                      <div className="flex w-full items-center gap-1.5">
+                        <Icon
+                          className={`h-4 w-4 shrink-0 ${
+                            active ? "text-[var(--voice)]" : "text-[var(--muted)]"
+                          }`}
+                        />
+                        <span className="truncate text-[0.84rem] font-semibold">{preset.label}</span>
+                      </div>
+                      <span className="w-full truncate text-[0.7rem] text-[var(--muted)]">
+                        {subtitle}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {selectedPreset === "boss" && units && units.length > 1 && (
+                <select
+                  aria-label="Unit for Boss Call"
+                  value={activeUnit?.id ?? ""}
+                  disabled={phase === "connecting"}
+                  onChange={(e) => setSelectedUnitId(e.target.value)}
+                  className="mt-1 min-h-[48px] w-full rounded-[12px] border border-[var(--border-strong)] bg-black/70 px-3.5 text-[1rem] text-[var(--text)] focus:border-[var(--voice)] focus:outline-none"
+                >
+                  {units.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      Unit {u.unitNumber}: {u.title}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            {/* Register & Pace Toggles */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <span className="block font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
+                  Register
+                </span>
+                <div className="grid grid-cols-3 gap-1 rounded-[14px] border border-[var(--border)] bg-black/45 p-1">
+                  {REGISTER_OPTIONS.map((opt) => {
+                    const active = registerMode === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        disabled={phase === "connecting"}
+                        onClick={() => setRegisterMode(opt.value)}
+                        className={`min-h-[48px] rounded-[10px] px-2 text-[0.82rem] font-medium transition ${
+                          active
+                            ? "border border-[var(--voice-line)] bg-[var(--voice-soft)] text-[var(--voice)]"
+                            : "border border-transparent text-[var(--muted)] hover:text-[var(--text)]"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <span className="block font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
+                  Pace
+                </span>
+                <div className="grid grid-cols-3 gap-1 rounded-[14px] border border-[var(--border)] bg-black/45 p-1">
+                  {PACE_OPTIONS.map((opt) => {
+                    const active = pace === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        disabled={phase === "connecting"}
+                        onClick={() => setPace(opt.value)}
+                        className={`min-h-[48px] rounded-[10px] px-2 text-[0.82rem] font-medium transition ${
+                          active
+                            ? "border border-[var(--voice-line)] bg-[var(--voice-soft)] text-[var(--voice)]"
+                            : "border border-transparent text-[var(--muted)] hover:text-[var(--text)]"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {error && (
+              <div className="rounded-[12px] border border-[var(--error-line)] bg-[var(--error-soft)] px-4 py-3 text-[0.82rem] text-[var(--error-strong)]">
+                {error}
+              </div>
+            )}
+
+            <button
+              type="button"
+              disabled={phase === "connecting"}
+              onClick={() => void startLive()}
+              className="flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-[16px] border border-[var(--voice)] bg-[var(--voice-soft)] px-5 text-[0.98rem] font-semibold text-[var(--text)] transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
+              style={{ boxShadow: "0 0 28px -10px rgba(var(--voice-rgb), 0.7)" }}
+            >
+              {phase === "connecting" ? (
+                <>
+                  <Loader2 className="h-5 w-5 animate-spin text-[var(--voice)]" />
+                  Connecting mic &amp; partner…
+                </>
+              ) : (
+                <>
+                  <Mic className="h-5 w-5 text-[var(--voice)]" />
+                  Start Live Voice Call
+                </>
+              )}
+            </button>
+          </div>
+        )}
+
+        {/* ACTIVE CALL VIEW */}
+        {phase === "active" && (
+          <div className="flex flex-col gap-4">
+            {/* Call header */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+              <div className="min-w-0">
+                <h2 className="m-0 truncate text-[1.08rem] font-semibold text-[var(--text)]">
+                  {callMeta?.scenarioTitle ?? "Live Voice Call"}
+                </h2>
+                <div className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-[11px] text-[var(--muted)]">
+                  <span>{registerMode}</span>
+                  <span>·</span>
+                  <span>{pace}</span>
+                </div>
+              </div>
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--voice-line)] bg-black/50 px-3 py-1.5 font-mono text-[0.82rem] font-semibold tabular-nums text-[var(--voice)]">
+                <span className="h-2 w-2 rounded-full bg-[var(--voice)] motion-safe:animate-pulse" />
+                {formatDuration(elapsedSec)}
+              </span>
+            </div>
+
+            {/* Reactive Voice Halo Orb */}
+            <div className="flex flex-col items-center gap-3 py-2 text-center">
+              <div className="relative grid h-36 w-36 place-items-center">
+                <div
+                  ref={outerRingRef}
+                  className="pointer-events-none absolute inset-0 rounded-full border border-[var(--voice-line)] bg-[var(--voice-soft)] opacity-25 transition-opacity duration-150"
+                />
+                <div
+                  ref={midRingRef}
+                  className="pointer-events-none absolute inset-4 rounded-full border border-[var(--voice)] opacity-35 transition-opacity duration-150"
+                />
+                <div
+                  ref={coreOrbRef}
+                  className={`relative grid h-20 w-20 place-items-center rounded-full border transition-colors duration-200 ${
+                    muted
+                      ? "border-[var(--error-line)] bg-[var(--error-soft)] text-[var(--error-strong)]"
+                      : activeSpeaker === "partner"
+                        ? "border-[var(--voice)] bg-[var(--voice-soft)] text-[var(--voice)]"
+                        : "border-[var(--voice-line)] bg-[var(--voice-soft)] text-[var(--text)]"
+                  }`}
+                  style={{ boxShadow: "0 0 28px rgba(var(--voice-rgb), 0.25)" }}
+                >
+                  {muted ? (
+                    <MicOff className="h-8 w-8" />
+                  ) : activeSpeaker === "partner" ? (
+                    <Volume2 className="h-8 w-8" />
+                  ) : (
+                    <Mic className="h-8 w-8" />
+                  )}
+                </div>
+              </div>
+              <div className="font-mono text-[12px] tracking-wide text-[var(--voice)]">
+                {speakerLabel}
+              </div>
+            </div>
+
+            {/* Collapsible Target Words & Active Focus Tags */}
+            {callMeta &&
+              (callMeta.targetWords.length > 0 || callMeta.activeErrorTags.length > 0) && (
+                <div className="surface-card rounded-[14px] border border-[var(--border)] bg-white/[0.02] px-3.5 py-2.5">
+                  <button
+                    type="button"
+                    aria-expanded={targetStripOpen}
+                    onClick={() => setTargetStripOpen((v) => !v)}
+                    className="flex min-h-[40px] w-full items-center justify-between gap-2 text-left"
+                  >
+                    <span className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-[var(--text-soft)]">
+                      <Crosshair className="h-3.5 w-3.5 text-[var(--accent)]" />
+                      Targets ({callMeta.targetWords.length}) &amp; Focus (
+                      {callMeta.activeErrorTags.length})
+                    </span>
+                    {targetStripOpen ? (
+                      <ChevronUp className="h-4 w-4 text-[var(--muted)]" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4 text-[var(--muted)]" />
+                    )}
+                  </button>
+                  {targetStripOpen && (
+                    <div className="mt-2 space-y-2.5 border-t border-[var(--border)] pt-2.5">
+                      {callMeta.targetWords.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {callMeta.targetWords.map((w, i) => (
+                            <span
+                              key={`${w.plain}-${i}`}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-2.5 py-1 text-[0.76rem]"
+                            >
+                              <span className="arabic-inline font-semibold leading-[1.5] text-[var(--text)]" lang="ar">
+                                {w.ar}
+                              </span>
+                              <span className="text-[var(--muted)]">{w.en}</span>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      {callMeta.activeErrorTags.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {callMeta.activeErrorTags.map((tag) => (
+                            <span
+                              key={tag}
+                              className="rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-2.5 py-0.5 font-mono text-[10px] text-[var(--note)]"
+                            >
+                              Watch: {tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+            {/* Live Transcript Bubbles */}
+            <div
+              ref={transcriptScrollRef}
+              className="flex min-h-[11rem] max-h-[20rem] flex-col gap-2.5 overflow-y-auto rounded-[16px] border border-[var(--border)] bg-black/40 p-3.5"
+            >
+              {transcript.length === 0 ? (
+                <div className="flex flex-1 items-center justify-center text-[0.82rem] text-[var(--muted)]">
+                  Transcript appears live as you speak…
+                </div>
+              ) : (
+                transcript.map((line) => {
+                  if (line.speaker === "system") {
+                    return (
+                      <div
+                        key={line.id}
+                        className="mx-auto rounded-full border border-[var(--border)] bg-white/[0.03] px-3 py-1 text-center font-mono text-[11px] text-[var(--muted)]"
+                      >
+                        {line.text}
+                      </div>
+                    );
+                  }
+                  const isYou = line.speaker === "you";
+                  const showClickable = Boolean(onInspectWord && hasArabicScript(line.text));
+                  return (
+                    <div
+                      key={line.id}
+                      className={`max-w-[88%] rounded-[16px] border px-3.5 py-2.5 text-[0.94rem] leading-[1.7] ${
+                        isYou
+                          ? "ml-auto border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--text)]"
+                          : "mr-auto border-[var(--voice-line)] bg-[var(--voice-soft)] text-[var(--text)]"
+                      }`}
+                    >
+                      <div className="mb-0.5 font-mono text-[10px] uppercase tracking-wider text-[var(--muted)]">
+                        {isYou ? "You" : "Partner"}
+                      </div>
+                      <div dir="auto" className="break-words">
+                        {showClickable && onInspectWord ? (
+                          <ClickableArabic text={line.text} onInspect={onInspectWord} />
+                        ) : (
+                          line.text
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Quick Rescue Tip */}
+            <div className="note-card flex items-start gap-2.5 rounded-[12px] border border-[var(--note-line)] bg-[var(--note-soft)] px-3.5 py-2.5 text-[0.78rem]">
+              <LifeBuoy className="mt-0.5 h-4 w-4 shrink-0 text-[var(--note)]" />
+              <div className="min-w-0 space-y-0.5">
+                <div className="font-medium text-[var(--text)]">{rescuePrompt.tip}</div>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[var(--text-soft)]">
+                  <span className="arabic-inline text-[0.92rem] leading-[1.6]" lang="ar">
+                    {rescuePrompt.phraseAr}
+                  </span>
+                  <span className="font-mono text-[11px] text-[var(--muted)]">
+                    {rescuePrompt.phraseTr}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Big Thumb-Zone Bottom Control Bar */}
+            <div className="thumb-dock grid grid-cols-2 gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setMuted((v) => !v)}
+                className={`flex min-h-[52px] items-center justify-center gap-2 rounded-[16px] border px-4 text-[0.9rem] font-semibold transition active:scale-[0.98] ${
+                  muted
+                    ? "border-[var(--error-line)] bg-[var(--error-soft)] text-[var(--error-strong)]"
+                    : "border-[var(--border-strong)] bg-white/[0.05] text-[var(--text)] hover:bg-white/[0.09]"
+                }`}
+              >
+                {muted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5 text-[var(--voice)]" />}
+                {muted ? "Unmute" : "Mute"}
+              </button>
+              <button
+                type="button"
+                onClick={finishAndDebrief}
+                className="flex min-h-[52px] items-center justify-center gap-2 rounded-[16px] border border-[var(--error-line)] bg-[var(--error-soft)] px-4 text-[0.9rem] font-semibold text-[var(--error-strong)] transition hover:brightness-110 active:scale-[0.98]"
+              >
+                <PhoneOff className="h-5 w-5" />
+                End &amp; Debrief
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* POST-CALL DEBRIEF SCORECARD */}
+        {phase === "debrief" && debrief && (
+          <div className="flex flex-col gap-4">
+            {debrief.loading ? (
+              <div className="flex flex-col items-center gap-3 py-10 text-center">
+                <div className="grid h-14 w-14 place-items-center rounded-full border border-[var(--voice-line)] bg-[var(--voice-soft)] text-[var(--voice)]">
+                  <Loader2 className="h-6 w-6 animate-spin" />
+                </div>
+                <div>
+                  <h3 className="m-0 text-[1.05rem] font-semibold text-[var(--text)]">
+                    Scoring your call…
+                  </h3>
+                  <p className="m-0 mt-1 text-[0.82rem] text-[var(--muted)]">
+                    Checking fluency, dialect purity, and vocab reuse.
+                  </p>
+                </div>
+              </div>
+            ) : debrief.shortCall ? (
+              <div className="space-y-3 py-4 text-center">
+                <h3 className="m-0 text-[1.08rem] font-semibold text-[var(--text)]">
+                  Quick call ({formatDuration(debrief.durationSec)})
+                </h3>
+                <p className="mx-auto m-0 max-w-[26rem] text-[0.84rem] leading-relaxed text-[var(--muted)]">
+                  Speak at least 2 turns for a full AI scorecard. You can jump right back in anytime — Live Voice is unlimited.
+                </p>
+                {lastDebriefInputRef.current && lastDebriefInputRef.current.turns.length >= 1 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      lastDebriefInputRef.current &&
+                      void runDebrief(lastDebriefInputRef.current, true)
+                    }
+                    className="mx-auto inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[14px] border border-[var(--border-strong)] bg-white/[0.04] px-4 text-[0.86rem] font-medium text-[var(--text)]"
+                  >
+                    <RefreshCw className="h-4 w-4" /> Score anyway
+                  </button>
+                )}
+              </div>
+            ) : debrief.error ? (
+              <div className="space-y-3">
+                <div className="rounded-[12px] border border-[var(--error-line)] bg-[var(--error-soft)] px-4 py-3 text-[0.84rem] text-[var(--error-strong)]">
+                  {debrief.error}
+                </div>
+                {lastDebriefInputRef.current && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      lastDebriefInputRef.current &&
+                      void runDebrief(lastDebriefInputRef.current, true)
+                    }
+                    className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[14px] border border-[var(--voice-line)] bg-[var(--voice-soft)] px-4 text-[0.88rem] font-semibold text-[var(--text)]"
+                  >
+                    <RefreshCw className="h-4 w-4 text-[var(--voice)]" />
+                    Retry Debrief
+                  </button>
+                )}
+              </div>
+            ) : debrief.scorecard ? (
+              <ScorecardView
+                scorecard={debrief.scorecard}
+                dialectId={debrief.dialectId}
+                scenarioTitle={debrief.scenarioTitle}
+                durationSec={debrief.durationSec}
+                notice={debrief.notice}
+                onInspectWord={onInspectWord}
+                savedStates={savedVocabMap}
+                onSaveVocab={(item) => {
+                  void handleSaveVocab(debrief.dialectId, item);
+                }}
+              />
+            ) : null}
+
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setDebrief(null);
+                  setPhase("setup");
+                }}
+                className="flex min-h-[48px] items-center justify-center gap-2 rounded-[14px] border border-[var(--border-strong)] bg-white/[0.04] px-4 text-[0.88rem] font-medium text-[var(--text)] hover:bg-white/[0.08]"
+              >
+                New Scenario
+              </button>
+              <button
+                type="button"
+                onClick={() => void startLive()}
+                className="flex min-h-[48px] items-center justify-center gap-2 rounded-[14px] border border-[var(--voice)] bg-[var(--voice-soft)] px-4 text-[0.88rem] font-semibold text-[var(--text)] hover:brightness-110"
+              >
+                <Mic className="h-4 w-4 text-[var(--voice)]" /> Call Again
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
-      {status === "connected" ? (
-        <div className="flex items-center gap-2.5">
-          <button type="button" onClick={() => setMuted((v) => !v)} className="button button--ghost">
-            {muted ? (
-              <MicOff className="h-4 w-4 text-[var(--error-strong)]" />
-            ) : (
-              <Mic className="h-4 w-4 text-[var(--accent)]" />
-            )}
-            {muted ? "Unmute" : "Mute"}
-          </button>
-          <button type="button" onClick={() => stopSession(false)} className="button button--danger">
-            <PhoneOff className="h-4 w-4" /> End call
-          </button>
-        </div>
-      ) : (
+      {/* History Accordion */}
+      <div className="surface-card overflow-hidden rounded-[18px] border border-[var(--border)] bg-white/[0.02]">
         <button
           type="button"
-          disabled={status === "connecting"}
-          onClick={() => void startLive()}
-          className="button button--primary"
+          aria-expanded={historyOpen}
+          onClick={() => setHistoryOpen((v) => !v)}
+          className="flex min-h-[52px] w-full items-center justify-between gap-2 px-4 py-3 text-left transition hover:bg-white/[0.03]"
         >
-          {status === "connecting" ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+          <span className="inline-flex items-center gap-2 text-[0.86rem] font-semibold text-[var(--text)]">
+            <History className="h-4 w-4 text-[var(--voice)]" />
+            Past Calls &amp; Scorecards
+            {historySessions.length > 0 && (
+              <span className="rounded-full border border-[var(--voice-line)] bg-[var(--voice-soft)] px-2 py-0.5 font-mono text-[10px] tabular-nums text-[var(--voice)]">
+                {historySessions.length}
+              </span>
+            )}
+          </span>
+          {historyOpen ? (
+            <ChevronUp className="h-4 w-4 text-[var(--muted)]" />
           ) : (
-            <Mic className="h-4 w-4" />
+            <ChevronDown className="h-4 w-4 text-[var(--muted)]" />
           )}
-          {status === "connecting" ? "Connecting mic…" : "Start Live Voice Call"}
         </button>
-      )}
 
-      {error && (
-        <div className="w-full max-w-[32rem] rounded-[12px] border border-[var(--error-line)] bg-[var(--error-soft)] px-4 py-2 text-[0.78rem] text-[var(--error-strong)]">
-          {error}
-        </div>
-      )}
-
-      {transcript.length > 0 && (
-        <div className="nateq-card w-full max-w-[32rem] space-y-2 p-3.5 text-left text-[0.8rem]">
-          {transcript.map((line) => (
-            <div key={line.id} className="leading-[1.7] text-[var(--text-soft)]" dir="auto">
-              {line.speaker !== "system" && (
-                <span className="mr-2 font-mono text-[10px] uppercase tracking-wider text-[var(--muted)]">
-                  {line.speaker === "you" ? "You" : "Partner"}
-                </span>
-              )}
-              <span>{line.text}</span>
-            </div>
-          ))}
-        </div>
-      )}
+        {historyOpen && (
+          <div className="space-y-2 border-t border-[var(--border)] p-3">
+            {historyLoading ? (
+              <div className="flex items-center justify-center gap-2 py-5 text-[0.82rem] text-[var(--muted)]">
+                <Loader2 className="h-4 w-4 animate-spin" /> Loading call history…
+              </div>
+            ) : historyError ? (
+              <div className="rounded-[12px] border border-[var(--error-line)] bg-[var(--error-soft)] px-3 py-2.5 text-[0.8rem] text-[var(--error-strong)]">
+                {historyError}
+              </div>
+            ) : historySessions.length === 0 ? (
+              <p className="m-0 py-4 text-center text-[0.82rem] text-[var(--muted)]">
+                No debriefed calls yet in {dialectId === "shami" ? "Shami" : "Darja"}. Finish your first call above!
+              </p>
+            ) : (
+              historySessions.map((sess) => {
+                const isExpanded = expandedSessionId === sess.id;
+                return (
+                  <div
+                    key={sess.id}
+                    className="overflow-hidden rounded-[14px] border border-[var(--border)] bg-black/35"
+                  >
+                    <button
+                      type="button"
+                      aria-expanded={isExpanded}
+                      onClick={() => setExpandedSessionId(isExpanded ? null : sess.id)}
+                      className="flex min-h-[54px] w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left hover:bg-white/[0.03]"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[0.86rem] font-semibold text-[var(--text)]">
+                          {sess.scenarioTitle}
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[10px] tabular-nums text-[var(--muted)]">
+                          <span className="uppercase">{sess.mode}</span>
+                          <span>·</span>
+                          <span>{formatDuration(sess.durationSec)}</span>
+                          {sess.completedAt && (
+                            <>
+                              <span>·</span>
+                              <span>{formatSessionDate(sess.completedAt)}</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5 font-mono text-[10px] tabular-nums">
+                        <span className="rounded-md bg-[var(--voice-soft)] px-1.5 py-0.5 text-[var(--voice)]">
+                          F {clampScore(sess.fluencyScore)}
+                        </span>
+                        <span className="rounded-md bg-[var(--correct-soft)] px-1.5 py-0.5 text-[var(--correct-strong)]">
+                          P {clampScore(sess.purityScore)}
+                        </span>
+                        <span className="rounded-md bg-[var(--accent-soft)] px-1.5 py-0.5 text-[var(--accent-strong)]">
+                          V {clampScore(sess.vocabReuseScore)}
+                        </span>
+                      </div>
+                    </button>
+                    {isExpanded && sess.scorecardJson && (
+                      <div className="border-t border-[var(--border)] p-3.5">
+                        <ScorecardView
+                          scorecard={sess.scorecardJson}
+                          dialectId={dialectId}
+                          scenarioTitle={sess.scenarioTitle}
+                          durationSec={sess.durationSec}
+                          completedAt={sess.completedAt}
+                          onInspectWord={onInspectWord}
+                          savedStates={savedVocabMap}
+                          onSaveVocab={(item) => {
+                            void handleSaveVocab(dialectId, item);
+                          }}
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

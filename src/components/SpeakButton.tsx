@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Snail, Volume2, VolumeX } from "lucide-react";
 import type { DialectId } from "@/db/schema";
 
@@ -44,6 +44,29 @@ export function SpeakButton({
 }: SpeakButtonProps) {
   const [status, setStatus] = useState<"idle" | "loading" | "playing" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const resetTimerRef = useRef<number | null>(null);
+
+  const clearResetTimer = useCallback(() => {
+    if (resetTimerRef.current !== null) {
+      window.clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleIdle = useCallback(
+    (delayMs: number) => {
+      clearResetTimer();
+      resetTimerRef.current = window.setTimeout(() => {
+        resetTimerRef.current = null;
+        setStatus("idle");
+      }, delayMs);
+    },
+    [clearResetTimer],
+  );
+
+  useEffect(() => {
+    return () => clearResetTimer();
+  }, [clearResetTimer]);
 
   const play = useCallback(async () => {
     const clean = text.trim();
@@ -55,6 +78,7 @@ export function SpeakButton({
     }
 
     stopCurrentAudio();
+    clearResetTimer();
     setErrorMsg(null);
 
     const cacheKey = `${dialectId}|${clean}`;
@@ -72,7 +96,7 @@ export function SpeakButton({
           const errData = (await res.json().catch(() => ({}))) as { error?: string };
           setErrorMsg(errData.error ?? "Audio unavailable");
           setStatus("error");
-          window.setTimeout(() => setStatus("idle"), 2600);
+          scheduleIdle(2600);
           return;
         }
         const blob = await res.blob();
@@ -101,15 +125,15 @@ export function SpeakButton({
           activeStopCallback = null;
         }
         setStatus("error");
-        window.setTimeout(() => setStatus("idle"), 2200);
+        scheduleIdle(2200);
       };
 
       await audio.play();
     } catch {
       setStatus("error");
-      window.setTimeout(() => setStatus("idle"), 2200);
+      scheduleIdle(2200);
     }
-  }, [text, dialectId, slow, status]);
+  }, [text, dialectId, slow, status, clearResetTimer, scheduleIdle]);
 
   useEffect(() => {
     if (!hotkey) return;
@@ -145,11 +169,22 @@ export function SpeakButton({
 
   const titleText =
     errorMsg ??
-    (slow
-      ? "Play slowly (0.78x)"
-      : hotkey
-        ? `Listen (${hotkey.toUpperCase()})`
-        : "Listen");
+    (status === "playing"
+      ? "Stop audio"
+      : slow
+        ? "Play slowly (0.78x)"
+        : hotkey
+          ? `Listen (${hotkey.toUpperCase()})`
+          : "Listen");
+
+  const stateClasses =
+    status === "playing"
+      ? "border-[var(--voice-line)] bg-[var(--voice-soft)] text-[var(--voice)] shadow-[0_0_0_3px_var(--voice-soft)]"
+      : status === "error"
+        ? "border-[var(--error-line)] bg-[var(--error-soft)] text-[var(--error-strong)]"
+        : status === "loading"
+          ? "border-[var(--voice-line)] bg-[var(--panel-raised)] text-[var(--voice)]"
+          : "border-[var(--border)] bg-[var(--panel)] text-[var(--text-soft)] hover:border-[var(--voice-line)] hover:bg-[var(--panel-raised)] hover:text-[var(--voice)]";
 
   if (variant === "icon") {
     return (
@@ -161,15 +196,17 @@ export function SpeakButton({
         }}
         title={titleText}
         aria-label={titleText}
-        className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition ${
-          status === "playing"
-            ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)] shadow-[0_0_10px_-3px_var(--accent-glow)]"
-            : status === "error"
-              ? "border-[var(--error-line)] bg-[var(--error-soft)] text-[var(--error-strong)]"
-              : "border-[var(--border-glass)] bg-white/[0.03] text-[var(--muted)] hover:border-[var(--accent-line)] hover:text-[var(--accent-strong)]"
-        } ${className}`}
+        aria-pressed={status === "playing"}
+        data-state={status}
+        className={`relative inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-full border transition-all duration-150 active:scale-95 sm:h-10 sm:w-10 ${stateClasses} ${className}`}
       >
-        <Icon className={`h-3.5 w-3.5 ${status === "loading" ? "animate-spin" : ""}`} />
+        {status === "playing" && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 rounded-full border border-[var(--voice)] opacity-45 animate-ping"
+          />
+        )}
+        <Icon className={`h-4 w-4 ${status === "loading" ? "animate-spin" : ""}`} />
       </button>
     );
   }
@@ -183,18 +220,22 @@ export function SpeakButton({
       }}
       title={titleText}
       aria-label={titleText}
-      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] transition ${
-        status === "playing"
-          ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)] shadow-[0_0_12px_-4px_var(--accent-glow)]"
-          : status === "error"
-            ? "border-[var(--error-line)] bg-[var(--error-soft)] text-[var(--error-strong)]"
-            : "border-[var(--border-glass)] bg-white/[0.04] text-[var(--text-soft)] hover:border-[var(--accent-line)] hover:text-[var(--accent-strong)]"
-      } ${className}`}
+      aria-pressed={status === "playing"}
+      data-state={status}
+      className={`inline-flex min-h-[44px] touch-manipulation items-center gap-2 rounded-full border px-4 py-2 font-mono text-[12px] font-medium transition-all duration-150 active:scale-[0.98] sm:min-h-[40px] sm:px-3.5 sm:text-[11.5px] ${stateClasses} ${className}`}
     >
-      <Icon className={`h-3.5 w-3.5 ${status === "loading" ? "animate-spin" : ""}`} />
+      <span className="relative inline-flex h-4 w-4 shrink-0 items-center justify-center">
+        <Icon className={`h-4 w-4 ${status === "loading" ? "animate-spin" : ""}`} />
+        {status === "playing" && (
+          <span
+            aria-hidden="true"
+            className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-[var(--voice)] animate-pulse"
+          />
+        )}
+      </span>
       <span>{label ?? (slow ? "Slow" : "Listen")}</span>
       {hotkey && (
-        <kbd className="hidden border-white/10 bg-white/5 text-[9px] text-[var(--muted)] sm:inline">
+        <kbd className="hidden border-white/10 bg-white/5 text-[9.5px] text-[var(--muted)] sm:inline">
           {hotkey.replace("alt+", "Alt+").toUpperCase()}
         </kbd>
       )}

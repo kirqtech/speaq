@@ -1,79 +1,96 @@
 @import "tailwindcss";
 
 /* ==========================================================================
-   Speaq — 1:1 Design System Port from kirqtech/nateq
-   OLED #000000 canvas, specular glass rims, spring sliding pills,
-   three-tier spatial depth, and dialect-isolated accents.
+   Speaq 2.0 — Layered Obsidian Design System
+   4-elevation neutral ladder × 5 semantic roles, dialect-isolated palettes:
+   - Default (Shami): Cedar Emerald + Warm Brass + Cool Cyan Voice
+   - Algerian Darja:  Algiers Terracotta + Warm Brass + Mint Success + Soft Iris Voice
    ========================================================================== */
 
 :root {
   color-scheme: dark;
 
-  --bg: #000000;
-  --bg-elevated: #0a0a0b;
-  --panel: #101012;
-  --panel-raised: #161618;
+  /* Elevation neutrals (4-tier obsidian ladder) */
+  --bg: #060709;
+  --bg-elevated: #0d0f14;
+  --panel: #12151c;
+  --panel-raised: #181c25;
   --panel-soft: rgba(255, 255, 255, 0.035);
 
+  /* Typography neutrals */
   --text: #f5f5f7;
-  --text-soft: #d1d1d6;
-  --muted: #8e8e93;
-  --faint: #8e8e93;
+  --text-soft: #d5d8e0;
+  --muted: #9398a6;
+  --faint: #7d8392;
 
-  /* Shami default (calm OLED emerald) */
+  /* Default (Shami — Cedar Emerald) */
   --accent: #10b981;
-  --accent-strong: #34d399;
-  --accent-soft: rgba(16, 185, 129, 0.085);
-  --accent-line: rgba(16, 185, 129, 0.26);
-  --accent-glow: rgba(16, 185, 129, 0.18);
+  --accent-strong: #4ad8a8;
+  --accent-soft: rgba(16, 185, 129, 0.105);
+  --accent-line: rgba(16, 185, 129, 0.32);
+  --accent-glow: rgba(16, 185, 129, 0.16);
   --accent-rgb: 16, 185, 129;
 
   --correct: #34d399;
-  --correct-strong: #6ee7b7;
-  --correct-soft: rgba(16, 185, 129, 0.08);
-  --correct-line: rgba(52, 211, 153, 0.3);
-  --correct-glow: rgba(16, 185, 129, 0.18);
-  --error: #f43f5e;
-  --error-strong: #fb7185;
-  --error-soft: rgba(244, 63, 94, 0.08);
-  --error-line: rgba(244, 63, 94, 0.26);
-  --error-glow: rgba(244, 63, 94, 0.22);
-  --warn: #f59e0b;
-  --warn-soft: rgba(245, 158, 11, 0.08);
-  --warn-line: rgba(245, 158, 11, 0.26);
+  --correct-strong: #78e9c0;
+  --correct-soft: rgba(52, 211, 153, 0.105);
+  --correct-line: rgba(52, 211, 153, 0.34);
+  --correct-glow: rgba(52, 211, 153, 0.16);
 
-  --next: rgba(255, 255, 255, 0.22);
+  --note: #e2be73;
+  --note-soft: rgba(226, 190, 115, 0.075);
+  --note-line: rgba(226, 190, 115, 0.28);
 
-  --border: rgba(255, 255, 255, 0.08);
+  --voice: #6bcce0;
+  --voice-soft: rgba(107, 204, 224, 0.10);
+  --voice-line: rgba(107, 204, 224, 0.28);
+  --voice-rgb: 107, 204, 224;
+
+  /* Shared semantic roles */
+  --error: #e85d75;
+  --error-strong: #f594a4;
+  --error-soft: rgba(232, 93, 117, 0.10);
+  --error-line: rgba(232, 93, 117, 0.32);
+  --error-glow: rgba(232, 93, 117, 0.20);
+
+  --warn: #f0a943;
+  --warn-soft: rgba(240, 169, 67, 0.085);
+  --warn-line: rgba(240, 169, 67, 0.28);
+
+  --next: rgba(213, 216, 224, 0.24);
+  --ink-on-accent: #08090c;
+
+  /* Structural borders & surfaces */
+  --border: rgba(255, 255, 255, 0.075);
   --border-strong: rgba(255, 255, 255, 0.14);
   --border-glass: rgba(255, 255, 255, 0.07);
   --border-hover: rgba(255, 255, 255, 0.16);
 
-  --surface-top: rgba(255, 255, 255, 0.04);
-  --surface-bottom: rgba(255, 255, 255, 0.01);
+  --surface-top: rgba(255, 255, 255, 0.042);
+  --surface-bottom: rgba(255, 255, 255, 0.012);
   --surface-gradient: linear-gradient(180deg, var(--surface-top) 0%, var(--surface-bottom) 100%);
-  --surface-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.12), 0 2px 8px -2px rgba(0, 0, 0, 0.8);
-  --raised-surface: linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.07) 100%);
-  --raised-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  --surface-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.1), 0 4px 16px -6px rgba(0, 0, 0, 0.72);
+  --raised-surface: linear-gradient(180deg, rgba(255, 255, 255, 0.095) 0%, rgba(255, 255, 255, 0.055) 100%);
+  --raised-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 
-  --mid-surface: rgba(255, 255, 255, 0.02);
-  --mid-border: rgba(255, 255, 255, 0.06);
-  --mid-shadow: 0 8px 32px -8px rgba(0, 0, 0, 0.8), inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
-  --top-surface: rgba(14, 14, 16, 0.86);
+  --mid-surface: rgba(255, 255, 255, 0.025);
+  --mid-border: rgba(255, 255, 255, 0.07);
+  --mid-shadow: 0 8px 28px -10px rgba(0, 0, 0, 0.8), inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
+  --top-surface: rgba(13, 15, 20, 0.90);
   --top-border: rgba(255, 255, 255, 0.11);
-  --top-shadow: 0 24px 64px -12px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(255, 255, 255, 0.05);
-  --typed-gradient: linear-gradient(180deg, #ffffff 0%, #d4d4d8 100%);
+  --top-shadow: 0 24px 64px -12px rgba(0, 0, 0, 0.92), 0 0 0 1px rgba(255, 255, 255, 0.045);
+  --typed-gradient: linear-gradient(180deg, #ffffff 0%, #d5d8e0 100%);
   --mode-spring: cubic-bezier(0.16, 1, 0.3, 1);
 
   --specular-border: rgba(255, 255, 255, 0.08);
   --specular-rim:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.6),
-    0 4px 16px rgba(0, 0, 0, 0.5);
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.55),
+    0 4px 16px rgba(0, 0, 0, 0.45);
   --specular-rim-hover:
-    inset 0 1px 0 rgba(255, 255, 255, 0.25),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.6),
-    0 4px 16px rgba(0, 0, 0, 0.5);
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.55),
+    0 6px 20px rgba(0, 0, 0, 0.5);
 
   --font-ui: var(--font-ui-loaded), "Space Grotesk", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-arabic-modern: var(--font-arabic-modern-loaded), "IBM Plex Sans Arabic", "Noto Sans Arabic", "SF Arabic", "Segoe UI", sans-serif;
@@ -83,28 +100,37 @@
   --font-mono: var(--font-mono-loaded), "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
 
   --arabic-sample-size: clamp(2.1rem, 1.45rem + 2.8vw, 3.6rem);
-  --radius-sm: 0.45rem;
-  --radius-md: 0.8rem;
-  --radius-lg: 1.15rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.85rem;
+  --radius-lg: 1.2rem;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --shadow-soft: 0 30px 80px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --shadow-soft: 0 30px 80px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.065);
   --content-width: 1120px;
 }
 
-/* Algerian Darja track gets a serene OLED sky palette with harmonized --correct tokens */
+/* Algerian Darja — Algiers Terracotta + Warm Brass + Distinct Mint Success + Soft Iris Voice */
 html[data-dialect="algerian"] {
-  --accent: #38bdf8;
-  --accent-strong: #7dd3fc;
-  --accent-soft: rgba(56, 189, 248, 0.08);
-  --accent-line: rgba(56, 189, 248, 0.25);
-  --accent-glow: rgba(56, 189, 248, 0.16);
-  --accent-rgb: 56, 189, 248;
+  --accent: #de7d55;
+  --accent-strong: #f0a17f;
+  --accent-soft: rgba(222, 125, 85, 0.115);
+  --accent-line: rgba(222, 125, 85, 0.34);
+  --accent-glow: rgba(222, 125, 85, 0.16);
+  --accent-rgb: 222, 125, 85;
 
-  --correct: #56b6f5;
-  --correct-strong: #7dd3fc;
-  --correct-soft: rgba(56, 189, 248, 0.08);
-  --correct-line: rgba(125, 211, 252, 0.3);
-  --correct-glow: rgba(56, 189, 248, 0.16);
+  --correct: #3fbf92;
+  --correct-strong: #73dbb4;
+  --correct-soft: rgba(63, 191, 146, 0.105);
+  --correct-line: rgba(63, 191, 146, 0.34);
+  --correct-glow: rgba(63, 191, 146, 0.16);
+
+  --note: #e6bf70;
+  --note-soft: rgba(230, 191, 112, 0.07);
+  --note-line: rgba(230, 191, 112, 0.26);
+
+  --voice: #b4a7fa;
+  --voice-soft: rgba(154, 141, 248, 0.105);
+  --voice-line: rgba(154, 141, 248, 0.30);
+  --voice-rgb: 154, 141, 248;
 }
 
 html.font-modern {
@@ -128,14 +154,17 @@ html.font-display {
     min-width: 320px;
     background: var(--bg);
     scroll-behavior: smooth;
+    overscroll-behavior-y: contain;
   }
 
   body {
     min-height: 100dvh;
     margin: 0;
     overflow-x: hidden;
+    overscroll-behavior-y: contain;
     background:
-      radial-gradient(circle at 50% -15%, rgba(var(--accent-rgb), 0.055) 0%, transparent 52%),
+      radial-gradient(ellipse 80% 42% at 50% -10%, rgba(var(--accent-rgb), 0.075) 0%, transparent 62%),
+      radial-gradient(ellipse 60% 34% at 88% 0%, rgba(var(--voice-rgb), 0.032) 0%, transparent 56%),
       var(--bg);
     color: var(--text);
     font-family: var(--font-ui);
@@ -158,6 +187,12 @@ html.font-display {
     cursor: pointer;
   }
 
+  button,
+  a,
+  [role="tab"] {
+    touch-action: manipulation;
+  }
+
   button:focus-visible,
   a:focus-visible,
   select:focus-visible,
@@ -167,8 +202,16 @@ html.font-display {
     outline-offset: 2px;
   }
 
+  @media (max-width: 768px) {
+    input,
+    textarea,
+    select {
+      font-size: max(16px, 1rem);
+    }
+  }
+
   ::selection {
-    background: rgba(var(--accent-rgb), 0.32);
+    background: rgba(var(--accent-rgb), 0.30);
     color: var(--text);
   }
 
@@ -183,8 +226,8 @@ html.font-display {
     padding: 2px 5px;
     border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 4px;
-    background: rgba(255, 255, 255, 0.04);
-    color: #8e8e93;
+    background: rgba(255, 255, 255, 0.045);
+    color: var(--muted);
     font-family: var(--font-mono);
     font-size: 0.68rem;
     line-height: 1.3;
@@ -196,7 +239,7 @@ html.font-display {
 @layer components {
 
 /* --------------------------------------------------------------------------
-   Shell & Nateq Header
+   Shell & Header
    -------------------------------------------------------------------------- */
 
 .app-shell {
@@ -218,7 +261,7 @@ html.font-display {
   align-items: center;
   justify-content: space-between;
   gap: 0.85rem;
-  padding: 1.25rem 0 0.9rem;
+  padding: 1.15rem 0 0.9rem;
 }
 
 .brand {
@@ -269,13 +312,13 @@ html.font-display {
   gap: 0.42rem;
 }
 
-/* Glass pills matching Nateq */
+/* Glass pills */
 .glass-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.46rem;
-  min-height: 2.15rem;
-  padding: 0.32rem 0.65rem;
+  min-height: 2.25rem;
+  padding: 0.34rem 0.68rem;
   border: 1px solid var(--specular-border);
   border-radius: 999px;
   background: var(--mid-surface);
@@ -295,7 +338,7 @@ html.font-display {
 .glass-pill:hover {
   color: var(--text);
   border-color: var(--border-hover);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.02) 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.025) 100%);
   box-shadow: var(--specular-rim-hover);
 }
 
@@ -305,8 +348,8 @@ html.font-display {
 
 .icon-button {
   display: inline-grid;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2.5rem;
+  height: 2.5rem;
   padding: 0;
   place-items: center;
   border: 1px solid var(--mid-border);
@@ -323,7 +366,7 @@ html.font-display {
 
 .icon-button:hover {
   border-color: var(--border-hover);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.02) 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.025) 100%);
   color: var(--text);
 }
 
@@ -331,7 +374,7 @@ html.font-display {
   transform: scale(0.94);
 }
 
-/* Nateq Segmented Track */
+/* Segmented Track */
 .mode-tabs {
   position: relative;
   display: inline-flex;
@@ -341,7 +384,7 @@ html.font-display {
   overflow-x: auto;
   border: 1px solid var(--specular-border);
   border-radius: 9999px;
-  background: var(--mid-surface);
+  background: rgba(13, 15, 20, 0.72);
   box-shadow: var(--specular-rim);
   isolation: isolate;
   scrollbar-width: none;
@@ -358,6 +401,7 @@ html.font-display {
   align-items: center;
   gap: 0.4rem;
   flex: 0 0 auto;
+  min-height: 2.25rem;
   padding: 0.42rem 0.85rem;
   border: 1px solid transparent;
   border-radius: 9999px;
@@ -379,29 +423,61 @@ html.font-display {
 
 .mode-tab.is-active {
   border-color: rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.09);
+  background: var(--panel-raised);
   color: #ffffff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
-/* Nateq Stage Card */
+/* --------------------------------------------------------------------------
+   Elevation & Semantic Role Surfaces
+   -------------------------------------------------------------------------- */
+
+.hero-surface {
+  position: relative;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(ellipse 72% 58% at 50% -18%, rgba(var(--accent-rgb), 0.115) 0%, transparent 72%),
+    radial-gradient(ellipse 46% 42% at 92% 100%, rgba(var(--voice-rgb), 0.055) 0%, transparent 70%),
+    linear-gradient(180deg, var(--panel) 0%, var(--bg-elevated) 100%);
+  box-shadow:
+    0 24px 56px -20px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.09),
+    inset 0 -1px 0 0 rgba(0, 0, 0, 0.35);
+}
+
+.surface-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.06),
+    0 8px 24px -14px rgba(0, 0, 0, 0.68);
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+/* Stage Card */
 .nateq-stage {
   position: relative;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.075);
   border-radius: 24px;
   background:
-    radial-gradient(circle 300px at 50% 35%, rgba(var(--accent-rgb), 0.03) 0%, transparent 80%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.024) 0%, rgba(255, 255, 255, 0.006) 100%);
+    radial-gradient(circle 340px at 50% 24%, rgba(var(--accent-rgb), 0.055) 0%, transparent 80%),
+    linear-gradient(180deg, var(--panel) 0%, var(--bg-elevated) 100%);
   box-shadow:
-    0 30px 80px -20px rgba(0, 0, 0, 0.9),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+    0 30px 80px -20px rgba(0, 0, 0, 0.88),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.085);
 }
 
 .nateq-card {
   border: 1px solid var(--border-glass);
   border-radius: var(--radius-md);
-  background: var(--surface-gradient);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0%, transparent 100%),
+    var(--panel);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.055);
   transition:
     border-color 160ms ease,
     background-color 160ms ease;
@@ -409,22 +485,153 @@ html.font-display {
 
 .nateq-card-hover:hover {
   border-color: var(--border-hover);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.018) 100%);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, transparent 100%),
+    var(--panel-raised);
 }
 
 .nateq-card-active {
   border-color: var(--accent-line);
-  background: var(--accent-soft);
+  background:
+    linear-gradient(var(--accent-soft), var(--accent-soft)),
+    var(--panel);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
-/* Nateq Stats Bar */
-.stats-pill-bar {
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: 18px;
-  background: rgba(0, 0, 0, 0.25);
+/* Note role (literalGloss, Arabizi tips, grammar hooks) */
+.note-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.62rem;
+  border: 1px solid var(--note-line);
+  border-radius: 9999px;
+  background: var(--note-soft);
+  color: var(--note);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+}
+
+.note-card {
+  border: 1px solid var(--note-line);
+  border-radius: var(--radius-md);
+  background:
+    linear-gradient(180deg, var(--note-soft) 0%, rgba(18, 21, 28, 0.65) 100%),
+    var(--panel);
   box-shadow:
-    inset 0 2px 10px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 8px 24px -16px rgba(0, 0, 0, 0.7);
+  color: var(--text-soft);
+}
+
+/* Voice role (audio playback, live tutor, pronunciation coaching) */
+@keyframes voice-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow:
+      0 0 0 0 rgba(var(--voice-rgb), 0.32),
+      0 0 24px -6px rgba(var(--voice-rgb), 0.42),
+      inset 0 1px 1px rgba(255, 255, 255, 0.28);
+  }
+  50% {
+    transform: scale(1.045);
+    box-shadow:
+      0 0 0 8px rgba(var(--voice-rgb), 0),
+      0 0 32px -4px rgba(var(--voice-rgb), 0.56),
+      inset 0 1px 1px rgba(255, 255, 255, 0.36);
+  }
+}
+
+.voice-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.24rem 0.66rem;
+  border: 1px solid var(--voice-line);
+  border-radius: 9999px;
+  background: var(--voice-soft);
+  color: var(--voice);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.voice-card {
+  border: 1px solid var(--voice-line);
+  border-radius: var(--radius-md);
+  background:
+    radial-gradient(ellipse 80% 65% at 50% 0%, var(--voice-soft) 0%, transparent 72%),
+    var(--panel);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.065),
+    0 12px 30px -16px rgba(0, 0, 0, 0.78);
+  color: var(--text);
+}
+
+.voice-orb {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--voice-line);
+  border-radius: 9999px;
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.24) 0%, transparent 45%),
+    radial-gradient(circle at 50% 55%, rgba(var(--voice-rgb), 0.42) 0%, rgba(var(--voice-rgb), 0.14) 68%, rgba(13, 15, 20, 0.6) 100%);
+  box-shadow:
+    0 0 22px -6px rgba(var(--voice-rgb), 0.38),
+    inset 0 1px 1px rgba(255, 255, 255, 0.26);
+  color: var(--voice);
+  animation: voice-pulse 2.6s ease-in-out infinite;
+  will-change: transform, box-shadow;
+}
+
+.voice-orb.is-active,
+.voice-orb.is-playing,
+.voice-orb.is-speaking,
+.voice-orb[data-active="true"] {
+  animation-duration: 1.45s;
+}
+
+.voice-orb.is-idle {
+  animation: none;
+}
+
+/* Sticky mobile thumb action dock */
+.thumb-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 30;
+  padding: 0.75rem 0.9rem max(0.75rem, env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid rgba(255, 255, 255, 0.085);
+  background: rgba(6, 7, 9, 0.94);
+  box-shadow: 0 -14px 36px -12px rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(18px) saturate(155%);
+  -webkit-backdrop-filter: blur(18px) saturate(155%);
+}
+
+/* Accessible touch target utilities */
+.touch-target {
+  min-height: 44px;
+  min-width: 44px;
+  touch-action: manipulation;
+}
+
+.touch-target-lg {
+  min-height: 48px;
+  touch-action: manipulation;
+}
+
+/* Stats Bar */
+.stats-pill-bar {
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 18px;
+  background: rgba(13, 15, 20, 0.65);
+  box-shadow:
+    inset 0 2px 10px rgba(0, 0, 0, 0.55),
     inset 0 -1px 0 rgba(255, 255, 255, 0.04),
     0 1px 0 rgba(255, 255, 255, 0.03);
 }
@@ -435,19 +642,20 @@ html.font-display {
   }
 }
 
-/* Nateq Buttons */
+/* Buttons */
 .button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  min-height: 2.55rem;
-  padding: 0.56rem 1.05rem;
+  min-height: 2.75rem;
+  padding: 0.58rem 1.05rem;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  font-size: 0.84rem;
+  font-size: 0.86rem;
   font-weight: 500;
   line-height: 1.2;
+  touch-action: manipulation;
   transition:
     background-color 150ms ease,
     border-color 150ms ease,
@@ -466,15 +674,15 @@ html.font-display {
 }
 
 .button--primary {
-  border-color: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.14);
   background: linear-gradient(180deg, var(--accent-strong) 0%, var(--accent) 100%);
-  color: #000000;
+  color: var(--ink-on-accent);
   font-weight: 600;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 18px -10px var(--accent-glow);
 }
 
 .button--primary:hover:not(:disabled) {
-  filter: brightness(1.04);
+  filter: brightness(1.05);
 }
 
 .button--ghost {
@@ -498,7 +706,7 @@ html.font-display {
 }
 
 .button--accent:hover:not(:disabled) {
-  background: rgba(var(--accent-rgb), 0.13);
+  background: rgba(var(--accent-rgb), 0.16);
 }
 
 .button--danger {
@@ -508,7 +716,7 @@ html.font-display {
 }
 
 .button--small {
-  min-height: 2.05rem;
+  min-height: 2.15rem;
   padding: 0.4rem 0.78rem;
   font-size: 0.76rem;
 }
@@ -518,7 +726,7 @@ html.font-display {
   height: 4px;
   overflow: hidden;
   border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.07);
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.55);
 }
 
@@ -530,7 +738,14 @@ html.font-display {
   transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Arabic typography display helper */
+/* Arabic typography display helpers */
+.arabic-display-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: clamp(4.4rem, 11vw, 5.8rem);
+}
+
 .arabic-display {
   font-family: var(--font-arabic);
   font-size: var(--arabic-sample-size);
@@ -562,7 +777,7 @@ html.font-display {
   unicode-bidi: isolate;
 }
 
-/* Semantic feedback panels (calm neutral-dark base with dialect-harmonized borders) */
+/* Semantic feedback panels */
 .feedback-panel-ok {
   border: 1px solid var(--correct-line);
   background: linear-gradient(var(--correct-soft), var(--correct-soft)), var(--bg-elevated);
@@ -588,7 +803,7 @@ html.font-display {
 }
 .daily-ring-track {
   fill: none;
-  stroke: rgba(255, 255, 255, 0.1);
+  stroke: rgba(255, 255, 255, 0.11);
   stroke-width: 2.5;
 }
 .daily-ring-progress {
@@ -596,7 +811,10 @@ html.font-display {
   stroke: var(--accent);
   stroke-width: 2.5;
   stroke-linecap: round;
-  transition: stroke-dashoffset 280ms var(--ease-out-expo);
+  transition: stroke-dashoffset 280ms var(--ease-out-expo), stroke 220ms ease;
+}
+.is-goal-reached .daily-ring-progress {
+  stroke: var(--correct);
 }
 
 /* Invisible ink canvas */
@@ -620,7 +838,7 @@ html.font-display {
 
 /* Modal / sheet overlay */
 .overlay-backdrop {
-  background: rgba(0, 0, 0, 0.78);
+  background: rgba(6, 7, 9, 0.80);
   backdrop-filter: blur(10px) saturate(120%);
   -webkit-backdrop-filter: blur(10px) saturate(120%);
 }
@@ -629,26 +847,65 @@ html.font-display {
   border: 1px solid var(--top-border);
   background: var(--top-surface);
   box-shadow: var(--top-shadow);
-  backdrop-filter: blur(24px) saturate(190%);
-  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
 }
 
-/* Mobile bottom nav */
+/* Mobile bottom nav — 5 crisp destinations */
 .mobile-tab-bar {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
   z-index: 40;
-  padding: 0.45rem 0.65rem max(0.55rem, env(safe-area-inset-bottom, 0px));
-  background: rgba(6, 6, 8, 0.95);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  min-height: calc(56px + env(safe-area-inset-bottom, 0px));
+  padding: 0.42rem 0.5rem max(0.55rem, env(safe-area-inset-bottom, 0px));
+  background: rgba(6, 7, 9, 0.94);
+  border-top: 1px solid rgba(255, 255, 255, 0.085);
+  box-shadow: 0 -10px 30px -12px rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+}
+
+.mobile-tab-bar > div {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+.mobile-tab-bar button,
+.mobile-tab-bar a {
+  position: relative;
+  min-height: 50px;
+  border-radius: 12px;
+  touch-action: manipulation;
+  transition:
+    color 150ms ease,
+    background-color 160ms var(--ease-out-expo),
+    transform 120ms var(--ease-out-expo);
+}
+
+.mobile-tab-bar button:active,
+.mobile-tab-bar a:active {
+  transform: scale(0.95);
+}
+
+.mobile-tab-bar .is-active::after,
+.mobile-tab-bar [aria-current="page"]::after {
+  position: absolute;
+  top: 0.22rem;
+  left: 50%;
+  width: 1.15rem;
+  height: 2.5px;
+  border-radius: 9999px;
+  background: var(--accent-strong);
+  box-shadow: 0 0 10px var(--accent-glow);
+  transform: translateX(-50%);
+  content: "";
 }
 
 .main-pb-mobile {
-  padding-bottom: 5.5rem;
+  padding-bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
 }
 
 @media (min-width: 769px) {
@@ -806,7 +1063,7 @@ html.font-display {
   transform: translate(-50%, 0.35rem);
   border: 1px solid var(--top-border);
   border-radius: 0.45rem;
-  background: rgba(14, 14, 16, 0.94);
+  background: rgba(13, 15, 20, 0.96);
   color: var(--text-soft);
   font-family: var(--font-mono);
   font-size: 0.78rem;
@@ -828,7 +1085,7 @@ html.font-display {
   transform: translateX(-50%) rotate(45deg);
   border-right: 1px solid var(--top-border);
   border-bottom: 1px solid var(--top-border);
-  background: rgba(14, 14, 16, 0.94);
+  background: rgba(13, 15, 20, 0.96);
   content: "";
 }
 

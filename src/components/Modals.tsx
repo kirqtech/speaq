@@ -1,12 +1,35 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Download, LogOut, Upload, X } from "lucide-react";
 import type { DialectId } from "@/db/schema";
-import { DIALECT_META, type ArabicFont, type HarakatMode, type UserPrefsDTO } from "@/lib/types-client";
+import {
+  DIALECT_META,
+  type ArabicFont,
+  type HarakatMode,
+  type UserPrefsDTO,
+} from "@/lib/types-client";
+
+const DIALECT_BRAND: Record<
+  DialectId,
+  { color: string; label: string; region: string; description: string }
+> = {
+  algerian: {
+    color: "#de7d55",
+    label: "Algiers Terracotta",
+    region: "Algiers · Central Darja",
+    description: "Everyday Algiers Darja — راني copula, نـ / نـ...ـو present, ما...ش negation, تاع possessive.",
+  },
+  shami: {
+    color: "#10b981",
+    label: "Cedar Emerald",
+    region: "Damascus · Beirut · Amman",
+    description: "Urban Levantine spoken Arabic — linked to your Nateq corpus (2,500+ entries).",
+  },
+};
 
 /* --------------------------------------------------------------------------
-   Dialect Switcher Modal (Alt+D / Ctrl+K) — 1:1 Nateq feel
+   Dialect Switcher Modal (Alt+D / Ctrl+K)
    -------------------------------------------------------------------------- */
 export function DialectModal({
   open,
@@ -20,36 +43,57 @@ export function DialectModal({
   onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
   if (!open) return null;
 
-  const list = (["shami", "algerian"] as DialectId[]).filter((id) => {
+  const list = (["algerian", "shami"] as DialectId[]).filter((id) => {
     const m = DIALECT_META[id];
+    const b = DIALECT_BRAND[id];
     const q = query.trim().toLowerCase();
     if (!q) return true;
-    return `${m.name} ${m.region} ${m.description} ${m.nativeName}`.toLowerCase().includes(q);
+    return `${m.name} ${b.region} ${b.description} ${b.label} ${m.nativeName}`
+      .toLowerCase()
+      .includes(q);
   });
 
   return (
     <div
-      className="overlay-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="overlay-backdrop fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
-        className="overlay-surface animate-fade-up w-full max-w-[32rem] rounded-[18px] p-6"
+        className="overlay-surface animate-fade-up w-full max-w-[32rem] rounded-t-[24px] p-5 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] sm:rounded-[18px] sm:p-6"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
+        aria-modal="true"
         aria-label="Select dialect"
       >
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/15 sm:hidden" />
+
         <div className="mb-4 flex items-start justify-between gap-4">
           <div>
             <p className="m-0 text-[10px] font-medium uppercase tracking-[0.16em] text-[var(--accent)]">
               Isolated Tracks
             </p>
-            <h2 className="m-0 mt-0.5 text-[1.45rem] font-medium tracking-tight text-[var(--text)]">
+            <h2 className="m-0 mt-0.5 text-[1.4rem] font-medium tracking-tight text-[var(--text)]">
               Select Dialect
             </h2>
           </div>
-          <button type="button" onClick={onClose} className="icon-button" aria-label="Close">
+          <button
+            type="button"
+            onClick={onClose}
+            className="icon-button min-h-[44px] min-w-[44px]"
+            aria-label="Close"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -58,14 +102,14 @@ export function DialectModal({
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search Shami or Algerian Darja..."
-          autoFocus
-          className="mb-3 w-full rounded-[12px] border border-[var(--border)] bg-black px-3.5 py-2.5 text-[0.9rem] text-[var(--text)] placeholder:text-[var(--muted)]/60 focus:border-[var(--accent)] focus:outline-none"
+          placeholder="Search Darja or Shami..."
+          className="mb-3 min-h-[48px] w-full rounded-[12px] border border-[var(--border)] bg-black px-3.5 py-2.5 text-[0.9rem] text-[var(--text)] placeholder:text-[var(--muted)]/60 focus:border-[var(--accent)] focus:outline-none"
         />
 
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2.5">
           {list.map((id) => {
             const m = DIALECT_META[id];
+            const b = DIALECT_BRAND[id];
             const active = id === activeDialect;
             return (
               <button
@@ -75,40 +119,57 @@ export function DialectModal({
                   onSelect(id);
                   onClose();
                 }}
-                className={`nateq-card flex flex-col gap-1 p-4 text-left ${
-                  active ? "nateq-card-active" : "nateq-card-hover"
-                }`}
+                className="nateq-card flex min-h-[96px] flex-col gap-1.5 rounded-[14px] p-4 text-left transition-colors"
+                style={
+                  active
+                    ? {
+                        borderColor: `color-mix(in srgb, ${b.color} 55%, transparent)`,
+                        background: `color-mix(in srgb, ${b.color} 11%, transparent)`,
+                      }
+                    : undefined
+                }
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
                     <span
-                      className="h-2 w-2 rounded-full"
+                      className="h-3 w-3 shrink-0 rounded-full"
                       style={{
-                        background: active ? "var(--accent)" : m.accent,
-                        opacity: active ? 1 : 0.72,
+                        background: b.color,
+                        boxShadow: active ? `0 0 12px ${b.color}` : "none",
                       }}
                     />
                     <span className="text-[0.98rem] font-semibold text-[var(--text)]">{m.name}</span>
-                    <span className="arabic-inline text-[1.05rem] text-[var(--muted)]" lang="ar" dir="rtl">
+                    <span
+                      className="arabic-inline text-[1.05rem] text-[var(--muted)]"
+                      lang="ar"
+                      dir="rtl"
+                    >
                       {m.nativeName}
                     </span>
                   </div>
                   {active && (
-                    <span className="rounded-full bg-[var(--accent)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-black">
+                    <span
+                      className="rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-black"
+                      style={{ background: b.color }}
+                    >
                       Active
                     </span>
                   )}
                 </div>
-                <p className="m-0 font-mono text-[11px] text-[var(--muted)]">{m.region}</p>
+                <div className="flex items-center gap-2 font-mono text-[11px] text-[var(--muted)]">
+                  <span>{b.region}</span>
+                  <span>·</span>
+                  <span style={{ color: b.color }}>{b.label}</span>
+                </div>
                 <p className="m-0 mt-0.5 text-[0.78rem] leading-relaxed text-[var(--text-soft)]/80">
-                  {m.description}
+                  {b.description}
                 </p>
               </button>
             );
           })}
         </div>
 
-        <div className="mt-4 flex justify-end gap-3 border-t border-[var(--border)] pt-3 text-[11px] text-[var(--muted)]">
+        <div className="mt-4 hidden justify-end gap-3 border-t border-[var(--border)] pt-3 text-[11px] text-[var(--muted)] sm:flex">
           <span>
             <kbd>Alt+D</kbd> switch anytime
           </span>
@@ -122,7 +183,7 @@ export function DialectModal({
 }
 
 /* --------------------------------------------------------------------------
-   Arabic Typeface Switcher Modal — 1:1 Nateq feel
+   Arabic Typeface Switcher Modal
    -------------------------------------------------------------------------- */
 const FONT_OPTIONS: Array<{ id: ArabicFont; name: string; desc: string; previewClass: string }> = [
   {
@@ -156,24 +217,46 @@ export function FontModal({
   onSelect: (f: ArabicFont) => void;
   onClose: () => void;
 }) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   return (
-    <div className="overlay-backdrop fixed inset-0 z-50 flex items-center justify-center p-4" onClick={onClose}>
+    <div
+      className="overlay-backdrop fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
+      onClick={onClose}
+    >
       <div
-        className="overlay-surface animate-fade-up w-full max-w-[33rem] rounded-[18px] p-6"
+        className="overlay-surface animate-fade-up w-full max-w-[33rem] rounded-t-[24px] p-5 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] sm:rounded-[18px] sm:p-6"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
+        aria-modal="true"
         aria-label="Choose Arabic typeface"
       >
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/15 sm:hidden" />
+
         <div className="mb-3 flex items-start justify-between gap-4">
           <div>
             <p className="m-0 text-[10px] font-medium uppercase tracking-[0.16em] text-[var(--accent)]">
               Arabic Typography
             </p>
-            <h2 className="m-0 mt-0.5 text-[1.4rem] font-medium tracking-tight">Choose a typeface</h2>
+            <h2 className="m-0 mt-0.5 text-[1.4rem] font-medium tracking-tight">
+              Choose a typeface
+            </h2>
           </div>
-          <button type="button" onClick={onClose} className="icon-button" aria-label="Close">
+          <button
+            type="button"
+            onClick={onClose}
+            className="icon-button min-h-[44px] min-w-[44px]"
+            aria-label="Close"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -190,7 +273,7 @@ export function FontModal({
                 key={opt.id}
                 type="button"
                 onClick={() => onSelect(opt.id)}
-                className={`nateq-card grid grid-cols-[auto_1fr_auto] items-center gap-3.5 p-3 text-left ${
+                className={`nateq-card grid min-h-[68px] grid-cols-[auto_1fr_auto] items-center gap-3.5 rounded-[14px] p-3 text-left ${
                   selected ? "nateq-card-active" : "nateq-card-hover"
                 }`}
               >
@@ -224,7 +307,7 @@ export function FontModal({
 }
 
 /* --------------------------------------------------------------------------
-   Right Sheet Drawer: Cheat Sheet (?) + Settings + Nateq Sync Bridge
+   Right Sheet Drawer (Bottom-sheet friendly on Android): Cheat Sheet + Settings
    -------------------------------------------------------------------------- */
 export function ReferenceSheet({
   open,
@@ -246,6 +329,19 @@ export function ReferenceSheet({
   const [tab, setTab] = useState<"legend" | "settings">(initialTab);
   const [syncText, setSyncText] = useState("");
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) setTab(initialTab);
+  }, [open, initialTab]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -286,36 +382,47 @@ export function ReferenceSheet({
   };
 
   return (
-    <div className="overlay-backdrop fixed inset-0 z-50 flex justify-end" onClick={onClose}>
+    <div
+      className="overlay-backdrop fixed inset-0 z-50 flex items-end justify-center sm:items-stretch sm:justify-end"
+      onClick={onClose}
+    >
       <div
-        className="overlay-surface flex h-full w-full max-w-[29rem] flex-col border-l border-[var(--top-border)]"
+        className="overlay-surface animate-fade-up flex max-h-[90dvh] w-full flex-col rounded-t-[24px] border-t border-[var(--top-border)] sm:h-full sm:max-h-none sm:max-w-[29rem] sm:rounded-none sm:border-t-0 sm:border-l"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
+        aria-modal="true"
         aria-label="Cheat sheet and settings"
       >
-        <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-4">
+        <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-white/15 sm:hidden" />
+
+        <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-3.5 sm:py-4">
           <div className="mode-tabs">
             <button
               type="button"
               onClick={() => setTab("legend")}
-              className={`mode-tab ${tab === "legend" ? "is-active" : ""}`}
+              className={`mode-tab min-h-[40px] ${tab === "legend" ? "is-active" : ""}`}
             >
               Cheat sheet
             </button>
             <button
               type="button"
               onClick={() => setTab("settings")}
-              className={`mode-tab ${tab === "settings" ? "is-active" : ""}`}
+              className={`mode-tab min-h-[40px] ${tab === "settings" ? "is-active" : ""}`}
             >
               Settings
             </button>
           </div>
-          <button type="button" onClick={onClose} className="icon-button" aria-label="Close panel">
+          <button
+            type="button"
+            onClick={onClose}
+            className="icon-button min-h-[44px] min-w-[44px]"
+            aria-label="Close panel"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-5">
+        <div className="flex-1 overflow-y-auto px-5 py-5 pb-[max(1.75rem,env(safe-area-inset-bottom,0px))]">
           {tab === "legend" ? (
             <div className="flex flex-col gap-5 text-[0.82rem]">
               <p className="m-0 leading-relaxed text-[var(--muted)]">
@@ -335,8 +442,13 @@ export function ReferenceSheet({
                     ["غ", "gh / 8 / 3'"],
                     ["ق", isAlgerian ? "9 / g / q" : "q / 2 / 9"],
                   ].map(([ar, key]) => (
-                    <div key={ar} className="flex items-center justify-between rounded-lg border border-white/5 bg-black/40 px-2.5 py-1.5">
-                      <span className="arabic-inline text-[1.05rem] text-[var(--text)]" lang="ar">{ar}</span>
+                    <div
+                      key={ar}
+                      className="flex items-center justify-between rounded-lg border border-white/5 bg-black/40 px-2.5 py-1.5"
+                    >
+                      <span className="arabic-inline text-[1.05rem] text-[var(--text)]" lang="ar">
+                        {ar}
+                      </span>
                       <kbd>{key}</kbd>
                     </div>
                   ))}
@@ -355,8 +467,13 @@ export function ReferenceSheet({
                     ["ذ / ظ", "dh / Z"],
                     ["ه / ح", "h / 7 (H)"],
                   ].map(([ar, key]) => (
-                    <div key={ar} className="flex items-center justify-between rounded-lg border border-white/5 bg-black/40 px-2.5 py-1.5">
-                      <span className="arabic-inline text-[1.05rem] text-[var(--text)]" lang="ar">{ar}</span>
+                    <div
+                      key={ar}
+                      className="flex items-center justify-between rounded-lg border border-white/5 bg-black/40 px-2.5 py-1.5"
+                    >
+                      <span className="arabic-inline text-[1.05rem] text-[var(--text)]" lang="ar">
+                        {ar}
+                      </span>
                       <kbd>{key}</kbd>
                     </div>
                   ))}
@@ -369,21 +486,79 @@ export function ReferenceSheet({
                 </h3>
                 {isAlgerian ? (
                   <ul className="m-0 list-disc space-y-1.5 pl-4 text-[0.78rem] text-[var(--text-soft)]">
-                    <li>Present &ldquo;I&rdquo; takes <span className="arabic-inline">نـ</span> (we = <span className="arabic-inline">نـ...ـو</span>), NOT Shami <span className="arabic-inline">بـ</span>.</li>
-                    <li>Negation wraps like French <em>ne…pas</em>: <span className="arabic-inline">مَا ... ش</span>. Never drop final <span className="arabic-inline">ش</span>!</li>
-                    <li>Arabizi accepts <kbd>ch</kbd> for <span className="arabic-inline">ش</span>, <kbd>ou</kbd> for <span className="arabic-inline">و</span>, <kbd>9/g</kbd> for <span className="arabic-inline">ق</span>.</li>
+                    <li>
+                      Present &ldquo;I&rdquo; takes <span className="arabic-inline">نـ</span> (we ={" "}
+                      <span className="arabic-inline">نـ...ـو</span>), NOT Shami{" "}
+                      <span className="arabic-inline">بـ</span>.
+                    </li>
+                    <li>
+                      Negation wraps like <em>ne…pas</em>:{" "}
+                      <span className="arabic-inline">مَا ... ش</span>. Never drop final{" "}
+                      <span className="arabic-inline">ش</span>!
+                    </li>
+                    <li>
+                      Arabizi accepts <kbd>ch</kbd> for <span className="arabic-inline">ش</span>,{" "}
+                      <kbd>ou</kbd> for <span className="arabic-inline">و</span>, <kbd>9/g</kbd> for{" "}
+                      <span className="arabic-inline">ق</span>.
+                    </li>
                   </ul>
                 ) : (
                   <ul className="m-0 list-disc space-y-1.5 pl-4 text-[0.78rem] text-[var(--text-soft)]">
-                    <li>Present takes <span className="arabic-inline">بـ</span>; ongoing action adds <span className="arabic-inline">عَم</span>; future adds <span className="arabic-inline">رَح</span>.</li>
-                    <li>Pseudo-verbs (<span className="arabic-inline">بِدِّي، عِنْدِي، فِينِي</span>) carry suffix pronouns directly.</li>
-                    <li>Negate verbs with <span className="arabic-inline">مَا</span>, nouns/adjectives/participles with <span className="arabic-inline">مِش</span>.</li>
+                    <li>
+                      Present takes <span className="arabic-inline">بـ</span>; ongoing action adds{" "}
+                      <span className="arabic-inline">عَم</span>; future adds{" "}
+                      <span className="arabic-inline">رَح</span>.
+                    </li>
+                    <li>
+                      Pseudo-verbs (
+                      <span className="arabic-inline">بِدِّي، عِنْدِي، فِينِي</span>) carry suffix
+                      pronouns directly.
+                    </li>
+                    <li>
+                      Negate verbs with <span className="arabic-inline">مَا</span>,
+                      nouns/adjectives/participles with <span className="arabic-inline">مِش</span>.
+                    </li>
                   </ul>
                 )}
               </div>
             </div>
           ) : (
             <div className="flex flex-col gap-5 text-[0.82rem]">
+              {/* Target CEFR */}
+              <section>
+                <div className="mb-1 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
+                  Target CEFR Level
+                </div>
+                <p className="m-0 mb-2 text-[0.72rem] text-[var(--muted)]">
+                  Shapes your readiness goal across Path and Today.
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      ["A1", "A1 Survival", "Core phrases & errands"],
+                      ["A2", "A2 Independent", "Natural daily conversation"],
+                    ] as Array<["A1" | "A2", string, string]>
+                  ).map(([level, label, sub]) => {
+                    const active = (prefs.targetCefr ?? "A2") === level;
+                    return (
+                      <button
+                        key={level}
+                        type="button"
+                        onClick={() => void onUpdatePrefs({ targetCefr: level })}
+                        className={`nateq-card flex min-h-[56px] flex-col items-start justify-center gap-0.5 rounded-[12px] px-3.5 py-2.5 text-left ${
+                          active ? "nateq-card-active" : "nateq-card-hover"
+                        }`}
+                      >
+                        <span className="text-[0.86rem] font-semibold text-[var(--text)]">
+                          {label}
+                        </span>
+                        <span className="text-[0.69rem] text-[var(--muted)]">{sub}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
               {/* Arabic Font */}
               <section>
                 <div className="mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
@@ -394,13 +569,17 @@ export function ReferenceSheet({
                     <button
                       key={f.id}
                       type="button"
-                      onClick={() => onUpdatePrefs({ arabicFont: f.id })}
-                      className={`nateq-card flex flex-col items-center gap-0.5 py-2.5 text-center ${
+                      onClick={() => void onUpdatePrefs({ arabicFont: f.id })}
+                      className={`nateq-card flex min-h-[64px] flex-col items-center justify-center gap-0.5 rounded-[12px] py-2 text-center ${
                         prefs.arabicFont === f.id ? "nateq-card-active" : "nateq-card-hover"
                       }`}
                     >
-                      <span className={`text-[1.2rem] ${f.previewClass}`} lang="ar">أَهْلًا</span>
-                      <span className="text-[11px] font-medium text-[var(--text-soft)]">{f.name}</span>
+                      <span className={`text-[1.2rem] ${f.previewClass}`} lang="ar">
+                        أَهْلًا
+                      </span>
+                      <span className="text-[11px] font-medium text-[var(--text-soft)]">
+                        {f.name}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -412,15 +591,17 @@ export function ReferenceSheet({
                   <span className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
                     Arabic Size
                   </span>
-                  <span className="font-mono text-[11px] text-[var(--accent)]">{prefs.arabicSize}</span>
+                  <span className="font-mono text-[11px] text-[var(--accent)]">
+                    {prefs.arabicSize}
+                  </span>
                 </div>
-                <div className="grid grid-cols-4 gap-1.5">
+                <div className="grid grid-cols-4 gap-2">
                   {(["S", "M", "L", "XL"] as const).map((sz) => (
                     <button
                       key={sz}
                       type="button"
-                      onClick={() => onUpdatePrefs({ arabicSize: sz })}
-                      className={`rounded-full border py-1.5 font-mono text-[0.75rem] ${
+                      onClick={() => void onUpdatePrefs({ arabicSize: sz })}
+                      className={`min-h-[48px] rounded-full border font-mono text-[0.8rem] ${
                         prefs.arabicSize === sz
                           ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
                           : "border-[var(--border)] bg-black/40 text-[var(--muted)]"
@@ -440,7 +621,7 @@ export function ReferenceSheet({
                 <p className="m-0 mb-2 text-[0.72rem] text-[var(--muted)]">
                   Adaptive fades vowels off as FSRS stability rises — real WhatsApp readiness.
                 </p>
-                <div className="grid grid-cols-3 gap-1.5">
+                <div className="grid grid-cols-3 gap-2">
                   {(
                     [
                       ["adaptive", "Adaptive"],
@@ -451,8 +632,8 @@ export function ReferenceSheet({
                     <button
                       key={val}
                       type="button"
-                      onClick={() => onUpdatePrefs({ harakatMode: val })}
-                      className={`rounded-full border py-1.5 text-[0.76rem] ${
+                      onClick={() => void onUpdatePrefs({ harakatMode: val })}
+                      className={`min-h-[48px] rounded-full border text-[0.8rem] font-medium ${
                         prefs.harakatMode === val
                           ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
                           : "border-[var(--border)] bg-black/40 text-[var(--muted)]"
@@ -469,13 +650,13 @@ export function ReferenceSheet({
                 <div className="mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
                   Daily Goal (Cards)
                 </div>
-                <div className="grid grid-cols-4 gap-1.5">
+                <div className="grid grid-cols-4 gap-2">
                   {[25, 40, 60, 100].map((g) => (
                     <button
                       key={g}
                       type="button"
-                      onClick={() => onUpdatePrefs({ dailyGoalCards: g })}
-                      className={`rounded-full border py-1.5 font-mono text-[0.76rem] ${
+                      onClick={() => void onUpdatePrefs({ dailyGoalCards: g })}
+                      className={`min-h-[48px] rounded-full border font-mono text-[0.8rem] ${
                         prefs.dailyGoalCards === g
                           ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
                           : "border-[var(--border)] bg-black/40 text-[var(--muted)]"
@@ -488,28 +669,70 @@ export function ReferenceSheet({
               </section>
 
               {/* Toggles */}
-              <section className="flex flex-col gap-2">
-                <label className="nateq-card flex cursor-pointer items-center justify-between px-3.5 py-2.5">
+              <section className="flex flex-col gap-2.5">
+                <label className="nateq-card flex min-h-[56px] cursor-pointer items-center justify-between gap-3 rounded-[12px] px-3.5 py-2.5">
                   <div>
-                    <div className="text-[0.82rem] font-medium">Invisible Ink default</div>
-                    <div className="text-[0.7rem] text-[var(--muted)]">Start eligible prompts veiled with particles</div>
+                    <div className="text-[0.84rem] font-medium text-[var(--text)]">
+                      Sound effects
+                    </div>
+                    <div className="text-[0.71rem] text-[var(--muted)]">
+                      Subtle chimes for correct recalls and streaks
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(prefs.soundEffects)}
+                    onChange={(e) => void onUpdatePrefs({ soundEffects: e.target.checked })}
+                    className="h-5 w-5 shrink-0 accent-[var(--accent)]"
+                  />
+                </label>
+
+                <label className="nateq-card flex min-h-[56px] cursor-pointer items-center justify-between gap-3 rounded-[12px] px-3.5 py-2.5">
+                  <div>
+                    <div className="text-[0.84rem] font-medium text-[var(--text)]">
+                      Reduced motion
+                    </div>
+                    <div className="text-[0.71rem] text-[var(--muted)]">
+                      Minimize transitions, shakes, and floating effects
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(prefs.reducedMotion)}
+                    onChange={(e) => void onUpdatePrefs({ reducedMotion: e.target.checked })}
+                    className="h-5 w-5 shrink-0 accent-[var(--accent)]"
+                  />
+                </label>
+
+                <label className="nateq-card flex min-h-[56px] cursor-pointer items-center justify-between gap-3 rounded-[12px] px-3.5 py-2.5">
+                  <div>
+                    <div className="text-[0.84rem] font-medium text-[var(--text)]">
+                      Invisible Ink default
+                    </div>
+                    <div className="text-[0.71rem] text-[var(--muted)]">
+                      Start eligible prompts veiled with particles
+                    </div>
                   </div>
                   <input
                     type="checkbox"
                     checked={prefs.invisibleInkDefault}
-                    onChange={(e) => onUpdatePrefs({ invisibleInkDefault: e.target.checked })}
-                    className="h-4 w-4 accent-[var(--accent)]"
+                    onChange={(e) => void onUpdatePrefs({ invisibleInkDefault: e.target.checked })}
+                    className="h-5 w-5 shrink-0 accent-[var(--accent)]"
                   />
                 </label>
               </section>
 
               {/* Nateq Sync Bridge */}
-              <section className="nateq-card p-3.5">
+              <section className="nateq-card rounded-[14px] p-3.5">
                 <div className="mb-1 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
                   kirqtech/nateq Mastery Bridge
                 </div>
                 <p className="m-0 mb-2 text-[0.72rem] leading-relaxed text-[var(--muted)]">
-                  Paste <code className="font-mono text-[var(--text-soft)]">localStorage.getItem(&apos;nateq_mastery&apos;)</code> from Nateq to seed FSRS reading cards, or export Speaq progress back.
+                  Paste{" "}
+                  <code className="font-mono text-[var(--text-soft)]">
+                    localStorage.getItem(&apos;nateq_mastery&apos;)
+                  </code>{" "}
+                  from Nateq to seed FSRS reading cards, or export Speaq progress back.
                 </p>
                 <textarea
                   rows={3}
@@ -519,22 +742,36 @@ export function ReferenceSheet({
                   className="mb-2 w-full rounded-lg border border-[var(--border)] bg-black/60 p-2 font-mono text-[11px] text-[var(--text)] focus:border-[var(--accent)] focus:outline-none"
                 />
                 <div className="flex gap-2">
-                  <button type="button" onClick={handleImportNateq} className="button button--accent button--small flex-1">
+                  <button
+                    type="button"
+                    onClick={() => void handleImportNateq()}
+                    className="button button--accent min-h-[48px] flex-1"
+                  >
                     <Upload className="h-3.5 w-3.5" /> Import
                   </button>
-                  <button type="button" onClick={handleExportNateq} className="button button--ghost button--small flex-1">
+                  <button
+                    type="button"
+                    onClick={() => void handleExportNateq()}
+                    className="button button--ghost min-h-[48px] flex-1"
+                  >
                     <Download className="h-3.5 w-3.5" /> Export
                   </button>
                 </div>
                 {syncStatus && (
-                  <p className="m-0 mt-2 font-mono text-[11px] text-[var(--accent-strong)]">{syncStatus}</p>
+                  <p className="m-0 mt-2 font-mono text-[11px] text-[var(--accent-strong)]">
+                    {syncStatus}
+                  </p>
                 )}
               </section>
 
               {/* Account */}
               <div className="flex items-center justify-between border-t border-[var(--border)] pt-4">
                 <span className="font-mono text-[12px] text-[var(--muted)]">@{username}</span>
-                <button type="button" onClick={onLogout} className="button button--danger button--small">
+                <button
+                  type="button"
+                  onClick={() => void onLogout()}
+                  className="button button--danger min-h-[48px] px-4"
+                >
                   <LogOut className="h-3.5 w-3.5" /> Sign out
                 </button>
               </div>
