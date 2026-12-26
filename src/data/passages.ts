@@ -1,6 +1,7 @@
 import type { PassageLine, PassageQuestion, readingPassages } from "@/db/schema";
 import { stripArabicDiacritics } from "@/lib/arabic/translit";
 import { ALGERIAN_A2_PASSAGES } from "./algerian/a2-passages";
+import { SHAMI_A2_PASSAGES } from "./shami/a2-passages";
 
 type PassageInsert = typeof readingPassages.$inferInsert;
 
@@ -3042,4 +3043,5 @@ export const READING_PASSAGES: PassageInsert[] = [
     ],
   },
   ...ALGERIAN_A2_PASSAGES,
+  ...SHAMI_A2_PASSAGES,
 ];

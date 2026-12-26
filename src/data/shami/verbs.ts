@@ -1,5 +1,6 @@
 import type { ConjForm, verbParadigms } from "@/db/schema";
 import { stripArabicDiacritics } from "@/lib/arabic/translit";
+import { SHAMI_A2_VERBS } from "./a2-verbs-scenarios";
 
 type VerbInsert = typeof verbParadigms.$inferInsert;
 
@@ -960,4 +961,5 @@ export const SHAMI_VERBS: VerbInsert[] = [
     notes:
       "Classic guttural-ending regular verb (ends in ع). Useful in cafés and taxis: أَنَا بَدْفَع الْيُوم ('I'm paying today' — expect dramatic Levantine pushback!).",
   },
+  ...SHAMI_A2_VERBS,
 ];

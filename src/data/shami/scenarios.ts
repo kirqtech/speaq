@@ -1,5 +1,6 @@
 import type { ScenarioTurn, ScenarioTurnChoice, scenarios } from "@/db/schema";
 import { stripArabicDiacritics } from "@/lib/arabic/translit";
+import { SHAMI_A2_SCENARIOS } from "./a2-verbs-scenarios";
 
 type ScenarioInsert = typeof scenarios.$inferInsert;
 
@@ -1918,4 +1919,5 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
       ),
     ],
   },
+  ...SHAMI_A2_SCENARIOS,
 ];

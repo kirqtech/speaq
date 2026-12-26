@@ -5,6 +5,16 @@ import {
   SHAMI_EXTRA_SKILLS,
   SHAMI_EXTRA_UNITS,
 } from "./extra-units";
+import {
+  SHAMI_A2_BAND1_GRAMMAR_NOTES,
+  SHAMI_A2_BAND1_SKILLS,
+  SHAMI_A2_BAND1_UNITS,
+} from "./a2-band1";
+import {
+  SHAMI_A2_BAND2_GRAMMAR_NOTES,
+  SHAMI_A2_BAND2_SKILLS,
+  SHAMI_A2_BAND2_UNITS,
+} from "./a2-band2";
 
 type UnitInsert = typeof units.$inferInsert;
 type GrammarNoteInsert = typeof grammarNotes.$inferInsert;
@@ -198,9 +208,12 @@ const CORE_SHAMI_UNITS: UnitInsert[] = [
   },
 ];
 
-export const SHAMI_UNITS: UnitInsert[] = [...CORE_SHAMI_UNITS, ...SHAMI_EXTRA_UNITS].sort(
-  (a, b) => a.unitNumber - b.unitNumber
-);
+export const SHAMI_UNITS: UnitInsert[] = [
+  ...CORE_SHAMI_UNITS,
+  ...SHAMI_EXTRA_UNITS,
+  ...SHAMI_A2_BAND1_UNITS,
+  ...SHAMI_A2_BAND2_UNITS,
+].sort((a, b) => a.unitNumber - b.unitNumber);
 
 const CORE_SHAMI_GRAMMAR_NOTES: GrammarNoteInsert[] = [
   {
@@ -896,6 +909,8 @@ const CORE_SHAMI_GRAMMAR_NOTES: GrammarNoteInsert[] = [
 export const SHAMI_GRAMMAR_NOTES: GrammarNoteInsert[] = [
   ...CORE_SHAMI_GRAMMAR_NOTES,
   ...SHAMI_EXTRA_GRAMMAR_NOTES,
+  ...SHAMI_A2_BAND1_GRAMMAR_NOTES,
+  ...SHAMI_A2_BAND2_GRAMMAR_NOTES,
 ].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 
 const CORE_SHAMI_SKILLS: SkillInsert[] = [
@@ -1539,7 +1554,12 @@ const CORE_SHAMI_SKILLS: SkillInsert[] = [
 
 const unitOrderMap = new Map(SHAMI_UNITS.map((u) => [u.id, u.unitNumber]));
 
-export const SHAMI_SKILLS: SkillInsert[] = [...CORE_SHAMI_SKILLS, ...SHAMI_EXTRA_SKILLS]
+export const SHAMI_SKILLS: SkillInsert[] = [
+  ...CORE_SHAMI_SKILLS,
+  ...SHAMI_EXTRA_SKILLS,
+  ...SHAMI_A2_BAND1_SKILLS,
+  ...SHAMI_A2_BAND2_SKILLS,
+]
   .sort((a, b) => {
     const ua = unitOrderMap.get(a.unitId) ?? 99;
     const ub = unitOrderMap.get(b.unitId) ?? 99;

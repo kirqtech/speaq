@@ -1,6 +1,8 @@
 import type { lexemes } from "@/db/schema";
 import { stripArabicDiacritics } from "@/lib/arabic/translit";
 import { SHAMI_EXTRA_LEXEMES } from "./extra-lexemes";
+import { SHAMI_A2_BAND1_LEXEMES } from "./a2-band1";
+import { SHAMI_A2_BAND2_LEXEMES } from "./a2-band2";
 
 type LexemeInsert = typeof lexemes.$inferInsert;
 
@@ -2306,8 +2308,25 @@ const CORE_SHAMI_LEXEMES: LexemeInsert[] = [
   }),
 ];
 
+const SHAMI_A2_VERB_LEMMAS: LexemeInsert[] = [
+  L({ id: "shami-l717", unitId: "shami-u16", skillId: "shami-u16-s1", kind: "word", ar: "بَسَافِر", tr: ["basaafir", "bsaafir"], en: "I travel", de: "", pos: "verb", root: "س-ف-ر", grammarTag: "b-present", exAr: "كِلّ صَيْف بَسَافِر مَع أَهْلِي.", exTr: "kill sayf basaafir ma3 ahli.", exEn: "Every summer I travel with my family.", rank: 717 }),
+  L({ id: "shami-l718", unitId: "shami-u16", skillId: "shami-u16-s2", kind: "word", ar: "بْمُرّ", tr: ["bmurr", "bmar"], en: "I pass by / drop in", de: "", pos: "verb", root: "م-ر-ر", grammarTag: "b-present", exAr: "بْمُرّ عَلَيْك بَعْد الشُّغْل.", exTr: "bmurr 3alayk ba3d ish-shughl.", exEn: "I'll drop by your place after work.", rank: 718 }),
+  L({ id: "shami-l719", unitId: "shami-u16", skillId: "shami-u16-s2", kind: "word", ar: "بْجِيب", tr: ["bjeeb", "bjiib"], en: "I bring / fetch", de: "", pos: "verb", root: "ج-ي-ب", grammarTag: "b-present", exAr: "بْجِيب مَعِي الْقَهْوَة وَالْحِلُو.", exTr: "bjeeb ma3i il-2ahwe wil-7ilu.", exEn: "I'll bring the coffee and dessert with me.", rank: 719 }),
+  L({ id: "shami-l720", unitId: "shami-u17", skillId: "shami-u17-s3", kind: "word", ar: "بْلَاقِي", tr: ["blaa2i", "blaaqi"], en: "I find / meet up with", de: "", pos: "verb", root: "ل-ق-ي", grammarTag: "b-present", exAr: "وِين بْلَاقِي مَحَلّ قَرِيب هُون؟", exTr: "ween blaa2i ma7all 2areeb hoon?", exEn: "Where do I find a shop near here?", rank: 720 }),
+  L({ id: "shami-l721", unitId: "shami-u18", skillId: "shami-u18-s1", kind: "word", ar: "بْغَيِّر", tr: ["bghayyir", "bghayer"], en: "I change / swap", de: "", pos: "verb", root: "غ-ي-ر", grammarTag: "b-present", exAr: "لَازِم بْغَيِّر الْمَوْعِد لَبُكْرَا.", exTr: "laazim bghayyir il-maw3id labukra.", exEn: "I need to move the appointment to tomorrow.", rank: 721 }),
+  L({ id: "shami-l722", unitId: "shami-u18", skillId: "shami-u18-s2", kind: "word", ar: "بَطْلُب", tr: ["baTlub", "beTlob"], en: "I order / ask for", de: "", pos: "verb", root: "ط-ل-ب", grammarTag: "b-present", exAr: "بَطْلُب فِنْجَان قَهْوَة سَادَة.", exTr: "baTlub finjaan 2ahwe saada.", exEn: "I'll order a cup of plain black coffee.", rank: 722 }),
+  L({ id: "shami-l723", unitId: "shami-u19", skillId: "shami-u19-s1", kind: "word", ar: "بَسْكُن", tr: ["baskun", "boskon"], en: "I live / reside", de: "", pos: "verb", root: "س-ك-ن", grammarTag: "b-present", exAr: "بَسْكُن بْحَيّ هَادِي وَقَرِيب.", exTr: "baskun b-7ayy haadi w 2areeb.", exEn: "I live in a quiet, nearby neighborhood.", rank: 723 }),
+  L({ id: "shami-l724", unitId: "shami-u19", skillId: "shami-u19-s4", kind: "word", ar: "بَتْعَرَّف", tr: ["bat3arraf", "bt3arraf"], en: "I get to know / meet", de: "", pos: "verb", root: "ع-ر-ف", grammarTag: "b-present", exAr: "انْبَسَطْت كْتِير بَتْعَرَّف عَلَيْك.", exTr: "inbasaTt kteer bat3arraf 3alayk.", exEn: "Very happy getting to know you.", rank: 724 }),
+  L({ id: "shami-l725", unitId: "shami-u20", skillId: "shami-u20-s2", kind: "word", ar: "بَسْتَنَّى", tr: ["bastanna", "bistanna"], en: "I wait (for)", de: "", pos: "verb", root: "أ-ن-ي", grammarTag: "b-present", exAr: "بَسْتَنَّاك تَحْت عِنْد الْبَاب.", exTr: "bastannaak ta7t 3ind il-baab.", exEn: "I'll wait for you downstairs by the door.", rank: 725 }),
+  L({ id: "shami-l726", unitId: "shami-u21", skillId: "shami-u21-s3", kind: "word", ar: "بَفْتَح", tr: ["bafta7", "befta7"], en: "I open / turn on", de: "", pos: "verb", root: "ف-ت-ح", grammarTag: "b-present", exAr: "بَفْتَح الشُّبَّاك شْوَيّ مَشَان الْهَوَا.", exTr: "bafta7 ish-shubbaak shwayy mashaan il-hawa.", exEn: "I'll open the window a bit for fresh air.", rank: 726 }),
+  L({ id: "shami-l727", unitId: "shami-u21", skillId: "shami-u21-s3", kind: "word", ar: "بْسَكِّر", tr: ["bsakkir", "bsakker"], en: "I close / lock / turn off", de: "", pos: "verb", root: "س-ك-ر", grammarTag: "b-present", exAr: "بْسَكِّر الْمَيّ قَبْل مَا يِجِي الْمُعَلِّم.", exTr: "bsakkir il-mayy 2abl ma yiji il-m3allim.", exEn: "I'll shut off the water before the plumber arrives.", rank: 727 }),
+].map((l) => ({ ...l, a1Tier: 2 }));
+
 export const SHAMI_LEXEMES: LexemeInsert[] = [
   ...CORE_SHAMI_LEXEMES,
   ...SHAMI_EXTRA_LEXEMES,
+  ...SHAMI_A2_BAND1_LEXEMES,
+  ...SHAMI_A2_BAND2_LEXEMES,
+  ...SHAMI_A2_VERB_LEMMAS,
 ].sort((a, b) => (a.frequencyRank ?? 500) - (b.frequencyRank ?? 500));
 

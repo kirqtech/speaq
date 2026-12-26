@@ -1,6 +1,7 @@
 import type { morphologyDrills } from "@/db/schema";
 import { stripArabicDiacritics } from "@/lib/arabic/translit";
 import { ALGERIAN_A2_MORPHOLOGY_DRILLS } from "./algerian/a2-morphology";
+import { SHAMI_A2_MORPHOLOGY_DRILLS } from "./shami/a2-morphology";
 
 export type MorphologyDrillKind =
   | "suffix_snap"
@@ -3118,8 +3119,12 @@ const ALGERIAN_RAW: RawDrill[] = [
 export const MORPHOLOGY_DRILLS: MorphologyDrillSeed[] = [
   ...makeDrills(SHAMI_RAW, 1),
   ...makeDrills(ALGERIAN_RAW, SHAMI_RAW.length + 1),
-  ...ALGERIAN_A2_MORPHOLOGY_DRILLS.map((d, i) => ({
+  ...SHAMI_A2_MORPHOLOGY_DRILLS.map((d, i) => ({
     ...d,
     sortOrder: SHAMI_RAW.length + ALGERIAN_RAW.length + 1 + i,
+  })),
+  ...ALGERIAN_A2_MORPHOLOGY_DRILLS.map((d, i) => ({
+    ...d,
+    sortOrder: SHAMI_RAW.length + ALGERIAN_RAW.length + SHAMI_A2_MORPHOLOGY_DRILLS.length + 1 + i,
   })),
 ];
