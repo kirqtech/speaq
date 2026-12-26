@@ -1,14 +1,14 @@
-# Curriculum Overview (Speaq 2.0 — A0→A2 Verified & Seeded)
+# Curriculum Overview (Speaq 2.1 — A0→A2 Verified & Seeded)
 
-Validated by `npm run curriculum:validate` (**0 errors**, 39 pre-existing minor warnings) and upserted cleanly into Neon Postgres via `npm run curriculum:seed` (preserves all user progress).
+Validated by `npx tsx scripts/validate-curriculum.ts --json` (**0 errors**, 11 minor pre-existing `harakat_partial` warnings on `آه`/`بـ`/`آب`) and upserted cleanly into Neon Postgres via `npm run curriculum:seed` (preserves all user progress).
 
 | Dataset | Units (`0..23`) | Grammar Notes | Skills (5 stages each) | Curated Lexemes | Nateq Corpus | Morphology Drills | Reading Passages | Verbs (8/8 & linked) | Scenarios (branching) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Algerian Darja (Algiers — Primary)** | **24** | **24** | **100** (500 stages) | **1,194** (727 T1, 467 T2) | — | **110** | **22** (all 8 A2 at **81.4–89.6%** `i+1`) | **36** (36/36 linked) | **21** (8 new A2 × 16 turns, 15 links) |
-| **Shami (Levantine — Parallel)** | **24** | **24** | **100** (500 stages) | **723** (712 T1, 11 T2; 8 Nateq promoted) | **2,517** (SHA-256 IDs, 0 collisions) | **110** | **22** (all 8 A2 at **82.7–97.4%** `i+1`) | **36** (36/36 linked) | **21** (8 new A2 × 16 turns, 15 links) |
+| **Algerian Darja (Algiers — Primary)** | **24** | **24** | **100** (500 stages) | **1,194** (727 T1, 467 T2) | — | **110** | **22** (all 22 at **82.5–100.0%** `i+1`, avg **92.4%**) | **36** (36/36 linked) | **21** (8 A2 × 16 turns, 15 links) |
+| **Shami (Levantine — Parallel)** | **24** | **24** | **100** (500 stages) | **723** (712 T1, 11 T2; 8 Nateq promoted) | **2,517** (SHA-256 IDs, 0 collisions) | **110** | **22** (all 22 at **85.7–98.8%** `i+1`, avg **91.9%**) | **36** (36/36 linked) | **21** (8 A2 × 16 turns, 15 links) |
 | **Contrast Pairs (Darja ↔ Shami)** | — | — | — | **220** pairs (`false_friend:34`, `grammar:40`, `negation:31`, `question:26`, `vocab:89`) | — | — | — | — | — |
 
-**Totals:** **1,917 curated lexemes** + **2,517 unique Nateq entries** · **1,000 mastery-gated stages** · **220 morphology drills (`220/220` English `memoryTip`, `0` German-only)** · **44 graded reading passages** · **72 verb paradigms (100% 8/8 pronouns, 100% linked to `lexemes`)** · **42 real-life branching scenarios** · **220 contrast pairs** · **48 grammar cards** · **44 HVPT minimal pairs** · **36 clitic-surgery templates**.
+**Totals:** **1,917 curated lexemes** + **2,517 unique Nateq entries** · **1,000 mastery-gated stages** · **220 morphology drills (`220/220` English `memoryTip`, `0` German-only)** · **44 graded reading passages (`0` above 25% untaught; `44/44` parsed into collapsible Key Words)** · **72 verb paradigms (100% 8/8 pronouns, 100% linked to `lexemes`)** · **42 real-life branching scenarios** · **220 contrast pairs** · **48 grammar cards** · **44 HVPT minimal pairs** · **46 clitic-surgery templates** (`26` Darja incl. `-iw` loans + `20` Shami).
 
 ## Unit Progression (0 → 23, Both Dialects)
 
