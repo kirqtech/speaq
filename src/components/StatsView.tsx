@@ -597,7 +597,7 @@ export function StatsView({
             <div className="grid grid-cols-2 gap-2">
               {[
                 { label: "Recognition", count: trackMastery.recognition, color: "var(--accent)" },
-                { label: "Production", count: trackMastery.production, color: "var(--accent-strong)" },
+                { label: "Production", count: trackMastery.production, color: "var(--note)" },
                 { label: "Plain Read", count: trackMastery.reading_plain, color: "var(--correct)" },
                 { label: "Listening", count: trackMastery.listening, color: "var(--voice)" },
               ].map((t) => (
@@ -655,7 +655,7 @@ export function StatsView({
           {
             label: "True Mastered",
             val: `${stats.cards.mastered}`,
-            sub: `core 3-track · ${fullFourMastered} full 4-track`,
+            sub: `3-track · ${fullFourMastered} full 4-track`,
             icon: ShieldCheck,
             valClass: "text-[var(--correct-strong)]",
             iconClass: "text-[var(--correct)]",
@@ -663,7 +663,7 @@ export function StatsView({
           {
             label: "Avg Stability",
             val: `${stats.cards.avgStability.toFixed(1)}d`,
-            sub: `${stats.lexTotals.total} total pool`,
+            sub: `${stats.lexTotals.total.toLocaleString()} total pool`,
             icon: Sparkles,
             valClass: "text-[var(--text)]",
             iconClass: "text-[var(--voice)]",

@@ -1,20 +1,29 @@
-# Curriculum Overview (V3 — Verified & Seeded)
+# Curriculum Overview (Speaq 2.0 — A0→A2 Verified & Seeded)
 
-Validated by `npm run curriculum:validate` (**0 errors**, 11 minor interjection warnings like `آه` / `آب` / `بـ`) and upserted cleanly into Neon Postgres via `npm run curriculum:seed` (preserves all user progress).
+Validated by `npm run curriculum:validate` (**0 errors**, 39 pre-existing minor warnings) and upserted cleanly into Neon Postgres via `npm run curriculum:seed` (preserves all user progress).
 
-| Dataset | Units (`0..15`) | Grammar Notes | Skills (5 stages each) | Curated Lexemes | Nateq Corpus | Morphology Drills | Reading Passages | Verbs (linked) | Scenarios (branching) |
+| Dataset | Units (`0..23`) | Grammar Notes | Skills (5 stages each) | Curated Lexemes | Nateq Corpus | Morphology Drills | Reading Passages | Verbs (8/8 & linked) | Scenarios (branching) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Shami (Levantine)** | **16** | **16** | **68** (340 stages) | **520** (all Tier-1) | **2,517** (SHA-256 IDs, 0 collisions) | **90** | **14** (42 Qs) | **20** (20/20 linked) | **13** (31 `nextTurnId` links) |
-| **Algerian Darja (Algiers)** | **16** | **16** | **68** (340 stages) | **999** (535 T1, 464 T2; 400/400 expansion linked to `skillId`) | — | **90** | **14** (42 Qs) | **20** (20/20 linked) | **13** (20 `nextTurnId` links) |
-| **Contrast Pairs (Shami ↔ Darja)** | — | — | — | **84** pairs | — | — | — | — | — |
+| **Algerian Darja (Algiers — Primary)** | **24** | **24** | **100** (500 stages) | **1,194** (727 T1, 467 T2) | — | **110** | **22** (all 8 A2 at **81.4–89.6%** `i+1`) | **36** (36/36 linked) | **21** (8 new A2 × 16 turns, 15 links) |
+| **Shami (Levantine — Parallel)** | **24** | **24** | **100** (500 stages) | **723** (712 T1, 11 T2; 8 Nateq promoted) | **2,517** (SHA-256 IDs, 0 collisions) | **110** | **22** (all 8 A2 at **82.7–97.4%** `i+1`) | **36** (36/36 linked) | **21** (8 new A2 × 16 turns, 15 links) |
+| **Contrast Pairs (Darja ↔ Shami)** | — | — | — | **220** pairs (`false_friend:34`, `grammar:40`, `negation:31`, `question:26`, `vocab:89`) | — | — | — | — | — |
 
-**Total curated + corpus:** **1,519 curated lexemes** + **2,517 unique Nateq entries** · **680 mastery-gated stages** · **180 morphology drills (zero empty units in either dialect)** · **28 graded reading passages** · **40 verb paradigms (40/40 linked to `lexemes`)** · **26 real-life dialogues (genuinely branching)** · **84 contrast pairs** · **32 grammar cards**.
+**Totals:** **1,917 curated lexemes** + **2,517 unique Nateq entries** · **1,000 mastery-gated stages** · **220 morphology drills (`220/220` English `memoryTip`, `0` German-only)** · **44 graded reading passages** · **72 verb paradigms (100% 8/8 pronouns, 100% linked to `lexemes`)** · **42 real-life branching scenarios** · **220 contrast pairs** · **48 grammar cards** · **44 HVPT minimal pairs** · **36 clitic-surgery templates**.
 
-## What Changed in V3
-- Added **4 new micro-skill units (5–6 items/skill)** per dialect: `u00` (Sounds, Arabizi, Sun Letters & Glue Words), `u13` (Numbers, Prices & Clock Time — placed at **Unit 4** before Cafés & Shopping), `u14` (Days, Months, Colors, Clothes & Descriptors — **Unit 8**), and `u15` (Work, Study, Countries, Travel, Body & Emergencies — **Unit 15**).
-- Preserved **100% of existing IDs** (`u01`–`u12`, skills, lexemes, verbs, scenarios) while adding `literal_gloss` morpheme breakdowns on new items and key multi-word chunks.
-- Linked all **20/20 Shami verbs** via `lexemeId` (previously `0/20`), assigned `skillId` to all **400 Algerian expansion items**, standardized `pos: "pronoun"`, removed trailing `؟`/`...` from Shami `arabicVoweled`, fixed all translit/orthography/harakat defects (`ousbough` → `ousbou3`, `sherna` → `s-herna`, `Daruuri` → `Daroori`, `وَلَا` → `وَلَّا`, `وَلَالَاغْرِيب` → `وَلَّا لَاغْرِيب`, `يُوجَعْنِي` → `يْضُرْنِي`, Algerian `q` → `9`, French accents removed), and cleaned early-unit forward references.
-- Fixed `scripts/import-nateq.ts` base64url truncation collision by switching to SHA-256 IDs (recovering 186 previously dropped rows).
-- Expanded `scripts/validate-curriculum.ts` to validate `ALGERIAN_EXPANSION`, `MORPHOLOGY_DRILLS`, `READING_PASSAGES`, `nateq-levantine.json`, contiguous unit numbers `0..15`, `verb.lexemeId`, `pos` consistency, and practical A1 numbers in `u13`.
+## Unit Progression (0 → 23, Both Dialects)
 
-See [Pedagogy & Zero-to-A1 Learning Engine](pedagogy.md) for the exact stage mechanics and SLA design.
+- **A0 (0):** Sounds, Arabizi Digits, Sun Letters & First Glue Words
+- **A0+ (1–3):** First Contact · Copula `راني`/Wants/`ما...ش` (or Shami `بدّي`/`عند`/`مش`) · Present Tense & Daily Verbs
+- **A1.1 (4–7):** Numbers, Prices & Clock Time · Questions & Directions · Food, Café & Hosting · People, Family & Possession
+- **A1.2 (8–11):** Days, Months, Colors & Clothes · Home, Work & Routine · Past Tense & Storytelling · Active Participles & States
+- **A1+ (12–15):** Future, Plans & Excuses · Connectors & Flow · WhatsApp, Health & Street Arabic · Work, Study, Travel & Emergencies
+- **A2.1 (16–19):** Past Storytelling & Habitual `كان` · Indirect Objects & Clitic Chains · Wishes, Obligations & Modals · Relative Clauses, Comparisons & Opinions
+- **A2.2–A2+ (20–23):** Honest Code-Switching & Registers (incl. Algiers French loan verbs `-iw`) · Errands, Bank, Bureaucracy & Housing · Social Life, Banter & Idioms · A2 Street Fluency Checkpoint
+
+## Quality Assurance & Adversarial Review
+
+Every Wave 3 (Darja A2) and Wave 4 (Shami A2) unit underwent a **fresh read-only adversarial native-standard review** catching Fusha leaks, cross-dialect bleed, faux-amis, agreement errors, and verb-form bugs, followed by:
+- **Validator v2** (`scripts/validate-curriculum.ts --json`): dynamic `0..N` contiguity, cumulative `i+1` passage audits, duplicate normalized lexeme detection, `memoryTip`/`germanTip` telemetry, 8/8 verb completeness.
+- **Monte Carlo Learner Simulation** (`tests/sim/learner-sim.test.ts`): 6 synthetic learner archetypes + full-corpus exercise generation sweep over all 1,917 lexemes.
+
+See [masterplan-v2.md](masterplan-v2.md), [research-evidence.md](research-evidence.md), and [pedagogy.md](pedagogy.md).

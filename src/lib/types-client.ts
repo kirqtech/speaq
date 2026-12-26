@@ -34,7 +34,7 @@ export const ARABIC_SIZE_MAP: Record<string, string> = {
 };
 
 export const DEFAULT_PREFS: UserPrefsDTO = {
-  activeDialect: "shami",
+  activeDialect: "algerian",
   arabicFont: "modern",
   arabicSize: "M",
   harakatMode: "adaptive",

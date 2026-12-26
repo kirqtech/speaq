@@ -151,13 +151,16 @@ export function SpeaqApp() {
 
   // Sync HTML data attributes for flash-free dialect theme, font, Arabic size & reduced motion
   useEffect(() => {
+    if (!authChecked) return;
     const html = document.documentElement;
-    html.setAttribute("data-dialect", prefs.activeDialect);
-    try {
-      localStorage.setItem("speaq_dialect", prefs.activeDialect);
-      document.cookie = `speaq_dialect=${prefs.activeDialect}; max-age=31536000; path=/; samesite=lax`;
-    } catch {
-      // ignore storage errors in private browsing
+    if (user) {
+      html.setAttribute("data-dialect", prefs.activeDialect);
+      try {
+        localStorage.setItem("speaq_dialect", prefs.activeDialect);
+        document.cookie = `speaq_dialect=${prefs.activeDialect}; max-age=31536000; path=/; samesite=lax`;
+      } catch {
+        // ignore storage errors in private browsing
+      }
     }
     html.classList.remove("font-modern", "font-classical", "font-display");
     html.classList.add(`font-${prefs.arabicFont}`);
@@ -171,7 +174,7 @@ export function SpeaqApp() {
       html.removeAttribute("data-reduced-motion");
       html.classList.remove("reduced-motion");
     }
-  }, [prefs.activeDialect, prefs.arabicFont, prefs.arabicSize, prefs.reducedMotion]);
+  }, [authChecked, user, prefs.activeDialect, prefs.arabicFont, prefs.arabicSize, prefs.reducedMotion]);
 
   // Global keyboard shortcuts (Alt+D, Ctrl+K, F1, ?)
   useEffect(() => {

@@ -202,27 +202,32 @@ export async function runDomPwaAudit(cdp) {
 
 const isCli = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname);
 if (isCli) {
-  const args = parseArgs(process.argv.slice(2));
-  const outDir = args.out || "/tmp/speaq-audit";
-  const width = Number(args.width || 1280);
-  const height = Number(args.height || 860);
-  const dpr = Number(args.dpr || (args.mobile ? 2 : 1));
-  const mobile = Boolean(args.mobile);
-  const fullPage = Boolean(args.full);
+  (async () => {
+    const args = parseArgs(process.argv.slice(2));
+    const outDir = args.out || "/tmp/speaq-audit";
+    const width = Number(args.width || 1280);
+    const height = Number(args.height || 860);
+    const dpr = Number(args.dpr || (args.mobile ? 2 : 1));
+    const mobile = Boolean(args.mobile);
+    const fullPage = Boolean(args.full);
 
-  const browser = await launchChrome();
-  try {
-    await setViewport(browser.cdp, { width, height, dpr, mobile });
-    const targetUrl = args.html ? `file://${path.resolve(args.html)}` : args.url;
-    if (!targetUrl) throw new Error("Provide --url or --html");
-    await browser.cdp.send("Page.navigate", { url: targetUrl });
-    await new Promise((r) => setTimeout(r, Number(args.wait || 1200)));
-    const fileName = args.name || "shot.png";
-    const outPath = path.join(outDir, fileName);
-    await capturePng(browser.cdp, outPath, { fullPage });
-    const audit = await runDomPwaAudit(browser.cdp);
-    console.log(JSON.stringify({ outPath, audit }, null, 2));
-  } finally {
-    await browser.close();
-  }
+    const browser = await launchChrome();
+    try {
+      await setViewport(browser.cdp, { width, height, dpr, mobile });
+      const targetUrl = args.html ? `file://${path.resolve(args.html)}` : args.url;
+      if (!targetUrl) throw new Error("Provide --url or --html");
+      await browser.cdp.send("Page.navigate", { url: targetUrl });
+      await new Promise((r) => setTimeout(r, Number(args.wait || 1200)));
+      const fileName = args.name || "shot.png";
+      const outPath = path.join(outDir, fileName);
+      await capturePng(browser.cdp, outPath, { fullPage });
+      const audit = await runDomPwaAudit(browser.cdp);
+      console.log(JSON.stringify({ outPath, audit }, null, 2));
+    } finally {
+      await browser.close();
+    }
+  })().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
 }

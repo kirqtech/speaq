@@ -356,7 +356,7 @@ export function PathView({
         </div>
         <div className="col-span-2 flex flex-col gap-1 sm:col-span-1">
           <div className="flex justify-between font-mono text-[10px] text-[var(--muted)]">
-            <span>{summary.totalLexemes} words</span>
+            <span>{summary.totalLexemes.toLocaleString()} words</span>
             <span>{summary.passageCount ?? 0} stories</span>
           </div>
           <div className="progress-track">
@@ -600,13 +600,13 @@ export function PathView({
                         <BidiText text={unit.goalSummary} />
                       </p>
 
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
                         {unit.grammarNote && (
                           <button
                             type="button"
                             onClick={() => toggleGrammar(unit.id)}
                             aria-expanded={grammarOpen}
-                            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] border px-3.5 text-[0.78rem] font-medium transition-colors"
+                            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[10px] border px-3 text-[0.76rem] font-medium transition-colors sm:px-3.5 sm:text-[0.78rem]"
                             style={{
                               borderColor:
                                 "color-mix(in srgb, var(--note, #d4a359) 38%, transparent)",
@@ -624,7 +624,7 @@ export function PathView({
                         <button
                           type="button"
                           onClick={() => onStartBossCall(unit.id)}
-                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] border px-3.5 text-[0.78rem] font-medium transition-colors"
+                          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[10px] border px-3 text-[0.76rem] font-medium transition-colors sm:px-3.5 sm:text-[0.78rem]"
                           style={{
                             borderColor:
                               "color-mix(in srgb, var(--voice, #2dd4bf) 38%, transparent)",
@@ -644,7 +644,7 @@ export function PathView({
                             onClick={() =>
                               onStartSession({ mode: "placement", unitId: unit.id, count: 14 })
                             }
-                            className="button button--ghost min-h-[44px] px-3.5 text-[0.78rem]"
+                            className="button button--ghost col-span-2 min-h-[44px] px-3.5 text-[0.78rem] sm:col-span-1"
                           >
                             {startingMode === unit.id ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />

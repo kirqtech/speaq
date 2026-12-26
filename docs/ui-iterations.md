@@ -17,3 +17,28 @@
 - **Next tweak:** On live app screens, tune `--note-soft` fill slightly lower (`0.075`) so the Terracotta CTA clearly leads visual hierarchy.
 
 *(Subsequent real-app iterations will be appended here after Wave 1 and Wave 5 screenshot reviews.)*
+
+## Iteration 1 — Real Production Build Audit (`ui-audit-v1`, 12 screens)
+Captured authenticated production build (`next start -p 3117`) across **6.7" Android PWA (`412×915`, DPR 2, touch)** and **Desktop (`1440×900`, DPR 1)** with a throwaway QA user (deleted post-audit) populated with sample FSRS cards, error mastery rows, 12-day activity, and 1 Live Boss Call scorecard.
+
+- **Automated DOM PWA audit (all 12 screens):** `overflowPx: 0`, `smallInputs: []`, Google Fonts loaded (`Space Grotesk`, `IBM Plex Sans Arabic`, `IBM Plex Mono`).
+- **Defects caught by inspecting rendered pixels:**
+  1. `AuthGate` flashed emerald despite saved `algerian` dialect because `DEFAULT_PREFS.activeDialect` was `"shami"` and `SpeaqApp` overwrote `data-dialect` before auth completed.
+  2. `TodayView` hero kicker wrapped onto 2 uneven lines on `412px`, and `Live Boss Call` badge wrapped awkwardly (`Unlimited · Gemini 4` / `Live`).
+  3. `.mobile-tab-bar` (`rgba(6,7,9,0.94)`) let scrolled text faintly bleed behind active icons.
+  4. `LabView` stacked a redundant `Launch Typing Trainer` primary button right above the `Rapid Darja Typing` card.
+  5. `LiveVoicePanel` scenario subtitles truncated with `...` on `412px`, and `Start Live Voice Call` clipped just below the `1440×900` fold.
+  6. `PathView` wrapped `Grammar Card` / `Boss Call` / `Test out` into an awkward orphan row on mobile and lacked comma formatting (`1194 words`).
+  7. `StatsView` showed `Production` in brand accent instead of brass `--note`, wrapped `core 3-track · 10 full 4-track`, and lacked comma formatting (`1194 total pool`).
+  8. Mobile header `Darja` pill (`38px`) and `Jump to lesson instead` (`38px`) benefited from taller `>= 40–44px` touch heights.
+
+## Iteration 2 — Polish Pass & Re-Audit (`ui-audit-v2`, 12 screens)
+Applied targeted fixes across `globals.css`, `types-client.ts`, `SpeaqApp.tsx`, `TodayView.tsx`, `PathView.tsx`, `LabView.tsx`, `LiveVoicePanel.tsx`, and `StatsView.tsx`, rebuilt (`next build` 27/27 routes, 785ms Turbopack compile), and re-captured all 12 screens:
+
+- `01-auth-mobile.png`: Algiers Terracotta `أَهْلًا وَسَهْلًا` renders cleanly with zero emerald flash!
+- `02-today-darja-mobile.png` & `08-today-shami-mobile.png`: single-row `NEXT 6 MIN` pill, crisp single-line `Unlimited · Live` badge, `min-h-[44px]` secondary CTA, solid `rgba(7,8,12,0.98)` bottom bar (zero text bleed-through!).
+- `03-path-darja-mobile.png`: clean 2-up `Grammar Card` / `Boss Call` + full-width `Test out`, `1,194 words`.
+- `04-converse-darja-mobile.png` & `12-converse-darja-desktop.png`: zero `...` truncation; entire studio (orb + 6 scenarios + unit selector + register + pace + `Start Live Voice Call` + `Past Calls`) fits cleanly inside `1440×900`!
+- `05-lab-darja-mobile.png`: redundant button removed; `Rapid Darja Typing` leads cleanly as a featured card.
+- `10-progress-darja-desktop.png`: 4-track legend dots align harmoniously with the 5-Axis Radar (`Recognition` terracotta, `Production` brass, `Plain Read` mint, `Listening` iris), `1,194 total pool`, concise `3-track · X full 4-track`.
+- **Remaining env note (non-code):** `.env.local` explicitly sets `AI_DAILY_FLASH_CALL_LIMIT=40` and `AI_DAILY_DECISION_CALL_LIMIT=80`, overriding the new `250` / `500` code defaults in `src/lib/ai/models.ts`. Update those values in `.env.local` whenever desired.

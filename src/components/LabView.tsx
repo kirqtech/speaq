@@ -165,36 +165,23 @@ export function LabView({
             );
           })}
         </div>
-
-        {section === "typing" && (
-          <button
-            type="button"
-            disabled={Boolean(startingMode)}
-            onClick={() => onStartSession({ mode: "nateq_drill", count: 18 })}
-            className="button button--primary min-h-[44px]"
-          >
-            {startingMode === "nateq_drill" ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Keyboard className="h-4 w-4" />
-            )}
-            Launch Typing Trainer
-          </button>
-        )}
       </div>
 
       {section === "typing" && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {drillCards.map((card) => {
+          {drillCards.map((card, idx) => {
             const Icon = card.icon;
             const loading = startingMode === card.key;
+            const isPrimary = idx === 0;
             return (
               <button
                 key={card.key}
                 type="button"
                 disabled={Boolean(startingMode)}
                 onClick={card.action}
-                className="nateq-card nateq-card-hover flex min-h-[156px] flex-col justify-between gap-3 rounded-[16px] p-4 text-left transition-transform active:scale-[0.985]"
+                className={`nateq-card nateq-card-hover flex min-h-[146px] flex-col justify-between gap-3 rounded-[16px] p-4 text-left transition-transform active:scale-[0.985] ${
+                  isPrimary ? "border-[var(--accent-line)] bg-[var(--accent-soft)]" : ""
+                }`}
               >
                 <div>
                   <div className="mb-3 flex items-center justify-between gap-2">

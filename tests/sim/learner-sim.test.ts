@@ -223,7 +223,7 @@ describe("Synthetic learner Monte Carlo simulation (real curriculum)", () => {
     vi.restoreAllMocks();
   });
 
-  it("1. zero_beginner: walks Unit 0 -> 15 sequentially across Skills & Stages 1-4 with zero leaks", () => {
+  it("1. zero_beginner: walks Unit 0 -> 23 sequentially across Skills & Stages 1-4 with zero leaks", () => {
     vi.spyOn(Math, "random").mockImplementation(createSeededRandom(20261226));
 
     const violations = {
@@ -675,7 +675,7 @@ describe("Synthetic learner Monte Carlo simulation (real curriculum)", () => {
     expect(lapsedPriority).toBeGreaterThan(freshPriority);
   });
 
-  it("full-corpus sweep: generates valid exercises for all 1,519 lexemes across Stages 1-4, all verbs, and all morphology drills", () => {
+  it("full-corpus sweep: generates valid exercises for all curated lexemes across Stages 1-4, all verbs, and all morphology drills", () => {
     vi.spyOn(Math, "random").mockImplementation(createSeededRandom(42));
 
     let totalLexemes = 0;

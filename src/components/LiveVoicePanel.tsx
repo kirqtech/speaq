@@ -179,7 +179,7 @@ const SCENARIO_PRESETS: ScenarioPreset[] = [
   {
     key: "cafe",
     label: "Café Order",
-    subtitle: "Coffee, sugar & quick banter",
+    subtitle: "Coffee, sugar & banter",
     mode: "scenario",
     slugs: {
       algerian: "algiers-cafe-order",
@@ -207,7 +207,7 @@ const SCENARIO_PRESETS: ScenarioPreset[] = [
   {
     key: "pharmacy",
     label: "Pharmacy",
-    subtitle: "Symptoms & quick advice",
+    subtitle: "Symptoms & advice",
     mode: "scenario",
     slugs: {
       algerian: "pharmacy-algiers-sick",
@@ -221,7 +221,7 @@ const SCENARIO_PRESETS: ScenarioPreset[] = [
   {
     key: "market",
     label: "Market Haggle",
-    subtitle: "Prices, discounts & banter",
+    subtitle: "Prices & discounts",
     mode: "scenario",
     slugs: {
       algerian: "hanout-grocery-run",
@@ -235,7 +235,7 @@ const SCENARIO_PRESETS: ScenarioPreset[] = [
   {
     key: "weekend",
     label: "Weekend Plans",
-    subtitle: "Timing, spots & invites",
+    subtitle: "Timing & invites",
     mode: "scenario",
     slugs: {
       algerian: "weekend-beach-tipaza",
@@ -1510,7 +1510,7 @@ export function LiveVoicePanel({
   return (
     <div className="flex w-full min-w-0 flex-col gap-4">
       {/* Main Studio Card */}
-      <div className="voice-card hero-surface relative flex w-full min-w-0 flex-col gap-5 overflow-hidden rounded-[22px] border border-[var(--voice-line)] bg-[var(--panel)] p-4 sm:p-6">
+      <div className="voice-card hero-surface relative flex w-full min-w-0 flex-col gap-3.5 overflow-hidden rounded-[22px] border border-[var(--voice-line)] bg-[var(--panel)] p-4 sm:gap-4 sm:p-5">
         {/* Top studio bar */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="voice-pill inline-flex items-center gap-1.5 rounded-full border border-[var(--voice-line)] bg-[var(--voice-soft)] px-3 py-1 font-mono text-[11px] font-medium text-[var(--voice)]">
@@ -1526,35 +1526,35 @@ export function LiveVoicePanel({
 
         {/* SETUP / CONNECTING / ERROR */}
         {(phase === "setup" || phase === "connecting" || phase === "error") && (
-          <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-3.5 sm:gap-4">
             {/* Calm breathing idle orb */}
-            <div className="flex flex-col items-center gap-3 pt-1 text-center">
-              <div className="relative grid h-28 w-28 place-items-center">
+            <div className="flex flex-col items-center gap-2 text-center sm:flex-row sm:justify-center sm:gap-5 sm:text-left">
+              <div className="relative grid h-20 w-20 shrink-0 place-items-center sm:h-22 sm:w-22">
                 <div
                   className="pointer-events-none absolute inset-0 rounded-full border border-[var(--voice-line)] bg-[var(--voice-soft)] opacity-55 motion-safe:animate-pulse"
                 />
                 <div
-                  className="pointer-events-none absolute inset-3 rounded-full border border-[var(--voice-line)] opacity-70"
+                  className="pointer-events-none absolute inset-2.5 rounded-full border border-[var(--voice-line)] opacity-70"
                 />
                 <div
-                  className="relative grid h-20 w-20 place-items-center rounded-full border border-[var(--voice)] bg-[var(--voice-soft)] text-[var(--voice)]"
+                  className="relative grid h-14 w-14 place-items-center rounded-full border border-[var(--voice)] bg-[var(--voice-soft)] text-[var(--voice)]"
                   style={{
-                    boxShadow: "0 0 36px rgba(var(--voice-rgb), 0.24)",
+                    boxShadow: "0 0 28px rgba(var(--voice-rgb), 0.24)",
                   }}
                 >
                   {phase === "connecting" ? (
-                    <Loader2 className="h-8 w-8 animate-spin" />
+                    <Loader2 className="h-6 w-6 animate-spin" />
                   ) : (
-                    <Mic className="h-8 w-8" />
+                    <Mic className="h-6 w-6" />
                   )}
                 </div>
               </div>
               <div className="max-w-[28rem]">
-                <h2 className="m-0 text-[1.25rem] font-semibold tracking-tight text-[var(--text)]">
+                <h2 className="m-0 text-[1.18rem] font-semibold tracking-tight text-[var(--text)]">
                   {dialectId === "shami" ? "Shami" : "Darja"} Converse Studio
                 </h2>
-                <p className="m-0 mt-1 text-[0.84rem] leading-relaxed text-[var(--muted)]">
-                  Real-time street conversation with barge-in, live transcript, and instant post-call coaching.
+                <p className="m-0 mt-0.5 text-[0.8rem] leading-relaxed text-[var(--muted)]">
+                  Real-time street chat with barge-in, live transcript, and instant post-call coaching.
                 </p>
               </div>
             </div>
@@ -1577,7 +1577,7 @@ export function LiveVoicePanel({
                   const active = !customScenarioSlug && selectedPreset === preset.key;
                   const subtitle =
                     preset.key === "boss" && activeUnit
-                      ? `U${activeUnit.unitNumber}: ${activeUnit.title}`
+                      ? `Unit ${activeUnit.unitNumber} Boss Call`
                       : preset.subtitle;
                   return (
                     <button

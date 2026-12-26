@@ -204,11 +204,12 @@ export function TodayView({
       <section className="hero-surface nateq-stage relative overflow-hidden p-5 sm:p-7">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-[36rem]">
-            <div className="mb-2 inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-strong)]">
-              <Clock className="h-3.5 w-3.5" />
-              <span>Next Best 6 Minutes</span>
-              <span className="text-[var(--muted)]">·</span>
-              <span className="text-[var(--muted)]">{hero.eyebrow}</span>
+            <div className="mb-2.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-strong)]">
+              <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-2.5 py-0.5">
+                <Clock className="h-3 w-3 shrink-0" />
+                Next 6 min
+              </span>
+              <span className="whitespace-nowrap text-[var(--muted)]">{hero.eyebrow}</span>
             </div>
 
             <h1 className="m-0 text-balance text-[1.45rem] font-semibold leading-[1.2] tracking-tight text-[var(--text)] sm:text-[1.8rem]">
@@ -268,7 +269,7 @@ export function TodayView({
               <button
                 type="button"
                 onClick={hero.secondary.onClick}
-                className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border border-transparent px-3 font-mono text-[11px] text-[var(--muted)] transition-colors hover:text-[var(--text-soft)]"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-transparent px-3 font-mono text-[11px] text-[var(--muted)] transition-colors hover:text-[var(--text-soft)]"
               >
                 <Target className="h-3 w-3 text-[var(--accent)]" />
                 {hero.secondary.label}
@@ -312,7 +313,7 @@ export function TodayView({
                 color: "var(--voice, #2dd4bf)",
               }}
             >
-              Unlimited · Gemini 4 Live
+              Unlimited · Live
             </span>
             <h2 className="m-0 text-[0.96rem] font-semibold text-[var(--text)]">Live Boss Call</h2>
             <p className="m-0 mt-0.5 text-[0.73rem] text-[var(--muted)]">
