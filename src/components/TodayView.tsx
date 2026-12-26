@@ -18,6 +18,7 @@ import { DIALECT_META } from "@/lib/types-client";
 import { DailyRing } from "./DailyRing";
 import {
   BidiText,
+  resolveReadinessMilestone,
   type CurriculumPayload,
   type StartSessionParams,
   type UnitDTO,
@@ -93,11 +94,9 @@ export function TodayView({
   const otherDialect: DialectId = activeDialect === "algerian" ? "shami" : "algerian";
   const otherMeta = DIALECT_META[otherDialect];
   const activeErrorCount = summary.activeErrorTagsCount ?? curriculum.activeErrors?.length ?? 0;
-  const coreWordTotal = summary.tier1Count ?? summary.tier1Lexemes;
-  const readinessPct =
-    targetCefr === "A1"
-      ? summary.a1ReadinessPct
-      : (summary.a2ReadinessPct ?? summary.a1ReadinessPct);
+  const milestone = resolveReadinessMilestone(targetCefr, summary);
+  const coreWordTotal = milestone.coreWordTotal;
+  const readinessPct = milestone.pct;
 
   const firstUnit = curriculum.units[0];
   const nextIncompleteSkill =
@@ -280,7 +279,7 @@ export function TodayView({
             onClick={onOpenTabProgress}
             className="inline-flex min-h-[40px] items-center px-1 text-[12px] font-medium tabular-nums text-[var(--muted)] transition-colors hover:text-[var(--text-soft)]"
           >
-            {targetCefr} {readinessPct}%
+            {milestone.level} {readinessPct}%
           </button>
           <DailyRing
             count={summary.todayCards}
@@ -380,7 +379,7 @@ export function TodayView({
                   </button>
                 )}
                 <span>
-                  {summary.masteredCount} / {coreWordTotal} core words
+                  {milestone.masteredCount} / {coreWordTotal} core words
                 </span>
               </div>
               <button
@@ -389,7 +388,7 @@ export function TodayView({
                 className="transition-colors hover:text-[var(--text-soft)]"
               >
                 {summary.dueCount >= 5
-                  ? `${targetCefr} readiness ${readinessPct}%`
+                  ? `${milestone.level} readiness ${readinessPct}%`
                   : `${summary.todayCards} / ${summary.todayGoal} cards today`}
               </button>
             </div>

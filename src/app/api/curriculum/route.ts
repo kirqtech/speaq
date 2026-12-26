@@ -337,6 +337,8 @@ export async function GET(req: Request) {
         plainReadyCount: plainReadyLexIds.size,
         trackMastery,
         a1ReadinessPct: a1Readiness,
+        a1MasteredCount: a1Tier1MasteredCount,
+        a1Tier1Count: a1Tier1Total,
         a2ReadinessPct: a2Readiness,
         todayCards: (todayStats?.cardsReviewed ?? 0) + (todayStats?.newCardsLearned ?? 0),
         todayGoal: prefs.dailyGoalCards,

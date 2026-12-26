@@ -112,6 +112,8 @@ export interface CurriculumPayload {
       listening: number;
     };
     a1ReadinessPct: number;
+    a1MasteredCount?: number;
+    a1Tier1Count?: number;
     a2ReadinessPct?: number;
     todayCards: number;
     todayGoal: number;
@@ -279,6 +281,30 @@ function CollapsibleGrammarCard({
   );
 }
 
+export function resolveReadinessMilestone(
+  targetCefr: "A1" | "A2",
+  summary: Pick<
+    CurriculumPayload["summary"],
+    "a1ReadinessPct" | "a1MasteredCount" | "a1Tier1Count" | "a2ReadinessPct" | "masteredCount" | "tier1Count" | "tier1Lexemes"
+  >
+): { level: "A1" | "A2"; pct: number; masteredCount: number; coreWordTotal: number } {
+  const a2Total = summary.tier1Count ?? summary.tier1Lexemes;
+  if (targetCefr === "A1" || summary.a1ReadinessPct < 100) {
+    return {
+      level: "A1",
+      pct: summary.a1ReadinessPct,
+      masteredCount: summary.a1MasteredCount ?? summary.masteredCount,
+      coreWordTotal: summary.a1Tier1Count ?? a2Total,
+    };
+  }
+  return {
+    level: "A2",
+    pct: summary.a2ReadinessPct ?? summary.a1ReadinessPct,
+    masteredCount: summary.masteredCount,
+    coreWordTotal: a2Total,
+  };
+}
+
 export function PathView({
   curriculum,
   expandedUnitId,
@@ -302,11 +328,8 @@ export function PathView({
   const [openGrammarUnitIds, setOpenGrammarUnitIds] = useState<Record<string, boolean>>({});
 
   const summary = curriculum.summary;
-  const coreWordTotal = summary.tier1Count ?? summary.tier1Lexemes;
-  const readinessPct =
-    targetCefr === "A1"
-      ? summary.a1ReadinessPct
-      : (summary.a2ReadinessPct ?? summary.a1ReadinessPct);
+  const milestone = resolveReadinessMilestone(targetCefr, summary);
+  const readinessPct = milestone.pct;
 
   const bandCounts = useMemo(() => {
     const counts: Record<CefrFilter, number> = { ALL: curriculum.units.length, A0: 0, A1: 0, A2: 0 };
@@ -334,7 +357,7 @@ export function PathView({
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <div className="flex items-baseline gap-2.5">
             <h1 className="font-display-serif m-0 text-[1.6rem] font-medium leading-tight text-[var(--text)] sm:text-[1.95rem]">
-              {targetCefr} Readiness
+              {milestone.level} Readiness
             </h1>
             <span
               className="font-display-serif text-[1.6rem] font-medium tabular-nums leading-tight sm:text-[1.95rem]"
@@ -347,7 +370,7 @@ export function PathView({
           </div>
 
           <p className="m-0 text-[12.5px] tabular-nums text-[var(--muted)]">
-            {summary.masteredCount} of {coreWordTotal} core words · {summary.dueCount} ready to review
+            {milestone.masteredCount} of {milestone.coreWordTotal} core {milestone.level} words · {summary.dueCount} ready to review
           </p>
         </div>
 

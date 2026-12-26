@@ -27,6 +27,7 @@ import { DialectModal, FontModal, ReferenceSheet } from "./Modals";
 import { NateqTypingTrainer } from "./NateqTypingTrainer";
 import {
   PathView,
+  resolveReadinessMilestone,
   type CurriculumPayload,
   type GrammarNoteDTO,
   type LabToolId,
@@ -430,6 +431,9 @@ export function SpeaqApp() {
   const dueCount = summary?.dueCount ?? 0;
   const dueBadgeText = dueCount > 99 ? "99+" : String(dueCount);
   const targetCefr = prefs.targetCefr ?? "A2";
+  const headerCefrLabel = summary
+    ? resolveReadinessMilestone(targetCefr, summary).level
+    : "A1";
   const inFocusMode = Boolean(activeSession || activeScenarioId);
 
   return (
@@ -456,7 +460,7 @@ export function SpeaqApp() {
           <span className="brand-text border-l-0 pl-0 sm:border-l sm:pl-[0.72rem]">
             <span className="brand-name">speaq</span>
             <span className="brand-subtitle hidden sm:block">
-              {meta.shortName.toLowerCase()} · {targetCefr.toLowerCase()}
+              {meta.shortName.toLowerCase()} · {headerCefrLabel.toLowerCase()}
             </span>
           </span>
         </button>
