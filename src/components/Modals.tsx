@@ -362,7 +362,7 @@ function SettingSwitchRow({
   return (
     <div
       onClick={onToggle}
-      className="nateq-card nateq-card-hover flex min-h-[58px] cursor-pointer items-center justify-between gap-3 rounded-[12px] px-3.5 py-2.5"
+      className="flex min-h-[60px] w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-white/[0.03]"
     >
       <div id={id} className="min-w-0">
         <div className="text-[0.86rem] font-medium text-[var(--text)]">{title}</div>
@@ -646,8 +646,10 @@ export function ReferenceSheet({
                         key={level}
                         type="button"
                         onClick={() => void onUpdatePrefs({ targetCefr: level })}
-                        className={`nateq-card flex min-h-[56px] flex-col items-start justify-center gap-0.5 rounded-[12px] px-3.5 py-2.5 text-left ${
-                          active ? "nateq-card-active" : "nateq-card-hover"
+                        className={`flex min-h-[58px] flex-col items-start justify-center gap-0.5 rounded-[14px] px-3.5 py-2.5 text-left transition-colors ${
+                          active
+                            ? "bg-[var(--accent-soft)] ring-1 ring-[var(--accent-line)]"
+                            : "bg-white/[0.03] hover:bg-white/[0.055]"
                         }`}
                       >
                         <span className="text-[0.86rem] font-semibold text-[var(--text)]">
@@ -666,52 +668,60 @@ export function ReferenceSheet({
                   Arabic Font
                 </div>
                 <div className="grid grid-cols-3 gap-2">
-                  {FONT_OPTIONS.map((f) => (
-                    <button
-                      key={f.id}
-                      type="button"
-                      onClick={() => void onUpdatePrefs({ arabicFont: f.id })}
-                      className={`nateq-card flex min-h-[64px] flex-col items-center justify-center gap-0.5 rounded-[12px] py-2 text-center ${
-                        prefs.arabicFont === f.id ? "nateq-card-active" : "nateq-card-hover"
-                      }`}
-                    >
-                      <span className={`text-[1.2rem] ${f.previewClass}`} lang="ar">
-                        أَهْلًا
-                      </span>
-                      <span className="text-[11px] font-medium text-[var(--text-soft)]">
-                        {f.name}
-                      </span>
-                    </button>
-                  ))}
+                  {FONT_OPTIONS.map((f) => {
+                    const active = prefs.arabicFont === f.id;
+                    return (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => void onUpdatePrefs({ arabicFont: f.id })}
+                        className={`flex min-h-[66px] flex-col items-center justify-center gap-0.5 rounded-[14px] py-2 text-center transition-colors ${
+                          active
+                            ? "bg-[var(--accent-soft)] ring-1 ring-[var(--accent-line)]"
+                            : "bg-white/[0.03] hover:bg-white/[0.055]"
+                        }`}
+                      >
+                        <span className={`text-[1.2rem] ${f.previewClass}`} lang="ar">
+                          أَهْلًا
+                        </span>
+                        <span className="text-[11px] font-medium text-[var(--text-soft)]">
+                          {f.name}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </section>
 
-              {/* Arabic Size */}
+              {/* Arabic Size — single tonal segmented control */}
               <section>
                 <div className="mb-2">
                   <span className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
                     Arabic Size
                   </span>
                 </div>
-                <div className="grid grid-cols-4 gap-2">
-                  {(["S", "M", "L", "XL"] as const).map((sz) => (
-                    <button
-                      key={sz}
-                      type="button"
-                      onClick={() => void onUpdatePrefs({ arabicSize: sz })}
-                      className={`min-h-[48px] rounded-full border font-mono text-[0.8rem] transition-colors ${
-                        prefs.arabicSize === sz
-                          ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
-                          : "border-[var(--border)] bg-[var(--bg)]/50 text-[var(--muted)] hover:border-[var(--border-hover)]"
-                      }`}
-                    >
-                      {sz}
-                    </button>
-                  ))}
+                <div className="grid grid-cols-4 gap-1 rounded-[12px] bg-white/[0.04] p-1">
+                  {(["S", "M", "L", "XL"] as const).map((sz) => {
+                    const active = prefs.arabicSize === sz;
+                    return (
+                      <button
+                        key={sz}
+                        type="button"
+                        onClick={() => void onUpdatePrefs({ arabicSize: sz })}
+                        className={`min-h-[42px] rounded-[9px] font-mono text-[0.82rem] font-medium transition-all ${
+                          active
+                            ? "bg-[var(--panel-raised)] text-[var(--accent-strong)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)]"
+                            : "bg-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
+                        }`}
+                      >
+                        {sz}
+                      </button>
+                    );
+                  })}
                 </div>
               </section>
 
-              {/* Vowel Fading Mode */}
+              {/* Vowel Fading Mode — single tonal segmented control */}
               <section>
                 <div className="mb-1 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
                   Vowel Marks
@@ -719,55 +729,61 @@ export function ReferenceSheet({
                 <p className="m-0 mb-2 text-[0.74rem] text-[var(--muted)]">
                   Adaptive fades vowels off as your memory gets stronger.
                 </p>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-1 rounded-[12px] bg-white/[0.04] p-1">
                   {(
                     [
                       ["adaptive", "Adaptive"],
                       ["full", "Full"],
                       ["plain", "Plain"],
                     ] as Array<[HarakatMode, string]>
-                  ).map(([val, label]) => (
-                    <button
-                      key={val}
-                      type="button"
-                      onClick={() => void onUpdatePrefs({ harakatMode: val })}
-                      className={`min-h-[48px] rounded-full border text-[0.8rem] font-medium transition-colors ${
-                        prefs.harakatMode === val
-                          ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
-                          : "border-[var(--border)] bg-[var(--bg)]/50 text-[var(--muted)] hover:border-[var(--border-hover)]"
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
+                  ).map(([val, label]) => {
+                    const active = prefs.harakatMode === val;
+                    return (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => void onUpdatePrefs({ harakatMode: val })}
+                        className={`min-h-[42px] rounded-[9px] text-[0.82rem] font-medium transition-all ${
+                          active
+                            ? "bg-[var(--panel-raised)] text-[var(--accent-strong)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)]"
+                            : "bg-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
                 </div>
               </section>
 
-              {/* Daily Goal */}
+              {/* Daily Goal — single tonal segmented control */}
               <section>
                 <div className="mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
                   Daily Goal (Cards)
                 </div>
-                <div className="grid grid-cols-4 gap-2">
-                  {[25, 40, 60, 100].map((g) => (
-                    <button
-                      key={g}
-                      type="button"
-                      onClick={() => void onUpdatePrefs({ dailyGoalCards: g })}
-                      className={`min-h-[48px] rounded-full border font-mono text-[0.8rem] transition-colors ${
-                        prefs.dailyGoalCards === g
-                          ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
-                          : "border-[var(--border)] bg-[var(--bg)]/50 text-[var(--muted)] hover:border-[var(--border-hover)]"
-                      }`}
-                    >
-                      {g}
-                    </button>
-                  ))}
+                <div className="grid grid-cols-4 gap-1 rounded-[12px] bg-white/[0.04] p-1">
+                  {[25, 40, 60, 100].map((g) => {
+                    const active = prefs.dailyGoalCards === g;
+                    return (
+                      <button
+                        key={g}
+                        type="button"
+                        onClick={() => void onUpdatePrefs({ dailyGoalCards: g })}
+                        className={`min-h-[42px] rounded-[9px] font-mono text-[0.82rem] font-medium transition-all ${
+                          active
+                            ? "bg-[var(--panel-raised)] text-[var(--accent-strong)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)]"
+                            : "bg-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
+                        }`}
+                      >
+                        {g}
+                      </button>
+                    );
+                  })}
                 </div>
               </section>
 
-              {/* Crafted Accessible Switches */}
-              <section className="flex flex-col gap-2.5">
+              {/* Single Grouped Hairline Switch List (iOS / Things 3 style) */}
+              <section className="divide-y divide-[var(--border)] overflow-hidden rounded-[14px] bg-white/[0.03]">
                 <SettingSwitchRow
                   id="pref-sound-effects"
                   title="Sound effects"
@@ -797,7 +813,7 @@ export function ReferenceSheet({
 
               {/* Calm Collapsed AI Usage Disclosure */}
               <details
-                className="group nateq-card rounded-[14px]"
+                className="group overflow-hidden rounded-[14px] bg-white/[0.03]"
                 onToggle={(e) => {
                   if (e.currentTarget.open) fetchQuota();
                 }}

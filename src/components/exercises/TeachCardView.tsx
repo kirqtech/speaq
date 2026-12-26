@@ -19,7 +19,14 @@ export function TeachCardView({
   matchedInlineRule: GrammarNoteDTO["rules"][number] | null;
   onInspectWord?: (word: string) => void;
 }) {
-  const noteText = current.grammarNote ?? current.memoryTip ?? null;
+  const rawNoteText = current.grammarNote ?? current.memoryTip ?? null;
+  // Strip duplicated "Arabizi `7` = ح:" prefix when the crisp legend pill right above already shows it
+  const noteText =
+    rawNoteText && current.arabiziLegend && current.arabiziLegend.length === 1
+      ? rawNoteText
+          .replace(/^Arabizi\s+`?[^`\s]+`?(?:\s+or\s+`?[^`\s]+`?)?\s*=\s*[\u0600-\u06FF\s]+:\s*/i, "")
+          .trim() || rawNoteText
+      : rawNoteText;
   const secondaryTip =
     current.memoryTip && current.grammarNote && current.memoryTip !== current.grammarNote
       ? current.memoryTip
@@ -86,13 +93,11 @@ export function TeachCardView({
 
       {/* Single subtle hairline divider — zero nested boxes */}
       {hasSupportContent && (
-        <div className="mt-0.5 flex w-full flex-col items-center gap-2 border-t border-[var(--border)] pt-3 text-center">
+        <div className="mt-2 flex w-full flex-col items-center gap-3 border-t border-[var(--border)] pt-4 text-center">
           {current.literalGloss && (
-            <div className="font-mono text-[0.74rem] text-[var(--text-soft)]">
-              <span className="font-semibold uppercase tracking-[0.1em] text-[var(--note)]">
-                Literally{" "}
-              </span>
-              <BidiText text={current.literalGloss} />
+            <div className="text-[0.8rem] text-[var(--muted)]">
+              <span className="font-medium text-[var(--note)]">Literally </span>
+              <BidiText text={current.literalGloss} className="text-[var(--text-soft)]" />
             </div>
           )}
 
@@ -101,19 +106,19 @@ export function TeachCardView({
           )}
 
           {(noteText || secondaryTip || current.regionNote) && (
-            <div className="max-w-[30rem] space-y-1 text-[0.8rem] leading-relaxed text-[var(--text-soft)]">
+            <div className="max-w-[26rem] space-y-1 text-[0.82rem] leading-relaxed text-[var(--muted)]">
               {noteText && (
                 <div>
                   <BidiText text={noteText} />
                 </div>
               )}
               {secondaryTip && (
-                <div className="font-mono text-[11.5px] text-[var(--note)]">
+                <div className="text-[0.78rem] text-[var(--note)]">
                   <BidiText text={secondaryTip} />
                 </div>
               )}
               {current.regionNote && (
-                <div className="font-mono text-[11px] text-[var(--muted)]">
+                <div className="text-[11.5px] text-[var(--faint)]">
                   Region: <BidiText text={current.regionNote} />
                 </div>
               )}

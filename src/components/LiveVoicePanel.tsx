@@ -1584,11 +1584,6 @@ export function LiveVoicePanel({
             ? "Connected · speak naturally"
             : "Ready when you are";
 
-  const raisedToggleStyle = {
-    background: "var(--raised-surface)",
-    boxShadow: "var(--raised-shadow)",
-  } as const;
-
   return (
     <div className="flex w-full min-w-0 flex-col gap-4">
       {/* Main Studio Stage */}
@@ -1596,40 +1591,33 @@ export function LiveVoicePanel({
         <div className="relative z-[1] flex w-full min-w-0 flex-col gap-3 sm:gap-5">
           {/* Top studio bar */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-2 text-[0.8rem] font-medium text-[var(--text-soft)] sm:text-[0.82rem]">
-              <span className="h-2 w-2 rounded-full bg-[var(--accent)] motion-safe:animate-pulse" aria-hidden="true" />
+            <span className="inline-flex items-center gap-2 text-[0.8rem] font-medium text-[var(--text-soft)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)] motion-safe:animate-pulse" aria-hidden="true" />
               <span className="text-[var(--text)]">Live Voice Partner</span>
-              <span className="font-mono text-[11px] text-[var(--muted)]">
-                Ready · Unlimited
+              <span className="text-[12px] font-normal text-[var(--muted)]">
+                Ready · Live
               </span>
             </span>
           </div>
 
           {/* SETUP / CONNECTING / ERROR */}
           {(phase === "setup" || phase === "connecting" || phase === "error") && (
-            <div className="flex flex-col gap-3 sm:gap-5">
-              {/* Calm breathing orb — compact horizontal row on mobile so Start CTA fits above tab bar */}
-              <div className="flex flex-row items-center gap-3.5 py-0.5 text-left sm:justify-center sm:gap-6 sm:py-3">
+            <div className="flex flex-col gap-4 sm:gap-5">
+              {/* Calm breathing orb — compact horizontal row on mobile */}
+              <div className="flex flex-row items-center gap-3.5 py-1 text-left sm:justify-center sm:gap-6 sm:py-3">
                 <div className="relative grid h-16 w-16 shrink-0 place-items-center sm:h-24 sm:w-24">
                   <div
                     className="pointer-events-none absolute inset-0 rounded-full motion-safe:animate-pulse"
                     style={{
                       background:
-                        "radial-gradient(circle, rgba(var(--voice-rgb), 0.22) 0%, rgba(var(--voice-rgb), 0.06) 58%, transparent 78%)",
-                    }}
-                  />
-                  <div
-                    className="pointer-events-none absolute inset-2 rounded-full sm:inset-3"
-                    style={{
-                      background:
-                        "radial-gradient(circle, rgba(var(--voice-rgb), 0.20) 0%, transparent 74%)",
+                        "radial-gradient(circle, rgba(var(--voice-rgb), 0.22) 0%, rgba(var(--voice-rgb), 0.05) 58%, transparent 78%)",
                     }}
                   />
                   <div
                     className="relative grid h-12 w-12 place-items-center rounded-full bg-[var(--voice-soft)] text-[var(--voice)] sm:h-16 sm:w-16"
                     style={{
                       boxShadow:
-                        "0 0 34px -4px rgba(var(--voice-rgb), 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.16)",
+                        "0 0 32px -4px rgba(var(--voice-rgb), 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.14)",
                     }}
                   >
                     {phase === "connecting" ? (
@@ -1640,7 +1628,7 @@ export function LiveVoicePanel({
                   </div>
                 </div>
                 <div className="min-w-0 max-w-[28rem]">
-                  <h2 className="font-display-serif m-0 text-[1.28rem] font-semibold tracking-tight text-[var(--text)] sm:text-[1.45rem]">
+                  <h2 className="font-display-serif m-0 text-[1.32rem] font-medium tracking-tight text-[var(--text)] sm:text-[1.5rem]">
                     {dialectId === "shami" ? "Shami" : "Darja"} Voice Partner
                   </h2>
                   <p className="m-0 mt-0.5 text-[0.8rem] leading-snug text-[var(--muted)] sm:mt-1 sm:text-[0.84rem] sm:leading-relaxed">
@@ -1649,20 +1637,25 @@ export function LiveVoicePanel({
                 </div>
               </div>
 
-              {/* Scenario Chips */}
-              <div className="space-y-1.5 sm:space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
-                    Pick a scenario
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 sm:gap-2">
+              {/* Scenario Chips — borderless tonal grid (no wireframe clutter) */}
+              <div className="space-y-2">
+                <span className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
+                  Scenario
+                </span>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {SCENARIO_PRESETS.map((preset) => {
                     const Icon = presetIcon(preset.key);
                     const active = selectedPreset === preset.key;
-                    const subtitle =
+                    const unitNum = activeUnit
+                      ? String(activeUnit.unitNumber).padStart(2, "0")
+                      : "00";
+                    const mobileSubtitle =
                       preset.key === "boss" && activeUnit
-                        ? `Unit ${String(activeUnit.unitNumber).padStart(2, "0")} · ${activeUnit.title}`
+                        ? `Unit ${unitNum} checkpoint`
+                        : preset.subtitle;
+                    const desktopSubtitle =
+                      preset.key === "boss" && activeUnit
+                        ? `Unit ${unitNum} · ${activeUnit.title}`
                         : preset.subtitle;
                     return (
                       <button
@@ -1670,22 +1663,25 @@ export function LiveVoicePanel({
                         type="button"
                         disabled={phase === "connecting"}
                         onClick={() => setSelectedPreset(preset.key)}
-                        className={`flex min-h-[50px] w-full min-w-0 flex-col items-start justify-center gap-0.5 rounded-[13px] border px-2.5 py-2 text-left transition sm:min-h-[58px] sm:gap-1 sm:rounded-[14px] sm:px-3 sm:py-2.5 ${
+                        className={`flex min-h-[54px] w-full min-w-0 flex-col items-start justify-center gap-0.5 rounded-[14px] px-3 py-2 text-left transition sm:min-h-[60px] sm:gap-1 sm:px-3.5 sm:py-2.5 ${
                           active
-                            ? "border-[var(--voice-line)] bg-[var(--voice-soft)] text-[var(--text)]"
-                            : "border-[var(--border)] bg-white/[0.025] text-[var(--text-soft)] hover:border-[var(--border-hover)] hover:bg-white/[0.05]"
+                            ? "bg-[var(--accent-soft)] text-[var(--text)] ring-1 ring-[var(--accent-line)]"
+                            : "bg-white/[0.032] text-[var(--text-soft)] hover:bg-white/[0.055]"
                         }`}
                       >
                         <div className="flex w-full items-center gap-1.5">
                           <Icon
                             className={`h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4 ${
-                              active ? "text-[var(--voice)]" : "text-[var(--muted)]"
+                              active ? "text-[var(--accent-strong)]" : "text-[var(--muted)]"
                             }`}
                           />
-                          <span className="truncate text-[0.82rem] font-semibold sm:text-[0.84rem]">{preset.label}</span>
+                          <span className="truncate text-[0.83rem] font-semibold sm:text-[0.85rem]">{preset.label}</span>
                         </div>
-                        <span className="w-full truncate text-[11px] text-[var(--muted)]">
-                          {subtitle}
+                        <span className="w-full truncate text-[11px] text-[var(--muted)] sm:hidden">
+                          {mobileSubtitle}
+                        </span>
+                        <span className="hidden w-full truncate text-[11px] text-[var(--muted)] sm:block">
+                          {desktopSubtitle}
                         </span>
                       </button>
                     );
@@ -1698,7 +1694,7 @@ export function LiveVoicePanel({
                     value={activeUnit?.id ?? ""}
                     disabled={phase === "connecting"}
                     onChange={(e) => setSelectedUnitId(e.target.value)}
-                    className="mt-1 min-h-[44px] w-full rounded-[12px] border border-[var(--border-strong)] bg-black/70 px-3.5 text-[1rem] text-[var(--text)] focus:border-[var(--voice)] focus:outline-none sm:min-h-[48px]"
+                    className="mt-1 min-h-[44px] w-full rounded-[12px] border border-[var(--border)] bg-white/[0.03] px-3.5 text-[1rem] text-[var(--text)] focus:border-[var(--accent-line)] focus:outline-none sm:min-h-[46px]"
                   >
                     {units.map((u) => (
                       <option key={u.id} value={u.id}>
@@ -1709,13 +1705,13 @@ export function LiveVoicePanel({
                 )}
               </div>
 
-              {/* Register & Pace Toggles */}
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
-                <div className="space-y-1 sm:space-y-1.5">
-                  <span className="block font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
+              {/* Register & Pace — borderless tonal segmented tracks */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <span className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
                     Register
                   </span>
-                  <div className="grid grid-cols-3 gap-1 rounded-[13px] border border-[var(--border)] bg-[var(--bg-elevated)] p-1 sm:rounded-[14px]">
+                  <div className="grid grid-cols-3 gap-1 rounded-[12px] bg-white/[0.035] p-1">
                     {REGISTER_OPTIONS.map((opt) => {
                       const active = registerMode === opt.value;
                       return (
@@ -1724,11 +1720,10 @@ export function LiveVoicePanel({
                           type="button"
                           disabled={phase === "connecting"}
                           onClick={() => setRegisterMode(opt.value)}
-                          style={active ? raisedToggleStyle : undefined}
-                          className={`min-h-[42px] rounded-[9px] px-2 text-[0.8rem] font-medium transition sm:min-h-[48px] sm:rounded-[10px] sm:text-[0.82rem] ${
+                          className={`min-h-[40px] rounded-[9px] px-2 text-[0.81rem] font-medium transition sm:min-h-[42px] ${
                             active
-                              ? "border border-[var(--border-strong)] text-[var(--text)]"
-                              : "border border-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
+                              ? "bg-[var(--panel-raised)] text-[var(--text)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)]"
+                              : "bg-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
                           }`}
                         >
                           {opt.label}
@@ -1738,11 +1733,11 @@ export function LiveVoicePanel({
                   </div>
                 </div>
 
-                <div className="space-y-1 sm:space-y-1.5">
-                  <span className="block font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
+                <div className="space-y-1.5">
+                  <span className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
                     Pace
                   </span>
-                  <div className="grid grid-cols-3 gap-1 rounded-[13px] border border-[var(--border)] bg-[var(--bg-elevated)] p-1 sm:rounded-[14px]">
+                  <div className="grid grid-cols-3 gap-1 rounded-[12px] bg-white/[0.035] p-1">
                     {PACE_OPTIONS.map((opt) => {
                       const active = pace === opt.value;
                       return (
@@ -1751,11 +1746,10 @@ export function LiveVoicePanel({
                           type="button"
                           disabled={phase === "connecting"}
                           onClick={() => setPace(opt.value)}
-                          style={active ? raisedToggleStyle : undefined}
-                          className={`min-h-[42px] rounded-[9px] px-2 text-[0.8rem] font-medium transition sm:min-h-[48px] sm:rounded-[10px] sm:text-[0.82rem] ${
+                          className={`min-h-[40px] rounded-[9px] px-2 text-[0.81rem] font-medium transition sm:min-h-[42px] ${
                             active
-                              ? "border border-[var(--border-strong)] text-[var(--text)]"
-                              : "border border-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
+                              ? "bg-[var(--panel-raised)] text-[var(--text)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)]"
+                              : "bg-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
                           }`}
                         >
                           {opt.label}
@@ -2098,20 +2092,20 @@ export function LiveVoicePanel({
         </div>
       </div>
 
-      {/* History Accordion */}
-      <div className="surface-card overflow-hidden rounded-[18px] border border-[var(--border)] bg-white/[0.02]">
+      {/* Quiet Hairline History Accordion */}
+      <div className="border-t border-[var(--border)] pt-1">
         <button
           type="button"
           aria-expanded={historyOpen}
           onClick={() => setHistoryOpen((v) => !v)}
-          className="flex min-h-[52px] w-full items-center justify-between gap-2 px-4 py-3 text-left transition hover:bg-white/[0.03]"
+          className="flex min-h-[48px] w-full items-center justify-between gap-2 rounded-[12px] px-2 py-2.5 text-left transition hover:bg-white/[0.03]"
         >
-          <span className="inline-flex items-center gap-2 text-[0.86rem] font-semibold text-[var(--text)]">
-            <History className="h-4 w-4 text-[var(--voice)]" />
+          <span className="inline-flex items-center gap-2 text-[0.85rem] font-medium text-[var(--text-soft)]">
+            <History className="h-4 w-4 text-[var(--muted)]" />
             Past Calls &amp; Scorecards
             {historySessions.length > 0 && (
-              <span className="rounded-full border border-[var(--voice-line)] bg-[var(--voice-soft)] px-2 py-0.5 font-mono text-[11px] tabular-nums text-[var(--voice)]">
-                {historySessions.length}
+              <span className="text-[12px] tabular-nums text-[var(--muted)]">
+                ({historySessions.length})
               </span>
             )}
           </span>

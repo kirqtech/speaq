@@ -806,64 +806,79 @@ export function SessionPlayer({
         </div>
       </div>
 
-      {/* Slim stats & progress */}
-      <div className="stats-pill-bar relative flex items-center justify-between gap-3 overflow-hidden px-4 py-2.5 sm:px-5">
-        <div className="flex items-center gap-5 sm:gap-7">
-          <div className="flex flex-col">
-            <span className="font-mono text-[1rem] font-medium tabular-nums text-[var(--accent)]">
-              {firstTryCount > 0 ? `${accuracyPct}%` : "—"}
+      {/* Serene hairline progress on teach_card; full stats pill only when quizzing */}
+      {current.kind === "teach_card" ? (
+        <div className="flex flex-col gap-2 px-1">
+          <div className="flex items-center justify-between gap-3 text-[12px] text-[var(--muted)] tabular-nums">
+            <span className="font-medium text-[var(--text-soft)]">
+              New word {teachPosition} of {teachTotal}
             </span>
-            <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
-              first-try
-            </span>
+            {waveInfo && waveInfo.totalBatches > 1 && (
+              <span>
+                Wave {waveInfo.batch}/{waveInfo.totalBatches} · {waveInfo.introducedCount}/{waveInfo.totalInSkill} introduced
+              </span>
+            )}
           </div>
-          <div className="flex flex-col">
-            <span className="font-mono text-[1rem] font-medium tabular-nums text-[var(--text-soft)]">
-              {streak}
-            </span>
-            <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
-              streak
-            </span>
-          </div>
-          <div className="hidden flex-col sm:flex">
-            <span className="font-mono text-[1rem] font-medium tabular-nums text-[var(--text-soft)]">
-              {elapsedSec}s
-            </span>
-            <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
-              time
-            </span>
+          <div className="progress-track h-[2px] bg-white/[0.06]">
+            <div className="progress-fill" style={{ width: `${progressPct}%` }} />
           </div>
         </div>
-        <div className="flex items-center gap-2 font-mono text-[0.72rem] tabular-nums text-[var(--muted)]">
-          {current.kind === "teach_card" ? (
-            <span className="text-[var(--accent-strong)]">
-              Learn {teachPosition}/{teachTotal}
-            </span>
-          ) : teachTotal > 0 ? (
-            <span>
-              {quizPosition} / {quizQueueTotal} quiz
-            </span>
-          ) : (
-            <span>
-              {currentIndex + 1} / {queue.length}
-            </span>
-          )}
-        </div>
-        <div className="progress-track absolute right-0 bottom-0 left-0 h-[2px] rounded-none bg-white/[0.04]">
-          <div className="progress-fill" style={{ width: `${progressPct}%` }} />
-        </div>
-      </div>
+      ) : (
+        <>
+          <div className="stats-pill-bar relative flex items-center justify-between gap-3 overflow-hidden px-4 py-2.5 sm:px-5">
+            <div className="flex items-center gap-5 sm:gap-7">
+              <div className="flex flex-col">
+                <span className="font-mono text-[1rem] font-medium tabular-nums text-[var(--accent)]">
+                  {firstTryCount > 0 ? `${accuracyPct}%` : "—"}
+                </span>
+                <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
+                  first-try
+                </span>
+              </div>
+              <div className="flex flex-col">
+                <span className="font-mono text-[1rem] font-medium tabular-nums text-[var(--text-soft)]">
+                  {streak}
+                </span>
+                <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
+                  streak
+                </span>
+              </div>
+              <div className="hidden flex-col sm:flex">
+                <span className="font-mono text-[1rem] font-medium tabular-nums text-[var(--text-soft)]">
+                  {elapsedSec}s
+                </span>
+                <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
+                  time
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 font-mono text-[0.72rem] tabular-nums text-[var(--muted)]">
+              {teachTotal > 0 ? (
+                <span>
+                  {quizPosition} / {quizQueueTotal} quiz
+                </span>
+              ) : (
+                <span>
+                  {currentIndex + 1} / {queue.length}
+                </span>
+              )}
+            </div>
+            <div className="progress-track absolute right-0 bottom-0 left-0 h-[2px] rounded-none bg-white/[0.04]">
+              <div className="progress-fill" style={{ width: `${progressPct}%` }} />
+            </div>
+          </div>
 
-      {/* Wave banner */}
-      {waveInfo && waveInfo.totalBatches > 1 && (
-        <div className="note-pill flex items-center justify-between gap-2 rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-4 py-1.5 font-mono text-[0.72rem] text-[var(--text-soft)]">
-          <span className="font-semibold text-[var(--note)]">
-            Wave {waveInfo.batch} of {waveInfo.totalBatches}
-          </span>
-          <span className="text-[var(--muted)]">
-            {waveInfo.introducedCount}/{waveInfo.totalInSkill} words
-          </span>
-        </div>
+          {waveInfo && waveInfo.totalBatches > 1 && (
+            <div className="note-pill flex items-center justify-between gap-2 rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-4 py-1.5 font-mono text-[0.72rem] text-[var(--text-soft)]">
+              <span className="font-semibold text-[var(--note)]">
+                Wave {waveInfo.batch} of {waveInfo.totalBatches}
+              </span>
+              <span className="text-[var(--muted)]">
+                {waveInfo.introducedCount}/{waveInfo.totalInSkill} words
+              </span>
+            </div>
+          )}
+        </>
       )}
 
       {/* Collapsible grammar reference drawer */}
@@ -923,15 +938,11 @@ export function SessionPlayer({
 
         {current.grammarRuleIntro && !feedback && <RuleIntroBanner intro={current.grammarRuleIntro} />}
 
-        {current.kind === "teach_card" && current.promptBadge && (
-          <span className="mb-2 inline-flex items-center rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--accent-strong)]">
-            {current.promptBadge}
-          </span>
+        {current.kind !== "teach_card" && (
+          <p className="m-0 mb-3 text-center text-[0.9rem] text-[var(--muted)]">
+            {current.promptQuestion}
+          </p>
         )}
-
-        <p className="m-0 mb-3 text-center text-[0.9rem] text-[var(--muted)]">
-          {current.promptQuestion}
-        </p>
 
         {hintLevel > 0 && !feedback && <HintLadderBar hintLevel={hintLevel} hintText={hintText} />}
 
@@ -1053,12 +1064,12 @@ export function SessionPlayer({
       <div className="thumb-dock">
         <div className="mx-auto flex w-full max-w-[42rem] items-center justify-end gap-2.5">
           {current.kind === "teach_card" ? (
-            <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-center">
+            <div className="flex w-full flex-col-reverse items-center gap-1.5 sm:flex-row sm:justify-center sm:gap-5">
               <button
                 type="button"
                 disabled={submitting}
                 onClick={() => void submitAnswer({ alreadyKnown: true })}
-                className="button button--ghost min-h-[2.9rem] w-full sm:w-auto sm:min-w-[11rem]"
+                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-[10px] border-0 bg-transparent px-3 text-[0.88rem] font-medium text-[var(--muted)] transition-colors hover:text-[var(--text)] disabled:opacity-50"
               >
                 Already know this
                 <kbd className="hidden text-[10px] leading-none sm:inline">k</kbd>
@@ -1067,7 +1078,7 @@ export function SessionPlayer({
                 type="button"
                 disabled={submitting}
                 onClick={() => void submitAnswer({ alreadyKnown: false })}
-                className="button button--primary min-h-[3rem] w-full flex-1 sm:w-auto sm:flex-initial sm:min-w-[14rem]"
+                className="button button--primary min-h-[3.1rem] w-full sm:w-auto sm:min-w-[14rem]"
               >
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Got it — practice"}
                 <kbd
