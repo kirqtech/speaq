@@ -2,13 +2,15 @@
 
 Speaq allowlists **five Google AI Studio models** inside `src/lib/ai/models.ts`:
 
-| Model | Family | Purpose | Daily Quota Guard |
-| --- | --- | --- | --- |
-| `gemini-4-live` | Live Voice | Bidirectional PCM voice roleplay via `v1alpha` ephemeral tokens (`30m` TTL) | **None (unlimited / observability only)** — rate limits are generous |
-| `gemini-3.5-flash-lite` | Flash-Lite | Roleplay tutor turns, i+1 micro-stories, rule coaching, adaptive repair lessons, live Boss Call debrief scorecards | **Generous & isolated** (`AI_DAILY_FLASH_CALL_LIMIT` + `AI_DAILY_FLASH_TOKEN_LIMIT`) |
-| `gemini-decision-2` | Decision | Semantic second-opinion grading on free-text misses (`v1beta`) | **Generous & isolated** (`AI_DAILY_DECISION_CALL_LIMIT`) |
-| `gemini-3.8-flash-lite-tts` | TTS Lite | Primary cached Arabic speech synthesis (`Kore` Shami / `Puck` Darja) | **Generous & isolated** (`AI_DAILY_TTS_LITE_LIMIT`, permanent DB cache) |
-| `gemini-3.8-flash-tts` | TTS Flash | Fallback TTS only when `TTS_LITE` hits `429`/transient errors | **Generous & isolated** (`AI_DAILY_TTS_FLASH_LIMIT`) |
+| Model | Family | Real Free-Tier Limit (RPM / TPM / RPD) | Purpose | Daily Quota Guard |
+| --- | --- | --- | --- | --- |
+| `gemini-4-live` | Live Voice | **Unlimited / 65K / Unlimited** | Bidirectional PCM voice roleplay via `v1alpha` ephemeral tokens (`30m` TTL) | **None (unguarded / observability only)** |
+| `gemini-3.5-flash-lite` | Flash-Lite | **15 / 250K / 500** | Roleplay tutor turns, i+1 micro-stories, rule coaching, adaptive repair lessons, live Boss Call debrief scorecards | `AI_DAILY_FLASH_CALL_LIMIT` (`450`) + `AI_DAILY_FLASH_TOKEN_LIMIT` (`250000`) |
+| `gemini-decision-2` | Decision | **200 / 50K / 10,000** | Semantic second-opinion grading on free-text misses (`v1beta`) | `AI_DAILY_DECISION_CALL_LIMIT` (`9000`) |
+| `gemini-3.8-flash-lite-tts` | TTS Lite | **3 / 10K / 10** | Primary cached Arabic speech synthesis (`Kore` Shami / `Puck` Darja) | `AI_DAILY_TTS_LITE_LIMIT` (`10`, permanent DB cache) |
+| `gemini-3.8-flash-tts` | TTS Flash | **3 / 10K / 10** | Fallback TTS when `TTS_LITE` hits its daily cap or `429`/transient errors | `AI_DAILY_TTS_FLASH_LIMIT` (`10`, `20` total uncached clips/day) |
+
+*(Additional free-tier pool models observed in AI Studio for future expansion: `gemini-2.5-flash-tts` 3/10K/10, `gemini-3.1-flash-lite` 15/250K/500, `gemini-decision-1` 200/50K/10K, `gemini-3.5-transcribe` 3/10K/25, `gemini-transcribe-live-1` Unlimited/50K/Unlimited.)*
 
 Any call requesting a model outside this allowlist throws immediately via `assertAllowedModel()`.
 
@@ -56,8 +58,8 @@ npx tsx scripts/prewarm-tts.ts --dialect=algerian --tier=1 --limit=25 --delay-ms
 
 ## Environment Variables (`.env.example`)
 
-- `AI_DAILY_FLASH_CALL_LIMIT` (default `250`)
+- `AI_DAILY_FLASH_CALL_LIMIT` (default `450`, real free RPD `500`)
 - `AI_DAILY_FLASH_TOKEN_LIMIT` (default `250000`, falls back to legacy `AI_DAILY_TOKEN_LIMIT`)
-- `AI_DAILY_DECISION_CALL_LIMIT` (default `500`)
-- `AI_DAILY_TTS_LITE_LIMIT` (default `400`, falls back to legacy `AI_DAILY_TTS_LIMIT`)
-- `AI_DAILY_TTS_FLASH_LIMIT` (default `60`)
+- `AI_DAILY_DECISION_CALL_LIMIT` (default `9000`, real free RPD `10,000`)
+- `AI_DAILY_TTS_LITE_LIMIT` (default `10`, falls back to legacy `AI_DAILY_TTS_LIMIT`; real free RPD `10`)
+- `AI_DAILY_TTS_FLASH_LIMIT` (default `10`, real free RPD `10`; auto-fallback when `TTS_LITE` is capped or `429`s)

@@ -86,17 +86,23 @@ export interface QuotaUsage {
 }
 
 export function getQuotaLimits(): QuotaLimits {
-  const flashCalls = envInt("AI_DAILY_FLASH_CALL_LIMIT", 250);
+  // Grounded in Google AI Studio free-tier limits (with safety headroom on high-RPD models):
+  // - gemini-3.5-flash-lite:     15 RPM / 250K TPM / 500 RPD      → default 450 calls / 250K tokens
+  // - gemini-decision-2:        200 RPM /  50K TPM / 10,000 RPD   → default 9000 calls
+  // - gemini-3.8-flash-lite-tts:  3 RPM /  10K TPM / 10 RPD       → default 10 calls
+  // - gemini-3.8-flash-tts:       3 RPM /  10K TPM / 10 RPD       → default 10 calls
+  // - gemini-4-live:          Unlimited RPM / 65K TPM / Unlimited RPD → unguarded
+  const flashCalls = envInt("AI_DAILY_FLASH_CALL_LIMIT", 450);
   const flashTokens = envInt(
     "AI_DAILY_FLASH_TOKEN_LIMIT",
     envInt("AI_DAILY_TOKEN_LIMIT", 250000)
   );
-  const decisionCalls = envInt("AI_DAILY_DECISION_CALL_LIMIT", 500);
+  const decisionCalls = envInt("AI_DAILY_DECISION_CALL_LIMIT", 9000);
   const ttsLiteCalls = envInt(
     "AI_DAILY_TTS_LITE_LIMIT",
-    envInt("AI_DAILY_TTS_LIMIT", 400)
+    envInt("AI_DAILY_TTS_LIMIT", 10)
   );
-  const ttsFlashCalls = envInt("AI_DAILY_TTS_FLASH_LIMIT", 60);
+  const ttsFlashCalls = envInt("AI_DAILY_TTS_FLASH_LIMIT", 10);
 
   return {
     flashCalls,

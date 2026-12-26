@@ -94,15 +94,15 @@ describe("AI quota env parsing & model allowlist", () => {
   it("getQuotaLimits applies isolated defaults, legacy fallbacks, and disables Live cap", () => {
     const defaults = getQuotaLimits();
     expect(defaults).toMatchObject({
-      flashCalls: 250,
+      flashCalls: 450,
       flashTokens: 250000,
-      decisionCalls: 500,
-      ttsLiteCalls: 400,
-      ttsFlashCalls: 60,
+      decisionCalls: 9000,
+      ttsLiteCalls: 10,
+      ttsFlashCalls: 10,
       liveSessions: null,
       liveGuardEnabled: false,
       totalTokens: 250000,
-      ttsCalls: 400,
+      ttsCalls: 10,
     });
 
     process.env.AI_DAILY_TOKEN_LIMIT = "15000";

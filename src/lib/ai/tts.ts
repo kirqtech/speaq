@@ -230,17 +230,18 @@ async function synthesizeUncachedTts(params: {
   }
 
   // 2. Atomically reserve isolated TTS_LITE slot before calling AI Studio.
+  //    If TTS_LITE's daily cap (10 RPD free tier) is exhausted, fall through to TTS_FLASH.
   const liteSlot = await reserveQuotaSlot({
     model: ALLOWED_GEMINI_MODELS.TTS_LITE,
     task: "tts",
     userId: params.userId,
   });
-  if (!liteSlot.allowed) {
+  if (!liteSlot.allowed && liteSlot.configError) {
     return {
       ok: false,
-      quotaBlocked: !liteSlot.configError,
-      status: liteSlot.configError ? 503 : 429,
-      error: liteSlot.reason ?? "Daily TTS-Lite limit reached.",
+      quotaBlocked: false,
+      status: 503,
+      error: liteSlot.reason ?? "GEMINI_API_KEY is not configured.",
     };
   }
 
@@ -248,7 +249,7 @@ async function synthesizeUncachedTts(params: {
   try {
     ai = getTtsClient();
   } catch (err) {
-    await refundQuotaSlot(liteSlot.slotId, "config_error");
+    if (liteSlot.allowed) await refundQuotaSlot(liteSlot.slotId, "config_error");
     return {
       ok: false,
       quotaBlocked: false,
@@ -257,27 +258,30 @@ async function synthesizeUncachedTts(params: {
     };
   }
 
-  const liteOutcome = await synthesizeAndCacheWithSlot({
-    ai,
-    model: ALLOWED_GEMINI_MODELS.TTS_LITE,
-    slotId: liteSlot.slotId,
-    dialectId: params.dialectId,
-    cleaned: params.cleaned,
-    voiceName: params.voiceName,
-    cacheKey: params.cacheKey,
-  });
-  if (liteOutcome.ok) return liteOutcome.result;
+  if (liteSlot.allowed) {
+    const liteOutcome = await synthesizeAndCacheWithSlot({
+      ai,
+      model: ALLOWED_GEMINI_MODELS.TTS_LITE,
+      slotId: liteSlot.slotId,
+      dialectId: params.dialectId,
+      cleaned: params.cleaned,
+      voiceName: params.voiceName,
+      cacheKey: params.cacheKey,
+    });
+    if (liteOutcome.ok) return liteOutcome.result;
 
-  // 3. Only fall back to TTS_FLASH on rate-limit/transient TTS_LITE error AND when TTS_FLASH has budget.
-  if (!isRateLimitOrTransientTtsError(liteOutcome.err)) {
-    return {
-      ok: false,
-      quotaBlocked: false,
-      status: 502,
-      error: "Could not synthesize Arabic audio.",
-    };
+    // Only fall back to TTS_FLASH on rate-limit/transient TTS_LITE error.
+    if (!isRateLimitOrTransientTtsError(liteOutcome.err)) {
+      return {
+        ok: false,
+        quotaBlocked: false,
+        status: 502,
+        error: "Could not synthesize Arabic audio.",
+      };
+    }
   }
 
+  // 3. Fall back to TTS_FLASH when TTS_LITE is daily-capped or transiently rate-limited.
   const flashSlot = await reserveQuotaSlot({
     model: ALLOWED_GEMINI_MODELS.TTS_FLASH,
     task: "tts_fallback",
@@ -290,7 +294,7 @@ async function synthesizeUncachedTts(params: {
       status: flashSlot.configError ? 503 : 429,
       error:
         flashSlot.reason ??
-        "Primary TTS is temporarily rate-limited and TTS-Flash fallback budget is exhausted.",
+        "Both TTS daily budgets are exhausted. Cached clips still play free.",
     };
   }
 
