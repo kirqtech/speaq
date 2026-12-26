@@ -3,6 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Snail, Volume2, VolumeX } from "lucide-react";
 import type { DialectId } from "@/db/schema";
+import { aiFetch } from "@/lib/ai/client";
+import {
+  classifyTtsFailure,
+  notifyTtsFallbackOnce,
+  speakWithWebSpeech,
+  stopWebSpeech,
+  type TtsFallbackReason,
+} from "@/lib/audio/web-speech";
 
 // Global in-memory blob URL cache + single active audio player so voices never overlap
 const clientAudioCache = new Map<string, string>();
@@ -15,6 +23,7 @@ function stopCurrentAudio() {
     activeAudio.currentTime = 0;
     activeAudio = null;
   }
+  stopWebSpeech();
   if (activeStopCallback) {
     activeStopCallback();
     activeStopCallback = null;
@@ -68,6 +77,39 @@ export function SpeakButton({
     return () => clearResetTimer();
   }, [clearResetTimer]);
 
+  const playFallback = useCallback(
+    (clean: string, reason: TtsFallbackReason, serverError?: string): boolean => {
+      const notice = notifyTtsFallbackOnce(reason);
+      const { started } = speakWithWebSpeech({
+        text: clean,
+        dialectId,
+        slow,
+        onStart: () => {
+          activeStopCallback = () => setStatus("idle");
+          setErrorMsg(notice);
+          setStatus("playing");
+        },
+        onEnd: () => {
+          activeStopCallback = null;
+          setStatus("idle");
+        },
+        onError: () => {
+          activeStopCallback = null;
+          setErrorMsg(serverError ?? "Audio unavailable");
+          setStatus("error");
+          scheduleIdle(2600);
+        },
+      });
+      if (!started) {
+        setErrorMsg(serverError ?? notice);
+        setStatus("error");
+        scheduleIdle(2600);
+      }
+      return started;
+    },
+    [dialectId, slow, scheduleIdle],
+  );
+
   const play = useCallback(async () => {
     const clean = text.trim();
     if (!clean) return;
@@ -87,16 +129,18 @@ export function SpeakButton({
     try {
       if (!url) {
         setStatus("loading");
-        const res = await fetch("/api/ai/tts", {
+        const res = await aiFetch("/api/ai/tts", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ textArabic: clean, dialectId }),
         });
         if (!res.ok) {
-          const errData = (await res.json().catch(() => ({}))) as { error?: string };
-          setErrorMsg(errData.error ?? "Audio unavailable");
-          setStatus("error");
-          scheduleIdle(2600);
+          const errData = (await res.json().catch(() => ({}))) as {
+            error?: string;
+            quotaBlocked?: boolean;
+          };
+          const reason = classifyTtsFailure(res.status, errData.quotaBlocked);
+          playFallback(clean, reason, errData.error);
           return;
         }
         const blob = await res.blob();
@@ -124,16 +168,14 @@ export function SpeakButton({
           activeAudio = null;
           activeStopCallback = null;
         }
-        setStatus("error");
-        scheduleIdle(2200);
+        playFallback(clean, "error");
       };
 
       await audio.play();
     } catch {
-      setStatus("error");
-      scheduleIdle(2200);
+      playFallback(clean, "error");
     }
-  }, [text, dialectId, slow, status, clearResetTimer, scheduleIdle]);
+  }, [text, dialectId, slow, status, clearResetTimer, playFallback]);
 
   useEffect(() => {
     if (!hotkey) return;

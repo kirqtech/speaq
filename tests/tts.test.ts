@@ -2,11 +2,14 @@ import { describe, expect, it } from "vitest";
 import { ALLOWED_GEMINI_MODELS, assertAllowedModel, isTtsModel } from "../src/lib/ai/models";
 import {
   ALLOWED_TTS_VOICES,
+  audioExtForMimeType,
   buildTtsCacheKey,
   defaultVoiceForDialect,
   isRateLimitOrTransientTtsError,
+  isValidStaticManifest,
   normalizeTtsText,
 } from "../src/lib/ai/tts";
+import { classifyTtsFailure, ttsFallbackMessage } from "../src/lib/audio/web-speech";
 
 describe("Gemini 3.8 TTS allowlist & helpers", () => {
   it("allowlists both flash-lite and flash TTS fallback models", () => {
@@ -38,5 +41,23 @@ describe("Gemini 3.8 TTS allowlist & helpers", () => {
     expect(isRateLimitOrTransientTtsError({ status: 503, message: "Service unavailable" })).toBe(true);
     expect(isRateLimitOrTransientTtsError({ status: 400, message: "INVALID_ARGUMENT" })).toBe(false);
     expect(isRateLimitOrTransientTtsError(null)).toBe(false);
+  });
+
+  it("maps TTS mime types and validates static audio pack manifests", () => {
+    expect(audioExtForMimeType("audio/wav")).toBe("wav");
+    expect(audioExtForMimeType("audio/mpeg")).toBe("mp3");
+    expect(audioExtForMimeType("audio/ogg; codecs=opus")).toBe("ogg");
+    expect(isValidStaticManifest({ version: 1, generatedAt: "now", entries: {} })).toBe(true);
+    expect(isValidStaticManifest(null)).toBe(false);
+    expect(isValidStaticManifest({})).toBe(false);
+  });
+
+  it("classifies TTS failures cleanly for automatic Web Speech fallback messaging", () => {
+    expect(classifyTtsFailure(429, false)).toBe("quota");
+    expect(classifyTtsFailure(500, true)).toBe("quota");
+    expect(classifyTtsFailure(503, false)).toBe("unconfigured");
+    expect(classifyTtsFailure(502, false)).toBe("error");
+    expect(ttsFallbackMessage("quota")).toMatch(/device voice/i);
+    expect(ttsFallbackMessage("unconfigured")).toMatch(/Gemini key/i);
   });
 });

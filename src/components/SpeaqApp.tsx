@@ -20,6 +20,8 @@ import {
   type UserPrefsDTO,
 } from "@/lib/types-client";
 import { AuthGate } from "./AuthGate";
+import { aiFetch, clearStoredByokKey } from "@/lib/ai/client";
+import { TTS_FALLBACK_EVENT, type TtsFallbackNoticeDetail } from "@/lib/audio/web-speech";
 import { ChatView } from "./ChatView";
 import { DailyRing } from "./DailyRing";
 import { LabView } from "./LabView";
@@ -199,6 +201,16 @@ export function SpeaqApp() {
     }
   }, [authChecked, user, prefs.activeDialect, prefs.arabicFont, prefs.arabicSize, prefs.reducedMotion]);
 
+  // Show a calm one-time toast when TTS falls back to device voice (429 / unconfigured / error)
+  useEffect(() => {
+    const onFallback = (event: Event) => {
+      const detail = (event as CustomEvent<TtsFallbackNoticeDetail>).detail;
+      if (detail?.message) showToast(detail.message);
+    };
+    window.addEventListener(TTS_FALLBACK_EVENT, onFallback);
+    return () => window.removeEventListener(TTS_FALLBACK_EVENT, onFallback);
+  }, [showToast]);
+
   // Global keyboard shortcuts (Alt+D, Ctrl+K, F1, ?)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -248,7 +260,8 @@ export function SpeaqApp() {
       const qs = dialectOverride ? `?dialect=${dialectOverride}` : "";
       const res = await fetch(`/api/curriculum${qs}`);
       if (res.status === 401) {
-        setUser(null);
+        clearStoredByokKey();
+    setUser(null);
         return;
       }
       const data = (await res.json()) as CurriculumPayload;
@@ -339,6 +352,7 @@ export function SpeaqApp() {
     } catch {
       // ignore service worker messaging errors
     }
+    clearStoredByokKey();
     setUser(null);
     setCurriculum(null);
     setSheetOpen(false);
@@ -380,7 +394,7 @@ export function SpeaqApp() {
   const startAiAdaptiveLesson = async () => {
     setStartingMode("ai_custom");
     try {
-      const res = await fetch("/api/ai/adaptive-lesson", {
+      const res = await aiFetch("/api/ai/adaptive-lesson", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ dialectId: prefs.activeDialect }),

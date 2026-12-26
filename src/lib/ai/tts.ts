@@ -1,4 +1,6 @@
 import crypto from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
 import { eq, sql } from "drizzle-orm";
 import { GoogleGenAI } from "@google/genai";
 import { getDb, schema } from "@/db";
@@ -49,6 +51,164 @@ export function buildTtsCacheKey(
     .createHash("sha256")
     .update(`tts:v1|${dialectId}|${voiceName}|${normalizedArabic}`)
     .digest("hex");
+}
+
+export interface StaticTtsManifestEntry {
+  file: string;
+  mimeType: string;
+  voiceName: string;
+  modelUsed?: string;
+}
+
+export interface StaticTtsManifest {
+  version: number;
+  generatedAt: string;
+  entries: Record<string, StaticTtsManifestEntry>;
+}
+
+export function audioExtForMimeType(mimeType: string): string {
+  const lower = mimeType.toLowerCase();
+  if (lower.includes("mpeg") || lower.includes("mp3")) return "mp3";
+  if (lower.includes("ogg")) return "ogg";
+  if (lower.includes("opus")) return "opus";
+  if (lower.includes("webm")) return "webm";
+  if (lower.includes("flac")) return "flac";
+  return "wav";
+}
+
+export function isValidStaticManifest(raw: unknown): raw is StaticTtsManifest {
+  if (!raw || typeof raw !== "object") return false;
+  const obj = raw as Record<string, unknown>;
+  return typeof obj.entries === "object" && obj.entries !== null;
+}
+
+const STATIC_MANIFEST_TTL_MS = 5 * 60 * 1000;
+let cachedRemoteManifest: { baseUrl: string; expiresAt: number; manifest: StaticTtsManifest | null } | null = null;
+let cachedLocalManifest: { expiresAt: number; manifest: StaticTtsManifest | null } | null = null;
+
+export function resetStaticTtsManifestCache(): void {
+  cachedRemoteManifest = null;
+  cachedLocalManifest = null;
+}
+
+async function loadRemoteStaticManifest(baseUrl: string): Promise<StaticTtsManifest | null> {
+  const normalizedBase = baseUrl.replace(/\/+$/, "");
+  const now = Date.now();
+  if (
+    cachedRemoteManifest &&
+    cachedRemoteManifest.baseUrl === normalizedBase &&
+    cachedRemoteManifest.expiresAt > now
+  ) {
+    return cachedRemoteManifest.manifest;
+  }
+  try {
+    const res = await fetch(`${normalizedBase}/manifest.json`, {
+      signal: AbortSignal.timeout(4000),
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      cachedRemoteManifest = { baseUrl: normalizedBase, expiresAt: now + 60_000, manifest: null };
+      return null;
+    }
+    const raw = (await res.json()) as unknown;
+    const manifest = isValidStaticManifest(raw) ? raw : null;
+    cachedRemoteManifest = {
+      baseUrl: normalizedBase,
+      expiresAt: now + STATIC_MANIFEST_TTL_MS,
+      manifest,
+    };
+    return manifest;
+  } catch {
+    cachedRemoteManifest = { baseUrl: normalizedBase, expiresAt: now + 60_000, manifest: null };
+    return null;
+  }
+}
+
+async function loadLocalStaticManifest(): Promise<StaticTtsManifest | null> {
+  const now = Date.now();
+  if (cachedLocalManifest && cachedLocalManifest.expiresAt > now) {
+    return cachedLocalManifest.manifest;
+  }
+  try {
+    const manifestPath = path.resolve(process.cwd(), "public/audio/tts/manifest.json");
+    const rawText = await fs.readFile(manifestPath, "utf8");
+    const raw = JSON.parse(rawText) as unknown;
+    const manifest = isValidStaticManifest(raw) ? raw : null;
+    cachedLocalManifest = { expiresAt: now + STATIC_MANIFEST_TTL_MS, manifest };
+    return manifest;
+  } catch {
+    cachedLocalManifest = { expiresAt: now + STATIC_MANIFEST_TTL_MS, manifest: null };
+    return null;
+  }
+}
+
+async function readFromStaticTtsPack(cacheKey: string): Promise<TtsResult | null> {
+  // Guard against path traversal if a manifest file is ever malformed.
+  const isSafeRelPath = (file: string) =>
+    typeof file === "string" && file.length > 0 && !file.includes("..") && !file.startsWith("/");
+
+  const staticBase = process.env.TTS_STATIC_BASE_URL?.trim();
+  if (staticBase) {
+    const manifest = await loadRemoteStaticManifest(staticBase);
+    const entry = manifest?.entries[cacheKey];
+    if (entry && isSafeRelPath(entry.file)) {
+      try {
+        const normalizedBase = staticBase.replace(/\/+$/, "");
+        const res = await fetch(`${normalizedBase}/${entry.file}`, {
+          signal: AbortSignal.timeout(5000),
+        });
+        if (res.ok) {
+          const audioBuffer = Buffer.from(await res.arrayBuffer());
+          if (audioBuffer.byteLength > 0) {
+            const modelUsed: AllowedGeminiModel =
+              entry.modelUsed === ALLOWED_GEMINI_MODELS.TTS_FLASH
+                ? ALLOWED_GEMINI_MODELS.TTS_FLASH
+                : ALLOWED_GEMINI_MODELS.TTS_LITE;
+            return {
+              ok: true,
+              audioBuffer,
+              mimeType: entry.mimeType || "audio/wav",
+              modelUsed,
+              voiceName: entry.voiceName,
+              cached: true,
+            };
+          }
+        }
+      } catch {
+        // Fall through gracefully to Postgres cache / live synthesis.
+      }
+    }
+  }
+
+  const localManifest = await loadLocalStaticManifest();
+  const localEntry = localManifest?.entries[cacheKey];
+  if (localEntry && isSafeRelPath(localEntry.file)) {
+    try {
+      const rootDir = path.resolve(process.cwd(), "public/audio/tts");
+      const fullPath = path.resolve(rootDir, localEntry.file);
+      if (fullPath.startsWith(rootDir + path.sep)) {
+        const audioBuffer = await fs.readFile(fullPath);
+        if (audioBuffer.byteLength > 0) {
+          const modelUsed: AllowedGeminiModel =
+            localEntry.modelUsed === ALLOWED_GEMINI_MODELS.TTS_FLASH
+              ? ALLOWED_GEMINI_MODELS.TTS_FLASH
+              : ALLOWED_GEMINI_MODELS.TTS_LITE;
+          return {
+            ok: true,
+            audioBuffer,
+            mimeType: localEntry.mimeType || "audio/wav",
+            modelUsed,
+            voiceName: localEntry.voiceName,
+            cached: true,
+          };
+        }
+      }
+    } catch {
+      // Fall through gracefully to Postgres cache / live synthesis.
+    }
+  }
+
+  return null;
 }
 
 export function isRateLimitOrTransientTtsError(err: unknown): boolean {
@@ -194,6 +354,12 @@ async function synthesizeUncachedTts(params: {
   voiceName: string;
   cacheKey: string;
 }): Promise<TtsResult> {
+  // 0. Optional pre-warmed static audio pack (R2/CDN via TTS_STATIC_BASE_URL or public/audio/tts).
+  const staticHit = await readFromStaticTtsPack(params.cacheKey);
+  if (staticHit) {
+    return staticHit;
+  }
+
   const db = getDb();
 
   // 1. Permanent cache lookup — zero AI Studio quota ever spent twice on the same phrase.

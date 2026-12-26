@@ -207,6 +207,16 @@ export function maskClozeVoweled(item: ExerciseItem): string | null {
   return masked ? out.join("") : null;
 }
 
+import { aiFetch } from "@/lib/ai/client";
+import {
+  canUseWebSpeech,
+  classifyTtsFailure,
+  notifyTtsFallbackOnce,
+  speakWithWebSpeech,
+  stopWebSpeech,
+  type TtsFallbackReason,
+} from "@/lib/audio/web-speech";
+
 // Shared blob cache for audio cue playback across cards
 const audioCueCache = new Map<string, string>();
 let sharedAudioEl: HTMLAudioElement | null = null;
@@ -218,13 +228,7 @@ function stopSharedCue() {
     sharedAudioEl.currentTime = 0;
     sharedAudioEl = null;
   }
-  if (typeof window !== "undefined" && "speechSynthesis" in window) {
-    try {
-      window.speechSynthesis.cancel();
-    } catch {
-      // ignore synthesis cancel errors
-    }
-  }
+  stopWebSpeech();
   if (sharedStopCb) {
     sharedStopCb();
     sharedStopCb = null;
@@ -243,11 +247,7 @@ export function useAudioCue(text: string | undefined, dialectId: DialectId): Aud
 
   useEffect(() => {
     mountedRef.current = true;
-    setHasSpeechFallback(
-      typeof window !== "undefined" &&
-        "speechSynthesis" in window &&
-        typeof window.SpeechSynthesisUtterance === "function"
-    );
+    setHasSpeechFallback(canUseWebSpeech());
     return () => {
       mountedRef.current = false;
       playTokenRef.current += 1;
@@ -269,61 +269,44 @@ export function useAudioCue(text: string | undefined, dialectId: DialectId): Aud
   }, []);
 
   const playSpeechFallback = useCallback(
-    (slow = false): boolean => {
+    (slow = false, reason?: TtsFallbackReason): boolean => {
       const clean = currentTextRef.current;
-      if (
-        !clean ||
-        typeof window === "undefined" ||
-        !("speechSynthesis" in window) ||
-        typeof window.SpeechSynthesisUtterance !== "function"
-      ) {
+      if (!clean || !canUseWebSpeech()) {
         return false;
       }
 
       stopSharedCue();
       const token = ++playTokenRef.current;
+      const notice = reason ? notifyTtsFallbackOnce(reason) : null;
 
-      try {
-        const utterance = new SpeechSynthesisUtterance(clean);
-        const voices = window.speechSynthesis.getVoices();
-        const preferredLang = dialectId === "algerian" ? "ar-DZ" : "ar-LB";
-        const matchVoice =
-          voices.find((v) => v.lang.toLowerCase() === preferredLang.toLowerCase()) ??
-          voices.find((v) => v.lang.toLowerCase().startsWith("ar"));
-        utterance.lang = matchVoice?.lang ?? "ar";
-        if (matchVoice) utterance.voice = matchVoice;
-        utterance.rate = slow ? 0.78 : 0.96;
-
-        sharedStopCb = () => {
-          if (mountedRef.current) setStatus("idle");
-        };
-        utterance.onend = () => {
+      const { started } = speakWithWebSpeech({
+        text: clean,
+        dialectId,
+        slow,
+        onStart: () => {
+          sharedStopCb = () => {
+            if (mountedRef.current) setStatus("idle");
+          };
+          if (mountedRef.current) {
+            setError(notice);
+            setStatus("playing");
+          }
+        },
+        onEnd: () => {
           if (playTokenRef.current !== token) return;
           sharedStopCb = null;
           if (mountedRef.current) setStatus("idle");
-        };
-        utterance.onerror = () => {
+        },
+        onError: () => {
           if (playTokenRef.current !== token) return;
           sharedStopCb = null;
           if (mountedRef.current) {
             setError("Audio couldn't play on this device.");
             setStatus("error");
           }
-        };
-
-        if (mountedRef.current) {
-          setError(null);
-          setStatus("playing");
-        }
-        window.speechSynthesis.speak(utterance);
-        return true;
-      } catch {
-        if (mountedRef.current) {
-          setError("Audio couldn't play on this device.");
-          setStatus("error");
-        }
-        return false;
-      }
+        },
+      });
+      return started;
     },
     [dialectId]
   );
@@ -344,7 +327,7 @@ export function useAudioCue(text: string | undefined, dialectId: DialectId): Aud
       try {
         if (!url) {
           if (mountedRef.current) setStatus("loading");
-          const res = await fetch("/api/ai/tts", {
+          const res = await aiFetch("/api/ai/tts", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ textArabic: clean, dialectId }),
@@ -353,8 +336,14 @@ export function useAudioCue(text: string | undefined, dialectId: DialectId): Aud
             return;
           }
           if (!res.ok) {
-            if (mountedRef.current) {
-              setError("Audio is unavailable right now.");
+            const errData = (await res.json().catch(() => ({}))) as {
+              error?: string;
+              quotaBlocked?: boolean;
+            };
+            const reason = classifyTtsFailure(res.status, errData.quotaBlocked);
+            const fallbackStarted = playSpeechFallback(slow, reason);
+            if (!fallbackStarted && mountedRef.current) {
+              setError(errData.error ?? notifyTtsFallbackOnce(reason));
               setStatus("error");
             }
             return;
@@ -391,7 +380,8 @@ export function useAudioCue(text: string | undefined, dialectId: DialectId): Aud
             sharedAudioEl = null;
             sharedStopCb = null;
           }
-          if (mountedRef.current) {
+          const fallbackStarted = playSpeechFallback(slow, "error");
+          if (!fallbackStarted && mountedRef.current) {
             setError("Audio is unavailable right now.");
             setStatus("error");
           }
@@ -415,12 +405,15 @@ export function useAudioCue(text: string | undefined, dialectId: DialectId): Aud
           setStatus("blocked");
           setError(null);
         } else {
-          setStatus("error");
-          setError("Audio is unavailable right now.");
+          const fallbackStarted = playSpeechFallback(slow, "error");
+          if (!fallbackStarted) {
+            setStatus("error");
+            setError("Audio is unavailable right now.");
+          }
         }
       }
     },
-    [dialectId]
+    [dialectId, playSpeechFallback]
   );
 
   return { status, error, hasSpeechFallback, play, playSpeechFallback, stop };
