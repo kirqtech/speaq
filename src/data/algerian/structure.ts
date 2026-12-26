@@ -468,10 +468,10 @@ const CORE_ALGERIAN_GRAMMAR_NOTES: GrammarNoteInsert[] = [
     rules: [
       {
         label: "Polite ordering with أَعْطِينِي / جِيبْلِي",
-        pattern: "أَعْطِينِي / جِيبْلِي + item + عَافَاك",
-        exampleAr: "عَافَاك جِيبْلِي قَهْوَة كَحْلَة وَمَا بَارَد",
-        examplePlain: p("عَافَاك جِيبْلِي قَهْوَة كَحْلَة وَمَا بَارَد"),
-        exampleTr: "3afak jibli 9ahwa ka7la w ma bared",
+        pattern: "أَعْطِينِي / جِيبْلِي + item + تْعَيِّش",
+        exampleAr: "تْعَيِّش جِيبْلِي قَهْوَة كَحْلَة وَمَا بَارَد",
+        examplePlain: p("تْعَيِّش جِيبْلِي قَهْوَة كَحْلَة وَمَا بَارَد"),
+        exampleTr: "t3ayyech jibli 9ahwa ka7la w ma bared",
         exampleEn: "Please bring me a black coffee and cold water.",
       },
       {
@@ -485,9 +485,9 @@ const CORE_ALGERIAN_GRAMMAR_NOTES: GrammarNoteInsert[] = [
       {
         label: "Coffee ordering vocabulary",
         pattern: "كَحْلَة (black/espresso) · نُصْ نُصْ (half milk) · بْلَا سُكَّر (no sugar)",
-        exampleAr: "وَحْدَة نُصْ نُصْ بْلَا سُكَّر عَافَاك",
-        examplePlain: p("وَحْدَة نُصْ نُصْ بْلَا سُكَّر عَافَاك"),
-        exampleTr: "wa7da nouss nouss bla soukker 3afak",
+        exampleAr: "وَحْدَة نُصْ نُصْ بْلَا سُكَّر تْعَيِّش",
+        examplePlain: p("وَحْدَة نُصْ نُصْ بْلَا سُكَّر تْعَيِّش"),
+        exampleTr: "wa7da nouss nouss bla soukker t3ayyech",
         exampleEn: "One half-and-half (coffee with milk) without sugar, please.",
         note: "قَهْوَة is feminine, so you count/order it as وَحْدَة (one f.).",
       },
@@ -503,7 +503,7 @@ const CORE_ALGERIAN_GRAMMAR_NOTES: GrammarNoteInsert[] = [
     pitfalls: [
       "Remember gender on the recipient: بْصَحَّتَك (sg m./f. often both bsa7tek in Algiers; pl. بْصَحَّتْكُم).",
       "جِيعَان means hungry and عَيَّان means tired — don't confuse عَيَّان (tired) with eastern meanings ('sick').",
-      "Say لَادِيسْيُون عَافَاك or شْحَال الْحْسَاب for the bill at a café or restaurant.",
+      "Say لَادِيسْيُون تْعَيِّش or شْحَال الْحْسَاب for the bill at a café or restaurant.",
     ],
     contrastOtherDialect: {
       dialectId: "shami",

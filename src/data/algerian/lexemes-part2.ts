@@ -38,7 +38,7 @@ export const ALGERIAN_LEXEMES_PART2: RawLexeme[] = [
   {
     skill: "algerian-u07-s1", kind: "word", ar: "بَاب", tr: ["bab", "lbab", "baab"],
     en: "door / gate", de: "Tür / Tor", pos: "noun",
-    exAr: "سَكَّر الْبَاب عَافَاك، كَايْن الْبَرْد.", exTr: "sekker lbab 3afak, kayen lberd.", exEn: "Close the door please, it's cold."
+    exAr: "سَكَّر الْبَاب تْعَيِّش، كَايْن الْبَرْد.", exTr: "sekker lbab t3ayyech, kayen lberd.", exEn: "Close the door please, it's cold."
   },
   {
     skill: "algerian-u07-s1", kind: "word", ar: "طَاقَة", tr: ["Ta9a", "taqa", "taga"],
@@ -53,7 +53,7 @@ export const ALGERIAN_LEXEMES_PART2: RawLexeme[] = [
   {
     skill: "algerian-u07-s1", kind: "word", ar: "وِيفِي", tr: ["wifi", "lwifi", "wify"],
     en: "Wi-Fi", de: "WLAN / Wi-Fi", pos: "noun",
-    exAr: "عَافَاك وَاش الْكُود تَاع الْوِيفِي؟", exTr: "3afak wach lkoud ta3 lwifi?", exEn: "Please what's the Wi-Fi password?"
+    exAr: "تْعَيِّش وَاش الْكُود تَاع الْوِيفِي؟", exTr: "t3ayyech wach lkoud ta3 lwifi?", exEn: "Please what's the Wi-Fi password?"
   },
 
   // s2: French Loans in Algiers Speech

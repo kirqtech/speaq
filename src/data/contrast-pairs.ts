@@ -1282,12 +1282,12 @@ export const CONTRAST_PAIRS: ContrastPairSeed[] = [
     shamiAr: "لَوْ سَمَحْت",
     shamiPlain: "لو سمحت",
     shamiTr: "law sama7t",
-    algerianAr: "عَافَاك / يْعَيِّشَك",
-    algerianPlain: "عافاك / يعيشك",
-    algerianTr: "3afak / y3ayychek",
+    algerianAr: "تْعَيِّش / يْعَيِّشَك",
+    algerianPlain: "تعيش / يعيشك",
+    algerianTr: "t3ayyech / y3ayychek",
     english: "please / excuse me (m.)",
     trapNote:
-      "Shami uses لَوْ سَمَحْت (f. لَوْ سَمَحْتِي). Algeria loves عَافَاك (careful: عَافْيَة means fire!) and warm يْعَيِّشَك ('may God give you life').",
+      "Shami uses لَوْ سَمَحْت (f. لَوْ سَمَحْتِي). Algiers prefers تْعَيِّش (f. تْعَيِّشِي · pl. تْعَيِّشُو) and warm يْعَيِّشَك ('may God give you life'), while western Algeria and Morocco commonly use عَافَاك (careful: عَافْيَة means fire!).",
     sortOrder: 78,
   },
   {

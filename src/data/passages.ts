@@ -1539,7 +1539,7 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A0+",
     difficulty: 1,
     culturalNote:
-      "In Algiers, الدَّار دَارَك ('the house is your house') sets the tone immediately. Algerians light up whenever a foreign guest tries even a handful of real Darja phrases like لَابَاس, عَافَاك, and شْوِيَّة شْوِيَّة instead of stiff textbook Arabic! Key words: بْزَّاف = a lot · بِيك = with you · يُونَاس = Jonas · أَمِين = Amine · مَرْيَم = Meriem · رَانِي = I am · مْلِيح = good/well · أَتَاي = tea · بْالنَّعْنَاع = with mint · قَهْوَة = coffee · ادْخُل = come in · صَحَّة = thanks · خُويَا = brother · فَرْحَان = happy · هْنَا = here · هَادَا = this · صَاحْبِي = my friend · أَلْمَانْيَا = Germany · الْعَاصِمَة = the capital · نَتْعَلَّم = I'm learning · الدَّارْجَة = Darja · تَهْدَرْهَا = you speak it · تَحَبّ = you want · وَلَّا = or · شَابَّة = beautiful (f.).",
+      "In Algiers, الدَّار دَارَك ('the house is your house') sets the tone immediately. Algerians light up whenever a foreign guest tries even a handful of real Darja phrases like لَابَاس ('all good'), تْعَيِّش ('please'), and شْوِيَّة شْوِيَّة ('slowly') instead of stiff textbook Arabic! Key words: بْزَّاف = a lot · بِيك = with you · يُونَاس = Jonas · أَمِين = Amine · مَرْيَم = Meriem · رَانِي = I am · مْلِيح = good/well · أَتَاي = tea · بْالنَّعْنَاع = with mint · قَهْوَة = coffee · ادْخُل = come in · صَحَّة = thanks · خُويَا = brother · فَرْحَان = happy · هْنَا = here · هَادَا = this · صَاحْبِي = my friend · أَلْمَانْيَا = Germany · الْعَاصِمَة = the capital · نَتْعَلَّم = I'm learning · الدَّارْجَة = Darja · تَهْدَرْهَا = you speak it · تَحَبّ = you want · وَلَّا = or · شَابَّة = beautiful (f.) · تْعَيِّشِي = please (f.) · يْعَيِّشْكُم = thank you (pl.).",
     germanNote: null,
     sortOrder: 1,
     lines: [
@@ -1568,8 +1568,8 @@ export const READING_PASSAGES: PassageInsert[] = [
         "Meriem"
       ),
       L(
-        "لَابَاس الْحَمْدُ لِلَّه! شْوِيَّة شْوِيَّة عَافَاك، رَانِي نَتْعَلَّم الدَّارْجَة.",
-        "labas l7amdoullah! chwiya chwiya 3afak, rani net3allem ddarja.",
+        "لَابَاس الْحَمْدُ لِلَّه! شْوِيَّة شْوِيَّة تْعَيِّشِي، رَانِي نَتْعَلَّم الدَّارْجَة.",
+        "labas l7amdoullah! chwiya chwiya t3ayychi, rani net3allem ddarja.",
         "All good, thank God! Slowly please, I'm learning Darja.",
         "Jonas"
       ),
@@ -1586,9 +1586,9 @@ export const READING_PASSAGES: PassageInsert[] = [
         "Amine"
       ),
       L(
-        "أَتَاي مْلِيح بْزَّاف، عَافَاك! دْزَايَر شَابَّة بْزَّاف!",
-        "atay mli7 bezzaf, 3afak! dzayer chabba bezzaf!",
-        "Tea is awesome, please! Algiers is really beautiful!",
+        "أَتَاي مْلِيح بْزَّاف، صَحَّة يْعَيِّشْكُم! دْزَايَر شَابَّة بْزَّاف!",
+        "atay mli7 bezzaf, sa77a y3ayyechkoum! dzayer chabba bezzaf!",
+        "Tea is awesome, thanks so much! Algiers is really beautiful!",
         "Jonas"
       ),
     ],
@@ -1607,7 +1607,7 @@ export const READING_PASSAGES: PassageInsert[] = [
       ),
       Q(
         "algerian-rp01-q2",
-        "Why does Jonas say شْوِيَّة شْوِيَّة عَافَاك?",
+        "Why does Jonas say شْوِيَّة شْوِيَّة تْعَيِّشِي?",
         [
           "He wants a small cup of tea",
           "He is asking Meriem to speak slowly because he is learning Darja",
@@ -1615,7 +1615,7 @@ export const READING_PASSAGES: PassageInsert[] = [
           "He only wants to stay for a short while",
         ],
         1,
-        "شْوِيَّة شْوِيَّة means 'slowly / take it easy', followed by رَانِي نَتْعَلَّم الدَّارْجَة ('I'm learning Darja')."
+        "شْوِيَّة شْوِيَّة means 'slowly / take it easy' and تْعَيِّشِي is polite feminine 'please' (to Meriem), followed by رَانِي نَتْعَلَّم الدَّارْجَة ('I'm learning Darja')."
       ),
       Q(
         "algerian-rp01-q3",
@@ -1659,8 +1659,8 @@ export const READING_PASSAGES: PassageInsert[] = [
         "Serveur"
       ),
       L(
-        "صَبَاح النُّور، عَافَاك وَحْدَة نُصْ نُصْ بْلَا سُكَّر.",
-        "sba7 nnour, 3afak wa7da nouss nouss bla soukker.",
+        "صَبَاح النُّور، تْعَيِّش وَحْدَة نُصْ نُصْ بْلَا سُكَّر.",
+        "sba7 nnour, t3ayyech wa7da nouss nouss bla soukker.",
         "Morning, one nouss-nouss without sugar please.",
         "Karim"
       ),
@@ -1683,8 +1683,8 @@ export const READING_PASSAGES: PassageInsert[] = [
         "Serveur"
       ),
       L(
-        "إِيه عَافَاك، وَاحَد كْرُوَاسُون. شْحَال لَادِيسْيُون قَاع؟",
-        "ih 3afak, wa7ed krwasoun. ch7al ladisiyoun ga3?",
+        "إِيه تْعَيِّش، وَاحَد كْرُوَاسُون. شْحَال لَادِيسْيُون قَاع؟",
+        "ih t3ayyech, wa7ed krwasoun. ch7al ladisiyoun ga3?",
         "Yes please, one croissant. How much is the whole bill?",
         "Karim"
       ),
@@ -1733,7 +1733,7 @@ export const READING_PASSAGES: PassageInsert[] = [
           "لَابَاس",
           "يْسَلْمَك",
           "مَا كَايَنْش",
-          "عَافَاك",
+          "مِنْ فَضْلَك",
         ],
         1,
         "يْسَلْمَك ('may God keep you safe') is the automatic echo to بْصَحَّتَك in Algiers cafés."
@@ -1798,8 +1798,8 @@ export const READING_PASSAGES: PassageInsert[] = [
         "Vendor"
       ),
       L(
-        "صَافِي، نْدِي زُوج كِيلُو. دِيرْهُمْلِي بِرْبَعْ مِيَّة عَافَاك!",
-        "safi, ndi zouj kilou. dirhoumli b rba3 miya 3afak!",
+        "صَافِي، نْدِي زُوج كِيلُو. دِيرْهُمْلِي بِرْبَعْ مِيَّة تْعَيِّش!",
+        "safi, ndi zouj kilou. dirhoumli b rba3 miya t3ayyech!",
         "Alright, I'll take two kilos. Make them 400 for me please!",
         "Sofiane"
       ),
@@ -2840,8 +2840,8 @@ export const READING_PASSAGES: PassageInsert[] = [
         "Yasmine"
       ),
       L(
-        "السَّاعَة سِتَّة وَنُصّ! عَافَاك خُويَا، شْحَال الْخْلَاص؟",
-        "essa3a setta w nuSS! 3afak khouya, ch7al lekhlas?",
+        "السَّاعَة سِتَّة وَنُصّ! تْعَيِّش خُويَا، شْحَال الْخْلَاص؟",
+        "essa3a setta w nuSS! t3ayyech khouya, ch7al lekhlas?",
         "It's six thirty! Excuse me brother, how much is the bill?",
         "Sofiane"
       ),
@@ -2926,7 +2926,7 @@ export const READING_PASSAGES: PassageInsert[] = [
     cefrBand: "A1+",
     difficulty: 3,
     culturalNote:
-      "At Houari Boumediene Airport in Algiers, French travel words (فَالِيزَة = suitcase, بَاسْبُور = passport, أُوتِيل = hotel) blend seamlessly into Darja sentences. Open politely with سْمَحْلِي / عَافَاك and ask عَاوِنِّي ('help me'). Key words: الْفَالِيزَة = the suitcase · الطَّيَّارَة = the plane · تْعَاوِنِّي = help me · خْرَجَتْش = didn't come out · الْبَاسْبُور = passport · وْتِيكِي = and ticket · هَاك = here · وَكْبِيرَة = and big (f.) · وْفِيهَا = and in it · غَالْيَة = expensive (f.) · دَاخْلْهَا = inside it · الدْوَا = medicine · وَاللَّابْتُوب = and laptop · مْعَايَا = with me · الْخَدْمَة = work · لْتَمَّ = inside there · مَدّلِي = give me · نُومِيرُو = phone number · وَعِنْوَان = and address · الْأُوتِيل = the hotel · الدَّارْجَة = Darja · خْفِيفَة = basic · تَدِّي = takes · تَهْدَر = you speak · غُدْوَة = tomorrow · تُوصَلَك = reaches you · نْعَيّطُولَك = we'll call you.",
+      "At Houari Boumediene Airport in Algiers, French travel words (فَالِيزَة = suitcase, بَاسْبُور = passport, أُوتِيل = hotel) blend seamlessly into Darja sentences. Open politely with سْمَحْلِي / تْعَيِّش and ask عَاوِنِّي ('help me'). Key words: الْفَالِيزَة = the suitcase · الطَّيَّارَة = the plane · تْعَاوِنِّي = help me · خْرَجَتْش = didn't come out · الْبَاسْبُور = passport · وْتِيكِي = and ticket · هَاك = here · وَكْبِيرَة = and big (f.) · وْفِيهَا = and in it · غَالْيَة = expensive (f.) · دَاخْلْهَا = inside it · الدْوَا = medicine · وَاللَّابْتُوب = and laptop · مْعَايَا = with me · الْخَدْمَة = work · لْتَمَّ = inside there · مَدّلِي = give me · نُومِيرُو = phone number · وَعِنْوَان = and address · الْأُوتِيل = the hotel · الدَّارْجَة = Darja · خْفِيفَة = basic · تَدِّي = takes · تَهْدَر = you speak · غُدْوَة = tomorrow · تُوصَلَك = reaches you · نْعَيّطُولَك = we'll call you.",
     germanNote: null,
     sortOrder: 14,
     lines: [

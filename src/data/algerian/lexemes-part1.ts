@@ -127,7 +127,7 @@ export const ALGERIAN_LEXEMES_PART1: RawLexeme[] = [
     skill: "algerian-u01-s3", kind: "chunk", ar: "سْمَحْلِي", tr: ["sma7li", "smahli", "sme7li"],
     en: "excuse me / sorry", de: "Entschuldigung / tut mir leid", pos: "interj", root: "س-م-ح",
     literalGloss: "forgive me",
-    exAr: "سْمَحْلِي خُويَا، عَافَاك وِين الْبُوس؟", exTr: "sma7li khouya, 3afak win lbous?", exEn: "Excuse me brother, please where's the bus?"
+    exAr: "سْمَحْلِي خُويَا، تْعَيِّش وِين الْبُوس؟", exTr: "sma7li khouya, t3ayyech win lbous?", exEn: "Excuse me brother, please where's the bus?"
   },
   {
     skill: "algerian-u01-s3", kind: "phrase", ar: "مَاكَايْنْش مُشْكِل", tr: ["makaynch mouchkil", "makaynch mochkil", "ma kaynch mouchkil"],
@@ -136,10 +136,11 @@ export const ALGERIAN_LEXEMES_PART1: RawLexeme[] = [
     exAr: "تْعَطَّلْت شْوِيَّة؟ مَاكَايْنْش مُشْكِل!", exTr: "t3aTTelt chwiya? makaynch mouchkil!", exEn: "Late a little? No problem!"
   },
   {
-    skill: "algerian-u01-s3", kind: "word", ar: "عَافَاك", tr: ["3afak", "afak", "3afaak"],
-    en: "please", de: "bitte (höflich)", pos: "particle",
-    exAr: "عَافَاك جِيبْلِي مَا بَارَد.", exTr: "3afak jibli ma bared.", exEn: "Please bring me cold water.",
-    notes: "Algiers default for 'please'; plural عَافَاكُم."
+    skill: "algerian-u01-s3", kind: "phrase", ar: "مِنْ فَضْلَك", tr: ["men faDlek", "men fadlek", "min faDlak"],
+    en: "please (polite / neutral)", de: "bitte (höflich / neutral)", pos: "phrase", root: "ف-ض-ل",
+    exAr: "مِنْ فَضْلَك جِيبْلِي مَا بَارَد.", exTr: "men faDlek jibli ma bared.", exEn: "Please bring me cold water.",
+    regionNote: "Polite neutral 'please'. Classic Algiers Darja prefers تْعَيِّش (t3ayyech, f. تْعَيِّشِي · pl. تْعَيِّشُو) or يْعَيِّشَك (y3aychek); عَافَاك (3afak) is also heard in western Algeria and Morocco.",
+    notes: "Safe polite form across Algeria (f. مِنْ فَضْلِك · pl. مِنْ فَضْلْكُم); use تْعَيِّش / تْعَيِّشِي / تْعَيِّشُو for warmer everyday Algiers speech."
   },
   {
     skill: "algerian-u01-s3", kind: "phrase", ar: "يَرْحَم بَابَاك", tr: ["yer7am babak", "yar7am babak", "yarham babak"],
@@ -169,7 +170,7 @@ export const ALGERIAN_LEXEMES_PART1: RawLexeme[] = [
   {
     skill: "algerian-u01-s3", kind: "chunk", ar: "عَاوَدْلِي", tr: ["3awedli", "3awdli", "awedli"],
     en: "repeat for me", de: "wiederhol es für mich", pos: "verb", root: "ع-و-د",
-    exAr: "عَاوَدْلِي الْجُمْلَة بْشْوِيَّة عَافَاك.", exTr: "3awedli ljoumla bchwiya 3afak.", exEn: "Repeat the sentence slowly for me please."
+    exAr: "عَاوَدْلِي الْجُمْلَة بْشْوِيَّة تْعَيِّش.", exTr: "3awedli ljoumla bchwiya t3ayyech.", exEn: "Repeat the sentence slowly for me please."
   },
   {
     skill: "algerian-u01-s3", kind: "word", ar: "بْشْوِيَّة", tr: ["bchwiya", "bshwiya", "bchwia"],
@@ -451,7 +452,7 @@ export const ALGERIAN_LEXEMES_PART1: RawLexeme[] = [
   {
     skill: "algerian-u02-s4", kind: "word", ar: "بْلَا", tr: ["bla", "bela", "blaa"],
     en: "without", de: "ohne", pos: "prep",
-    exAr: "أَعْطِينِي قَهْوَة بْلَا سُكَّر عَافَاك.", exTr: "a3Tini 9ahwa bla soukker 3afak.", exEn: "Give me coffee without sugar please."
+    exAr: "أَعْطِينِي قَهْوَة بْلَا سُكَّر تْعَيِّش.", exTr: "a3Tini 9ahwa bla soukker t3ayyech.", exEn: "Give me coffee without sugar please."
   },
   {
     skill: "algerian-u02-s4", kind: "word", ar: "مَازَال", tr: ["mazal", "mazel", "mazaal"],
@@ -840,13 +841,13 @@ export const ALGERIAN_LEXEMES_PART1: RawLexeme[] = [
     skill: "algerian-u04-s3", kind: "phrase", ar: "حْبَس هْنَا", tr: ["7bes hna", "hbes hna", "7bas hna"],
     en: "stop here!", de: "halt hier an!", pos: "phrase", root: "ح-ب-س",
     literalGloss: "stop here",
-    exAr: "عَافَاك خُويَا، حْبَس هْنَا حْدَا الْحَانُوت.", exTr: "3afak khouya, 7bes hna 7da l7anout.", exEn: "Please brother, stop here by the shop."
+    exAr: "تْعَيِّش خُويَا، حْبَس هْنَا حْدَا الْحَانُوت.", exTr: "t3ayyech khouya, 7bes hna 7da l7anout.", exEn: "Please brother, stop here by the shop."
   },
   {
     skill: "algerian-u04-s3", kind: "chunk", ar: "وَصَّلْنِي لْـ", tr: ["wasselni l", "wasselni", "wesselni l"],
     en: "drop me off at...", de: "bring mich zu...", pos: "chunk", root: "و-ص-ل",
     literalGloss: "make-reach me to...",
-    exAr: "وَصَّلْنِي لْسَاحَة أُودَان عَافَاك.", exTr: "wasselni l sa7et oudan 3afak.", exEn: "Drop me off at Audin Square please."
+    exAr: "وَصَّلْنِي لْسَاحَة أُودَان تْعَيِّش.", exTr: "wasselni l sa7et oudan t3ayyech.", exEn: "Drop me off at Audin Square please."
   },
   {
     skill: "algerian-u04-s3", kind: "word", ar: "السِّيرْكُولَاسْيُون", tr: ["ssirkoulasyoun", "la circulation", "sirkoulasyon"],
@@ -930,7 +931,7 @@ export const ALGERIAN_LEXEMES_PART1: RawLexeme[] = [
     skill: "algerian-u05-s1", kind: "chunk", ar: "نُصْ نُصْ", tr: ["nouss nouss", "nos nos", "nous nous"],
     en: "half-coffee half-milk", de: "Milchkaffee halb/halb (Klassiker in Algier)", pos: "chunk", tier: 2,
     literalGloss: "half half",
-    exAr: "عَافَاك وَحْدَة نُصْ نُصْ سْخُونَة.", exTr: "3afak wa7da nouss nouss skhouna.", exEn: "One hot nouss-nouss please."
+    exAr: "تْعَيِّش وَحْدَة نُصْ نُصْ سْخُونَة.", exTr: "t3ayyech wa7da nouss nouss skhouna.", exEn: "One hot nouss-nouss please."
   },
   {
     skill: "algerian-u05-s1", kind: "word", ar: "أَتَاي", tr: ["atay", "atey", "latay"],
@@ -941,18 +942,18 @@ export const ALGERIAN_LEXEMES_PART1: RawLexeme[] = [
     skill: "algerian-u05-s1", kind: "chunk", ar: "بِالنَّعْنَاع", tr: ["bnna3na3", "benna3na3", "b na3na3"],
     en: "with mint", de: "mit Minze", pos: "chunk",
     literalGloss: "with the mint",
-    exAr: "جِيبْلِي أَتَاي بِالنَّعْنَاع عَافَاك.", exTr: "jibli atay bnna3na3 3afak.", exEn: "Bring me tea with mint please."
+    exAr: "جِيبْلِي أَتَاي بِالنَّعْنَاع تْعَيِّش.", exTr: "jibli atay bnna3na3 t3ayyech.", exEn: "Bring me tea with mint please."
   },
   {
     skill: "algerian-u05-s1", kind: "word", ar: "مَا", tr: ["ma", "l'ma", "maa"],
     en: "water", de: "Wasser", pos: "noun",
-    exAr: "عَافَاك قَارُورَة مَا مْعَا الْقَهْوَة.", exTr: "3afak 9aroura ma m3a l9ahwa.", exEn: "Please a bottle of water with the coffee.",
+    exAr: "تْعَيِّش قَارُورَة مَا مْعَا الْقَهْوَة.", exTr: "t3ayyech 9aroura ma m3a l9ahwa.", exEn: "Please a bottle of water with the coffee.",
     notes: "Algiers says مَا (ma), never Shami مَيّ (mayy)."
   },
   {
     skill: "algerian-u05-s1", kind: "word", ar: "بَارَد", tr: ["bared", "bard", "baredh"],
     en: "cold", de: "kalt", pos: "adj", root: "ب-ر-د",
-    exAr: "عَافَاك مَا بَارَد، الْحَال سْخُون بَزَّاف!", exTr: "3afak ma bared, l7al skhoun bezzaf!", exEn: "Cold water please, it's really hot!"
+    exAr: "تْعَيِّش مَا بَارَد، الْحَال سْخُون بَزَّاف!", exTr: "t3ayyech ma bared, l7al skhoun bezzaf!", exEn: "Cold water please, it's really hot!"
   },
   {
     skill: "algerian-u05-s1", kind: "word", ar: "سْخُون", tr: ["skhoun", "s5oun", "skhon"],
@@ -968,7 +969,7 @@ export const ALGERIAN_LEXEMES_PART1: RawLexeme[] = [
     skill: "algerian-u05-s1", kind: "chunk", ar: "بْلَا سُكَّر", tr: ["bla soukker", "bla souker", "bla sokkar"],
     en: "without sugar", de: "ohne Zucker", pos: "chunk",
     literalGloss: "without sugar",
-    exAr: "قَهْوَة كَحْلَة بْلَا سُكَّر عَافَاك.", exTr: "9ahwa ka7la bla soukker 3afak.", exEn: "Black coffee without sugar please."
+    exAr: "قَهْوَة كَحْلَة بْلَا سُكَّر تْعَيِّش.", exTr: "9ahwa ka7la bla soukker t3ayyech.", exEn: "Black coffee without sugar please."
   },
 
   // s2: Food, Bakery & Snacks
@@ -1081,7 +1082,7 @@ export const ALGERIAN_LEXEMES_PART1: RawLexeme[] = [
   {
     skill: "algerian-u05-s4", kind: "word", ar: "أَعْطِينِي", tr: ["a3Tini", "a3tini", "3tini"],
     en: "give me (sg.)", de: "gib mir", pos: "verb", root: "ع-ط-ي",
-    exAr: "أَعْطِينِي خُبْز وَمَا عَافَاك.", exTr: "a3Tini khoubz w ma 3afak.", exEn: "Give me bread and water please."
+    exAr: "أَعْطِينِي خُبْز وَمَا تْعَيِّش.", exTr: "a3Tini khoubz w ma t3ayyech.", exEn: "Give me bread and water please."
   },
   {
     skill: "algerian-u05-s4", kind: "word", ar: "جِيبْلِي", tr: ["jibli", "djibli", "jiibli"],
@@ -1119,7 +1120,7 @@ export const ALGERIAN_LEXEMES_PART1: RawLexeme[] = [
   {
     skill: "algerian-u05-s4", kind: "word", ar: "لَادِيسْيُون", tr: ["ladisyoun", "l'addition", "ladisyon"],
     en: "the check / bill (Fr. l'addition)", de: "die Rechnung (frz. l'addition)", pos: "noun", gender: "f",
-    exAr: "عَافَاك خُويَا، لَادِيسْيُون!", exTr: "3afak khouya, ladisyoun!", exEn: "Excuse me brother, the bill please!"
+    exAr: "تْعَيِّش خُويَا، لَادِيسْيُون!", exTr: "t3ayyech khouya, ladisyoun!", exEn: "Excuse me brother, the bill please!"
   },
   {
     skill: "algerian-u05-s4", kind: "phrase", ar: "شَهِيَّة طَيِّبَة", tr: ["chahiya Tayba", "chahia tayba", "shahia tayiba"],

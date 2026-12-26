@@ -342,7 +342,7 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     id: "alg-l527", skill: "algerian-u13-s3", kind: "word", ar: "نُصّ", tr: ["nouSS", "nous", "noss"],
     en: "half", de: "Hälfte / halb", pos: "noun", root: "ن-ص-ف", gender: "m",
     literalGloss: "half",
-    exAr: "أَعْطِينِي نُصّ كِيلُو حُوت عَافَاك.", exTr: "a3Tini nouSS kilou 7out 3afak.", exEn: "Give me half a kilo of fish please."
+    exAr: "أَعْطِينِي نُصّ كِيلُو حُوت تْعَيِّش.", exTr: "a3Tini nouSS kilou 7out t3ayyech.", exEn: "Give me half a kilo of fish please."
   },
 
   // s4: Asking & Telling Time (6)
@@ -382,7 +382,7 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     id: "alg-l533", skill: "algerian-u13-s4", kind: "phrase", ar: "شْحَال السَّاعَة", tr: ["ch7al ssa3a", "sh7al ssa3a", "chhal ssa3a"],
     en: "what time is it?", de: "wie spät ist es?", pos: "question",
     literalGloss: "how much (is) the hour?",
-    exAr: "سْمَحْلِي خُويَا، شْحَال السَّاعَة عَافَاك؟", exTr: "sma7li khouya, ch7al ssa3a 3afak?", exEn: "Excuse me brother, what time is it please?"
+    exAr: "سْمَحْلِي خُويَا، شْحَال السَّاعَة تْعَيِّش؟", exTr: "sma7li khouya, ch7al ssa3a t3ayyech?", exEn: "Excuse me brother, what time is it please?"
   },
 
   // s5: Quantities & Prices (6)
@@ -416,7 +416,7 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     id: "alg-l538", skill: "algerian-u13-s5", kind: "word", ar: "بَاكِي", tr: ["baki", "paquet", "paki"],
     en: "pack / packet / box (Fr. paquet)", de: "Packung / Paket", pos: "noun", gender: "m",
     literalGloss: "packet",
-    exAr: "أَعْطِينِي بَاكِي قَهْوَة عَافَاك.", exTr: "a3Tini baki 9ahwa 3afak.", exEn: "Give me a pack of coffee please."
+    exAr: "أَعْطِينِي بَاكِي قَهْوَة تْعَيِّش.", exTr: "a3Tini baki 9ahwa t3ayyech.", exEn: "Give me a pack of coffee please."
   },
   {
     id: "alg-l539", skill: "algerian-u13-s5", kind: "word", ar: "سَاشِي", tr: ["sachi", "sachet", "sashi"],
