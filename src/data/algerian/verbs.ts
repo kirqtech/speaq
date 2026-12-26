@@ -1,5 +1,6 @@
 import type { ConjForm, VerbConjugations, verbParadigms } from "@/db/schema";
 import { stripArabicDiacritics } from "../../lib/arabic/translit";
+import { ALGERIAN_A2_VERBS } from "./a2-verbs-scenarios";
 
 type VerbInsert = typeof verbParadigms.$inferInsert;
 
@@ -1383,28 +1384,31 @@ const RAW_VERBS: RawVerb[] = [
   },
 ];
 
-export const ALGERIAN_VERBS: VerbInsert[] = RAW_VERBS.map((v) => {
-  const conjugations: VerbConjugations = {
-    present: buildMap(KEYS, v.present),
-    past: buildMap(KEYS, v.past),
-    negatedPresent: buildMap(KEYS, v.negatedPresent),
-    negatedPast: buildMap(KEYS, v.negatedPast),
-    imperative: buildMap(IMP_KEYS, v.imperative),
-    participle: buildMap(KEYS, v.participle),
-  };
-  return {
-    id: v.id,
-    dialectId: "algerian",
-    unitId: v.unitId,
-    lexemeId: v.lexemeId,
-    lemmaAr: v.lemmaAr,
-    lemmaPlain: stripArabicDiacritics(v.lemmaAr),
-    root: v.root,
-    meaningEn: v.meaningEn,
-    meaningDe: v.meaningDe,
-    verbClass: v.verbClass,
-    frequencyRank: v.frequencyRank,
-    conjugations,
-    notes: v.notes,
-  };
-});
+export const ALGERIAN_VERBS: VerbInsert[] = [
+  ...RAW_VERBS.map((v) => {
+    const conjugations: VerbConjugations = {
+      present: buildMap(KEYS, v.present),
+      past: buildMap(KEYS, v.past),
+      negatedPresent: buildMap(KEYS, v.negatedPresent),
+      negatedPast: buildMap(KEYS, v.negatedPast),
+      imperative: buildMap(IMP_KEYS, v.imperative),
+      participle: buildMap(KEYS, v.participle),
+    };
+    return {
+      id: v.id,
+      dialectId: "algerian",
+      unitId: v.unitId,
+      lexemeId: v.lexemeId,
+      lemmaAr: v.lemmaAr,
+      lemmaPlain: stripArabicDiacritics(v.lemmaAr),
+      root: v.root,
+      meaningEn: v.meaningEn,
+      meaningDe: v.meaningDe,
+      verbClass: v.verbClass,
+      frequencyRank: v.frequencyRank,
+      conjugations,
+      notes: v.notes,
+    };
+  }),
+  ...ALGERIAN_A2_VERBS,
+];

@@ -5,6 +5,16 @@ import {
   ALGERIAN_EXTRA_SKILLS,
   ALGERIAN_EXTRA_UNITS,
 } from "./extra-units";
+import {
+  ALGERIAN_A2_BAND1_GRAMMAR_NOTES,
+  ALGERIAN_A2_BAND1_SKILLS,
+  ALGERIAN_A2_BAND1_UNITS,
+} from "./a2-band1";
+import {
+  ALGERIAN_A2_BAND2_GRAMMAR_NOTES,
+  ALGERIAN_A2_BAND2_SKILLS,
+  ALGERIAN_A2_BAND2_UNITS,
+} from "./a2-band2";
 
 type UnitInsert = typeof units.$inferInsert;
 type SkillInsert = typeof skills.$inferInsert;
@@ -183,9 +193,12 @@ const CORE_ALGERIAN_UNITS: UnitInsert[] = [
   },
 ];
 
-export const ALGERIAN_UNITS: UnitInsert[] = [...CORE_ALGERIAN_UNITS, ...ALGERIAN_EXTRA_UNITS].sort(
-  (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)
-);
+export const ALGERIAN_UNITS: UnitInsert[] = [
+  ...CORE_ALGERIAN_UNITS,
+  ...ALGERIAN_EXTRA_UNITS,
+  ...ALGERIAN_A2_BAND1_UNITS,
+  ...ALGERIAN_A2_BAND2_UNITS,
+].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 
 const CORE_ALGERIAN_GRAMMAR_NOTES: GrammarNoteInsert[] = [
   {
@@ -931,6 +944,8 @@ const CORE_ALGERIAN_GRAMMAR_NOTES: GrammarNoteInsert[] = [
 export const ALGERIAN_GRAMMAR_NOTES: GrammarNoteInsert[] = [
   ...CORE_ALGERIAN_GRAMMAR_NOTES,
   ...ALGERIAN_EXTRA_GRAMMAR_NOTES,
+  ...ALGERIAN_A2_BAND1_GRAMMAR_NOTES,
+  ...ALGERIAN_A2_BAND2_GRAMMAR_NOTES,
 ].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 
 type SkillTuple = [
@@ -1044,4 +1059,6 @@ const CORE_ALGERIAN_SKILLS: SkillInsert[] = SKILL_TUPLES.map(
 export const ALGERIAN_SKILLS: SkillInsert[] = [
   ...CORE_ALGERIAN_SKILLS,
   ...ALGERIAN_EXTRA_SKILLS,
+  ...ALGERIAN_A2_BAND1_SKILLS,
+  ...ALGERIAN_A2_BAND2_SKILLS,
 ].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));

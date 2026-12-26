@@ -1,5 +1,6 @@
 import type { ScenarioTurn, ScenarioTurnChoice, scenarios } from "@/db/schema";
 import { stripArabicDiacritics } from "../../lib/arabic/translit";
+import { ALGERIAN_A2_SCENARIOS } from "./a2-verbs-scenarios";
 
 type ScenarioInsert = typeof scenarios.$inferInsert;
 
@@ -929,4 +930,5 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
       ),
     ],
   },
+  ...ALGERIAN_A2_SCENARIOS,
 ];

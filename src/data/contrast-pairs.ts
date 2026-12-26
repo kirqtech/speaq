@@ -1,3 +1,5 @@
+import { CONTRAST_PAIRS_A2 } from "./contrast-pairs-a2";
+
 export type ContrastCategory =
   | "question"
   | "negation"
@@ -1378,4 +1380,5 @@ export const CONTRAST_PAIRS: ContrastPairSeed[] = [
       "Combines existential + negation in one breath: Shami stops cleanly at مَا فِي; Algerian clamps مَا ... ش around كَايْن.",
     sortOrder: 84,
   },
+  ...CONTRAST_PAIRS_A2,
 ];
