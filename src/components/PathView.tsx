@@ -141,15 +141,18 @@ export interface StartSessionParams {
 }
 
 export function BidiText({ text }: { text: string }) {
+  const cleaned = text.replace(/`([^`]+)`/g, "$1");
   return (
-    <span dir="ltr">
-      {splitBidiSegments(text).map((seg, idx) =>
+    <span dir="ltr" style={{ unicodeBidi: "isolate" }}>
+      {splitBidiSegments(cleaned).map((seg, idx) =>
         seg.isArabic ? (
           <bdi key={idx} dir="rtl" lang="ar" className="arabic-inline font-semibold">
             {seg.text}
           </bdi>
         ) : (
-          <span key={idx}>{seg.text}</span>
+          <bdi key={idx} dir="ltr">
+            {seg.text}
+          </bdi>
         )
       )}
     </span>
@@ -404,14 +407,9 @@ export function PathView({
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <Flame className="h-4 w-4 shrink-0 text-[var(--error-strong)]" />
             <span className="font-semibold text-[var(--text)]">Focus gaps:</span>
-            <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[var(--text-soft)]">
-              {curriculum.activeErrors.slice(0, 3).map((e, i) => (
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[var(--text-soft)]">
+              {curriculum.activeErrors.slice(0, 3).map((e) => (
                 <span key={e.errorTag} dir="ltr" className="inline-flex items-center gap-1 whitespace-nowrap">
-                  {i > 0 && (
-                    <span aria-hidden="true" className="mr-0.5 text-[var(--muted)]">
-                      ·
-                    </span>
-                  )}
                   <BidiText text={friendlyErrorTag(e.errorTag)} />
                   <span className="tabular-nums text-[var(--muted)]">
                     ({e.totalMisses}× · {e.recoveryStreak}/3)

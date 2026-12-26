@@ -1079,7 +1079,7 @@ export function NateqTypingTrainer({
                 hideHint();
                 focusInput();
               }}
-              className={`min-h-[34px] rounded-full px-2.5 py-1 font-mono text-[11px] font-medium transition sm:min-h-0 ${
+              className={`min-h-[40px] rounded-full px-3 py-1 font-mono text-[11px] font-medium transition sm:min-h-0 ${
                 scriptMode === "latin"
                   ? "bg-white/10 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]"
                   : "text-[var(--faint)] hover:text-[var(--text-soft)]"
@@ -1095,7 +1095,7 @@ export function NateqTypingTrainer({
                 hideHint();
                 focusInput();
               }}
-              className={`arabic-inline min-h-[34px] rounded-full px-2.5 py-1 text-xs font-medium transition sm:min-h-0 ${
+              className={`arabic-inline min-h-[40px] rounded-full px-3 py-1 text-xs font-medium transition sm:min-h-0 ${
                 scriptMode === "arabic"
                   ? "bg-white/10 text-[var(--accent-strong)] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]"
                   : "text-[var(--faint)] hover:text-[var(--text-soft)]"
@@ -1361,7 +1361,6 @@ export function NateqTypingTrainer({
               title="Show hint (or type ?)"
             >
               <HelpCircle className="h-3.5 w-3.5" />
-              <span>?</span>
             </button>
             <button
               type="button"

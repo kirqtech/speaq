@@ -24,16 +24,19 @@ interface ScenarioData {
 }
 
 function BidiText({ text, className = "" }: { text: string; className?: string }) {
-  const segments = splitBidiSegments(text);
+  const cleaned = text.replace(/`([^`]+)`/g, "$1");
+  const segments = splitBidiSegments(cleaned);
   return (
-    <span className={className}>
+    <span dir="ltr" className={className} style={{ unicodeBidi: "isolate" }}>
       {segments.map((seg, i) =>
         seg.isArabic ? (
           <bdi key={i} dir="rtl" lang="ar" className="arabic-inline px-[0.12em]">
             {seg.text}
           </bdi>
         ) : (
-          <span key={i}>{seg.text}</span>
+          <bdi key={i} dir="ltr">
+            {seg.text}
+          </bdi>
         )
       )}
     </span>

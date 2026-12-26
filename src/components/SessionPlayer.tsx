@@ -903,7 +903,7 @@ export function SessionPlayer({
       )}
 
       {/* Main Exercise Stage */}
-      <div className="lesson-stage flex min-h-[21rem] w-full flex-col items-center justify-center overflow-x-hidden px-4 py-5 sm:min-h-[25rem] sm:px-9 sm:py-9">
+      <div className="lesson-stage flex min-h-[19rem] w-full flex-col items-center justify-center overflow-x-hidden px-4 py-4 sm:min-h-[20rem] sm:px-8 sm:py-6">
         <StageMetaHeader
           promptBadge={current.promptBadge}
           statusTag={statusTag}

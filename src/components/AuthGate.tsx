@@ -112,7 +112,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
             type="button"
             aria-pressed={active}
             onClick={() => selectPreviewDialect(id)}
-            className={`inline-flex min-h-[38px] items-center gap-2 rounded-full border px-3.5 text-[0.78rem] font-medium transition-all duration-200 ${
+            className={`inline-flex min-h-[42px] items-center gap-2 rounded-full border px-3.5 text-[0.78rem] font-medium transition-all duration-200 ${
               active
                 ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--text)] shadow-sm"
                 : "border-[var(--border)] bg-transparent text-[var(--muted)] hover:border-[var(--border-hover)] hover:text-[var(--text-soft)]"

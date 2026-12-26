@@ -423,7 +423,7 @@ export function SpeaqApp() {
             setActiveScenarioId(null);
             navigateTab("today");
           }}
-          className="brand shrink-0 border-0 bg-transparent p-0 text-left"
+          className="brand min-h-[40px] shrink-0 border-0 bg-transparent p-0 text-left"
           aria-label="Speaq home"
         >
           <img

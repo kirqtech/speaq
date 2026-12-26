@@ -50,16 +50,19 @@ interface ContrastDTO {
 }
 
 function BidiText({ text, className = "" }: { text: string; className?: string }) {
-  const segments = splitBidiSegments(text);
+  const cleaned = text.replace(/`([^`]+)`/g, "$1");
+  const segments = splitBidiSegments(cleaned);
   return (
-    <span className={className}>
+    <span dir="ltr" className={className} style={{ unicodeBidi: "isolate" }}>
       {segments.map((seg, i) =>
         seg.isArabic ? (
           <bdi key={i} dir="rtl" lang="ar" className="arabic-inline px-[0.12em]">
             {seg.text}
           </bdi>
         ) : (
-          <span key={i}>{seg.text}</span>
+          <bdi key={i} dir="ltr">
+            {seg.text}
+          </bdi>
         )
       )}
     </span>
@@ -688,7 +691,7 @@ export function LibraryView({
               value={contrastQuery}
               onChange={(e) => setContrastQuery(e.target.value)}
               placeholder="Filter dialect traps & false friends..."
-              className="min-h-[44px] w-full max-w-[24rem] rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-4 py-2 text-[0.88rem] text-[var(--text)] placeholder:text-[var(--faint)] focus:border-[var(--accent)] focus:outline-none"
+              className="min-h-[44px] w-full max-w-[24rem] rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-4 py-2 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)] focus:border-[var(--accent)] focus:outline-none sm:text-[0.88rem]"
             />
             <span className="text-[12px] text-[var(--muted)] tabular-nums">
               {filteredContrasts.length} of {contrasts.length} pairs

@@ -26,15 +26,18 @@ export function BidiText({
   text: string;
   className?: string;
 }) {
+  const cleaned = text.replace(/`([^`]+)`/g, "$1");
   return (
-    <span dir="ltr" className={className}>
-      {splitBidiSegments(text).map((seg, idx) =>
+    <span dir="ltr" className={className} style={{ unicodeBidi: "isolate" }}>
+      {splitBidiSegments(cleaned).map((seg, idx) =>
         seg.isArabic ? (
           <bdi key={idx} dir="rtl" lang="ar" className="arabic-inline font-semibold">
             {seg.text}
           </bdi>
         ) : (
-          <span key={idx}>{seg.text}</span>
+          <bdi key={idx} dir="ltr">
+            {seg.text}
+          </bdi>
         )
       )}
     </span>
@@ -536,17 +539,18 @@ export function ArabiziLegendStrip({
         <span
           key={entry.symbol}
           dir="ltr"
-          className={`inline-flex items-center gap-1 text-[0.74rem] text-[var(--text-soft)] ${
+          className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full text-[0.72rem] text-[var(--text-soft)] ${
             compact
-              ? ""
-              : "note-pill rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-2.5 py-1"
+              ? "border border-[var(--border)] bg-white/[0.025] px-2 py-0.5"
+              : "note-pill border border-[var(--note-line)] bg-[var(--note-soft)] px-2.5 py-1"
           }`}
         >
-          <code className="font-mono font-semibold text-[var(--note)]">{entry.symbol}</code>
-          <bdi className="arabic-inline text-[0.98rem] text-[var(--text)]" dir="rtl" lang="ar">
+          <span className="font-mono font-semibold text-[var(--note)]">{entry.symbol}</span>
+          <span className="text-[var(--faint)]">=</span>
+          <bdi className="arabic-inline text-[0.95rem] text-[var(--text)]" dir="rtl" lang="ar">
             {entry.arabic}
           </bdi>
-          <span className="text-[var(--muted)]">({entry.sound})</span>
+          {!compact && <span className="text-[var(--muted)]">({entry.sound})</span>}
         </span>
       ))}
     </div>

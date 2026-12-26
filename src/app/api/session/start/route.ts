@@ -1089,7 +1089,7 @@ export async function POST(req: Request) {
           );
         }
       }
-      sessionTitle = "Adaptive FSRS Review";
+      sessionTitle = "Smart Review";
     } else if (mode === "mistakes") {
       const recentErrors = await db
         .select({ lexemeId: schema.errorEvents.lexemeId })
