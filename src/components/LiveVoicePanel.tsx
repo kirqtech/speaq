@@ -25,13 +25,49 @@ import {
   Sun,
   Trophy,
   Volume2,
+  VolumeX,
+  X,
 } from "lucide-react";
 import type { VoiceScorecard } from "@/db/schema";
 import { aiFetch, getStoredByokKey } from "@/lib/ai/client";
 import { friendlyErrorTag } from "@/lib/copy";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
+import { isNonLatinTrack, transliterateLiveText } from "@/lib/transliteration/live";
 import { ClickableArabic } from "./ClickableArabic";
+
+const LIVE_TRANSLIT_STORAGE_KEY = "speaq:live-translit";
+
+interface AudioSessionLike {
+  type?: "auto" | "playback" | "transient" | "transient-solo" | "ambient" | "play-and-record";
+}
+
+interface NavigatorWithAudioSession extends Navigator {
+  audioSession?: AudioSessionLike;
+}
+
+function setAudioSessionType(type: NonNullable<AudioSessionLike["type"]>) {
+  if (typeof navigator === "undefined") return;
+  try {
+    const nav = navigator as NavigatorWithAudioSession;
+    if (nav.audioSession && "type" in nav.audioSession) {
+      nav.audioSession.type = type;
+    }
+  } catch {
+    // Some browsers expose read-only audioSession or throw for unsupported values.
+  }
+}
+
+function readStoredTranslitPref(): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    const raw = window.localStorage.getItem(LIVE_TRANSLIT_STORAGE_KEY);
+    if (raw === "false" || raw === "0") return false;
+    return true;
+  } catch {
+    return true;
+  }
+}
 
 function openByokSettings() {
   if (typeof window === "undefined") return;
@@ -472,7 +508,7 @@ function ScoreBar({
     <div className="space-y-1.5">
       <div className="flex items-center justify-between gap-2 text-[0.78rem]">
         <span className="font-medium text-[var(--text-soft)]">{label}</span>
-        <span className="font-mono text-[0.78rem] font-semibold tabular-nums" style={{ color: colorVar }}>
+        <span className="text-[0.78rem] font-semibold tabular-nums" style={{ color: colorVar }}>
           {pct}%
         </span>
       </div>
@@ -535,14 +571,14 @@ function ScorecardView({
           <h3 className="m-0 break-words text-[1.05rem] font-semibold text-[var(--text)]">
             {scenarioTitle}
           </h3>
-          <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[11px] tabular-nums text-[var(--muted)]">
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] tabular-nums text-[var(--muted)]">
             <span className="inline-flex items-center gap-1">
               <Clock className="h-3 w-3" /> {formatDuration(durationSec)}
             </span>
             {completedAt ? <span>· {formatSessionDate(completedAt)}</span> : null}
           </div>
         </div>
-        <span className="voice-pill inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--voice-line)] bg-[var(--voice-soft)] px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider text-[var(--voice)]">
+        <span className="voice-pill inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--voice-line)] bg-[var(--voice-soft)] px-2.5 py-1 text-[11px] font-medium uppercase tracking-wider text-[var(--voice)]">
           <Sparkles className="h-3 w-3" /> Debrief
         </span>
       </div>
@@ -584,7 +620,7 @@ function ScorecardView({
       {/* Strengths */}
       {scorecard.strengths?.length > 0 && (
         <div className="space-y-2">
-          <h4 className="m-0 font-mono text-[11px] uppercase tracking-wider text-[var(--correct-strong)]">
+          <h4 className="m-0 text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--correct-strong)]">
             Strengths
           </h4>
           <div className="flex flex-wrap gap-2">
@@ -604,7 +640,7 @@ function ScorecardView({
       {/* Exact Fixes */}
       {scorecard.fixes?.length > 0 && (
         <div className="space-y-2">
-          <h4 className="m-0 font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
+          <h4 className="m-0 text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
             Exact Fixes
           </h4>
           <div className="space-y-2.5">
@@ -614,11 +650,11 @@ function ScorecardView({
                 className="surface-card space-y-2 rounded-[14px] border border-[var(--border)] bg-white/[0.02] p-3.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
+                  <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--muted)]">
                     You said → Natural {meta.shortName}
                   </span>
                   {fix.errorTag && (
-                    <span className="rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--note)]">
+                    <span className="rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--note)]">
                       {friendlyErrorTag(fix.errorTag, dialectId)}
                     </span>
                   )}
@@ -661,7 +697,7 @@ function ScorecardView({
       {/* Register & Variant Slips */}
       {scorecard.leaks?.length > 0 && (
         <div className="space-y-2">
-          <h4 className="m-0 font-mono text-[11px] uppercase tracking-wider text-[var(--error-strong)]">
+          <h4 className="m-0 text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--error-strong)]">
             {leaksHeading}
           </h4>
           <div className="space-y-2">
@@ -679,7 +715,7 @@ function ScorecardView({
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                      <span className="font-mono text-[11px] uppercase tracking-wider">
+                      <span className="text-[11px] font-medium uppercase tracking-[0.08em]">
                         {isFusha ? registerLabel : otherLabel}
                       </span>
                     </div>
@@ -711,7 +747,7 @@ function ScorecardView({
       {/* Save words for review */}
       {scorecard.saveableVocab?.length > 0 && (
         <div className="space-y-2">
-          <h4 className="m-0 font-mono text-[11px] uppercase tracking-wider text-[var(--accent-strong)]">
+          <h4 className="m-0 text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--accent-strong)]">
             Save Words for Review
           </h4>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -748,13 +784,13 @@ function ScorecardView({
                     <div className="truncate text-[0.74rem] text-[var(--muted)]">
                       {showTranslit && item.tr && item.tr !== item.ar ? (
                         <>
-                          <span className="font-mono text-[var(--text-soft)]">{item.tr}</span> ·{" "}
+                          <span className="font-medium text-[var(--text-soft)]">{item.tr}</span> ·{" "}
                         </>
                       ) : null}
                       {item.en}
                     </div>
                   </div>
-                  <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px]">
+                  <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium">
                     {isSaving ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : isSaved ? (
@@ -809,6 +845,10 @@ export function LiveVoicePanel({
     "setup"
   );
   const [muted, setMuted] = useState(false);
+  const [speakerOn, setSpeakerOn] = useState(true);
+  const [translitOn, setTranslitOn] = useState<boolean>(() => readStoredTranslitPref());
+  const [rescueOpen, setRescueOpen] = useState(false);
+  const [rescueDismissed, setRescueDismissed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorIsKeyIssue, setErrorIsKeyIssue] = useState(false);
   const [keyStatus, setKeyStatus] = useState<"checking" | "ready" | "missing">("checking");
@@ -830,6 +870,7 @@ export function LiveVoicePanel({
   const [expandedSessionId, setExpandedSessionId] = useState<string | null>(null);
 
   const mutedRef = useRef(false);
+  const speakerOnRef = useRef(true);
   const errorOccurredRef = useRef(false);
   const intentionalCloseRef = useRef(false);
   const connectGenRef = useRef(0);
@@ -852,6 +893,10 @@ export function LiveVoicePanel({
   const ctxOutRef = useRef<AudioContext | null>(null);
   const inAnalyserRef = useRef<AnalyserNode | null>(null);
   const outAnalyserRef = useRef<AnalyserNode | null>(null);
+  const outGainRef = useRef<GainNode | null>(null);
+  const outDestRef = useRef<MediaStreamAudioDestinationNode | null>(null);
+  const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const connectedDirectFallbackRef = useRef(false);
   const workletNodeRef = useRef<AudioNode | null>(null);
   const workletUrlRef = useRef<string | null>(null);
   const activeSourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set());
@@ -872,6 +917,7 @@ export function LiveVoicePanel({
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
   mutedRef.current = muted;
+  speakerOnRef.current = speakerOn;
 
   const activeUnit = useMemo(() => {
     if (!units?.length) return null;
@@ -929,6 +975,79 @@ export function LiveVoicePanel({
     nextPlayTimeRef.current = ctxOutRef.current?.currentTime ?? 0;
   }, []);
 
+  const applySpeakerRoute = useCallback(async (wantSpeaker: boolean) => {
+    const outCtx = ctxOutRef.current;
+    const gainNode = outGainRef.current;
+    const audioEl = audioElRef.current;
+    let routedExplicitSink = false;
+
+    if (
+      audioEl &&
+      typeof HTMLMediaElement !== "undefined" &&
+      "setSinkId" in HTMLMediaElement.prototype &&
+      typeof audioEl.setSinkId === "function"
+    ) {
+      try {
+        let targetSinkId = "";
+        if (navigator.mediaDevices?.enumerateDevices) {
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          const outputs = devices.filter((d) => d.kind === "audiooutput");
+          if (wantSpeaker) {
+            const speakerDev = outputs.find(
+              (d) =>
+                /speaker|loudspeaker|main/i.test(d.label) &&
+                !/earpiece|receiver|handset|bluetooth/i.test(d.label)
+            );
+            targetSinkId = speakerDev?.deviceId ?? "";
+            if (speakerDev) routedExplicitSink = true;
+          } else {
+            const earpieceDev = outputs.find((d) =>
+              /earpiece|receiver|handset|phone/i.test(d.label)
+            );
+            if (earpieceDev) {
+              targetSinkId = earpieceDev.deviceId;
+              routedExplicitSink = true;
+            }
+          }
+        }
+        await audioEl.setSinkId(targetSinkId);
+      } catch {
+        // Sink selection may be blocked or unsupported on this OS/browser.
+      }
+    }
+
+    if (gainNode && outCtx) {
+      const targetGain = wantSpeaker ? 1.0 : routedExplicitSink ? 1.0 : 0.28;
+      safeTeardown(() => {
+        gainNode.gain.setTargetAtTime(targetGain, outCtx.currentTime, 0.03);
+      });
+    }
+    if (audioEl) {
+      audioEl.volume = wantSpeaker ? 1.0 : routedExplicitSink ? 1.0 : 0.45;
+    }
+  }, []);
+
+  const toggleSpeaker = useCallback(() => {
+    setSpeakerOn((prev) => {
+      const next = !prev;
+      speakerOnRef.current = next;
+      void applySpeakerRoute(next);
+      return next;
+    });
+  }, [applySpeakerRoute]);
+
+  const toggleTranslit = useCallback(() => {
+    setTranslitOn((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(LIVE_TRANSLIT_STORAGE_KEY, String(next));
+      } catch {
+        // Ignore storage write errors in private mode.
+      }
+      return next;
+    });
+  }, []);
+
   const teardownMedia = useCallback(() => {
     connectGenRef.current += 1;
     intentionalCloseRef.current = true;
@@ -953,6 +1072,18 @@ export function LiveVoicePanel({
     inAnalyserRef.current = null;
     safeTeardown(() => outAnalyserRef.current?.disconnect());
     outAnalyserRef.current = null;
+    safeTeardown(() => outGainRef.current?.disconnect());
+    outGainRef.current = null;
+    outDestRef.current = null;
+    connectedDirectFallbackRef.current = false;
+    safeTeardown(() => {
+      const el = audioElRef.current;
+      if (el) {
+        el.pause();
+        el.srcObject = null;
+      }
+    });
+    setAudioSessionType("auto");
     if (workletUrlRef.current) {
       URL.revokeObjectURL(workletUrlRef.current);
       workletUrlRef.current = null;
@@ -1116,6 +1247,28 @@ export function LiveVoicePanel({
       el.scrollTop = el.scrollHeight;
     }
   }, [transcript]);
+
+  // Prevent outer page rubber-band scrolling behind the full-screen mobile studio call.
+  useEffect(() => {
+    if (typeof document === "undefined" || typeof window === "undefined") return;
+    const isCallOverlay = phase === "active" || phase === "connecting";
+    if (!isCallOverlay) return;
+    const mq = window.matchMedia("(max-width: 639px)");
+    const apply = () => {
+      if (mq.matches) {
+        document.body.style.overflow = "hidden";
+      } else {
+        document.body.style.overflow = "";
+      }
+    };
+    const prevOverflow = document.body.style.overflow;
+    apply();
+    mq.addEventListener("change", apply);
+    return () => {
+      mq.removeEventListener("change", apply);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [phase]);
 
   const startMeterLoop = useCallback(() => {
     stopMeterLoop();
@@ -1437,23 +1590,66 @@ export function LiveVoicePanel({
     setElapsedSec(0);
     setDebrief(null);
     setTargetStripOpen(false);
+    setRescueOpen(false);
+    setRescueDismissed(false);
     transcriptRef.current = [];
     setTranscript([]);
     setPhase("connecting");
 
-    // Synchronously unlock AudioContexts inside the user click gesture before ANY await
-    // so iOS Safari / PWA standalone never leaves audio permanently suspended.
+    // Synchronously unlock AudioContexts + hidden <audio> element inside the user click
+    // gesture before ANY await so iOS Safari / PWA standalone never blocks playback.
     let outCtx: AudioContext | null = null;
     let inCtx: AudioContext | null = null;
     try {
+      setAudioSessionType("play-and-record");
       outCtx = createAudioContextSafe(24000);
       ctxOutRef.current = outCtx;
       void outCtx.resume().catch(() => undefined);
       const outAnalyser = outCtx.createAnalyser();
       outAnalyser.fftSize = 256;
       outAnalyser.smoothingTimeConstant = 0.72;
-      outAnalyser.connect(outCtx.destination);
+      const outGain = outCtx.createGain();
+      outGain.gain.value = speakerOnRef.current ? 1.0 : 0.28;
+      outAnalyser.connect(outGain);
       outAnalyserRef.current = outAnalyser;
+      outGainRef.current = outGain;
+      connectedDirectFallbackRef.current = false;
+
+      const audioEl = audioElRef.current;
+      let routedViaAudioEl = false;
+      if (audioEl && typeof outCtx.createMediaStreamDestination === "function") {
+        try {
+          const dest = outCtx.createMediaStreamDestination();
+          outDestRef.current = dest;
+          outGain.connect(dest);
+          audioEl.srcObject = dest.stream;
+          audioEl.muted = false;
+          audioEl.volume = speakerOnRef.current ? 1.0 : 0.45;
+          const playPromise = audioEl.play();
+          routedViaAudioEl = true;
+          if (playPromise && typeof playPromise.catch === "function") {
+            const capturedCtx = outCtx;
+            const capturedGain = outGain;
+            void playPromise.catch(() => {
+              if (
+                !connectedDirectFallbackRef.current &&
+                ctxOutRef.current === capturedCtx &&
+                outGainRef.current === capturedGain
+              ) {
+                connectedDirectFallbackRef.current = true;
+                safeTeardown(() => capturedGain.connect(capturedCtx.destination));
+              }
+            });
+          }
+        } catch {
+          routedViaAudioEl = false;
+        }
+      }
+      if (!routedViaAudioEl) {
+        connectedDirectFallbackRef.current = true;
+        outGain.connect(outCtx.destination);
+      }
+
       nextPlayTimeRef.current = outCtx.currentTime;
 
       inCtx = createAudioContextSafe();
@@ -1562,6 +1758,9 @@ export function LiveVoicePanel({
       }
       streamRef.current = micStream;
 
+      // Apply speaker/earpiece routing once mic permission grants device labels.
+      void applySpeakerRoute(speakerOnRef.current);
+
       // Ensure contexts stay resumed after async permission prompt on iOS Safari.
       if (outCtx.state === "suspended") {
         void outCtx.resume().catch(() => undefined);
@@ -1603,16 +1802,8 @@ export function LiveVoicePanel({
               setElapsedSec(Math.max(0, Math.floor((Date.now() - callStartMsRef.current) / 1000)));
             }, 1000);
             startMeterLoop();
-            const sysLine: TranscriptLine = {
-              id: lineIdRef.current++,
-              speaker: "system",
-              text:
-                `Connected — speak naturally in ${getTrackMeta(dialectId).shortName}.`,
-              tsMs: 0,
-              active: false,
-            };
-            transcriptRef.current = [sysLine];
-            setTranscript([sysLine]);
+            transcriptRef.current = [];
+            setTranscript([]);
           },
           onmessage: (msg: {
             serverContent?: {
@@ -1827,78 +2018,98 @@ export function LiveVoicePanel({
   const activePack = getPackForTrack(dialectId);
   const activeMeta = getTrackMeta(dialectId);
   const purityLabel = activeMeta.prompts.dialectPurityLabel ?? "Natural Spoken Fit";
+  const supportsTranslit = isNonLatinTrack(dialectId);
+  const showLiveTranslit = supportsTranslit && translitOn;
+  const isInCallStage = phase === "connecting" || phase === "active";
 
   const rescuePrompt =
     dialectId === "shami"
       ? {
-          tip: "Stuck? Say: 'How do you say… in Shami?'",
+          tip: "How do you say… in Shami?",
           phraseAr: "كِيف بِيقُولُو… بِالشَّامِي؟",
           phraseTr: "kif bi2ulu… bi-sh-shami?",
         }
       : dialectId === "algerian"
         ? {
-            tip: "Stuck? Say: 'How do you say… in Darja?'",
+            tip: "How do you say… in Darja?",
             phraseAr: "كِيفَاش نْقُول… بِالدَّارْجَة؟",
             phraseTr: "kifash ngul… b-darja?",
           }
         : dialectId === "german"
           ? {
-              tip: "Stuck? Say: 'How do you say… in German?'",
+              tip: "How do you say… in German?",
               phraseAr: "Wie sagt man … auf Deutsch?",
               phraseTr: "",
             }
           : dialectId === "bulgarian"
             ? {
-                tip: "Stuck? Say: 'How do you say… in Bulgarian?'",
+                tip: "How do you say… in Bulgarian?",
                 phraseAr: "Как се казва … на български?",
                 phraseTr: "kak se kazva … na balgarski?",
               }
             : {
-                tip: "Stuck? Say: 'How do you say… in Lithuanian?'",
+                tip: "How do you say… in Lithuanian?",
                 phraseAr: "Kaip pasakyti … lietuviškai?",
                 phraseTr: "",
               };
 
-  const speakerLabel =
-    muted && phase === "active"
-      ? "Mic muted"
-      : activeSpeaker === "partner"
-        ? "Partner speaking…"
-        : activeSpeaker === "you"
-          ? "Listening to you…"
-          : phase === "active"
-            ? "Connected · speak naturally"
-            : "Ready when you are";
+  const singleStatusLabel =
+    phase === "connecting"
+      ? "Connecting"
+      : muted
+        ? "Muted"
+        : activeSpeaker === "partner"
+          ? "Speaking"
+          : "Listening";
+
+  const hasTargets = Boolean(
+    callMeta && (callMeta.targetWords.length > 0 || callMeta.activeErrorTags.length > 0)
+  );
+  const targetCount =
+    (callMeta?.targetWords.length ?? 0) + (callMeta?.activeErrorTags.length ?? 0);
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-4">
-      {/* Main Studio Stage */}
-      <div className="hero-surface hero-lattice relative flex w-full min-w-0 flex-col overflow-hidden rounded-[22px] p-3.5 sm:p-6">
-        <div className="relative z-[1] flex w-full min-w-0 flex-col gap-3 sm:gap-5">
-          {/* Top studio bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-2 text-[0.8rem] font-medium text-[var(--text-soft)]">
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  keyStatus === "missing"
-                    ? "bg-[var(--note)]"
-                    : "bg-[var(--accent)] motion-safe:animate-pulse"
-                }`}
-                aria-hidden="true"
-              />
-              <span className="text-[var(--text)]">Live Voice Studio</span>
-              <span className="text-[12px] font-normal text-[var(--muted)]">
-                {keyStatus === "missing"
-                  ? "Key needed"
-                  : phase === "active"
-                    ? "On air"
-                    : "Ready"}
-              </span>
-            </span>
-          </div>
+      {/* Hidden audio element for speakerphone routing on mobile browsers */}
+      <audio ref={audioElRef} playsInline autoPlay className="hidden" aria-hidden="true" />
 
-          {/* SETUP / CONNECTING / ERROR */}
-          {(phase === "setup" || phase === "connecting" || phase === "error") && (
+      {/* Main Studio Stage (full-screen dedicated studio on mobile while connecting/active) */}
+      <div
+        className={
+          isInCallStage
+            ? "fixed inset-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden bg-[var(--bg)] sm:static sm:inset-auto sm:z-auto sm:h-[min(78dvh,720px)] sm:min-h-[540px] sm:rounded-[22px]"
+            : "hero-surface hero-lattice relative flex w-full min-w-0 flex-col overflow-hidden rounded-[22px] p-3.5 sm:p-6"
+        }
+      >
+        <div
+          className={
+            isInCallStage
+              ? "hero-surface hero-lattice relative flex h-full w-full min-h-0 flex-col overflow-hidden rounded-none border-0 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:rounded-[22px] sm:border sm:p-5"
+              : "relative z-[1] flex w-full min-w-0 flex-col gap-3 sm:gap-5"
+          }
+        >
+          {/* Top studio bar — only shown outside active call to avoid duplicate status chrome */}
+          {!isInCallStage && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2 text-[0.8rem] font-medium text-[var(--text-soft)]">
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    keyStatus === "missing"
+                      ? "bg-[var(--note)]"
+                      : "bg-[var(--accent)] motion-safe:animate-pulse"
+                  }`}
+                  aria-hidden="true"
+                />
+                <span className="text-[var(--text)]">Live Voice Studio</span>
+                <span className="text-[12px] font-normal text-[var(--muted)]">
+                  {keyStatus === "missing" ? "Key needed" : "Ready"}
+                </span>
+              </span>
+            </div>
+          )}
+
+          {/* SETUP / ERROR */}
+          {(phase === "setup" || phase === "error") && (
             <div className="flex flex-col gap-4 sm:gap-5">
               {/* Calm breathing orb — compact horizontal row on mobile */}
               <div className="flex flex-row items-center gap-3.5 py-1 text-left sm:justify-center sm:gap-6 sm:py-3">
@@ -1917,8 +2128,8 @@ export function LiveVoicePanel({
                         "0 0 32px -4px rgba(var(--voice-rgb), 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.14)",
                     }}
                   >
-                    {phase === "connecting" ? (
-                      <Loader2 className="h-5 w-5 animate-spin sm:h-6 sm:w-6" />
+                    {phase === "error" ? (
+                      <AlertTriangle className="h-5 w-5 sm:h-6 sm:w-6" />
                     ) : (
                       <Mic className="h-5 w-5 sm:h-6 sm:w-6" />
                     )}
@@ -1958,7 +2169,6 @@ export function LiveVoicePanel({
                       <button
                         key={preset.key}
                         type="button"
-                        disabled={phase === "connecting"}
                         onClick={() => setSelectedPreset(preset.key)}
                         className={`flex min-h-[52px] w-full min-w-0 flex-col items-start justify-center gap-0.5 rounded-[9px] px-3 py-2 text-left transition sm:min-h-[56px] sm:gap-0.5 sm:px-3.5 sm:py-2 ${
                           active
@@ -1991,7 +2201,6 @@ export function LiveVoicePanel({
                   <select
                     aria-label="Unit for Boss Call"
                     value={activeUnit?.id ?? ""}
-                    disabled={phase === "connecting"}
                     onChange={(e) => setSelectedUnitId(e.target.value)}
                     className="mt-1 min-h-[44px] w-full rounded-[12px] border border-[var(--border)] bg-white/[0.03] px-3.5 text-[1rem] text-[var(--text)] focus:border-[var(--accent-line)] focus:outline-none sm:min-h-[46px]"
                   >
@@ -2017,7 +2226,6 @@ export function LiveVoicePanel({
                         <button
                           key={opt.value}
                           type="button"
-                          disabled={phase === "connecting"}
                           onClick={() => setRegisterMode(opt.value)}
                           className={`min-h-[40px] rounded-[9px] px-2 text-[0.81rem] font-medium transition sm:min-h-[42px] ${
                             active
@@ -2043,7 +2251,6 @@ export function LiveVoicePanel({
                         <button
                           key={opt.value}
                           type="button"
-                          disabled={phase === "connecting"}
                           onClick={() => setPace(opt.value)}
                           className={`min-h-[40px] rounded-[9px] px-2 text-[0.81rem] font-medium transition sm:min-h-[42px] ${
                             active
@@ -2097,153 +2304,190 @@ export function LiveVoicePanel({
               {keyStatus !== "missing" && (
                 <button
                   type="button"
-                  disabled={phase === "connecting"}
                   onClick={() => void startLive()}
                   className="button button--primary w-full gap-2.5 px-5"
                   style={{ minHeight: "52px", borderRadius: "14px", fontSize: "0.96rem" }}
                 >
-                  {phase === "connecting" ? (
-                    <>
-                      <Loader2 className="h-5 w-5 animate-spin" />
-                      Connecting mic &amp; partner…
-                    </>
-                  ) : (
-                    <>
-                      <Mic className="h-5 w-5" />
-                      Start Live Call
-                    </>
-                  )}
+                  <Mic className="h-5 w-5" />
+                  Start Live Call
                 </button>
               )}
             </div>
           )}
 
-        {/* ACTIVE CALL VIEW */}
-        {phase === "active" && (
-          <div className="flex flex-col gap-4">
-            {/* Call header */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
-              <div className="min-w-0">
-                <h2 className="m-0 truncate text-[1.08rem] font-semibold text-[var(--text)]">
-                  {callMeta?.scenarioTitle ?? "Live Voice Call"}
+        {/* CONNECTING / ACTIVE CALL — One-screen focused studio layout */}
+        {isInCallStage && (
+          <div className="relative z-[1] flex h-full min-h-0 flex-1 flex-col gap-2.5 sm:gap-3">
+            {/* Compact Top Bar */}
+            <div className="flex shrink-0 items-start justify-between gap-2 border-b border-[var(--border)] pb-2.5">
+              <div className="min-w-0 flex-1">
+                <h2 className="m-0 truncate text-[1rem] font-semibold leading-tight text-[var(--text)]">
+                  {callMeta?.scenarioTitle ??
+                    SCENARIO_PRESETS.find((p) => p.key === selectedPreset)?.label ??
+                    "Live Voice Call"}
                 </h2>
-                <div className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-[11px] text-[var(--muted)]">
+                <div className="mt-0.5 flex items-center gap-1.5 text-[11px] capitalize text-[var(--muted)]">
                   <span>{registerMode}</span>
-                  <span>·</span>
+                  <span aria-hidden="true">·</span>
                   <span>{pace}</span>
                 </div>
               </div>
-              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--voice-line)] bg-black/50 px-3 py-1.5 font-mono text-[0.82rem] font-semibold tabular-nums text-[var(--voice)]">
-                <span className="h-2 w-2 rounded-full bg-[var(--voice)] motion-safe:animate-pulse" />
-                {formatDuration(elapsedSec)}
-              </span>
+
+              <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                {supportsTranslit && (
+                  <button
+                    type="button"
+                    aria-pressed={translitOn}
+                    onClick={toggleTranslit}
+                    title={translitOn ? "Hide Latin transliteration" : "Show Latin transliteration"}
+                    className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold tracking-wide transition ${
+                      translitOn
+                        ? "border-[var(--accent-line)] bg-[var(--panel-raised)] text-[var(--text)] shadow-[0_1px_4px_rgba(0,0,0,0.45)]"
+                        : "border-white/[0.08] bg-white/[0.05] text-[var(--muted)] hover:text-[var(--text-soft)]"
+                    }`}
+                  >
+                    Abc
+                  </button>
+                )}
+
+                {hasTargets && (
+                  <button
+                    type="button"
+                    aria-expanded={targetStripOpen}
+                    onClick={() => setTargetStripOpen((v) => !v)}
+                    className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold tabular-nums transition ${
+                      targetStripOpen
+                        ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
+                        : "border-white/[0.08] bg-white/[0.05] text-[var(--text-soft)] hover:bg-white/[0.09]"
+                    }`}
+                  >
+                    <Crosshair className="h-3 w-3" />
+                    <span>{targetCount}</span>
+                  </button>
+                )}
+
+                <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--voice-line)] bg-black/45 px-2.5 text-[12px] font-semibold tabular-nums text-[var(--voice)]">
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full bg-[var(--voice)] ${
+                      phase === "active" ? "motion-safe:animate-pulse" : "opacity-60"
+                    }`}
+                  />
+                  {formatDuration(elapsedSec)}
+                </span>
+              </div>
             </div>
 
-            {/* Reactive Voice Halo Orb */}
-            <div className="flex flex-col items-center gap-3 py-2 text-center">
-              <div className="relative grid h-36 w-36 place-items-center">
+            {/* Inline Targets Popover Drawer (zero vertical height when closed) */}
+            {targetStripOpen && hasTargets && callMeta && (
+              <div className="absolute left-0 right-0 top-[54px] z-20 max-h-[55%] overflow-y-auto rounded-[16px] border border-[var(--border-strong)] bg-[var(--panel)] p-3.5 shadow-[0_18px_40px_rgba(0,0,0,0.72)]">
+                <div className="mb-2.5 flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-soft)]">
+                    <Crosshair className="h-3.5 w-3.5 text-[var(--accent)]" />
+                    Targets &amp; Focus
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Close targets"
+                    onClick={() => setTargetStripOpen(false)}
+                    className="grid h-7 w-7 place-items-center rounded-full bg-white/[0.06] text-[var(--muted)] hover:text-[var(--text)]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <div className="space-y-2.5">
+                  {callMeta.targetWords.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {callMeta.targetWords.map((w, i) => (
+                        <span
+                          key={`${w.plain}-${i}`}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-2.5 py-1 text-[0.76rem]"
+                        >
+                          <span
+                            className={`${
+                              activePack.dir === "rtl" ? "arabic-inline leading-[1.45]" : ""
+                            } font-semibold text-[var(--text)]`}
+                            lang={activeMeta.tts.htmlLang}
+                            dir={activePack.dir}
+                          >
+                            {w.ar}
+                          </span>
+                          <span className="text-[var(--muted)]">{w.en}</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {callMeta.activeErrorTags.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {callMeta.activeErrorTags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--note)]"
+                        >
+                          Watch: {friendlyErrorTag(tag, dialectId)}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Right-sized Reactive Orb + Single Status Word */}
+            <div className="flex shrink-0 flex-col items-center gap-1.5 py-1 text-center">
+              <div className="relative grid h-[88px] w-[88px] place-items-center sm:h-[104px] sm:w-[104px]">
                 <div
                   ref={outerRingRef}
                   className="pointer-events-none absolute inset-0 rounded-full border border-[var(--voice-line)] bg-[var(--voice-soft)] opacity-25 transition-opacity duration-150"
                 />
                 <div
                   ref={midRingRef}
-                  className="pointer-events-none absolute inset-4 rounded-full border border-[var(--voice)] opacity-35 transition-opacity duration-150"
+                  className="pointer-events-none absolute inset-2.5 rounded-full border border-[var(--voice)] opacity-35 transition-opacity duration-150"
                 />
                 <div
                   ref={coreOrbRef}
-                  className={`relative grid h-20 w-20 place-items-center rounded-full border transition-colors duration-200 ${
-                    muted
-                      ? "border-[var(--error-line)] bg-[var(--error-soft)] text-[var(--error-strong)]"
-                      : activeSpeaker === "partner"
-                        ? "border-[var(--voice)] bg-[var(--voice-soft)] text-[var(--voice)]"
-                        : "border-[var(--voice-line)] bg-[var(--voice-soft)] text-[var(--text)]"
+                  className={`relative grid h-14 w-14 place-items-center rounded-full border transition-colors duration-200 sm:h-16 sm:w-16 ${
+                    phase === "connecting"
+                      ? "border-[var(--voice-line)] bg-[var(--voice-soft)] text-[var(--voice)]"
+                      : muted
+                        ? "border-[var(--error-line)] bg-[var(--error-soft)] text-[var(--error-strong)]"
+                        : activeSpeaker === "partner"
+                          ? "border-[var(--voice)] bg-[var(--voice-soft)] text-[var(--voice)]"
+                          : "border-[var(--voice-line)] bg-[var(--voice-soft)] text-[var(--text)]"
                   }`}
-                  style={{ boxShadow: "0 0 28px rgba(var(--voice-rgb), 0.25)" }}
+                  style={{ boxShadow: "0 0 24px rgba(var(--voice-rgb), 0.24)" }}
                 >
-                  {muted ? (
-                    <MicOff className="h-8 w-8" />
+                  {phase === "connecting" ? (
+                    <Loader2 className="h-6 w-6 animate-spin" />
+                  ) : muted ? (
+                    <MicOff className="h-6 w-6" />
                   ) : activeSpeaker === "partner" ? (
-                    <Volume2 className="h-8 w-8" />
+                    <Volume2 className="h-6 w-6" />
                   ) : (
-                    <Mic className="h-8 w-8" />
+                    <Mic className="h-6 w-6" />
                   )}
                 </div>
               </div>
-              <div className="font-mono text-[12px] tracking-wide text-[var(--voice)]">
-                {speakerLabel}
+              <div
+                className={`text-[12px] font-medium tracking-wide ${
+                  muted ? "text-[var(--error-strong)]" : "text-[var(--voice)]"
+                }`}
+              >
+                {singleStatusLabel}
               </div>
             </div>
 
-            {/* Collapsible Target Words & Active Focus Tags */}
-            {callMeta &&
-              (callMeta.targetWords.length > 0 || callMeta.activeErrorTags.length > 0) && (
-                <div className="surface-card rounded-[14px] border border-[var(--border)] bg-white/[0.02] px-3.5 py-2.5">
-                  <button
-                    type="button"
-                    aria-expanded={targetStripOpen}
-                    onClick={() => setTargetStripOpen((v) => !v)}
-                    className="flex min-h-[40px] w-full items-center justify-between gap-2 text-left"
-                  >
-                    <span className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-[var(--text-soft)]">
-                      <Crosshair className="h-3.5 w-3.5 text-[var(--accent)]" />
-                      Targets ({callMeta.targetWords.length}) &amp; Focus (
-                      {callMeta.activeErrorTags.length})
-                    </span>
-                    {targetStripOpen ? (
-                      <ChevronUp className="h-4 w-4 text-[var(--muted)]" />
-                    ) : (
-                      <ChevronDown className="h-4 w-4 text-[var(--muted)]" />
-                    )}
-                  </button>
-                  {targetStripOpen && (
-                    <div className="mt-2 space-y-2.5 border-t border-[var(--border)] pt-2.5">
-                      {callMeta.targetWords.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5">
-                          {callMeta.targetWords.map((w, i) => (
-                            <span
-                              key={`${w.plain}-${i}`}
-                              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-2.5 py-1 text-[0.76rem]"
-                            >
-                              <span
-                                className={`${
-                                  activePack.dir === "rtl" ? "arabic-inline leading-[1.5]" : ""
-                                } font-semibold text-[var(--text)]`}
-                                lang={activeMeta.tts.htmlLang}
-                                dir={activePack.dir}
-                              >
-                                {w.ar}
-                              </span>
-                              <span className="text-[var(--muted)]">{w.en}</span>
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                      {callMeta.activeErrorTags.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5">
-                          {callMeta.activeErrorTags.map((tag) => (
-                            <span
-                              key={tag}
-                              className="rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--note)]"
-                            >
-                              Watch: {friendlyErrorTag(tag, dialectId)}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-
-            {/* Live Transcript Bubbles */}
+            {/* Scrollable Live Transcript Region */}
             <div
               ref={transcriptScrollRef}
-              className="flex min-h-[11rem] max-h-[20rem] flex-col gap-2.5 overflow-y-auto rounded-[16px] border border-[var(--border)] bg-black/40 p-3.5"
+              className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain rounded-[16px] border border-white/[0.06] bg-black/35 p-3"
             >
-              {transcript.length === 0 ? (
-                <div className="flex flex-1 items-center justify-center text-[0.82rem] text-[var(--muted)]">
-                  Transcript appears live as you speak…
+              {phase === "connecting" ? (
+                <div className="flex flex-1 items-center justify-center text-center text-[0.84rem] text-[var(--muted)]">
+                  Setting up microphone and voice partner…
+                </div>
+              ) : transcript.length === 0 ? (
+                <div className="flex flex-1 items-center justify-center text-center text-[0.84rem] text-[var(--muted)]">
+                  Speak naturally in {activeMeta.shortName} to begin…
                 </div>
               ) : (
                 transcript.map((line) => {
@@ -2251,7 +2495,7 @@ export function LiveVoicePanel({
                     return (
                       <div
                         key={line.id}
-                        className="mx-auto rounded-full border border-[var(--border)] bg-white/[0.03] px-3 py-1 text-center font-mono text-[11px] text-[var(--muted)]"
+                        className="mx-auto rounded-full bg-white/[0.04] px-3 py-1 text-center text-[11px] text-[var(--muted)]"
                       >
                         {line.text}
                       </div>
@@ -2259,19 +2503,26 @@ export function LiveVoicePanel({
                   }
                   const isYou = line.speaker === "you";
                   const showClickable = Boolean(onInspectWord);
+                  const latinLine = showLiveTranslit
+                    ? transliterateLiveText(line.text, dialectId)
+                    : null;
                   return (
                     <div
                       key={line.id}
-                      className={`max-w-[88%] rounded-[16px] border px-3.5 py-2.5 text-[0.94rem] leading-[1.7] ${
+                      className={`max-w-[86%] rounded-[16px] px-3.5 py-2 text-[0.94rem] leading-[1.6] ${
                         isYou
-                          ? "ml-auto border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--text)]"
-                          : "mr-auto border-[var(--voice-line)] bg-[var(--voice-soft)] text-[var(--text)]"
+                          ? "ml-auto bg-[var(--accent-soft)] text-[var(--text)] ring-1 ring-inset ring-[var(--accent-line)]"
+                          : "mr-auto bg-white/[0.055] text-[var(--text)] ring-1 ring-inset ring-white/[0.08]"
                       }`}
                     >
-                      <div className="mb-0.5 font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
+                      <div className="mb-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
                         {isYou ? "You" : "Partner"}
                       </div>
-                      <div dir={activePack.dir} lang={activeMeta.tts.htmlLang} className="break-words">
+                      <div
+                        dir={activePack.dir}
+                        lang={activeMeta.tts.htmlLang}
+                        className={`break-words ${activePack.dir === "rtl" ? "leading-[1.72]" : "leading-[1.5]"}`}
+                      >
                         {showClickable && onInspectWord ? (
                           <ClickableArabic
                             text={line.text}
@@ -2284,59 +2535,120 @@ export function LiveVoicePanel({
                           line.text
                         )}
                       </div>
+                      {latinLine && (
+                        <div
+                          dir="ltr"
+                          className="mt-1 break-words border-t border-white/[0.07] pt-1 text-[0.78rem] leading-[1.4] text-[var(--text-soft)]/80"
+                        >
+                          {latinLine}
+                        </div>
+                      )}
                     </div>
                   );
                 })
               )}
             </div>
 
-            {/* Quick Rescue Tip */}
-            <div className="note-card flex items-start gap-2.5 rounded-[12px] border border-[var(--note-line)] bg-[var(--note-soft)] px-3.5 py-2.5 text-[0.78rem]">
-              <LifeBuoy className="mt-0.5 h-4 w-4 shrink-0 text-[var(--note)]" />
-              <div className="min-w-0 space-y-0.5">
-                <div className="font-medium text-[var(--text)]">{rescuePrompt.tip}</div>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[var(--text-soft)]">
-                  <span
-                    className={
-                      activePack.dir === "rtl"
-                        ? "arabic-inline text-[0.92rem] leading-[1.6]"
-                        : "text-[0.86rem] font-medium"
-                    }
-                    lang={activeMeta.tts.htmlLang}
-                    dir={activePack.dir}
+            {/* Optional 1-line Collapsible / Dismissible Rescue Strip */}
+            {phase === "active" && !rescueDismissed && (
+              <div className="shrink-0 rounded-[12px] border border-[var(--note-line)] bg-[var(--note-soft)] px-3 py-1.5 text-[0.76rem]">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    aria-expanded={rescueOpen}
+                    onClick={() => setRescueOpen((v) => !v)}
+                    className="flex min-w-0 flex-1 items-center gap-2 text-left"
                   >
-                    {rescuePrompt.phraseAr}
-                  </span>
-                  {rescuePrompt.phraseTr && (
-                    <span className="font-mono text-[11px] text-[var(--muted)]">
-                      {rescuePrompt.phraseTr}
+                    <LifeBuoy className="h-3.5 w-3.5 shrink-0 text-[var(--note)]" />
+                    <span className="truncate font-medium text-[var(--text)]">
+                      Stuck? {rescuePrompt.tip}
                     </span>
-                  )}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Dismiss tip"
+                    onClick={() => setRescueDismissed(true)}
+                    className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[var(--muted)] hover:bg-white/[0.08] hover:text-[var(--text)]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
                 </div>
+                {rescueOpen && (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-white/[0.08] pt-1.5 text-[var(--text-soft)]">
+                    <span
+                      className={
+                        activePack.dir === "rtl"
+                          ? "arabic-inline text-[0.9rem] leading-[1.55]"
+                          : "text-[0.84rem] font-medium"
+                      }
+                      lang={activeMeta.tts.htmlLang}
+                      dir={activePack.dir}
+                    >
+                      {rescuePrompt.phraseAr}
+                    </span>
+                    {rescuePrompt.phraseTr && (
+                      <span className="text-[11px] text-[var(--muted)]">
+                        {rescuePrompt.phraseTr}
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
-            </div>
+            )}
 
-            {/* Big Thumb-Zone Bottom Control Bar */}
-            <div className="thumb-dock grid grid-cols-2 gap-2.5 pt-1">
+            {/* Sticky Bottom Call Control Bar (>= 52px pills, zero overlap) */}
+            <div className="grid shrink-0 grid-cols-3 gap-2 pt-0.5">
               <button
                 type="button"
+                aria-pressed={speakerOn}
+                onClick={toggleSpeaker}
+                className={`flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-[18px] border px-2 text-[11px] font-semibold transition active:scale-[0.97] ${
+                  speakerOn
+                    ? "border-[var(--accent-line)] bg-[var(--panel-raised)] text-[var(--text)] shadow-[0_1px_6px_rgba(0,0,0,0.45)]"
+                    : "border-white/[0.08] bg-white/[0.04] text-[var(--muted)] hover:bg-white/[0.07]"
+                }`}
+              >
+                {speakerOn ? (
+                  <Volume2 className="h-5 w-5 text-[var(--accent-strong)]" />
+                ) : (
+                  <VolumeX className="h-5 w-5" />
+                )}
+                <span>{speakerOn ? "Speaker" : "Earpiece"}</span>
+              </button>
+
+              <button
+                type="button"
+                aria-pressed={muted}
+                disabled={phase !== "active"}
                 onClick={() => setMuted((v) => !v)}
-                className={`flex min-h-[52px] items-center justify-center gap-2 rounded-[16px] border px-4 text-[0.9rem] font-semibold transition active:scale-[0.98] ${
+                className={`flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-[18px] border px-2 text-[11px] font-semibold transition active:scale-[0.97] disabled:opacity-50 ${
                   muted
                     ? "border-[var(--error-line)] bg-[var(--error-soft)] text-[var(--error-strong)]"
                     : "border-[var(--border-strong)] bg-white/[0.05] text-[var(--text)] hover:bg-white/[0.09]"
                 }`}
               >
-                {muted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5 text-[var(--voice)]" />}
-                {muted ? "Unmute" : "Mute"}
+                {muted ? (
+                  <MicOff className="h-5 w-5" />
+                ) : (
+                  <Mic className="h-5 w-5 text-[var(--voice)]" />
+                )}
+                <span>{muted ? "Unmute" : "Mute"}</span>
               </button>
+
               <button
                 type="button"
-                onClick={finishAndDebrief}
-                className="flex min-h-[52px] items-center justify-center gap-2 rounded-[16px] border border-[var(--error-line)] bg-[var(--error-soft)] px-4 text-[0.9rem] font-semibold text-[var(--error-strong)] transition hover:brightness-110 active:scale-[0.98]"
+                onClick={() => {
+                  if (phase === "connecting") {
+                    teardownMedia();
+                    setPhase("setup");
+                  } else {
+                    finishAndDebrief();
+                  }
+                }}
+                className="flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-[18px] border border-[var(--error-line)] bg-[var(--error-soft)] px-2 text-[11px] font-semibold text-[var(--error-strong)] transition hover:brightness-110 active:scale-[0.97]"
               >
                 <PhoneOff className="h-5 w-5" />
-                End &amp; Debrief
+                <span>{phase === "connecting" ? "Cancel" : "End"}</span>
               </button>
             </div>
           </div>
@@ -2500,7 +2812,7 @@ export function LiveVoicePanel({
                         <div className="truncate text-[0.86rem] font-semibold text-[var(--text)]">
                           {sess.scenarioTitle}
                         </div>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] tabular-nums text-[var(--muted)]">
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] tabular-nums text-[var(--muted)]">
                           <span className="uppercase">{sess.mode}</span>
                           <span>·</span>
                           <span>{formatDuration(sess.durationSec)}</span>
@@ -2512,7 +2824,7 @@ export function LiveVoicePanel({
                           )}
                         </div>
                       </div>
-                      <div className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] tabular-nums">
+                      <div className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium tabular-nums">
                         <span className="rounded-md bg-[var(--voice-soft)] px-1.5 py-0.5 text-[var(--voice)]">
                           F {clampScore(sess.fluencyScore)}
                         </span>
