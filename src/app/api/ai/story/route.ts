@@ -4,7 +4,11 @@ import { z } from "zod";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
-import { resolveGeminiKey } from "@/lib/ai/byok";
+import {
+  BYOK_REQUIRED_CODE,
+  BYOK_REQUIRED_MESSAGE,
+  resolveGeminiKey,
+} from "@/lib/ai/byok";
 import { generateMiniStory } from "@/lib/ai/gemini";
 
 const storySchema = z.object({
@@ -71,6 +75,12 @@ export async function POST(req: Request) {
     );
 
     const resolvedKey = await resolveGeminiKey({ userId: user.id, req });
+    if (!resolvedKey.apiKey || resolvedKey.source !== "byok") {
+      return NextResponse.json(
+        { error: BYOK_REQUIRED_MESSAGE, code: BYOK_REQUIRED_CODE, configError: true },
+        { status: 403 }
+      );
+    }
     const story = await generateMiniStory({
       userId: user.id,
       dialectId,
@@ -78,11 +88,14 @@ export async function POST(req: Request) {
       targetWords: targetRows.map((r) => r.voweled),
       topic: parsed.data.topic,
       apiKey: resolvedKey.apiKey,
-      keySource: resolvedKey.source === "byok" ? "byok" : "server",
+      keySource: "byok",
     });
 
     if (story.configError) {
-      return NextResponse.json({ error: story.notice, configError: true }, { status: 503 });
+      return NextResponse.json(
+        { error: story.notice, code: BYOK_REQUIRED_CODE, configError: true },
+        { status: 403 }
+      );
     }
 
     if (story.quotaBlocked) {

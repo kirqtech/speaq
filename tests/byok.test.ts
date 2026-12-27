@@ -82,9 +82,10 @@ describe("BYOK Gemini key encryption & resolution", () => {
     expect(() => encryptGeminiKey("AIzaSyTestSecretKey987654")).toThrow(/SPEAQ_KEY_ENCRYPTION_SECRET/);
   });
 
-  it("resolves keys with strict precedence: header > encrypted DB > server env > none", async () => {
+  it("resolves keys with strict pure-BYOK precedence: header > encrypted DB > none (never server env)", async () => {
     const secret = "a-very-strong-test-secret-32-bytes!!";
     process.env.SPEAQ_KEY_ENCRYPTION_SECRET = secret;
+    // Server GEMINI_API_KEY MUST be ignored at runtime.
     process.env.GEMINI_API_KEY = "AIzaSyServerEnvKey0001";
 
     const dbEncrypted = encryptGeminiKey("AIzaSySavedDbKey0002");
@@ -98,7 +99,7 @@ describe("BYOK Gemini key encryption & resolution", () => {
       }),
     });
 
-    // 1. Header beats DB & env
+    // 1. Header beats DB
     const reqWithHeader = new Request("http://localhost/api/ai/tts", {
       headers: { [BYOK_HEADER_NAME]: "AIzaSyHeaderKey0003" },
     });
@@ -111,7 +112,7 @@ describe("BYOK Gemini key encryption & resolution", () => {
       keyLast4: "0003",
     });
 
-    // 2. DB beats env when no header
+    // 2. DB used when no header
     const rDb = await resolveGeminiKey({ userId: "user-1", req: new Request("http://localhost") });
     expect(rDb).toMatchObject({
       apiKey: "AIzaSySavedDbKey0002",
@@ -120,7 +121,7 @@ describe("BYOK Gemini key encryption & resolution", () => {
       keyLast4: "0002",
     });
 
-    // 3. Server env fallback when no user row
+    // 3. None when no user key exists, EVEN IF process.env.GEMINI_API_KEY is set
     mockGetDb.mockReturnValue({
       select: () => ({
         from: () => ({
@@ -130,15 +131,18 @@ describe("BYOK Gemini key encryption & resolution", () => {
         }),
       }),
     });
-    const rEnv = await resolveGeminiKey({ userId: "user-2", req: new Request("http://localhost") });
-    expect(rEnv).toMatchObject({
-      apiKey: "AIzaSyServerEnvKey0001",
-      source: "server",
-      origin: "env",
-      keyLast4: "0001",
+    const rEnvIgnored = await resolveGeminiKey({
+      userId: "user-2",
+      req: new Request("http://localhost"),
+    });
+    expect(rEnvIgnored).toEqual({
+      apiKey: null,
+      source: "none",
+      origin: "none",
+      keyLast4: null,
     });
 
-    // 4. None when neither user nor server configured
+    // 4. None when neither user nor env configured
     delete process.env.GEMINI_API_KEY;
     const rNone = await resolveGeminiKey({ userId: "user-2", req: new Request("http://localhost") });
     expect(rNone).toEqual({

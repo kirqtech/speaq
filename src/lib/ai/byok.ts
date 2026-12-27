@@ -3,12 +3,15 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 
 export const BYOK_HEADER_NAME = "x-speaq-gemini-key";
+export const BYOK_REQUIRED_CODE = "BYOK_REQUIRED";
+export const BYOK_REQUIRED_MESSAGE =
+  "Add your own Gemini API key in Settings to use AI features. Core lessons and device voice continue to work without one.";
 const ENVELOPE_VERSION = "v1";
 const HKDF_SALT = "speaq-byok-v1";
 const HKDF_INFO = "gemini-api-key";
 
 export type AiKeySource = "server" | "byok";
-export type ResolvedKeyOrigin = "header" | "db" | "env" | "none";
+export type ResolvedKeyOrigin = "header" | "db" | "none";
 
 export interface ResolvedGeminiKey {
   apiKey: string | null;
@@ -175,10 +178,10 @@ export async function deleteUserGeminiKey(userId: string): Promise<void> {
 }
 
 /**
- * Resolves the Gemini API key for a request with strict precedence:
+ * Resolves a user-supplied Gemini API key (pure BYOK — never reads process.env.GEMINI_API_KEY):
  * 1) Ephemeral `x-speaq-gemini-key` header (browser-only BYOK)
  * 2) Envelope-encrypted `user_ai_keys` row (persistent BYOK when SPEAQ_KEY_ENCRYPTION_SECRET is set)
- * 3) Server `process.env.GEMINI_API_KEY` (self-host / shared pool)
+ * 3) None
  */
 export async function resolveGeminiKey(params: {
   userId?: string | null;
@@ -224,16 +227,6 @@ export async function resolveGeminiKey(params: {
         console.error("Failed to decrypt saved user Gemini key; falling back.");
       }
     }
-  }
-
-  const serverKey = validateGeminiKeyFormat(process.env.GEMINI_API_KEY);
-  if (serverKey) {
-    return {
-      apiKey: serverKey,
-      source: "server",
-      origin: "env",
-      keyLast4: maskKeyLast4(serverKey),
-    };
   }
 
   return {

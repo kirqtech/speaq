@@ -3,7 +3,11 @@ import { z } from "zod";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
-import { resolveGeminiKey } from "@/lib/ai/byok";
+import {
+  BYOK_REQUIRED_CODE,
+  BYOK_REQUIRED_MESSAGE,
+  resolveGeminiKey,
+} from "@/lib/ai/byok";
 import { generateAdaptiveReinforcementLesson } from "@/lib/ai/gemini";
 import type { ExerciseItem } from "@/lib/engine/types";
 
@@ -71,19 +75,29 @@ export async function POST(req: Request) {
     ]);
 
     const resolvedKey = await resolveGeminiKey({ userId: user.id, req });
+    if (!resolvedKey.apiKey || resolvedKey.source !== "byok") {
+      return NextResponse.json(
+        { error: BYOK_REQUIRED_MESSAGE, code: BYOK_REQUIRED_CODE, configError: true },
+        { status: 403 }
+      );
+    }
     const result = await generateAdaptiveReinforcementLesson({
       userId: user.id,
       dialectId,
       weakWords: weakCards.map((w) => `${w.arabic} (${w.en})`),
       activeErrorTags: activeErrors.map((e) => e.errorTag),
       apiKey: resolvedKey.apiKey,
-      keySource: resolvedKey.source === "byok" ? "byok" : "server",
+      keySource: "byok",
     });
 
     if (result.configError) {
       return NextResponse.json(
-        { error: result.notice ?? "No Gemini API key configured.", configError: true },
-        { status: 503 }
+        {
+          error: result.notice ?? BYOK_REQUIRED_MESSAGE,
+          code: BYOK_REQUIRED_CODE,
+          configError: true,
+        },
+        { status: 403 }
       );
     }
 

@@ -61,7 +61,7 @@ interface QuotaResponse {
   configured: boolean;
   serverConfigured?: boolean;
   keySource?: "server" | "byok" | "none";
-  keyOrigin?: "header" | "db" | "env" | "none";
+  keyOrigin?: "header" | "db" | "none";
   byokSaved?: boolean;
   byokLast4?: string | null;
   canPersistEncrypted?: boolean;
@@ -82,32 +82,6 @@ interface KeyStatusResponse {
   hasSavedKey: boolean;
   keyLast4: string | null;
   updatedAt: string | null;
-}
-
-function UsageBar({
-  label,
-  used,
-  limit,
-}: {
-  label: string;
-  used: number;
-  limit: number;
-}) {
-  const safeLimit = Math.max(0, limit);
-  const pct = safeLimit > 0 ? Math.min(100, Math.round((used / safeLimit) * 100)) : 0;
-  return (
-    <div className="space-y-1.5">
-      <div className="flex items-center justify-between gap-2 text-[0.76rem]">
-        <span className="text-[var(--text-soft)]">{label}</span>
-        <span className="font-mono text-[11px] tabular-nums text-[var(--muted)]">
-          {used} / {safeLimit}
-        </span>
-      </div>
-      <div className="progress-track">
-        <span className="progress-fill" style={{ width: `${pct}%` }} />
-      </div>
-    </div>
-  );
 }
 
 /* --------------------------------------------------------------------------
@@ -595,7 +569,7 @@ export function ReferenceSheet({
         });
         return;
       }
-      const sourceLabel = data.source === "byok" ? "Your Gemini key" : "Server Gemini key";
+      const sourceLabel = data.source === "byok" ? "Your Gemini key" : "Gemini key";
       setKeyFeedback({
         kind: "ok",
         text: `${sourceLabel} works (${data.latencyMs ?? 0}ms, zero tokens used).`,
@@ -625,9 +599,7 @@ export function ReferenceSheet({
       }
       setKeyFeedback({
         kind: "ok",
-        text: keyStatus?.serverConfigured
-          ? "Personal key removed. Using shared server key when available."
-          : "Personal key removed. Core A0–A2 lessons continue working with no key.",
+        text: "Personal key removed. Core A0–A2 lessons continue working with no key.",
       });
       fetchQuota();
     } catch {
@@ -670,13 +642,6 @@ export function ReferenceSheet({
     await navigator.clipboard?.writeText(jsonStr).catch(() => undefined);
     setSyncStatus(`Copied ${data.exportedCount} entries to clipboard.`);
   };
-
-  const voiceAudioUsed = quota
-    ? quota.usage.ttsLiteCalls + quota.usage.ttsFlashCalls
-    : 0;
-  const voiceAudioLimit = quota
-    ? quota.limits.ttsLiteCalls + quota.limits.ttsFlashCalls
-    : 0;
 
   return (
     <div
@@ -1107,10 +1072,7 @@ export function ReferenceSheet({
                           type="button"
                           disabled={
                             keyBusy !== null ||
-                            (!byokInput.trim() &&
-                              !localByokLast4 &&
-                              !keyStatus?.hasSavedKey &&
-                              !keyStatus?.serverConfigured)
+                            (!byokInput.trim() && !localByokLast4 && !keyStatus?.hasSavedKey)
                           }
                           onClick={() => void handleTestByokKey()}
                           className="button min-h-[44px] flex-1 disabled:opacity-50"
@@ -1187,7 +1149,7 @@ export function ReferenceSheet({
                         </span>
                       </div>
                       <p className="m-0 text-[0.72rem] leading-relaxed text-[var(--muted)]">
-                        Requests run against your own Google AI Studio quota — never blocked by other learners on this server.
+                        Requests run against your own Google AI Studio quota.
                       </p>
                       <div className="divide-y divide-[var(--border)] rounded-[10px] border border-[var(--border)] bg-[var(--bg)]/60 px-3">
                         <div className="flex items-center justify-between py-2">
@@ -1218,30 +1180,9 @@ export function ReferenceSheet({
                       </div>
                     </div>
                   ) : (
-                    <div className="space-y-3">
-                      <UsageBar
-                        label="AI tutor turns"
-                        used={quota.usage.flashCalls}
-                        limit={quota.limits.flashCalls}
-                      />
-                      <UsageBar
-                        label="Answer grading"
-                        used={quota.usage.decisionCalls}
-                        limit={quota.limits.decisionCalls}
-                      />
-                      <UsageBar
-                        label="Voice audio"
-                        used={voiceAudioUsed}
-                        limit={voiceAudioLimit}
-                      />
-                      <div className="flex items-center justify-between border-t border-[var(--border)] pt-2.5 text-[0.78rem]">
-                        <span className="text-[var(--text-soft)]">Live calls</span>
-                        <span className="font-medium text-[var(--accent-strong)]">Unlimited</span>
-                      </div>
-                      <p className="m-0 text-[11px] text-[var(--faint)]">
-                        Shared server key · resets daily
-                      </p>
-                    </div>
+                    <p className="m-0 text-[0.76rem] text-[var(--muted)]">
+                      No Gemini key active yet — add your own free key above for AI tutor, live voice, and HD audio. Core A0–A2 works without one.
+                    </p>
                   )}
                 </div>
               </details>

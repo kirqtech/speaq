@@ -3,6 +3,11 @@ import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { createSession, ensureUserPreferences, normalizeUsername, verifyPassword } from "@/lib/auth";
+import { checkRateLimit, extractClientIp } from "@/lib/rate-limit";
+
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_IP_MAX = 20;
+const LOGIN_USER_MAX = 10;
 
 const loginSchema = z.object({
   username: z.string().trim().min(1),
@@ -11,7 +16,19 @@ const loginSchema = z.object({
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
+    const ip = extractClientIp(req);
+    const ipLimit = checkRateLimit(`auth:login:ip:${ip}`, {
+      max: LOGIN_IP_MAX,
+      windowMs: LOGIN_WINDOW_MS,
+    });
+    if (!ipLimit.ok) {
+      return NextResponse.json(
+        { error: "Too many sign-in attempts. Please wait a moment and try again." },
+        { status: 429, headers: { "Retry-After": String(ipLimit.retryAfterSeconds) } }
+      );
+    }
+
+    const body = await req.json().catch(() => null);
     const parsed = loginSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "Enter username and password." }, { status: 400 });
@@ -19,6 +36,16 @@ export async function POST(req: Request) {
 
     const db = getDb();
     const username = normalizeUsername(parsed.data.username);
+    const userLimit = checkRateLimit(`auth:login:user:${username}`, {
+      max: LOGIN_USER_MAX,
+      windowMs: LOGIN_WINDOW_MS,
+    });
+    if (!userLimit.ok) {
+      return NextResponse.json(
+        { error: "Too many sign-in attempts for this account. Please wait and try again." },
+        { status: 429, headers: { "Retry-After": String(userLimit.retryAfterSeconds) } }
+      );
+    }
     const [user] = await db
       .select()
       .from(schema.users)

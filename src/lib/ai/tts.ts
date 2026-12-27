@@ -224,10 +224,12 @@ export function isRateLimitOrTransientTtsError(err: unknown): boolean {
   );
 }
 
+import { BYOK_REQUIRED_CODE, BYOK_REQUIRED_MESSAGE } from "./byok";
+
 function getTtsClient(apiKeyOverride?: string | null): GoogleGenAI {
-  const apiKey = apiKeyOverride?.trim() || process.env.GEMINI_API_KEY?.trim();
+  const apiKey = apiKeyOverride?.trim();
   if (!apiKey) {
-    throw new Error("GEMINI_API_KEY is not configured.");
+    throw new Error(BYOK_REQUIRED_MESSAGE);
   }
   return new GoogleGenAI({ apiKey, httpOptions: { apiVersion: "v1beta" } });
 }
@@ -246,6 +248,7 @@ export type TtsResult =
       quotaBlocked: boolean;
       status: number;
       error: string;
+      code?: string;
     };
 
 const inFlightTts = new Map<string, Promise<TtsResult>>();
@@ -355,7 +358,7 @@ async function synthesizeUncachedTts(params: {
   voiceName: string;
   cacheKey: string;
   apiKey?: string | null;
-  keySource: AiUsageKeySource;
+  keySource: AiUsageKeySource | "none";
 }): Promise<TtsResult> {
   // 0. Optional pre-warmed static audio pack (R2/CDN via TTS_STATIC_BASE_URL or public/audio/tts).
   const staticHit = await readFromStaticTtsPack(params.cacheKey);
@@ -381,14 +384,16 @@ async function synthesizeUncachedTts(params: {
       hit.modelUsed === ALLOWED_GEMINI_MODELS.TTS_FLASH
         ? ALLOWED_GEMINI_MODELS.TTS_FLASH
         : ALLOWED_GEMINI_MODELS.TTS_LITE;
-    await logAiUsage({
-      userId: params.userId,
-      model: loggedModel,
-      task: "tts",
-      keySource: params.keySource,
-      cached: true,
-      status: "ok",
-    });
+    if (params.keySource === "byok" || params.keySource === "server") {
+      await logAiUsage({
+        userId: params.userId,
+        model: loggedModel,
+        task: "tts",
+        keySource: params.keySource,
+        cached: true,
+        status: "ok",
+      });
+    }
     return {
       ok: true,
       audioBuffer: Buffer.from(hit.audioBase64, "base64"),
@@ -396,6 +401,16 @@ async function synthesizeUncachedTts(params: {
       modelUsed: loggedModel,
       voiceName: hit.voiceName,
       cached: true,
+    };
+  }
+
+  if (!params.apiKey?.trim() || params.keySource !== "byok") {
+    return {
+      ok: false,
+      quotaBlocked: false,
+      status: 403,
+      code: BYOK_REQUIRED_CODE,
+      error: BYOK_REQUIRED_MESSAGE,
     };
   }
 
@@ -411,8 +426,9 @@ async function synthesizeUncachedTts(params: {
     return {
       ok: false,
       quotaBlocked: false,
-      status: 503,
-      error: liteSlot.reason ?? "GEMINI_API_KEY is not configured.",
+      status: 403,
+      code: BYOK_REQUIRED_CODE,
+      error: liteSlot.reason ?? BYOK_REQUIRED_MESSAGE,
     };
   }
 
@@ -424,8 +440,9 @@ async function synthesizeUncachedTts(params: {
     return {
       ok: false,
       quotaBlocked: false,
-      status: 503,
-      error: err instanceof Error ? err.message : "GEMINI_API_KEY is not configured.",
+      status: 403,
+      code: BYOK_REQUIRED_CODE,
+      error: err instanceof Error ? err.message : BYOK_REQUIRED_MESSAGE,
     };
   }
 
@@ -463,7 +480,8 @@ async function synthesizeUncachedTts(params: {
     return {
       ok: false,
       quotaBlocked: !flashSlot.configError,
-      status: flashSlot.configError ? 503 : 429,
+      status: flashSlot.configError ? 403 : 429,
+      ...(flashSlot.configError ? { code: BYOK_REQUIRED_CODE } : {}),
       error:
         flashSlot.reason ??
         "Both TTS daily budgets are exhausted. Cached clips still play free.",
@@ -504,7 +522,7 @@ export async function synthesizeArabicSpeech(params: {
   textArabic: string;
   voiceName?: string;
   apiKey?: string | null;
-  keySource?: AiUsageKeySource;
+  keySource?: AiUsageKeySource | "none";
 }): Promise<TtsResult> {
   const cleaned = normalizeTtsText(params.textArabic);
   if (!cleaned) {
@@ -516,8 +534,12 @@ export async function synthesizeArabicSpeech(params: {
       ? params.voiceName
       : defaultVoiceForDialect(params.dialectId);
   const cacheKey = buildTtsCacheKey(params.dialectId, voiceName, cleaned);
-  const keySource: AiUsageKeySource = params.keySource ?? (params.apiKey ? "byok" : "server");
-  const flightKey = keySource === "byok" ? `${cacheKey}:byok:${params.userId ?? "anon"}` : `${cacheKey}:server`;
+  const keySource: AiUsageKeySource | "none" =
+    params.keySource ?? (params.apiKey?.trim() ? "byok" : "none");
+  const flightKey =
+    keySource === "byok"
+      ? `${cacheKey}:byok:${params.userId ?? "anon"}`
+      : `${cacheKey}:cache-only`;
 
   const existing = inFlightTts.get(flightKey);
   if (existing) {

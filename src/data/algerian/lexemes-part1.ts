@@ -793,7 +793,7 @@ export const ALGERIAN_LEXEMES_PART1: RawLexeme[] = [
   {
     skill: "algerian-u04-s2", kind: "word", ar: "دُور", tr: ["dour", "dor", "duur"],
     en: "turn! / go around", de: "bieg ab! / dreh um", pos: "verb", root: "د-و-ر",
-    exAr: "دُور عْلَى لِيسَار عَنْد الطُّومُوبِيل الْكْحَل.", exTr: "dour 3la lisar 3and TToumoubil lk7al.", exEn: "Turn left at the black car."
+    exAr: "دُور عْلَى لِيسَار عَنْد الطُّومُوبِيل الْكَحْلَا.", exTr: "dour 3la lisar 3and TToumoubil lka7la.", exEn: "Turn left at the black car."
   },
   {
     skill: "algerian-u04-s2", kind: "word", ar: "حْدَا", tr: ["7da", "hda", "7daa"],
