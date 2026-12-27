@@ -104,9 +104,9 @@ export const BULGARIAN_SCENARIOS: ScenarioInsert[] = [
           ),
           c(
             "c2",
-            "Здравей, искам кафе.",
-            "zdravey, iskam kafe.",
-            "Hi, I want coffee.",
+            "Здравей, искам едно кафе за из път.",
+            "zdravey, iskam edno kafe za iz pat.",
+            "Hi, I want one coffee to go.",
             false,
             "With staff you don't know, polite 'Здравейте' + 'моля' sounds much warmer.",
             "t3"
@@ -137,9 +137,9 @@ export const BULGARIAN_SCENARIOS: ScenarioInsert[] = [
           ),
           c(
             "c4",
-            "Няма проблем, довиждане.",
-            "nyama problem, dovizhdane.",
-            "No problem, goodbye.",
+            "Няма проблем, благодаря и довиждане!",
+            "nyama problem, blagodarya i dovizhdane!",
+            "No problem, thank you and goodbye!",
             false,
             "You still need to ask the price and pay first!",
             "t5"

@@ -1261,7 +1261,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "We traveled, but our car broke down on the road!",
         [
           c("c1", "سَافَرْنَا، بَصَّح الطُّومُوبِيل تَاعْنَا طَاحَت أُون بَان فِي الطْرِيق!", "saferna, bassa7 TToumoubil ta3na Ta7et on pan f TTri9!", "We traveled, but our car broke down on the road!", true, "Native Algiers storytelling! سَافَرْنَا + طَاحَت أُون بَان nails the vibe.", "t3a"),
-          c("c2", "إِيه سَافَرْنَا، بَصَّح رَاطِينَا الْبُوس الأَوَّل الصَّبَاح!", "ih saferna, bassa7 raTina lbous l'awwel SSba7!", "Yeah we went, but we missed the first morning bus!", false, "Also great Algiers Darja (رَاطِينَا from French rater)! Let's play the bus branch.", "t3b"),
+          c("c2", "إِيه سَافَرْنَا الصَّبَاح بْكَرِي، بَصَّح رَاطِينَا الْبُوس الأَوَّل فِي لَاقَار!", "ih saferna SSba7 bekri, bassa7 raTina lbous l'awwel f lagar!", "Yeah we traveled early morning, but we missed the first bus at the station!", false, "Also great Algiers Darja (رَاطِينَا from French rater)! Let's play the bus branch.", "t3b"),
           c("c3", "سَافَرْنَا، بَصَّح نْسِيت لَاكَارْت تَاعِي وَالْبُورْتَفُوي فِي الدَّار!", "saferna, bassa7 nsit lakart ta3i w lpourtfouy f ddar!", "We went, but I forgot my ID card and wallet at home!", false, "Valid chaos branch too — watch how نْسِيت triggers a whole new twist!", "t3c"),
         ]
       ),
@@ -1279,7 +1279,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "There wasn't any signal, but someone helped us with his car.",
         [
           c("c1", "مَا كَانْش كَايْن رِيزُو، بَصَّح وَاحَد عَاوَنَّا بَالطُّومُوبِيل تَاعُو.", "ma kanch kayen rizou, bassa7 wa7ed 3awenna b TToumoubil ta3ou.", "There wasn't any signal, but someone helped us with his car.", true, "Textbook past existential negation: مَا كَانْش كَايْن + عَاوَنَّا!", "t5"),
-          c("c2", "مَا كَان رِيزُو، مَشِينَا حَتَّى لَلْقَار.", "ma kan rizou, mchina 7etta l lgar.", "There was no signal, we walked to the station.", false, "Watch out: always close negated كَان with -ش → مَا كَانْش.", "t5"),
+          c("c2", "مَا كَان رِيزُو قَاع فِي الطْرِيق، مَشِينَا عْلَى رَجْلِينَا حَتَّى لَلْقَار.", "ma kan rizou ga3 f TTri9, mchina 3la rejlina 7etta l lgar.", "There was no signal at all on the road, we walked on foot to the station.", false, "Watch out: always close negated كَان with -ش → مَا كَانْش.", "t5"),
         ]
       ),
       npc(
@@ -1296,7 +1296,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "It was super packed, we stayed standing a whole hour!",
         [
           c("c1", "كَان مْعَمَّر بَزَّاف، قْعَدْنَا وَاقْفِين سَاعَة كَامْلَة!", "kan m3ammer bezzaf, 93adna wa9fin sa3a kamla!", "It was super packed, we stayed standing a whole hour!", true, "Classic Algiers idiom: قْعَدْنَا وَاقْفِين ('we stayed standing') with كَان!", "t5"),
-          c("c2", "كُنَّا مْقَلْقِين بَزَّاف، بَصَّح وَصَلْنَا فِي اللَّخَّر.", "kounna m9el9in bezzaf, bassa7 wSalna f llakhkhar.", "We were super annoyed, but we arrived in the end.", false, "Great use of كُنَّا + plural participle!", "t5"),
+          c("c2", "كُنَّا مْقَلْقِين بَزَّاف، بَصَّح الْحَمْدُ لِلَّه وَصَلْنَا فِي اللَّخَّر.", "kounna m9el9in bezzaf, bassa7 l7amdoullah wSalna f llakhkhar.", "We were super annoyed, but thank God we arrived in the end.", false, "Great use of كُنَّا + plural participle!", "t5"),
         ]
       ),
       npc(
@@ -1313,7 +1313,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "Thank God he had money and paid for everything!",
         [
           c("c1", "الْحَمْدُ لِلَّه كَان عَنْدُو دْرَاهَم وَخَلَّص كُلّ شِي!", "l7amdoullah kan 3andou drahem w khalles koul chi!", "Thank God he had money and paid for everything!", true, "Clean past possession كَان عَنْدُو + خَلَّص!", "t5"),
-          c("c2", "مَا كَانْش عَنْدْنَا بَزَّاف، بَصَّح سَلَّفْلِي.", "ma kanch 3andna bezzaf, bassa7 sellefli.", "We didn't have much, but he lent me some.", false, "Spot-on مَا كَانْش عَنْدْنَا and سَلَّفْلِي ('he lent me')!", "t5"),
+          c("c2", "مَا كَانْش عَنْدْنَا بَزَّاف دْرَاهَم، بَصَّح هُوَّ سَلَّفْلِي شْوِيَّة.", "ma kanch 3andna bezzaf drahem, bassa7 houwa sellefli chwiya.", "We didn't have much money, but he lent me some.", false, "Spot-on مَا كَانْش عَنْدْنَا and سَلَّفْلِي ('he lent me')!", "t5"),
         ]
       ),
       npc(
@@ -1347,7 +1347,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "Yeah thanks, we forgot everything — it turned out amazing!",
         [
           c("c1", "إِيه اللَّه يْسَلَّمَك، نْسِينَا كُلّ شِي — فَاتَت هَايْلَة!", "ih llah ysellmek, nsina koul chi — fatet hayla!", "Yeah thanks, we forgot everything — it turned out amazing!", true, "Perfect! Reply to بْصَحَّتْكُم + نْسِينَا + فَاتَت هَايْلَة!", "t9"),
-          c("c2", "إِيه، غِير رْقَدْنَا كِي رْجَعْنَا بَصَّح عَجْبَتْنَا.", "ih, ghir r9adna ki rja3na bassa7 3ejbetna.", "Yeah, we just crashed when we got back, though we loved it.", false, "Super natural Algiers rhythm too!", "t9"),
+          c("c2", "إِيه، غِير رْقَدْنَا دِيرِيكْت كِي رْجَعْنَا لَلدَّار بَصَّح عَجْبَتْنَا بَزَّاف.", "ih, ghir r9adna direkt ki rja3na l ddar bassa7 3ejbetna bezzaf.", "Yeah, we just crashed straight away when we got back home, though we loved it a lot.", false, "Super natural Algiers rhythm too!", "t9"),
         ]
       ),
       npc(
@@ -1364,7 +1364,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "You're right, we laughed until we forgot the stress!",
         [
           c("c1", "عَنْدَك الْحَقّ، ضْحَكْنَا حَتَّى نْسِينَا الْقَلَق!", "3andek l7a9, D7akna 7etta nsina l9ala9!", "You're right, we laughed until we forgot the stress!", true, "Pure gold: عَنْدَك الْحَقّ + حَتَّى نْسِينَا!", "t9"),
-          c("c2", "إِيه، كَانَت هَايْلَة مْعَا الصُّحَاب.", "ih, kanet hayla m3a SS7ab.", "Yeah, it was awesome with the crew.", false, "Love the Algiers slang الصُّحَاب ('the guys/friends')!", "t9"),
+          c("c2", "إِيه وَلَّه، كَانَت هَايْلَة بَزَّاف مْعَا الصُّحَاب وَضْحَكْنَا كَامَل.", "ih wellah, kanet hayla bezzaf m3a SS7ab w D7akna kamel.", "Yeah honestly, it was super awesome with the crew and we all laughed.", false, "Love the Algiers slang الصُّحَاب ('the guys/friends')!", "t9"),
         ]
       ),
       npc(
@@ -1381,7 +1381,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "Deal, God willing we'll plan it and we won't forget you!",
         [
           c("c1", "صَافِي، إِنْ شَاءَ اللَّه نْخَطَّطُوهَا وَمَا نَنْسَاوْكْش!", "safi, nchallah nkhaTTouha w ma nensawkch!", "Deal, God willing we'll plan it and we won't forget you!", true, "Huge A2 win: negated defective + clitic مَا نَنْسَاوْكْش!"),
-          c("c2", "مَاكَايْنْش مُشْكِل، نْعَيَّطْلَك قْبَل الْوِيكَاند!", "makaynch mouchkil, n3ayyeTlek 9bel lweekend!", "No problem, I'll call you before the weekend!", false, "Warm and clean! Try squeezing in مَا نَنْسَاوْكْش next run."),
+          c("c2", "مَاكَايْنْش مُشْكِل خُويَا، نْعَيَّطْلَك قْبَل الْوِيكَاند بْيُومَيْن!", "makaynch mouchkil khouya, n3ayyeTlek 9bel lweekend b youmayn!", "No problem brother, I'll call you two days before the weekend!", false, "Warm and clean! Try squeezing in مَا نَنْسَاوْكْش next run."),
           c("c3", "مَا نَنْسَاك.", "ma nensak.", "I won't forget you.", false, "Missing the closing -ش! Always close negated verbs: مَا نَنْسَاكْش."),
         ]
       ),
@@ -1435,7 +1435,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "Okay, here are the keys and give it to him quickly before he leaves!",
         [
           c("c1", "صَافِي، هَاك الْمْفَاتَح وَعْطِيهَالُه بْسُرْعَة قْبَل مَا يَخْرُج!", "safi, hak lmfate7 w 3Tihalu b sour3a 9bel ma yakhrouj!", "Okay, here are the keys and give it to him quickly before he leaves!", true, "Gold-medal double clitic: عْطِي + هَا (bag, f.) + لُه (to him)!", "t5"),
-          c("c2", "عْطِي لُه الْكَابَا، بَصَّح مَا تْعَطَّلْش.", "3Ti luh lkaba, bassa7 ma t3aTTelch.", "Give him the bag, though don't be late.", false, "Works, though Algiers glues the pronouns together: عْطِيهَالُه.", "t5"),
+          c("c2", "عْطِي لُه الْكَابَا تَاعُو دُرْك، بَصَّح عْلَى بَالَك مَا تْعَطَّلْش عْلَى الدَّار.", "3Ti luh lkaba ta3ou dourk, bassa7 3la balek ma t3aTTelch 3la ddar.", "Give him his bag now, though watch out don't be late getting home.", false, "Works, though Algiers glues the pronouns together: عْطِيهَالُه.", "t5"),
         ]
       ),
       npc(
@@ -1452,7 +1452,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "I have two thousand dinars, take them and give them to her from me!",
         [
           c("c1", "عَنْدِي أَلْفَيْن دِينَار، خُودْهُم وَعْطِيهُمْلْهَا مْن عَنْدِي!", "3andi alfayn dinar, khoudhoum w 3Tihoumlha men 3andi!", "I have two thousand dinars, take them and give them to her from me!", true, "Double-clitic flex: عْطِي + هُم (them) + لْهَا (to her)!", "t5"),
-          c("c2", "رَانِي عْطِيتْلَك الصَّرْف، بَصَّح مَا تْضَيَّعُوش!", "rani 3Titlek SSarf, bassa7 ma TDayy3ouch!", "I gave you the cash, though don't lose it!", false, "Smooth! Love the negated clitic مَا تْضَيَّعُوش.", "t5"),
+          c("c2", "رَانِي عْطِيتْلَك الصَّرْف كَامَل، بَصَّح عَفَاك مَا تْضَيَّعُوش فِي الطْرِيق!", "rani 3Titlek SSarf kamel, bassa7 3afak ma TDayy3ouch f TTri9!", "I gave you all the cash, though please don't lose it on the way!", false, "Smooth! Love the negated clitic مَا تْضَيَّعُوش.", "t5"),
         ]
       ),
       npc(
@@ -1503,7 +1503,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "Haha good, and when you finish bring them to me before eight!",
         [
           c("c1", "هَاهَا مْلِيح، وَكِي تْكَمَّل جِيبْهُمْلِي قْبَل الثَّمَانْيَة!", "haha mli7, w ki tkemmel jibhoumli 9bel tthmenya!", "Haha good, and when you finish bring them to me before eight!", true, "Double clitic nailed: جِيب + هُم + لِي!", "t9"),
-          c("c2", "مَاكَايْنْش مُشْكِل، رَجَّعْهُمْلِي غُدْوَا الصَّبَاح.", "makaynch mouchkil, rejja3houmli ghoudwa SSba7.", "No problem, bring them back to me tomorrow morning.", false, "Also killer double clitic: رَجَّعْهُمْلِي!", "t9"),
+          c("c2", "مَاكَايْنْش مُشْكِل، رَجَّعْهُمْلِي غُدْوَا الصَّبَاح بْكَرِي قْبَل الْخْدْمَة.", "makaynch mouchkil, rejja3houmli ghoudwa SSba7 bekri 9bel lkhedma.", "No problem, bring them back to me early tomorrow morning before work.", false, "Also killer double clitic: رَجَّعْهُمْلِي!", "t9"),
         ]
       ),
       npc(
@@ -1520,7 +1520,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "Don't mention it bro, just return them to me when you find time!",
         [
           c("c1", "مَا بَيْنَاتْنَاش خُويَا، غِير رَجَّعْهُمْلِي كِي تْلْقَى الْوَقْت!", "ma baynatnach khouya, ghir rejja3houmli ki tel9a lwa9t!", "Don't mention it bro, just return them to me when you find time!", true, "Pure Algiers warmth: مَا بَيْنَاتْنَاش + رَجَّعْهُمْلِي!", "t9"),
-          c("c2", "اللَّه يْعَيَّشَك، بَصَّح مَا تَنْسَاش الْمْفَاتَح!", "llah y3aychek, bassa7 ma tensach lmfate7!", "Bless you, just don't forget the keys!", false, "Funny & authentic family banter!", "t9"),
+          c("c2", "اللَّه يْعَيَّشَك خُويَا، بَصَّح مَا تَنْسَاش الْمْفَاتَح عْلَى الطَّابْلَة تَمَّا!", "llah y3aychek khouya, bassa7 ma tensach lmfate7 3la TTabla temma!", "Bless you brother, just don't forget the keys on the table there!", false, "Funny & authentic family banter!", "t9"),
         ]
       ),
       npc(
@@ -1537,7 +1537,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "Just the battery — charge your phone and don't forget it at my uncle's!",
         [
           c("c1", "غِير الْبَطَّارِيَّة — شَارْجِي تْلِيفُونَك وَمَا تَنْسَاهْش عَنْد خَالِي!", "ghir lbaTTariya — charji tilifounek w ma tensahch 3and khali!", "Just the battery — charge your phone and don't forget it at my uncle's!", true, "Combo win: French loan شَارْجِي + masculine negated clitic مَا تَنْسَاهْش!"),
-          c("c2", "طْرِيق السَّلَامَة، عَيَّطْلِي كِي تَوْصَل!", "Tri9 ssalama, 3ayyeTli ki tawSal!", "Safe drive, call me when you get there!", false, "Warm Algiers send-off with عَيَّطْلِي + Form I تَوْصَل!"),
+          c("c2", "طْرِيق السَّلَامَة خُويَا، كِي تَوْصَل لْخَالِي عَيَّطْلِي وَطَمَّنِّي عَلِيك!", "Tri9 ssalama khouya, ki tawSal l khali 3ayyeTli w Tammenni 3lik!", "Safe drive brother, when you reach my uncle's call me and let me know you're okay!", false, "Warm Algiers send-off with عَيَّطْلِي + Form I تَوْصَل!"),
           c("c3", "مَا تَنْسَاه.", "ma tensah.", "Don't forget it.", false, "Missing the closing -ش! Negated imperative needs مَا تَنْسَاهْش."),
         ]
       ),
@@ -1573,7 +1573,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "So sorry Ines, I have to finish urgent work and I couldn't get out!",
         [
           c("c1", "سْمَحْلِي بَزَّاف إِينَاس، لَازَم نْكَمَّل خْدْمَة عَاجْلَة وَمَا قْدَرْتْش نَخْرُج!", "sma7li bezzaf inas, lazem nkemmel khedma 3ajla w ma 9dertch nakhrouj!", "So sorry Ines, I have to finish urgent work and I couldn't get out!", true, "Textbook Algiers modal stack: لَازَم + bare subjunctive نْكَمَّل, then مَا قْدَرْتْش نَخْرُج!", "t3a"),
-          c("c2", "سْمَحْلِي، الْوَالِدَة سَحْقَتْنِي فِي الدَّار — مَا نَقْدَرْش نْجِي اللِّيلَة.", "sma7li, lwalida sa79etni f ddar — ma ne9derch nji llila.", "Sorry, mom needed me at home — I can't come tonight.", false, "Very authentic Algiers reason! Let's hear her warm reply.", "t3b"),
+          c("c2", "سْمَحْلِي بَزَّاف، الْوَالِدَة سَحْقَتْنِي فِي الدَّار — مَا نَقْدَرْش نْجِي اللِّيلَة.", "sma7li bezzaf, lwalida sa79etni f ddar — ma ne9derch nji llila.", "So sorry, mom needed me at home — I can't come tonight.", false, "Very authentic Algiers reason! Let's hear her warm reply.", "t3b"),
           c("c3", "سْمَحْلِي، مَا نْجِيش اللِّيلَة، خَلِّي نَهْدْرُو غُدْوَا.", "sma7li, ma njich llila, khalli nehdrou ghoudwa.", "Sorry, I'm not coming tonight, let's talk tomorrow.", false, "A bit abrupt without لَازَم/مَا قْدَرْتْش — watch Ines tease you for details!", "t3c"),
         ]
       ),
@@ -1591,7 +1591,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "Tough today, though maybe I'll finish at ten — I don't want to keep you waiting!",
         [
           c("c1", "صْعِيبَة الْيُوم، بَصَّح يُمْكِن نْكَمَّل عْلَى الْعَشْرَة — مَا نَحَبّْش نْعَطْلَك!", "S3iba lyoum, bassa7 yemken nkemmel 3la l3achra — ma n7ebbch n3aTTlek!", "Tough today, though maybe I'll finish at ten — I don't want to keep you waiting!", true, "So polite and real: يُمْكِن + مَا نَحَبّْش نْعَطْلَك!", "t5"),
-          c("c2", "لَالَا مَا نَقْدَرْش اللِّيلَة، خَلِّيهَا لْيُوم آخَر يْعَيِّشَك.", "lala ma ne9derch llila, khalliha l youm akher y3ayychek.", "No I can't tonight, let's leave it for another day please.", false, "Clean polite decline using مَا نَقْدَرْش + Algiers يْعَيِّشَك!", "t5"),
+          c("c2", "لَالَا وَلَّه مَا نَقْدَرْش اللِّيلَة، خَلِّيهَا لْيُوم آخَر نْكُون فِيه فَارَغ يْعَيِّشَك.", "lala wellah ma ne9derch llila, khalliha l youm akher nkoun fih faragh y3ayychek.", "No honestly I can't tonight, let's leave it for another day when I'm free please.", false, "Clean polite decline using مَا نَقْدَرْش + Algiers يْعَيِّشَك!", "t5"),
         ]
       ),
       npc(
@@ -1608,7 +1608,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "Will do, bless you! Let's move the date and I'll make it up to you soon!",
         [
           c("c1", "يَبْلَغ اللَّه يْخَلِّيك! نْبَدْلُو الرُّونْدِيفُو وَنْعَوْضْهَالَك قْرِيب!", "yeblegh llah ykhallik! nbedlou rroundivou w n3awDhalek 9rib!", "Will do, bless you! Let's move the date and I'll make it up to you soon!", true, "High-level Algiers grace: يَبْلَغ + نْبَدْلُو الرُّونْدِيفُو + نْعَوْضْهَالَك!", "t5"),
-          c("c2", "إِيه نْعَوْضْهَالَك بْقَهْوَة وَلَّا عْشَا وَيْن مَا تَحَبِّي.", "ih n3awDhalek b 9ahwa wella 3cha win ma t7ebbi.", "Yeah I'll make it up with coffee or dinner wherever you want.", false, "Super warm follow-up — matches feminine تَحَبِّي!", "t5"),
+          c("c2", "إِيه أَكِيد نْعَوْضْهَالَك بْقَهْوَة وَلَّا عْشَا زَيْن وَيْن مَا تَحَبِّي نْتِيا.", "ih akid n3awDhalek b 9ahwa wella 3cha zayn win ma t7ebbi ntiya.", "Yeah definitely I'll make it up with coffee or a nice dinner wherever you want.", false, "Super warm follow-up — matches feminine تَحَبِّي!", "t5"),
         ]
       ),
       npc(
@@ -1625,7 +1625,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "You're right, my bad — I couldn't leave because a surprise guest came!",
         [
           c("c1", "حَقَّك عَلِيَّا، مَا قْدَرْتْش نَخْرُج خَاطَر جَا ضَيْف بْلَا مَا نَعْرَف!", "7a99ek 3liya, ma 9dertch nakhrouj khater ja Dayf bla ma na3ref!", "You're right, my bad — I couldn't leave because a surprise guest came!", true, "Textbook Algiers apology repair: حَقَّك عَلِيَّا + خَاطَر!", "t5"),
-          c("c2", "سْمَحْلِي، كَان لَازَم نْعَيَّطْلَك بْكَرِي كْتَر.", "sma7li, kan lazem n3ayyeTlek bekri kter.", "Sorry, I should have called you earlier.", false, "Awesome past modal: كَان لَازَم ('I should have')!", "t5"),
+          c("c2", "سْمَحْلِي بَزَّاف، كَان لَازَم نْعَيَّطْلَك بْكَرِي كْتَر قْبَل مَا تْوَجْدِي رُوحَك.", "sma7li bezzaf, kan lazem n3ayyeTlek bekri kter 9bel ma twajdi rou7ek.", "So sorry, I should have called you much earlier before you got ready.", false, "Awesome past modal: كَان لَازَم ('I should have')!", "t5"),
         ]
       ),
       npc(
@@ -1642,7 +1642,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "Does Friday night work for you? Or maybe Saturday morning.",
         [
           c("c1", "الْجُمْعَة فِي اللِّيل تْوَاتِيك؟ وَلَّا يُمْكِن السَّبْت الصَّبَاح.", "ljem3a f llil twatik? wella yemken ssebt SSba7.", "Does Friday night work for you? Or maybe Saturday morning.", true, "Effortless Algiers scheduling: تْوَاتِيك + يُمْكِن!", "t7a"),
-          c("c2", "خَلِّي نْدِيرُوهَا قَهْوَة خْفِيفَة السَّبْت فِي دِيدُوش!", "khalli ndirouha 9ahwa khfifa ssebt f didouch!", "Let's make it a quick coffee Saturday on Didouche!", false, "Fun pivot to a casual daytime terrace coffee!", "t7b"),
+          c("c2", "خَلِّي نْدِيرُوهَا قَهْوَة خْفِيفَة السَّبْت الصَّبَاح فِي دِيدُوش مَرَاد!", "khalli ndirouha 9ahwa khfifa ssebt SSba7 f didouch mourad!", "Let's make it a quick coffee Saturday morning on Didouche Mourad!", false, "Fun pivot to a casual daytime terrace coffee!", "t7b"),
         ]
       ),
       npc(
@@ -1659,7 +1659,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "Don't worry, this time I won't flake and dinner's on me!",
         [
           c("c1", "مَا تْخَمِّيش، هَاد الْمَرَّة مَا نْغِيبْش وَالْعْشَا عَلِيَّا!", "ma tkhammich, had lmarra ma nghibch w l3cha 3liya!", "Don't worry, this time I won't flake and dinner's on me!", true, "Feminine مَا تْخَمِّيش + وَالْعْشَا عَلِيَّا ('dinner's on me')!", "t9"),
-          c("c2", "وَعْد، إِنْ شَاءَ اللَّه نْكُون قْبَلَك تَمَّا!", "wa3d, nchallah nkoun 9belek temma!", "Promise, God willing I'll be there before you!", false, "Strong promise with نْكُون!", "t9"),
+          c("c2", "وَعْد عَلِيَّا، إِنْ شَاءَ اللَّه نْكُون قْبَلَك تَمَّا وَالْقَهْوَة عَلِيَّا!", "wa3d 3liya, nchallah nkoun 9belek temma w l9ahwa 3liya!", "Promise, God willing I'll be there before you and coffee's on me!", false, "Strong promise with نْكُون!", "t9"),
         ]
       ),
       npc(
@@ -1676,7 +1676,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "Deal, just remind me Friday night with a text!",
         [
           c("c1", "صَافِي، غِير فَكْرِينِي لْجُمْعَة فِي اللِّيل بْمِيسَاج!", "safi, ghir fekrini ljem3a f llil b misaj!", "Deal, just remind me Friday night with a text!", true, "Spot-on feminine imperative فَكْرِينِي ('remind me', speaking to Ines)!", "t9"),
-          c("c2", "غِير فَكْرِينِي غُدْوَا وَنْتَأَكَّدْلَك الْوَقْت!", "ghir fekrini ghoudwa w net'ekkedlek lwa9t!", "Just remind me tomorrow and I'll confirm the time with you!", false, "Also very natural Algiers phrasing with فَكْرِينِي + نْتَأَكَّدْلَك!", "t9"),
+          c("c2", "غِير فَكْرِينِي غُدْوَا الصَّبَاح وَنْتَأَكَّدْلَك الْوَقْت وَالْبْلَاصَة!", "ghir fekrini ghoudwa SSba7 w net'ekkedlek lwa9t w lblaSa!", "Just remind me tomorrow morning and I'll confirm the time and place with you!", false, "Also very natural Algiers phrasing with فَكْرِينِي + نْتَأَكَّدْلَك!", "t9"),
         ]
       ),
       npc(
@@ -1693,7 +1693,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "May God keep you Ines, bless you, take care!",
         [
           c("c1", "رَبِّي يْخَلِّيك إِينَاس، يَعْطِيك الصَّحَّة، تَبْقَاي عَلَى خِير!", "rabbi ykhallik inas, ya3Tik ssa77a, teb9ay 3la khir!", "May God keep you Ines, bless you, take care!", true, "Feminine تَبْقَاي عَلَى خِير — authentic Algiers warmth!"),
-          c("c2", "صَحِّيتِي إِينَاس، نَتْلَاقَاو قْرِيب إِنْ شَاءَ اللَّه!", "sa77iti inas, netla9aw 9rib nchallah!", "Thanks Ines, see you soon God willing!", false, "Great feminine صَحِّيتِي too!"),
+          c("c2", "صَحِّيتِي إِينَاس، يَعْطِيك الصَّحَّة وَنَتْلَاقَاو قْرِيب إِنْ شَاءَ اللَّه!", "sa77iti inas, ya3Tik ssa77a w netla9aw 9rib nchallah!", "Thanks Ines, bless you and see you soon God willing!", false, "Great feminine صَحِّيتِي too!"),
           c("c3", "تَبْقَى عَلَى خِير.", "teb9a 3la khir.", "Take care (m.).", false, "Ines is feminine — add -ي: تَبْقَاي عَلَى خِير!"),
         ]
       ),
@@ -2059,7 +2059,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "Okay, I closed it right now! And I don't know when the plumber's coming.",
         [
           c("c1", "صَافِي، سَكَّرْتْهَا دُرْك! وَمَاعْلَابَالِيش وَقْتَاش يْجِي لْبْلُومْبِي.", "safi, sekkert'ha dourk! w ma 3labalich wa9tach yji lbloumbi.", "Okay, I closed it right now! And I don't know when the plumber's coming.", true, "Killer Algiers bonus idiom: مَاعْلَابَالِيش ('I have no idea') + سَكَّرْتْهَا!", "t5"),
-          c("c2", "شُفْت كُلّ شِي وَغْلَقْت السَّبَالَة — بَصَّح لَازَم تْتْصَلَّح الْيُوم.", "chouft koul chi w ghla9t ssabala — bassa7 lazem tetSella7 lyoum.", "I checked everything and shut the tap — though it has to be fixed today.", false, "Natural synonym غْلَقْت alongside سَكَّرْتْهَا!", "t5"),
+          c("c2", "شُفْت كُلّ شِي وَغْلَقْت السَّبَالَة مْلِيح — بَصَّح لَازَم تْتْصَلَّح الْيُوم.", "chouft koul chi w ghla9t ssabala mli7 — bassa7 lazem tetSella7 lyoum.", "I checked everything and shut the tap well — though it has to be fixed today.", false, "Natural synonym غْلَقْت alongside سَكَّرْتْهَا!", "t5"),
         ]
       ),
       npc(
@@ -2076,7 +2076,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "I flipped it up twice and it trips again, we need an electrician!",
         [
           c("c1", "طَلَّعْتُه مَرَّتَيْن وَيْعَاوَد يْطِيح، لَازَمْلْنَا إِيلِكْتْرِيسْيَان!", "Talla3tou merrtayn w y3awed yTi7, lazemlna iliktrisiyan!", "I flipped it up twice and it trips again, we need an electrician!", true, "Pure Algiers household fluency: يْعَاوَد يْطِيح + لَازَمْلْنَا!", "t5"),
-          c("c2", "مَا قْدَرْتْش نْشَعَّل الضَّوّ فِي الْبِيت، عَيَّطْلُه يْعَيِّشَك!", "ma 9dertch ncha33el DDaw f lbit, 3ayyeTlou y3ayychek!", "I couldn't turn on the light in the room, call him please!", false, "Clean housing vocab (نْشَعَّل الضَّوّ) + عَيَّطْلُه يْعَيِّشَك!", "t5"),
+          c("c2", "مَا قْدَرْتْش نْشَعَّل الضَّوّ فِي الْبِيت وَالكُوزِينَة، عَيَّطْلُه يْعَيِّشَك!", "ma 9dertch ncha33el DDaw f lbit w lkouzina, 3ayyeTlou y3ayychek!", "I couldn't turn on the light in the room and kitchen, call him please!", false, "Clean housing vocab (نْشَعَّل الضَّوّ) + عَيَّطْلُه يْعَيِّشَك!", "t5"),
         ]
       ),
       npc(
@@ -2110,7 +2110,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "You call him uncle, and when he finishes do we pay him or deduct the cost from rent?",
         [
           c("c1", "عَيَّطْلُه نْتَا عَمِّي، وَكِي يْكَمَّل نَخَلْصُوه وَلَّا تْنَقَّص السُّومَة مْن الْكْرَا؟", "3ayyeTlou nta 3ammi, w ki ykemmel nkhallsouh wella tna99eS ssouma mel kra?", "You call him uncle, and when he finishes do we pay him or deduct the cost from rent?", true, "Spot-on tenant negotiation in Darja: نَخَلْصُوه / تْنَقَّص السُّومَة مْن الْكْرَا!", "t7a"),
-          c("c2", "جَارِي يَعْرَف بْلُومْبِي هَايْل، خَلِّي نْعَيَّطْلُه وَنَبْعَتْلَك السُّومَة!", "jari ya3ref bloumbi hayel, khalli n3ayyeTlou w neb3atlek ssouma!", "My neighbor knows a great plumber, let me call him and send you the price!", false, "Proactive neighbor-network branch!", "t7b"),
+          c("c2", "جَارِي يَعْرَف بْلُومْبِي هَايْل وَثِقَة، خَلِّي نْعَيَّطْلُه وَنَبْعَتْلَك السُّومَة دُرْك!", "jari ya3ref bloumbi hayel w thi9a, khalli n3ayyeTlou w neb3atlek ssouma dourk!", "My neighbor knows a great, reliable plumber, let me call him and send you the price now!", false, "Proactive neighbor-network branch!", "t7b"),
         ]
       ),
       npc(
@@ -2127,7 +2127,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "Bless you uncle Mourad, I'm staying home until five.",
         [
           c("c1", "يَعْطِيك الصَّحَّة عَمِّي مُرَاد، رَانِي قَاعَد فِي الدَّار حَتَّى لَلْخَمْسَة.", "ya3Tik ssa77a 3ammi mourad, rani 9a3ed f ddar 7etta l lkhamsa.", "Bless you uncle Mourad, I'm staying home until five.", true, "Super natural رَانِي قَاعَد ('I'm staying around') + حَتَّى لْـ!", "t9"),
-          c("c2", "رَبِّي يْخَلِّيك عَمِّي، عَيَّطْلِي قْبَل مَا يَجِي بَاش نْحَلّ لُه الْبَاب!", "rabbi ykhallik 3ammi, 3ayyeTli 9bel ma yji bach n7all lou lbab!", "God keep you uncle, call me before he comes so I can open the door for him!", false, "Clean singular نْحَلّ لُه ('I open for him') + عَيَّطْلِي!", "t9"),
+          c("c2", "رَبِّي يْخَلِّيك عَمِّي، عَيَّطْلِي قْبَل مَا يَجِي بَاش نْحَلّ لُه الْبَاب دِيرِيكْت!", "rabbi ykhallik 3ammi, 3ayyeTli 9bel ma yji bach n7all lou lbab direkt!", "God keep you uncle, call me before he comes so I can open the door right away!", false, "Clean singular نْحَلّ لُه ('I open for him') + عَيَّطْلِي!", "t9"),
         ]
       ),
       npc(
@@ -2144,7 +2144,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "Deal, I'll call him now and send you the receipt on WhatsApp!",
         [
           c("c1", "صَافِي، دُرْك نْعَيَّطْلُه وَنَبْعَتْلَك الْوَرْقَة فِي وَاتْسَاب!", "safi, dourk n3ayyeTlou w neb3atlek lwar9a f watsab!", "Deal, I'll call him now and send you the receipt on WhatsApp!", true, "Clean double indirect-verb sequence: نْعَيَّطْلُه + نَبْعَتْلَك!", "t9"),
-          c("c2", "مُتَّفْقِين عَمِّي، يَعْطِيك الصَّحَّة عَلَى تَعَاوُنَك!", "mouttaf9in 3ammi, ya3Tik ssa77a 3la ta3awnek!", "Agreed uncle, thank you for cooperating!", false, "Very polite and warm!", "t9"),
+          c("c2", "مُتَّفْقِين عَمِّي مُرَاد، يَعْطِيك الصَّحَّة بَزَّاف عَلَى تَعَاوُنَك مْعَايَا!", "mouttaf9in 3ammi mourad, ya3Tik ssa77a bezzaf 3la ta3awnek m3aya!", "Agreed uncle Mourad, thank you so much for cooperating with me!", false, "Very polite and warm!", "t9"),
         ]
       ),
       npc(
@@ -2161,7 +2161,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "Yes of course uncle, I'll call you straight away! Take care.",
         [
           c("c1", "إِيه أَكِيد عَمِّي، نْعَيَّطْلَك دِيرِيكْت! تَبْقَى عَلَى خِير.", "ih akid 3ammi, n3ayyeTlek direkt! teb9a 3la khir.", "Yes of course uncle, I'll call you straight away! Take care.", true, "Flawless Algiers register with an older landlord!"),
-          c("c2", "وَفِيك بَارَك اللَّه عَمِّي، نَبْعَتْلَك مِيسَاج كِي يْكَمَّل!", "w fik barak llah 3ammi, neb3atlek misaj ki ykemmel!", "And blessings to you uncle, I'll text you when he's done!", false, "Bonus: وَفِيك بَارَك اللَّه is the exact classic reply to بَارَك اللَّه فِيك!"),
+          c("c2", "وَفِيك بَارَك اللَّه عَمِّي مُرَاد، نَبْعَتْلَك مِيسَاج كِي يْكَمَّل كُلّ شِي!", "w fik barak llah 3ammi mourad, neb3atlek misaj ki ykemmel koul chi!", "And blessings to you uncle Mourad, I'll text you when he finishes everything!", false, "Bonus: وَفِيك بَارَك اللَّه is the exact classic reply to بَارَك اللَّه فِيك!"),
           c("c3", "أُوكِي بَاي.", "ouki bay.", "Okay bye.", false, "Way too casual for an older Algiers landlord like Si Mourad — use تَبْقَى عَلَى خِير!"),
         ]
       ),
@@ -2215,7 +2215,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "Bismillah! Honestly it melts in the mouth, bless you Hajja!",
         [
           c("c1", "بِسْمِ اللَّه! وَلَّه غِير ذَايَب فِي الْفُم، يَعْطِيك الصَّحَّة يَا الْحَاجَّة!", "bismillah! wellah ghir dhayeb f lfoumm, ya3Tik ssa77a ya l7ajja!", "Bismillah! Honestly it melts in the mouth, bless you Hajja!", true, "Native-level food compliment: ذَايَب فِي الْفُم ('melts in the mouth')!", "t5"),
-          c("c2", "بْنِين بَزَّاف، عْطِينِي السِّرّ تَاع الْعَسَل!", "bnin bezzaf, 3Tini ssirr ta3 l3asel!", "So delicious, give me the honey secret!", false, "She'll talk about semolina and honey for an hour — pure gold!", "t5"),
+          c("c2", "بْنِين بَزَّاف يَا الْحَاجَّة، عْطِينِي السِّرّ تَاع الْعَسَل وَالسْمِيد رَبِّي يْخَلِّيك!", "bnin bezzaf ya l7ajja, 3Tini ssirr ta3 l3asel w ssmid rabbi ykhallik!", "So delicious Hajja, give me the honey and semolina secret God keep you!", false, "She'll talk about semolina and honey for an hour — pure gold!", "t5"),
         ]
       ),
       npc(
@@ -2283,7 +2283,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "Honestly thank God I'm full and drank two — my stomach can't take more!",
         [
           c("c1", "وَلَّه الْحَمْدُ لِلَّه رَانِي شَبْعَان وَشْرَبْت زُوج — كَرْشِي مَا تَقْدَرْش تْزِيد!", "wellah l7amdoullah rani cheb3an w chrebt zouj — kerchi ma te9derch tzid!", "Honestly thank God I'm full and drank two — my stomach can't take more!", true, "Warm, funny, culturally spot-on refusal that makes the whole room laugh!", "t9"),
-          c("c2", "صَافِي يْكْفِي الْحَمْدُ لِلَّه، دَايْمَا الْقَعْدَة تَاعْكُم مْحَلَّاة!", "safi yekfi l7amdoullah, dayma l9a3da ta3koum m7alla!", "That's plenty thank God, your hangout is always so sweet!", false, "High-register warmth: دَايْمَا + الْقَعْدَة تَاعْكُم مْحَلَّاة!", "t9"),
+          c("c2", "صَافِي يْكْفِي الْحَمْدُ لِلَّه يَا الْحَاجَّة، دَايْمَا الْقَعْدَة تَاعْكُم مْحَلَّاة وَشَابَّة!", "safi yekfi l7amdoullah ya l7ajja, dayma l9a3da ta3koum m7alla w chabba!", "That's plenty thank God Hajja, your hangout is always so sweet and lovely!", false, "High-register warmth: دَايْمَا + الْقَعْدَة تَاعْكُم مْحَلَّاة!", "t9"),
         ]
       ),
       npc(
@@ -2300,7 +2300,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "I don't feel like a stranger at all, your home feels like mine — blessings!",
         [
           c("c1", "مَا نْحَسّْش رُوحِي غْرِيب قَاع، دَارْكُم كِي دَارِي — بَارَك اللَّه فِيك!", "ma n7essch rou7i ghrib ga3, darkoum ki dari — barak llah fik!", "I don't feel like a stranger at all, your home feels like mine — blessings!", true, "10/10 Algerian hospitality fluency with كِي دَارِي ('just like my home')!", "t9"),
-          c("c2", "صَافِي كِي دَارِي وَلَّه، كَرْشِي فَرْحَت قْبَل قَلْبِي!", "safi ki dari wellah, kerchi fer7et 9bel 9albi!", "Totally like my own home honestly, my stomach smiled before my heart!", false, "Pure comedy gold with كِي دَارِي!", "t9"),
+          c("c2", "صَافِي كِي دَارِي وَلَّه يَا الْحَاجَّة، كَرْشِي فَرْحَت قْبَل قَلْبِي الْيُوم!", "safi ki dari wellah ya l7ajja, kerchi fer7et 9bel 9albi lyoum!", "Totally like my own home honestly Hajja, my stomach smiled before my heart today!", false, "Pure comedy gold with كِي دَارِي!", "t9"),
         ]
       ),
       npc(
@@ -2317,7 +2317,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
         "And blessings to you Hajja, will pass it on God willing! Take care everyone!",
         [
           c("c1", "وَفِيك بَارَك اللَّه يَا الْحَاجَّة، يَبْلَغ إِنْ شَاءَ اللَّه! تَبْقَاو عَلَى خِير!", "w fik barak llah ya l7ajja, yeblegh nchallah! teb9aw 3la khir!", "And blessings to you Hajja, will pass it on God willing! Take care everyone!", true, "Complete Algiers blessing symphony: وَفِيك بَارَك اللَّه + يَبْلَغ + plural تَبْقَاو!"),
-          c("c2", "رَبِّي يْخَلِّيكُم كَامَل، نْجِي الْوِيكَاند الْجَاي وَنْجِيب الْحَلْوَة مْعَايَا!", "rabbi ykhallikoum kamel, nji lweekend ljay w njib l7alwa m3aya!", "May God keep you all, I'll come next weekend and bring sweets with me!", false, "Spoken like a true Algiers adopted family member!"),
+          c("c2", "رَبِّي يْخَلِّيكُم كَامَل يَا الْحَاجَّة، نْجِي الْوِيكَاند الْجَاي وَنْجِيب الْحَلْوَة مْعَايَا!", "rabbi ykhallikoum kamel ya l7ajja, nji lweekend ljay w njib l7alwa m3aya!", "May God keep you all Hajja, I'll come next weekend and bring sweets with me!", false, "Spoken like a true Algiers adopted family member!"),
           c("c3", "شُكْرًا، تَبْقَى عَلَى خِير.", "choukran, teb9a 3la khir.", "Thanks, take care (sg. m.).", false, "Use plural تَبْقَاو عَلَى خِير when leaving a whole household!"),
         ]
       ),
