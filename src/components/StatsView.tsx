@@ -411,6 +411,216 @@ function PlainScriptSparkline({
   );
 }
 
+function formatForecastShortDate(isoDay: string): string {
+  const date = new Date(`${isoDay}T12:00:00Z`);
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "2-digit",
+    timeZone: "UTC",
+  });
+}
+
+function UpcomingReviewsChart({
+  days,
+  overdueCount,
+  totalDue14,
+  maxForecast,
+}: {
+  days: Array<{ day: string; count: number }>;
+  overdueCount: number;
+  totalDue14: number;
+  maxForecast: number;
+}) {
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+
+  const activeIdx = hoveredIdx ?? selectedIdx;
+  const peakIdx = days.reduce(
+    (best, curr, idx) => (curr.count > (days[best]?.count ?? 0) ? idx : best),
+    0
+  );
+
+  const inspected = activeIdx != null ? days[activeIdx] : null;
+  const inspectedReadout = (() => {
+    if (!inspected || activeIdx == null) return null;
+    if (activeIdx === 0) {
+      if (overdueCount > 0 && inspected.count > 0) {
+        return `Today · ${inspected.count} due (${overdueCount} overdue)`;
+      }
+      if (overdueCount > 0) {
+        return `Today · ${overdueCount} overdue`;
+      }
+      return `Today · ${inspected.count} due`;
+    }
+    if (activeIdx === 1) {
+      return `Tomorrow · ${inspected.count} due`;
+    }
+    return `${formatForecastShortDate(inspected.day)} · ${inspected.count} due`;
+  })();
+
+  // Evenly spaced, collision-free labels across 320px–430px mobile widths
+  const tickIndices = [0, 4, 9, days.length - 1];
+
+  return (
+    <div className="md:border-l md:border-[var(--border)] md:pl-8">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h4 className="m-0 text-[1rem] font-semibold text-[var(--text)]">
+          Upcoming Reviews
+        </h4>
+        <span
+          className={`text-[12px] tabular-nums transition-colors ${
+            inspectedReadout
+              ? "font-medium text-[var(--accent-strong)]"
+              : "text-[var(--muted)]"
+          }`}
+          aria-live="polite"
+        >
+          {inspectedReadout ??
+            `${totalDue14} due${overdueCount > 0 ? ` · ${overdueCount} overdue` : ""}`}
+        </span>
+      </div>
+
+      {totalDue14 === 0 ? (
+        <p className="m-0 py-6 text-[0.84rem] text-[var(--muted)]">
+          Nothing scheduled yet. Finish a lesson to build your next two weeks of reviews.
+        </p>
+      ) : (
+        <div
+          className="select-none"
+          onMouseLeave={() => setHoveredIdx(null)}
+        >
+          {/* Count micro-labels + full-height recessed tracks + baseline */}
+          <div className="relative pt-5">
+            <div className="grid h-[7.25rem] grid-cols-[repeat(14,minmax(0,1fr))] gap-[5px] border-b border-[rgba(244,242,236,0.12)] pb-0 sm:gap-1.5">
+              {days.map((f, idx) => {
+                const isToday = idx === 0;
+                const isActive = activeIdx === idx;
+                const isSelected = selectedIdx === idx;
+                const isDimmed = activeIdx != null && !isActive;
+                const hasCount = f.count > 0;
+                const isPeak = idx === peakIdx && hasCount;
+
+                const showMicroLabel =
+                  isActive ||
+                  (activeIdx == null &&
+                    hasCount &&
+                    (isPeak || (isToday && peakIdx >= 2)));
+
+                const barHeightPct = hasCount
+                  ? Math.max(8, Math.round((f.count / maxForecast) * 100))
+                  : 0;
+
+                const fillBackground = !hasCount
+                  ? undefined
+                  : isToday
+                    ? "linear-gradient(to top, var(--accent) 0%, var(--accent-strong) 100%)"
+                    : isActive
+                      ? "linear-gradient(to top, rgba(var(--accent-rgb), 0.48) 0%, rgba(var(--accent-rgb), 0.8) 100%)"
+                      : "linear-gradient(to top, rgba(var(--accent-rgb), 0.22) 0%, rgba(var(--accent-rgb), 0.42) 100%)";
+
+                const fillShadow = !hasCount
+                  ? undefined
+                  : isToday
+                    ? isActive
+                      ? "0 0 18px -2px rgba(var(--accent-rgb), 0.62), inset 0 1px 0 rgba(255,255,255,0.34)"
+                      : "0 0 14px -3px rgba(var(--accent-rgb), 0.42), inset 0 1px 0 rgba(255,255,255,0.26)"
+                    : isActive
+                      ? "0 0 12px -3px rgba(var(--accent-rgb), 0.36), inset 0 1px 0 rgba(255,255,255,0.2)"
+                      : "inset 0 1px 0 rgba(var(--accent-rgb), 0.28)";
+
+                const dayLabel =
+                  idx === 0
+                    ? "Today"
+                    : idx === 1
+                      ? "Tomorrow"
+                      : formatForecastShortDate(f.day);
+
+                return (
+                  <button
+                    key={f.day}
+                    type="button"
+                    aria-label={`${dayLabel}: ${f.count} ${f.count === 1 ? "review" : "reviews"} due${isToday && overdueCount > 0 ? ` (${overdueCount} overdue)` : ""}`}
+                    aria-pressed={isSelected}
+                    onMouseEnter={() => setHoveredIdx(idx)}
+                    onFocus={() => setHoveredIdx(idx)}
+                    onBlur={() => setHoveredIdx((prev) => (prev === idx ? null : prev))}
+                    onClick={() =>
+                      setSelectedIdx((prev) => (prev === idx ? null : idx))
+                    }
+                    className={`group relative flex h-full w-full min-w-0 cursor-pointer items-end rounded-t-[5px] rounded-b-[2px] border-0 p-0 transition-[background-color,opacity,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent-strong)]/70 ${
+                      isActive ? "bg-white/[0.06]" : "bg-white/[0.03]"
+                    } ${isDimmed ? "opacity-55" : "opacity-100"}`}
+                  >
+                    {showMicroLabel && (
+                      <span
+                        className={`pointer-events-none absolute -top-4 left-1/2 -translate-x-1/2 text-[10px] leading-none tabular-nums transition-colors ${
+                          isActive || isToday
+                            ? "font-semibold text-[var(--accent-strong)]"
+                            : "font-medium text-[var(--text-soft)]"
+                        }`}
+                      >
+                        {f.count}
+                      </span>
+                    )}
+
+                    {hasCount ? (
+                      <span
+                        className="block w-full rounded-t-[5px] rounded-b-[2px] transition-all duration-200"
+                        style={{
+                          height: `${barHeightPct}%`,
+                          background: fillBackground,
+                          boxShadow: fillShadow,
+                        }}
+                      />
+                    ) : isActive ? (
+                      <span className="block h-[2px] w-full rounded-full bg-[rgba(244,242,236,0.22)]" />
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Clean, non-clipping date axis */}
+          <div className="relative mt-2 h-4 text-[11px] leading-none text-[var(--muted)] tabular-nums">
+            {tickIndices.map((idx) => {
+              const f = days[idx];
+              if (!f) return null;
+              const isFirst = idx === 0;
+              const isLast = idx === days.length - 1;
+              const isActive = activeIdx === idx;
+              const label = isFirst ? "Today" : formatForecastShortDate(f.day);
+              const pct = days.length > 1 ? (idx / (days.length - 1)) * 100 : 0;
+
+              return (
+                <span
+                  key={f.day}
+                  className={`absolute top-0 whitespace-nowrap transition-colors ${
+                    isFirst
+                      ? "left-0"
+                      : isLast
+                        ? "right-0"
+                        : "-translate-x-1/2"
+                  } ${
+                    isActive
+                      ? "font-medium text-[var(--accent-strong)]"
+                      : isFirst
+                        ? "font-medium text-[var(--text-soft)]"
+                        : "text-[var(--muted)]"
+                  }`}
+                  style={!isFirst && !isLast ? { left: `${pct}%` } : undefined}
+                >
+                  {label}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function StatsView({
   dialectId,
   onStartMistakes,
@@ -536,12 +746,23 @@ export function StatsView({
   const maxForecast = Math.max(1, ...forecastDays.map((f) => f.count));
   const totalDue14 = forecastDays.reduce((a, b) => a + b.count, 0);
 
-  // 84-day consistency heatmap
+  // 84-day consistency heatmap aligned to Monday–Sunday calendar weeks
   const heatMapLookup = new Map(stats.heatmap.map((h) => [h.date, h.cards]));
   const heatDays = Array.from({ length: 84 }, (_, i) => {
     const d = new Date(Date.now() - (83 - i) * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     return { date: d, count: heatMapLookup.get(d) ?? 0 };
   });
+  const firstHeatWeekday = (new Date(`${heatDays[0]!.date}T12:00:00Z`).getUTCDay() + 6) % 7; // Mon=0..Sun=6
+  const heatCells: Array<{ date: string; count: number; isToday: boolean } | null> = [
+    ...Array.from({ length: firstHeatWeekday }, () => null),
+    ...heatDays.map((d, i) => ({ ...d, isToday: i === heatDays.length - 1 })),
+  ];
+  const heatWeekCount = Math.ceil(heatCells.length / 7);
+  const heatRemainder = heatWeekCount * 7 - heatCells.length;
+  const paddedHeatCells = [
+    ...heatCells,
+    ...Array.from({ length: heatRemainder }, () => null),
+  ];
 
   // Latest plain percentage for sparkline badge
   const activeTrendWeeks = plainTrend.filter((w) => w.totalReviews > 0);
@@ -1103,69 +1324,57 @@ export function StatsView({
                 {stats.streak}d streak
               </span>
             </div>
-            <div className="grid grid-cols-12 gap-1.5 sm:grid-cols-[repeat(21,minmax(0,1fr))]">
-              {heatDays.map((d) => {
-                const level =
-                  d.count === 0
-                    ? "bg-[rgba(244,242,236,0.045)]"
-                    : d.count < 10
-                      ? "bg-[var(--accent)]/30"
-                      : d.count < 30
-                        ? "bg-[var(--accent)]/60"
-                        : "bg-[var(--accent)]";
-                return (
-                  <div
-                    key={d.date}
-                    title={`${d.date}: ${d.count} cards`}
-                    className={`aspect-square rounded-[4px] ${level}`}
-                  />
-                );
-              })}
+            <div className="overflow-x-auto">
+              <div className="flex items-stretch gap-1.5">
+                <div
+                  aria-hidden="true"
+                  className="grid shrink-0 grid-rows-7 gap-1 pr-0.5 text-[9.5px] font-medium leading-none text-[var(--faint)] sm:gap-[5px]"
+                >
+                  {["M", "", "W", "", "F", "", ""].map((label, i) => (
+                    <span key={i} className="flex items-center justify-end">
+                      {label}
+                    </span>
+                  ))}
+                </div>
+                <div
+                  className="grid min-w-0 flex-1 grid-flow-col grid-rows-7 gap-1 sm:gap-[5px]"
+                  style={{
+                    gridTemplateColumns: `repeat(${heatWeekCount}, minmax(0, 1fr))`,
+                  }}
+                >
+                  {paddedHeatCells.map((d, idx) => {
+                    if (!d) {
+                      return <div key={`pad-${idx}`} aria-hidden="true" className="aspect-square" />;
+                    }
+                    const level =
+                      d.count === 0
+                        ? "bg-white/[0.035] ring-1 ring-inset ring-white/[0.03]"
+                        : d.count < 10
+                          ? "bg-[var(--accent)]/30"
+                          : d.count < 30
+                            ? "bg-[var(--accent)]/60"
+                            : "bg-[var(--accent)]";
+                    return (
+                      <div
+                        key={d.date}
+                        title={`${d.date}: ${d.count} cards${d.isToday ? " (Today)" : ""}`}
+                        className={`aspect-square rounded-[3px] transition-colors sm:rounded-[4px] ${level} ${
+                          d.isToday ? "ring-1 ring-[var(--accent-strong)]/50" : ""
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           </div>
 
-          <div className="md:border-l md:border-[var(--border)] md:pl-8">
-            <div className="mb-3 flex items-baseline justify-between gap-2">
-              <h4 className="m-0 text-[1rem] font-semibold text-[var(--text)]">
-                Upcoming Reviews
-              </h4>
-              <span className="text-[12px] text-[var(--muted)] tabular-nums">
-                {totalDue14} due{overdueCount > 0 ? ` (${overdueCount} overdue)` : ""}
-              </span>
-            </div>
-            {totalDue14 === 0 ? (
-              <p className="m-0 py-6 text-[0.84rem] text-[var(--muted)]">
-                Nothing scheduled yet. Finish a lesson to build your next two weeks of reviews.
-              </p>
-            ) : (
-              <div className="flex h-32 items-end gap-1 sm:gap-1.5">
-                {forecastDays.map((f, idx) => (
-                  <div
-                    key={f.day}
-                    className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5"
-                  >
-                    <div
-                      className="w-full rounded-t-[4px] transition-all"
-                      style={{
-                        height:
-                          f.count === 0
-                            ? "3px"
-                            : `${Math.max(12, Math.round((f.count / maxForecast) * 82))}%`,
-                        background:
-                          f.count === 0
-                            ? "rgba(244,242,236,0.09)"
-                            : "rgba(var(--accent-rgb), 0.72)",
-                      }}
-                      title={`${f.day}: ${f.count} due`}
-                    />
-                    <span className="text-[11px] leading-none text-[var(--muted)] tabular-nums">
-                      {idx % 3 === 0 || idx === forecastDays.length - 1 ? f.day.slice(8) : ""}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          <UpcomingReviewsChart
+            days={forecastDays}
+            overdueCount={overdueCount}
+            totalDue14={totalDue14}
+            maxForecast={maxForecast}
+          />
         </div>
 
         {/* Recent Sessions */}
