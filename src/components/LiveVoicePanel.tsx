@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   AlertTriangle,
   BookmarkCheck,
@@ -855,6 +856,16 @@ export function LiveVoicePanel({
   const [elapsedSec, setElapsedSec] = useState(0);
   const [activeSpeaker, setActiveSpeaker] = useState<"idle" | "you" | "partner">("idle");
   const [targetStripOpen, setTargetStripOpen] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(max-width: 639px)");
+    const sync = () => setIsMobileViewport(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   const [transcript, setTranscript] = useState<TranscriptLine[]>([]);
   const [callMeta, setCallMeta] = useState<CallMetadata | null>(null);
@@ -2074,6 +2085,8 @@ export function LiveVoicePanel({
       <audio ref={audioElRef} playsInline autoPlay className="hidden" aria-hidden="true" />
 
       {/* Main Studio Stage (full-screen dedicated studio on mobile while connecting/active) */}
+      {(() => {
+        const studioStage = (
       <div
         className={
           isInCallStage
@@ -2755,6 +2768,11 @@ export function LiveVoicePanel({
         )}
         </div>
       </div>
+        );
+        return isInCallStage && isMobileViewport && typeof document !== "undefined"
+          ? createPortal(studioStage, document.body)
+          : studioStage;
+      })()}
 
       {/* Quiet Hairline History Accordion */}
       <div className="border-t border-[var(--border)] pt-1">
