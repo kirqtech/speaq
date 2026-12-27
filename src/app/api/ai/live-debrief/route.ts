@@ -4,7 +4,7 @@ import { z } from "zod";
 import { getDb, schema } from "@/db";
 import type { VoiceTranscriptEntry } from "@/db/schema";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
-import { resolveGeminiKey } from "@/lib/ai/byok";
+import { BYOK_REQUIRED_CODE, resolveGeminiKey } from "@/lib/ai/byok";
 import { generateVoiceCallDebrief, type VoiceDebriefTranscriptTurn } from "@/lib/ai/gemini";
 
 const transcriptItemSchema = z.union([
@@ -134,7 +134,7 @@ export async function POST(req: Request) {
       activeErrorTags: activeErrorRows.map((row) => row.errorTag),
       transcript: debriefTranscript,
       apiKey: resolvedKey.apiKey,
-      keySource: resolvedKey.source === "byok" ? "byok" : "server",
+      keySource: resolvedKey.source,
     });
 
     const [inserted] = await db
@@ -161,7 +161,7 @@ export async function POST(req: Request) {
       sessionId: inserted?.id ?? null,
       scorecard: debrief.scorecard,
       ...(debrief.quotaBlocked ? { quotaBlocked: true } : {}),
-      ...(debrief.configError ? { configError: true } : {}),
+      ...(debrief.configError ? { configError: true, code: BYOK_REQUIRED_CODE } : {}),
       ...(debrief.notice ? { notice: debrief.notice } : {}),
     });
   } catch (err) {

@@ -29,7 +29,7 @@ export function ttsFallbackMessage(reason: TtsFallbackReason): string {
 
 export function classifyTtsFailure(status: number, quotaBlocked?: boolean): TtsFallbackReason {
   if (quotaBlocked || status === 429) return "quota";
-  if (status === 503) return "unconfigured";
+  if (status === 403 || status === 503) return "unconfigured";
   return "error";
 }
 

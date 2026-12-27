@@ -268,10 +268,12 @@ function parseStructuredJson<T>(rawText: string | undefined, schema: z.ZodType<T
   return parsed.data;
 }
 
+import { BYOK_REQUIRED_MESSAGE } from "./byok";
+
 function getClient(apiVersion?: string, apiKeyOverride?: string | null): GoogleGenAI {
-  const apiKey = apiKeyOverride?.trim() || process.env.GEMINI_API_KEY?.trim();
+  const apiKey = apiKeyOverride?.trim();
   if (!apiKey) {
-    throw new Error("GEMINI_API_KEY is not configured.");
+    throw new Error(BYOK_REQUIRED_MESSAGE);
   }
   return new GoogleGenAI(
     apiVersion ? { apiKey, httpOptions: { apiVersion } } : { apiKey }
@@ -372,7 +374,7 @@ export async function generateRoleplayTurn(params: {
   keySource?: AiUsageKeySource;
 }): Promise<RoleplayReply> {
   const model = ALLOWED_GEMINI_MODELS.FLASH_LITE;
-  const keySource: AiUsageKeySource = params.keySource ?? (params.apiKey ? "byok" : "server");
+  const keySource: AiUsageKeySource = params.keySource ?? "byok";
   const cacheKey = makeCacheKey(model, "roleplay", params.dialectId, {
     scenarioContext: params.scenarioContext,
     tail: params.history.slice(-4),
@@ -532,7 +534,7 @@ export async function judgeAnswerWithDecisionModel(params: {
   keySource?: AiUsageKeySource;
 }): Promise<DecisionGradeResult> {
   const model = ALLOWED_GEMINI_MODELS.DECISION;
-  const keySource: AiUsageKeySource = params.keySource ?? (params.apiKey ? "byok" : "server");
+  const keySource: AiUsageKeySource = params.keySource ?? "byok";
   const cacheKey = makeCacheKey(model, "grade_answer", params.dialectId, {
     promptEn: params.promptEn,
     expectedArabic: params.expectedArabic,
@@ -670,7 +672,7 @@ export async function generateMiniStory(params: {
   keySource?: AiUsageKeySource;
 }): Promise<GeneratedStory> {
   const model = ALLOWED_GEMINI_MODELS.FLASH_LITE;
-  const keySource: AiUsageKeySource = params.keySource ?? (params.apiKey ? "byok" : "server");
+  const keySource: AiUsageKeySource = params.keySource ?? "byok";
   const cacheKey = makeCacheKey(model, "story", params.dialectId, {
     topic: params.topic,
     targets: [...params.targetWords].sort().slice(0, 5),
@@ -815,13 +817,13 @@ export async function createLiveVoiceToken(params: {
   notice?: string;
 }> {
   const model = ALLOWED_GEMINI_MODELS.LIVE;
-  const effectiveKey = params.apiKey?.trim() || process.env.GEMINI_API_KEY?.trim();
-  const keySource: AiUsageKeySource = params.keySource ?? (params.apiKey ? "byok" : "server");
-  if (!effectiveKey) {
+  const effectiveKey = params.apiKey?.trim();
+  const keySource: AiUsageKeySource | "none" = params.keySource ?? (effectiveKey ? "byok" : "none");
+  if (!effectiveKey || keySource !== "byok") {
     return {
       model,
       configError: true,
-      notice: "No Gemini API key configured. Add your free key in Settings to start a live call.",
+      notice: BYOK_REQUIRED_MESSAGE,
     };
   }
 
@@ -945,14 +947,29 @@ export async function generateVoiceCallDebrief(params: {
   activeErrorTags?: string[];
   transcript: VoiceDebriefTranscriptTurn[];
   apiKey?: string | null;
-  keySource?: AiUsageKeySource;
+  keySource?: AiUsageKeySource | "none";
 }): Promise<VoiceCallDebriefResult> {
   const model = ALLOWED_GEMINI_MODELS.FLASH_LITE;
-  const keySource: AiUsageKeySource = params.keySource ?? (params.apiKey ? "byok" : "server");
+  const keySource: AiUsageKeySource | "none" =
+    params.keySource ?? (params.apiKey?.trim() ? "byok" : "none");
   const trimmedTranscript = params.transcript
     .slice(-80)
     .map((t) => ({ role: t.role, text: t.text.trim().slice(0, 500) }))
     .filter((t) => t.text.length > 0);
+
+  if (keySource !== "byok" || !params.apiKey?.trim()) {
+    return {
+      scorecard: buildFallbackVoiceScorecard({
+        dialectId: params.dialectId,
+        transcript: trimmedTranscript,
+        targetWords: params.targetWords,
+        reason: BYOK_REQUIRED_MESSAGE,
+      }),
+      cached: false,
+      configError: true,
+      notice: BYOK_REQUIRED_MESSAGE,
+    };
+  }
 
   const cacheKey = makeCacheKey(model, "voice_debrief", params.dialectId, {
     unitTitle: params.unitTitle ?? "",
@@ -1003,7 +1020,7 @@ export async function generateVoiceCallDebrief(params: {
     ai = getClient(undefined, params.apiKey);
   } catch (err) {
     await refundQuotaSlot(slot.slotId, "config_error");
-    const reason = err instanceof Error ? err.message : "GEMINI_API_KEY is not configured.";
+    const reason = err instanceof Error ? err.message : BYOK_REQUIRED_MESSAGE;
     return {
       scorecard: buildFallbackVoiceScorecard({
         dialectId: params.dialectId,
@@ -1166,7 +1183,7 @@ export async function generateDeepExplanation(params: {
   keySource?: AiUsageKeySource;
 }): Promise<DeepExplanation> {
   const model = ALLOWED_GEMINI_MODELS.FLASH_LITE;
-  const keySource: AiUsageKeySource = params.keySource ?? (params.apiKey ? "byok" : "server");
+  const keySource: AiUsageKeySource = params.keySource ?? "byok";
   const cacheKey = makeCacheKey(model, "deep_explain", params.dialectId, {
     user: params.userAnswer.trim().toLowerCase(),
     exp: params.expectedArabic,
@@ -1411,7 +1428,7 @@ export async function generateAdaptiveReinforcementLesson(params: {
   notice?: string;
 }> {
   const model = ALLOWED_GEMINI_MODELS.FLASH_LITE;
-  const keySource: AiUsageKeySource = params.keySource ?? (params.apiKey ? "byok" : "server");
+  const keySource: AiUsageKeySource = params.keySource ?? "byok";
   const cacheKey = makeCacheKey(model, "adaptive_lesson", params.dialectId, {
     weak: [...params.weakWords].sort().slice(0, 8),
     errors: [...params.activeErrorTags].sort().slice(0, 4),

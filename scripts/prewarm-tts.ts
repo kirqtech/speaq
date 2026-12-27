@@ -378,6 +378,10 @@ async function main() {
   let cachedCount = 0;
   let failCount = 0;
 
+  // CLI-only offline static-asset generator: explicitly passes process.env.GEMINI_API_KEY.
+  // The web app itself is pure BYOK and never reads GEMINI_API_KEY at runtime.
+  const cliGeminiKey = process.env.GEMINI_API_KEY?.trim() || null;
+
   for (let i = 0; i < batch.length; i += 1) {
     const clip = batch[i]!;
     const result = await synthesizeArabicSpeech({
@@ -385,6 +389,8 @@ async function main() {
       dialectId: clip.dialectId,
       textArabic: clip.textArabic,
       voiceName: clip.voiceName,
+      apiKey: cliGeminiKey,
+      keySource: cliGeminiKey ? "byok" : "none",
     });
 
     if (result.ok) {
@@ -398,7 +404,7 @@ async function main() {
       console.error(
         `  [${i + 1}/${batch.length}] FAIL (${result.status}) ${clip.dialectId}/${clip.label}: ${result.error}`
       );
-      if (result.quotaBlocked || result.status === 503) {
+      if (result.quotaBlocked || result.status === 403 || result.status === 503) {
         console.error("Stopping early due to quota limit or missing GEMINI_API_KEY.");
         break;
       }

@@ -140,25 +140,27 @@ export async function POST(req: Request) {
       }
       if (!wasCorrect) {
         const resolvedKey = await resolveGeminiKey({ userId: user.id, req });
-        const evalRes = await evaluateFreeTranslation({
-          userId: user.id,
-          dialectId: p.dialectId,
-          promptEn: p.expectedEn,
-          referenceAr: p.expectedArabic,
-          referenceTr: p.expectedTranslit[0] ?? "",
-          userAnswer: p.userInput,
-          apiKey: resolvedKey.apiKey,
-          keySource: resolvedKey.source === "byok" ? "byok" : "server",
-        });
-        const maybeRes = evalRes as typeof evalRes & {
-          coachingQuotaBlocked?: boolean;
-          error?: boolean;
-        };
-        aiJudged = !maybeRes.quotaBlocked && !maybeRes.error;
-        coachingQuotaBlocked = Boolean(maybeRes.coachingQuotaBlocked);
-        verdict = evalRes.verdict;
-        wasCorrect = evalRes.verdict === "correct";
-        aiExplanation = evalRes.explanation;
+        if (resolvedKey.apiKey && resolvedKey.source === "byok") {
+          const evalRes = await evaluateFreeTranslation({
+            userId: user.id,
+            dialectId: p.dialectId,
+            promptEn: p.expectedEn,
+            referenceAr: p.expectedArabic,
+            referenceTr: p.expectedTranslit[0] ?? "",
+            userAnswer: p.userInput,
+            apiKey: resolvedKey.apiKey,
+            keySource: "byok",
+          });
+          const maybeRes = evalRes as typeof evalRes & {
+            coachingQuotaBlocked?: boolean;
+            error?: boolean;
+          };
+          aiJudged = !maybeRes.quotaBlocked && !maybeRes.error;
+          coachingQuotaBlocked = Boolean(maybeRes.coachingQuotaBlocked);
+          verdict = evalRes.verdict;
+          wasCorrect = evalRes.verdict === "correct";
+          aiExplanation = evalRes.explanation;
+        }
       }
     } else if (p.exerciseKind === "type_arabic") {
       scriptMode = "arabic";
@@ -198,20 +200,22 @@ export async function POST(req: Request) {
       p.userInput.trim().length >= 2
     ) {
       const resolvedKey = await resolveGeminiKey({ userId: user.id, req });
-      const judge = await judgeAnswerWithDecisionModel({
-        userId: user.id,
-        dialectId: p.dialectId,
-        promptEn: p.expectedEn,
-        expectedArabic: p.expectedArabic,
-        userAnswer: p.userInput,
-        apiKey: resolvedKey.apiKey,
-        keySource: resolvedKey.source === "byok" ? "byok" : "server",
-      });
-      const maybeJudge = judge as typeof judge & { error?: boolean };
-      if (!judge.quotaBlocked && !maybeJudge.error && judge.confidence >= 0.72) {
-        aiJudged = true;
-        verdict = judge.verdict;
-        if (judge.verdict === "correct") wasCorrect = true;
+      if (resolvedKey.apiKey && resolvedKey.source === "byok") {
+        const judge = await judgeAnswerWithDecisionModel({
+          userId: user.id,
+          dialectId: p.dialectId,
+          promptEn: p.expectedEn,
+          expectedArabic: p.expectedArabic,
+          userAnswer: p.userInput,
+          apiKey: resolvedKey.apiKey,
+          keySource: "byok",
+        });
+        const maybeJudge = judge as typeof judge & { error?: boolean };
+        if (!judge.quotaBlocked && !maybeJudge.error && judge.confidence >= 0.72) {
+          aiJudged = true;
+          verdict = judge.verdict;
+          if (judge.verdict === "correct") wasCorrect = true;
+        }
       }
     }
 

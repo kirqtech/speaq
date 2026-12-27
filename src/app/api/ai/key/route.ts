@@ -20,7 +20,7 @@ export async function GET() {
 
     const saved = await getUserSavedKeyMeta(user.id);
     return NextResponse.json({
-      serverConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
+      serverConfigured: false,
       canPersistEncrypted: canPersistEncryptedKeys(),
       hasSavedKey: saved.hasSavedKey,
       keyLast4: saved.keyLast4,

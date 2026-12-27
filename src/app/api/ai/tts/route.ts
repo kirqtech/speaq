@@ -34,12 +34,16 @@ export async function POST(req: Request) {
       textArabic: parsed.data.textArabic,
       voiceName: parsed.data.voiceName,
       apiKey: resolvedKey.apiKey,
-      keySource: resolvedKey.source === "byok" ? "byok" : "server",
+      keySource: resolvedKey.source,
     });
 
     if (!result.ok) {
       return NextResponse.json(
-        { error: result.error, quotaBlocked: result.quotaBlocked },
+        {
+          error: result.error,
+          quotaBlocked: result.quotaBlocked,
+          ...(result.code ? { code: result.code } : {}),
+        },
         { status: result.status }
       );
     }

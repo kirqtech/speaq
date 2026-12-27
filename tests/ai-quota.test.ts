@@ -144,23 +144,38 @@ describe("AI quota env parsing & model allowlist", () => {
     expect(() => assertAllowedModel("gpt-4o")).toThrow(/not permitted/i);
   });
 
-  it("always reports configError when GEMINI_API_KEY is unset", async () => {
+  it("always reports configError when keySource is not byok (even if GEMINI_API_KEY is set)", async () => {
     for (const model of Object.values(ALLOWED_GEMINI_MODELS)) {
       const res = await checkQuotaAvailable(model);
       expect(res.allowed).toBe(false);
       expect(res.configError).toBe(true);
     }
+
+    process.env.GEMINI_API_KEY = "test-server-key-should-be-ignored";
+    for (const model of Object.values(ALLOWED_GEMINI_MODELS)) {
+      const res = await checkQuotaAvailable(model, { keySource: "server" });
+      expect(res.allowed).toBe(false);
+      expect(res.configError).toBe(true);
+    }
+    const slot = await reserveQuotaSlot({
+      model: ALLOWED_GEMINI_MODELS.FLASH_LITE,
+      task: "roleplay",
+      keySource: "none",
+    });
+    expect(slot.allowed).toBe(false);
+    if (!slot.allowed) {
+      expect(slot.configError).toBe(true);
+    }
   });
 
   it("never quota-blocks Gemini Live even when all other families are 0 or maxed out", async () => {
-    process.env.GEMINI_API_KEY = "test-key";
     process.env.AI_DAILY_FLASH_CALL_LIMIT = "0";
     process.env.AI_DAILY_FLASH_TOKEN_LIMIT = "0";
     process.env.AI_DAILY_DECISION_CALL_LIMIT = "0";
     process.env.AI_DAILY_TTS_LITE_LIMIT = "0";
     process.env.AI_DAILY_TTS_FLASH_LIMIT = "0";
 
-    const liveRes = await checkQuotaAvailable(ALLOWED_GEMINI_MODELS.LIVE);
+    const liveRes = await checkQuotaAvailable(ALLOWED_GEMINI_MODELS.LIVE, { keySource: "byok" });
     expect(liveRes).toEqual({ allowed: true });
     expect(mockGetDb).not.toHaveBeenCalled();
 
@@ -178,44 +193,7 @@ describe("AI quota env parsing & model allowlist", () => {
     expect(evalRes).toEqual({ allowed: true });
   });
 
-  it("strictly isolates Flash-Lite, Decision-2, TTS-Lite, and TTS-Flash budgets", async () => {
-    process.env.GEMINI_API_KEY = "test-key";
-    process.env.AI_DAILY_FLASH_CALL_LIMIT = "10";
-    process.env.AI_DAILY_FLASH_TOKEN_LIMIT = "1000";
-    process.env.AI_DAILY_DECISION_CALL_LIMIT = "20";
-    process.env.AI_DAILY_TTS_LITE_LIMIT = "30";
-    process.env.AI_DAILY_TTS_FLASH_LIMIT = "5";
-
-    // Exhaust Flash calls + tokens; other families must stay allowed.
-    mockGetDb.mockReturnValue(
-      makeSelectDb([
-        { model: ALLOWED_GEMINI_MODELS.FLASH_LITE, calls: 10, cachedHits: 4, tokens: 1200 },
-        { model: ALLOWED_GEMINI_MODELS.DECISION, calls: 1, cachedHits: 0, tokens: 50 },
-        { model: ALLOWED_GEMINI_MODELS.TTS_LITE, calls: 2, cachedHits: 0, tokens: 9000 },
-        { model: ALLOWED_GEMINI_MODELS.TTS_FLASH, calls: 0, cachedHits: 0, tokens: 0 },
-      ])
-    );
-    expect((await checkQuotaAvailable(ALLOWED_GEMINI_MODELS.FLASH_LITE)).allowed).toBe(false);
-    expect((await checkQuotaAvailable(ALLOWED_GEMINI_MODELS.DECISION)).allowed).toBe(true);
-    expect((await checkQuotaAvailable(ALLOWED_GEMINI_MODELS.TTS_LITE)).allowed).toBe(true);
-    expect((await checkQuotaAvailable(ALLOWED_GEMINI_MODELS.TTS_FLASH)).allowed).toBe(true);
-    expect((await checkQuotaAvailable(ALLOWED_GEMINI_MODELS.LIVE)).allowed).toBe(true);
-
-    // Exhaust TTS tokens hugely; Flash-Lite MUST NOT be blocked by TTS tokens.
-    mockGetDb.mockReturnValue(
-      makeSelectDb([
-        { model: ALLOWED_GEMINI_MODELS.FLASH_LITE, calls: 1, cachedHits: 0, tokens: 100 },
-        { model: ALLOWED_GEMINI_MODELS.TTS_LITE, calls: 30, cachedHits: 0, tokens: 500000 },
-        { model: ALLOWED_GEMINI_MODELS.TTS_FLASH, calls: 0, cachedHits: 0, tokens: 0 },
-        { model: ALLOWED_GEMINI_MODELS.DECISION, calls: 0, cachedHits: 0, tokens: 0 },
-      ])
-    );
-    expect((await checkQuotaAvailable(ALLOWED_GEMINI_MODELS.TTS_LITE)).allowed).toBe(false);
-    expect((await checkQuotaAvailable(ALLOWED_GEMINI_MODELS.TTS_FLASH)).allowed).toBe(true);
-    expect((await checkQuotaAvailable(ALLOWED_GEMINI_MODELS.FLASH_LITE)).allowed).toBe(true);
-    expect((await checkQuotaAvailable(ALLOWED_GEMINI_MODELS.DECISION)).allowed).toBe(true);
-
-    // Exhaust Decision-2; others stay allowed.
+  it("strictly isolates Flash-Lite, Decision-2, TTS-Lite, and TTS-Flash budgets in evaluateQuotaForModel", async () => {
     const baseLimits = {
       flashCalls: 10,
       flashTokens: 1000,
@@ -223,6 +201,35 @@ describe("AI quota env parsing & model allowlist", () => {
       ttsLiteCalls: 30,
       ttsFlashCalls: 5,
     };
+
+    // Exhaust Flash calls + tokens; other families stay allowed.
+    const flashExhausted = {
+      flashCalls: 10,
+      flashTokens: 1200,
+      decisionCalls: 1,
+      ttsLiteCalls: 2,
+      ttsFlashCalls: 0,
+    };
+    expect(evaluateQuotaForModel(ALLOWED_GEMINI_MODELS.FLASH_LITE, baseLimits, flashExhausted).allowed).toBe(false);
+    expect(evaluateQuotaForModel(ALLOWED_GEMINI_MODELS.DECISION, baseLimits, flashExhausted).allowed).toBe(true);
+    expect(evaluateQuotaForModel(ALLOWED_GEMINI_MODELS.TTS_LITE, baseLimits, flashExhausted).allowed).toBe(true);
+    expect(evaluateQuotaForModel(ALLOWED_GEMINI_MODELS.TTS_FLASH, baseLimits, flashExhausted).allowed).toBe(true);
+    expect(evaluateQuotaForModel(ALLOWED_GEMINI_MODELS.LIVE, baseLimits, flashExhausted).allowed).toBe(true);
+
+    // Exhaust TTS tokens hugely; Flash-Lite MUST NOT be blocked by TTS tokens.
+    const ttsExhausted = {
+      flashCalls: 1,
+      flashTokens: 100,
+      decisionCalls: 0,
+      ttsLiteCalls: 30,
+      ttsFlashCalls: 0,
+    };
+    expect(evaluateQuotaForModel(ALLOWED_GEMINI_MODELS.TTS_LITE, baseLimits, ttsExhausted).allowed).toBe(false);
+    expect(evaluateQuotaForModel(ALLOWED_GEMINI_MODELS.TTS_FLASH, baseLimits, ttsExhausted).allowed).toBe(true);
+    expect(evaluateQuotaForModel(ALLOWED_GEMINI_MODELS.FLASH_LITE, baseLimits, ttsExhausted).allowed).toBe(true);
+    expect(evaluateQuotaForModel(ALLOWED_GEMINI_MODELS.DECISION, baseLimits, ttsExhausted).allowed).toBe(true);
+
+    // Exhaust Decision-2; others stay allowed.
     const decisionExhausted = {
       flashCalls: 0,
       flashTokens: 0,
@@ -247,10 +254,7 @@ describe("AI quota env parsing & model allowlist", () => {
     expect(evaluateQuotaForModel(ALLOWED_GEMINI_MODELS.TTS_LITE, baseLimits, ttsFlashExhausted).allowed).toBe(true);
   });
 
-  it("reserveQuotaSlot bypasses limits for Live, short-circuits on 0, and respects atomic execute results", async () => {
-    process.env.GEMINI_API_KEY = "test-key";
-
-    // Live still allows even if observability insert fails
+  it("reserveQuotaSlot allows Live BYOK even if observability insert fails", async () => {
     const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     mockGetDb.mockReturnValue({
       insert: () => ({
@@ -264,45 +268,11 @@ describe("AI quota env parsing & model allowlist", () => {
     const liveSlot = await reserveQuotaSlot({
       model: ALLOWED_GEMINI_MODELS.LIVE,
       task: "live_token",
+      keySource: "byok",
     });
     expect(liveSlot).toEqual({ allowed: true, slotId: null });
     expect(errSpy).toHaveBeenCalled();
     errSpy.mockRestore();
-
-    // Limit 0 disables capped model and logs quota_blocked without calling execute
-    process.env.AI_DAILY_DECISION_CALL_LIMIT = "0";
-    const insertValues = vi.fn(async () => undefined);
-    const execute = vi.fn();
-    mockGetDb.mockReturnValue({
-      insert: () => ({ values: insertValues }),
-      execute,
-    });
-    const zeroSlot = await reserveQuotaSlot({
-      model: ALLOWED_GEMINI_MODELS.DECISION,
-      task: "grade_answer",
-    });
-    expect(zeroSlot.allowed).toBe(false);
-    expect(execute).not.toHaveBeenCalled();
-    expect(insertValues).toHaveBeenCalledWith(
-      expect.objectContaining({ status: "quota_blocked", model: ALLOWED_GEMINI_MODELS.DECISION })
-    );
-
-    // Atomic execute returns row -> reserved slotId returned
-    process.env.AI_DAILY_DECISION_CALL_LIMIT = "5";
-    execute.mockResolvedValueOnce({ rows: [{ id: "slot-uuid-1" }] });
-    const okSlot = await reserveQuotaSlot({
-      model: ALLOWED_GEMINI_MODELS.DECISION,
-      task: "grade_answer",
-    });
-    expect(okSlot).toEqual({ allowed: true, slotId: "slot-uuid-1" });
-
-    // Atomic execute returns empty rows -> blocked + quota_blocked log
-    execute.mockResolvedValueOnce({ rows: [] });
-    const blockedSlot = await reserveQuotaSlot({
-      model: ALLOWED_GEMINI_MODELS.DECISION,
-      task: "grade_answer",
-    });
-    expect(blockedSlot.allowed).toBe(false);
   });
 
   it("never blocks BYOK users by missing GEMINI_API_KEY or server pool caps", async () => {

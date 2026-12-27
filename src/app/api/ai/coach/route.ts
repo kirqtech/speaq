@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
-import { resolveGeminiKey } from "@/lib/ai/byok";
+import {
+  BYOK_REQUIRED_CODE,
+  BYOK_REQUIRED_MESSAGE,
+  resolveGeminiKey,
+} from "@/lib/ai/byok";
 import { generateDeepExplanation } from "@/lib/ai/gemini";
 
 const coachSchema = z.object({
@@ -25,15 +29,24 @@ export async function POST(req: Request) {
     }
 
     const resolvedKey = await resolveGeminiKey({ userId: user.id, req });
+    if (!resolvedKey.apiKey || resolvedKey.source !== "byok") {
+      return NextResponse.json(
+        { error: BYOK_REQUIRED_MESSAGE, code: BYOK_REQUIRED_CODE, configError: true },
+        { status: 403 }
+      );
+    }
     const explanation = await generateDeepExplanation({
       userId: user.id,
       ...parsed.data,
       apiKey: resolvedKey.apiKey,
-      keySource: resolvedKey.source === "byok" ? "byok" : "server",
+      keySource: "byok",
     });
 
     if (explanation.configError) {
-      return NextResponse.json({ explanation, error: explanation.whyWrong, configError: true }, { status: 503 });
+      return NextResponse.json(
+        { explanation, error: explanation.whyWrong, code: BYOK_REQUIRED_CODE, configError: true },
+        { status: 403 }
+      );
     }
 
     if (explanation.quotaBlocked) {

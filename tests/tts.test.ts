@@ -55,6 +55,7 @@ describe("Gemini 3.8 TTS allowlist & helpers", () => {
   it("classifies TTS failures cleanly for automatic Web Speech fallback messaging", () => {
     expect(classifyTtsFailure(429, false)).toBe("quota");
     expect(classifyTtsFailure(500, true)).toBe("quota");
+    expect(classifyTtsFailure(403, false)).toBe("unconfigured");
     expect(classifyTtsFailure(503, false)).toBe("unconfigured");
     expect(classifyTtsFailure(502, false)).toBe("error");
     expect(ttsFallbackMessage("quota")).toMatch(/device voice/i);

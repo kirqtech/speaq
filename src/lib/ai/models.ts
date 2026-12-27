@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
+import { BYOK_REQUIRED_MESSAGE } from "./byok";
 
 /**
  * STRICT MODEL ALLOWLIST — user-approved AI Studio models only.
@@ -257,8 +258,7 @@ export async function getQuotaStatus(
     byokUsage = usageFromGroupedRows(byokRows);
   }
 
-  const serverConfigured = Boolean(process.env.GEMINI_API_KEY);
-  const keySource = options?.keySource ?? (serverConfigured ? "server" : "none");
+  const keySource = options?.keySource === "byok" ? "byok" : "none";
 
   return {
     date,
@@ -266,8 +266,8 @@ export async function getQuotaStatus(
     usage,
     byokUsage,
     keySource,
-    serverConfigured,
-    configured: keySource === "byok" || serverConfigured,
+    serverConfigured: false,
+    configured: keySource === "byok",
   };
 }
 
@@ -337,27 +337,18 @@ export function evaluateQuotaForModel(
 
 export async function checkQuotaAvailable(
   model: AllowedGeminiModel,
-  options?: { keySource?: AiUsageKeySource }
+  options?: { keySource?: AiUsageKeySource | "none" }
 ): Promise<{
   allowed: boolean;
   reason?: string;
   configError?: boolean;
 }> {
   assertAllowedModel(model);
-  const keySource: AiUsageKeySource = options?.keySource ?? "server";
-  if (keySource === "byok") {
-    // BYOK users bring their own quota and are never blocked by server env/pool caps.
-    return { allowed: true };
+  if (options?.keySource !== "byok") {
+    return { allowed: false, reason: BYOK_REQUIRED_MESSAGE, configError: true };
   }
-  if (!process.env.GEMINI_API_KEY) {
-    return { allowed: false, reason: "GEMINI_API_KEY is not configured.", configError: true };
-  }
-  // Gemini Live has no daily quota guard.
-  if (model === ALLOWED_GEMINI_MODELS.LIVE) {
-    return { allowed: true };
-  }
-  const status = await getQuotaStatus();
-  return evaluateQuotaForModel(model, status.limits, status.usage);
+  // BYOK users bring their own quota and are never blocked by server pool caps.
+  return { allowed: true };
 }
 
 function callLimitForModel(model: AllowedGeminiModel, limits: QuotaLimits): number | null {
@@ -430,16 +421,16 @@ export async function reserveQuotaSlot(params: {
   model: AllowedGeminiModel;
   task: string;
   userId?: string | null;
-  keySource?: AiUsageKeySource;
+  keySource?: AiUsageKeySource | "none";
 }): Promise<QuotaReservation> {
   assertAllowedModel(params.model);
-  const keySource: AiUsageKeySource = params.keySource ?? "server";
+  const keySource = params.keySource ?? "none";
 
-  if (keySource === "server" && !process.env.GEMINI_API_KEY) {
+  if (keySource !== "byok") {
     return {
       allowed: false,
       configError: true,
-      reason: "GEMINI_API_KEY is not configured. Add your own free key in Settings to unlock AI features.",
+      reason: BYOK_REQUIRED_MESSAGE,
     };
   }
 

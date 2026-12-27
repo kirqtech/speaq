@@ -3,7 +3,11 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
-import { resolveGeminiKey } from "@/lib/ai/byok";
+import {
+  BYOK_REQUIRED_CODE,
+  BYOK_REQUIRED_MESSAGE,
+  resolveGeminiKey,
+} from "@/lib/ai/byok";
 import { createLiveVoiceToken } from "@/lib/ai/gemini";
 
 const liveSchema = z.object({
@@ -154,6 +158,21 @@ export async function POST(req: Request) {
     }
 
     const resolvedKey = await resolveGeminiKey({ userId: user.id, req });
+    if (!resolvedKey.apiKey || resolvedKey.source !== "byok") {
+      return NextResponse.json(
+        {
+          error: BYOK_REQUIRED_MESSAGE,
+          code: BYOK_REQUIRED_CODE,
+          configError: true,
+          notice: BYOK_REQUIRED_MESSAGE,
+          unitTitle,
+          targetWords,
+          activeErrorTags,
+          scenarioTitle,
+        },
+        { status: 403 }
+      );
+    }
     const tokenData = await createLiveVoiceToken({
       userId: user.id,
       dialectId,
@@ -165,7 +184,7 @@ export async function POST(req: Request) {
       registerMode: parsed.data.registerMode,
       pace: parsed.data.pace,
       apiKey: resolvedKey.apiKey,
-      keySource: resolvedKey.source === "byok" ? "byok" : "server",
+      keySource: "byok",
     });
 
     const payload = {
@@ -177,7 +196,7 @@ export async function POST(req: Request) {
     };
 
     if (tokenData.configError) {
-      return NextResponse.json(payload, { status: 503 });
+      return NextResponse.json({ ...payload, code: BYOK_REQUIRED_CODE }, { status: 403 });
     }
 
     return NextResponse.json(payload);

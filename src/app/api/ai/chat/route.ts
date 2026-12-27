@@ -3,7 +3,11 @@ import { z } from "zod";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
-import { resolveGeminiKey } from "@/lib/ai/byok";
+import {
+  BYOK_REQUIRED_CODE,
+  BYOK_REQUIRED_MESSAGE,
+  resolveGeminiKey,
+} from "@/lib/ai/byok";
 import { generateRoleplayTurn } from "@/lib/ai/gemini";
 import { todayIsoDate } from "@/lib/ai/models";
 
@@ -125,6 +129,17 @@ export async function POST(req: Request) {
       : [];
 
     const resolvedKey = await resolveGeminiKey({ userId: user.id, req });
+    if (!resolvedKey.apiKey || resolvedKey.source !== "byok") {
+      return NextResponse.json(
+        {
+          sessionId: sessionId ?? null,
+          error: BYOK_REQUIRED_MESSAGE,
+          code: BYOK_REQUIRED_CODE,
+          configError: true,
+        },
+        { status: 403 }
+      );
+    }
     const reply = await generateRoleplayTurn({
       userId: user.id,
       dialectId,
@@ -137,13 +152,13 @@ export async function POST(req: Request) {
         })),
       userMessage: parsed.data.message,
       apiKey: resolvedKey.apiKey,
-      keySource: resolvedKey.source === "byok" ? "byok" : "server",
+      keySource: "byok",
     });
 
     if (reply.configError) {
       return NextResponse.json(
-        { sessionId: sessionId ?? null, reply, error: reply.notice, configError: true },
-        { status: 503 }
+        { sessionId: sessionId ?? null, reply, error: reply.notice, code: BYOK_REQUIRED_CODE, configError: true },
+        { status: 403 }
       );
     }
 

@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
-import { resolveGeminiKey, validateGeminiKeyFormat } from "@/lib/ai/byok";
+import {
+  BYOK_REQUIRED_CODE,
+  BYOK_REQUIRED_MESSAGE,
+  resolveGeminiKey,
+  validateGeminiKeyFormat,
+} from "@/lib/ai/byok";
 import { testGeminiApiKey } from "@/lib/ai/gemini";
 
 const testKeySchema = z.object({
@@ -20,7 +25,7 @@ export async function POST(req: Request) {
     }
 
     let apiKey: string | null = null;
-    let source: "byok" | "server" | "none" = "none";
+    let source: "byok" | "none" = "none";
 
     if (parsed.data.apiKey && parsed.data.apiKey.length > 0) {
       apiKey = validateGeminiKeyFormat(parsed.data.apiKey);
@@ -34,7 +39,7 @@ export async function POST(req: Request) {
     } else {
       const resolved = await resolveGeminiKey({ userId: user.id, req });
       apiKey = resolved.apiKey;
-      source = resolved.source;
+      source = resolved.source === "byok" ? "byok" : "none";
     }
 
     if (!apiKey) {
@@ -42,9 +47,10 @@ export async function POST(req: Request) {
         {
           ok: false,
           source: "none",
-          error: "No Gemini API key provided or configured.",
+          code: BYOK_REQUIRED_CODE,
+          error: BYOK_REQUIRED_MESSAGE,
         },
-        { status: 400 }
+        { status: 403 }
       );
     }
 
