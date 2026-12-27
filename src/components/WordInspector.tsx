@@ -6,6 +6,7 @@ import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 import { friendlyMasteryLabel } from "@/lib/copy";
 import { useSheetDragDismiss } from "@/hooks/useSheetDragDismiss";
+import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { SpeakButton } from "./SpeakButton";
 
 interface InspectData {
@@ -84,6 +85,9 @@ export function WordInspector({
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useFocusTrap(dialogRef, Boolean(word));
 
   const drag = useSheetDragDismiss({
     open: Boolean(word),
@@ -175,6 +179,8 @@ export function WordInspector({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className="overlay-surface animate-sheet-up sm:animate-drawer-in flex max-h-[88dvh] w-full flex-col rounded-t-[24px] border-t border-[var(--top-border)] sm:h-full sm:max-h-none sm:max-w-[27rem] sm:rounded-none sm:border-t-0 sm:border-l"
         style={drag.sheetStyle}
         {...drag.sheetProps}

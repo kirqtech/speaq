@@ -27,6 +27,7 @@ import type { UserPrefsDTO } from "@/lib/types-client";
 import { InvisibleInk } from "./InvisibleInk";
 import { ClickableArabic } from "./ClickableArabic";
 import { SpeakButton } from "./SpeakButton";
+import { useFocusTrap } from "@/hooks/useFocusTrap";
 
 export interface NateqTypingTrainerProps {
   sessionId: string | null;
@@ -270,6 +271,7 @@ export function NateqTypingTrainer({
 
   const inputRef = useRef<HTMLInputElement>(null);
   const optionsRef = useRef<HTMLDivElement>(null);
+  const resultsDialogRef = useRef<HTMLDivElement>(null);
   const startTimeRef = useRef<number | null>(null);
   const endTimeRef = useRef<number | null>(null);
   const cardStartTimeRef = useRef<number>(Date.now());
@@ -295,6 +297,8 @@ export function NateqTypingTrainer({
     if (status === "finished") return;
     requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
   }, [status]);
+
+  useFocusTrap(resultsDialogRef, status === "finished" && Boolean(finalMetrics));
 
   useEffect(() => {
     if (!optionsOpen) return;
@@ -961,12 +965,11 @@ export function NateqTypingTrainer({
       }
 
       if (status === "finished") {
-        if (e.key === "Tab") {
-          e.preventDefault();
-          resultsTabAtRef.current = Date.now();
-          return;
-        }
         if (e.key === "Enter") {
+          const target = e.target as HTMLElement | null;
+          if (target && (target.tagName === "BUTTON" || target.tagName === "A")) {
+            return;
+          }
           e.preventDefault();
           const chord = Date.now() - resultsTabAtRef.current <= 1500;
           resultsTabAtRef.current = 0;
@@ -1093,6 +1096,7 @@ export function NateqTypingTrainer({
             </button>
             <button
               type="button"
+              lang="ar"
               onClick={() => {
                 setScriptMode("arabic");
                 setTypedInput("");
@@ -1436,15 +1440,6 @@ export function NateqTypingTrainer({
                 handleSubmit();
                 return;
               }
-              if (e.key === "Tab") {
-                e.preventDefault();
-                // Avoid accidental full-round wipe on stray Tab; use Restart button or Shift+Tab
-                if (e.shiftKey) {
-                  restartWith(initialExercises, true);
-                } else {
-                  showHint(false);
-                }
-              }
             }}
             onFocus={() => setIsFocused(true)}
             onBlur={() => setIsFocused(false)}
@@ -1630,6 +1625,8 @@ export function NateqTypingTrainer({
       {/* Nateq Results Dialog */}
       {status === "finished" && finalMetrics && (
         <div
+          ref={resultsDialogRef}
+          tabIndex={-1}
           className="overlay-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"

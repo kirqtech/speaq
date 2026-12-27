@@ -798,21 +798,6 @@ export function SessionPlayer({
         setShowGrammarDrawer((v) => !v);
         return;
       }
-      if (
-        e.key === "Tab" &&
-        !e.shiftKey &&
-        !e.ctrlKey &&
-        !e.metaKey &&
-        !e.altKey &&
-        current &&
-        current.kind !== "teach_card" &&
-        !feedback &&
-        (!inField || e.target === inputRef.current)
-      ) {
-        e.preventDefault();
-        advanceHint();
-        return;
-      }
       if (!inField && !e.metaKey && !e.ctrlKey && !e.altKey) {
         if (e.key === " ") {
           e.preventDefault();

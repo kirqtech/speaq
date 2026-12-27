@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { useSheetDragDismiss } from "@/hooks/useSheetDragDismiss";
+import { useFocusTrap } from "@/hooks/useFocusTrap";
 import {
   aiFetch,
   clearStoredByokKey,
@@ -106,6 +107,8 @@ export function DialectModal({
   const activePack = getPackForTrack(activeDialect);
   const [focusedLangId, setFocusedLangId] = useState<LanguageId>(activePack.id);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap(dialogRef, open);
   const drag = useSheetDragDismiss({ open, onClose, scrollRef });
 
   useEffect(() => {
@@ -127,6 +130,8 @@ export function DialectModal({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className={`overlay-surface animate-sheet-up sm:animate-fade-up flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-[24px] p-5 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] sm:max-h-[min(88dvh,36rem)] sm:rounded-[18px] sm:p-6 ${
           showSplit ? "max-w-[42rem]" : "max-w-[32rem]"
         }`}
@@ -466,6 +471,8 @@ export function FontModal({
   onSelect: (f: ArabicFont) => void;
   onClose: () => void;
 }) {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap(dialogRef, open);
   const drag = useSheetDragDismiss({ open, onClose });
 
   useEffect(() => {
@@ -486,6 +493,8 @@ export function FontModal({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className="overlay-surface animate-sheet-up sm:animate-fade-up w-full max-w-[33rem] rounded-t-[24px] p-5 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] sm:rounded-[18px] sm:p-6"
         style={drag.sheetStyle}
         {...drag.sheetProps}
@@ -540,7 +549,7 @@ export function FontModal({
                 }`}
               >
                 <div
-                  className={`grid h-[3.2rem] w-[4.6rem] place-items-center rounded-[10px] border border-white/[0.07] bg-black/30 text-[1.7rem] font-semibold text-[var(--text)] ${opt.previewClass ?? ""}`}
+                  className={`grid h-[3.2rem] w-[4.6rem] place-items-center rounded-[10px] border border-white/[0.07] bg-white/[0.03] text-[1.7rem] font-semibold text-[var(--text)] ${opt.previewClass ?? ""}`}
                   style={{ fontFamily: opt.fontFamily }}
                   lang="ar"
                   dir="rtl"
@@ -555,7 +564,7 @@ export function FontModal({
                   className={`grid h-5 w-5 place-items-center rounded-full border ${
                     selected
                       ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--ink-on-accent)]"
-                      : "border-white/15 bg-[var(--bg)]/50 text-transparent"
+                      : "border-white/[0.07] bg-[var(--bg)]/50 text-transparent"
                   }`}
                 >
                   <Check className="h-3 w-3 stroke-[2.5]" />
@@ -659,7 +668,9 @@ export function ReferenceSheet({
   const [keyBusy, setKeyBusy] = useState<"save" | "test" | "remove" | null>(null);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const byokDetailsRef = useRef<HTMLDetailsElement | null>(null);
+  useFocusTrap(dialogRef, open);
   const drag = useSheetDragDismiss({ open, onClose, scrollRef });
 
   useEffect(() => {
@@ -929,6 +940,8 @@ export function ReferenceSheet({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className="overlay-surface animate-sheet-up sm:animate-drawer-in flex max-h-[90dvh] w-full flex-col rounded-t-[24px] border-t border-[var(--top-border)] sm:h-full sm:max-h-none sm:max-w-[29rem] sm:rounded-none sm:border-t-0 sm:border-l"
         style={drag.sheetStyle}
         {...drag.sheetProps}
@@ -984,7 +997,7 @@ export function ReferenceSheet({
             hasArabizi ? (
             <div className="flex flex-col gap-5 text-[0.82rem]">
               <p className="m-0 leading-relaxed text-[var(--muted)]">
-                Type Arabizi directly (or switch to Arabic keyboard). Press <kbd>?</kbd> in any drill for a hint, <kbd>Alt+F</kbd> for Invisible Ink, <kbd>Alt+D</kbd> to switch dialect.
+                Type Arabizi directly (or switch to Arabic keyboard).<span className="hidden sm:inline"> Press <kbd>?</kbd> in any drill for a hint, <kbd>Alt+F</kbd> for Invisible Ink, <kbd>Alt+D</kbd> to switch dialect.</span>
               </p>
 
               <div className="rounded-[14px] border border-white/[0.07] bg-white/[0.03] p-3.5">
@@ -1045,36 +1058,36 @@ export function ReferenceSheet({
                 {isAlgerian ? (
                   <ul className="m-0 list-disc space-y-1.5 pl-4 text-[0.78rem] text-[var(--text-soft)]">
                     <li>
-                      Present &ldquo;I&rdquo; takes <span className="arabic-inline">نـ</span> (we ={" "}
-                      <span className="arabic-inline">نـ...ـو</span>), NOT Shami{" "}
-                      <span className="arabic-inline">بـ</span>.
+                      Present &ldquo;I&rdquo; takes <span className="arabic-inline" lang="ar">نـ</span> (we ={" "}
+                      <span className="arabic-inline" lang="ar">نـ...ـو</span>), NOT Shami{" "}
+                      <span className="arabic-inline" lang="ar">بـ</span>.
                     </li>
                     <li>
                       Negation wraps like <em>ne…pas</em>:{" "}
-                      <span className="arabic-inline">مَا ... ش</span>. Never drop final{" "}
-                      <span className="arabic-inline">ش</span>!
+                      <span className="arabic-inline" lang="ar">مَا ... ش</span>. Never drop final{" "}
+                      <span className="arabic-inline" lang="ar">ش</span>!
                     </li>
                     <li>
-                      Arabizi accepts <kbd>ch</kbd> for <span className="arabic-inline">ش</span>,{" "}
-                      <kbd>ou</kbd> for <span className="arabic-inline">و</span>, <kbd>9/g</kbd> for{" "}
-                      <span className="arabic-inline">ق</span>.
+                      Arabizi accepts <kbd>ch</kbd> for <span className="arabic-inline" lang="ar">ش</span>,{" "}
+                      <kbd>ou</kbd> for <span className="arabic-inline" lang="ar">و</span>, <kbd>9/g</kbd> for{" "}
+                      <span className="arabic-inline" lang="ar">ق</span>.
                     </li>
                   </ul>
                 ) : (
                   <ul className="m-0 list-disc space-y-1.5 pl-4 text-[0.78rem] text-[var(--text-soft)]">
                     <li>
-                      Present takes <span className="arabic-inline">بـ</span>; ongoing action adds{" "}
-                      <span className="arabic-inline">عَم</span>; future adds{" "}
-                      <span className="arabic-inline">رَح</span>.
+                      Present takes <span className="arabic-inline" lang="ar">بـ</span>; ongoing action adds{" "}
+                      <span className="arabic-inline" lang="ar">عَم</span>; future adds{" "}
+                      <span className="arabic-inline" lang="ar">رَح</span>.
                     </li>
                     <li>
                       Pseudo-verbs (
-                      <span className="arabic-inline">بِدِّي، عِنْدِي، فِينِي</span>) carry suffix
+                      <span className="arabic-inline" lang="ar">بِدِّي، عِنْدِي، فِينِي</span>) carry suffix
                       pronouns directly.
                     </li>
                     <li>
-                      Negate verbs with <span className="arabic-inline">مَا</span>,
-                      nouns/adjectives/participles with <span className="arabic-inline">مِش</span>.
+                      Negate verbs with <span className="arabic-inline" lang="ar">مَا</span>,
+                      nouns/adjectives/participles with <span className="arabic-inline" lang="ar">مِش</span>.
                     </li>
                   </ul>
                 )}
@@ -1496,15 +1509,19 @@ export function ReferenceSheet({
                           onChange={(e) => setByokInput(e.target.value)}
                           placeholder="AIza…"
                           autoComplete="off"
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          inputMode="text"
+                          enterKeyHint="done"
                           spellCheck={false}
                           aria-label="Gemini API key"
-                          className="min-h-[46px] w-full rounded-[10px] border border-white/[0.08] bg-black/30 py-2 pl-3 pr-11 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)]/65 focus:border-[var(--accent)] focus:outline-none sm:text-[13px]"
+                          className="min-h-[46px] w-full rounded-[10px] border border-white/[0.07] bg-white/[0.03] py-2 pl-3 pr-12 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)]/65 focus:border-[var(--accent)] focus:outline-none sm:text-[13px]"
                         />
                         <button
                           type="button"
                           onClick={() => setShowByokInput((v) => !v)}
                           aria-label={showByokInput ? "Hide API key" : "Show API key"}
-                          className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--muted)] hover:text-[var(--text)]"
+                          className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--muted)] hover:text-[var(--text)]"
                         >
                           {showByokInput ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                         </button>
@@ -1663,7 +1680,12 @@ export function ReferenceSheet({
                     value={syncText}
                     onChange={(e) => setSyncText(e.target.value)}
                     placeholder='{"levantine:بدي": 3, "levantine:هلق": 2}'
-                    className="mb-2.5 min-h-[92px] w-full rounded-[10px] border border-white/[0.08] bg-black/30 p-3 text-[16px] leading-snug text-[var(--text)] placeholder:text-[var(--faint)]/65 focus:border-[var(--accent)] focus:outline-none sm:text-[13px]"
+                    dir="ltr"
+                    lang="en"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    className="mb-2.5 min-h-[92px] w-full rounded-[10px] border border-white/[0.07] bg-white/[0.03] p-3 text-[16px] leading-snug text-[var(--text)] placeholder:text-[var(--faint)]/65 focus:border-[var(--accent)] focus:outline-none sm:text-[13px]"
                   />
                   <div className="flex gap-2">
                     <button
@@ -1733,7 +1755,9 @@ export function ReferenceSheet({
                         placeholder={displayNamePlaceholder}
                         maxLength={DISPLAY_NAME_MAX_LENGTH}
                         autoComplete="nickname"
-                        className="min-h-[42px] min-w-0 flex-1 rounded-[10px] border border-white/[0.08] bg-black/30 px-3 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)]/65 focus:border-[var(--accent)] focus:outline-none sm:text-[13px]"
+                        inputMode="text"
+                        enterKeyHint="done"
+                        className="min-h-[44px] min-w-0 flex-1 rounded-[10px] border border-white/[0.07] bg-white/[0.03] px-3 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)]/65 focus:border-[var(--accent)] focus:outline-none sm:text-[13px]"
                       />
                       <button
                         type="submit"
@@ -1741,7 +1765,7 @@ export function ReferenceSheet({
                           displayNameSaving ||
                           displayNameDraft.trim() === (displayName ?? "").trim()
                         }
-                        className="button min-h-[42px] shrink-0 px-3.5 text-[12.5px] disabled:opacity-45"
+                        className="button min-h-[44px] shrink-0 px-3.5 text-[12.5px] disabled:opacity-45"
                       >
                         {displayNameSaving ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
