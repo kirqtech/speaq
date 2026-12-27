@@ -46,35 +46,55 @@ import {
 import type { LanguagePack } from "../src/lib/languages/types";
 
 describe("LanguagePack registry", () => {
-  it("registers only arabicPack (shami + algerian) in this PR", () => {
-    expect(LANGUAGE_PACKS).toHaveLength(1);
-    expect(listLanguages().map((p) => p.id)).toEqual(["arabic"]);
-    expect(REGISTERED_TRACK_IDS).toEqual(["shami", "algerian"]);
-    expect(listTracks().map((t) => t.id)).toEqual(["shami", "algerian"]);
+  it("registers arabicPack plus German, Bulgarian, and Lithuanian starter packs", () => {
+    expect(LANGUAGE_PACKS).toHaveLength(4);
+    expect(listLanguages().map((p) => p.id)).toEqual([
+      "arabic",
+      "german",
+      "bulgarian",
+      "lithuanian",
+    ]);
+    expect(REGISTERED_TRACK_IDS).toEqual([
+      "shami",
+      "algerian",
+      "german",
+      "bulgarian",
+      "lithuanian",
+    ]);
+    expect(listTracks().map((t) => t.id)).toEqual([
+      "shami",
+      "algerian",
+      "german",
+      "bulgarian",
+      "lithuanian",
+    ]);
     expect(DEFAULT_TRACK_ID).toBe("algerian");
   });
 
   it("validates and resolves track IDs strictly", () => {
     expect(isValidTrackId("shami")).toBe(true);
     expect(isValidTrackId("algerian")).toBe(true);
-    expect(isValidTrackId("german")).toBe(false);
-    expect(isValidTrackId("bulgarian")).toBe(false);
-    expect(isValidTrackId("lithuanian")).toBe(false);
+    expect(isValidTrackId("german")).toBe(true);
+    expect(isValidTrackId("bulgarian")).toBe(true);
+    expect(isValidTrackId("lithuanian")).toBe(true);
     expect(isValidTrackId("msa")).toBe(false);
     expect(isValidTrackId(null)).toBe(false);
 
     expect(parseTrackId("shami")).toBe("shami");
-    expect(parseTrackId("german")).toBeNull();
+    expect(parseTrackId("german")).toBe("german");
+    expect(parseTrackId("msa")).toBeNull();
 
     expect(resolveTrackId("shami", "algerian")).toBe("shami");
-    expect(resolveTrackId("german", "shami")).toBe("shami");
+    expect(resolveTrackId("german", "shami")).toBe("german");
+    expect(resolveTrackId("msa", "shami")).toBe("shami");
     expect(resolveTrackId(null, "shami")).toBe("shami");
     expect(resolveTrackId(null, "invalid")).toBe("algerian");
     expect(resolveTrackId(undefined, undefined)).toBe("algerian");
 
     expect(trackIdSchema.safeParse("shami").success).toBe(true);
     expect(trackIdSchema.safeParse("algerian").success).toBe(true);
-    expect(trackIdSchema.safeParse("german").success).toBe(false);
+    expect(trackIdSchema.safeParse("german").success).toBe(true);
+    expect(trackIdSchema.safeParse("msa").success).toBe(false);
   });
 
   it("maps bidirectionally between flat trackId and structured LanguageSelection", () => {
@@ -97,7 +117,7 @@ describe("LanguagePack registry", () => {
     expect(getPackForTrack("shami")).toBe(arabicPack);
     expect(getPackForTrack("algerian")).toBe(arabicPack);
     expect(getPackForTrack("unknown")).toBe(arabicPack);
-    expect(() => getPack("german")).toThrow(/not registered/i);
+    expect(() => getPack("klingon" as never)).toThrow(/not registered/i);
   });
 });
 
