@@ -659,11 +659,11 @@ export function ProductionAndMorphViews({
             autoCapitalize="none"
             spellCheck={false}
             enterKeyHint="done"
-            className={`w-full rounded-[14px] border bg-black/70 px-4 py-3 text-center text-[1.125rem] focus:outline-none ${
+            className={`w-full rounded-[14px] border bg-white/[0.03] px-4 py-3 text-center text-[1.125rem] focus:outline-none ${
               isArabiziDictation ? "tracking-[0.02em]" : "tracking-normal"
             } ${
               !typedInput
-                ? "border-[var(--border-strong)] text-[var(--text)] focus:border-[var(--voice)]"
+                ? "border-white/[0.09] text-[var(--text)] focus:border-[var(--voice)]"
                 : liveMatch?.complete
                   ? "border-[var(--correct)] text-[var(--text)]"
                   : !liveMatch || liveMatch.validPrefix
@@ -702,7 +702,8 @@ export function ProductionAndMorphViews({
         {/* Horizontal RTL scrollable strip so Darja ما ... ش physically wraps the stem */}
         <div
           dir="rtl"
-          className="surface-card flex w-full flex-nowrap items-stretch gap-2.5 overflow-x-auto snap-x snap-mandatory rounded-[16px] border border-[var(--border-strong)] bg-black/45 p-3.5 sm:flex-wrap sm:justify-center sm:overflow-visible"
+          lang="ar"
+          className="surface-card flex w-full flex-nowrap items-stretch gap-2.5 overflow-x-auto snap-x snap-mandatory rounded-[16px] border border-white/[0.07] bg-white/[0.035] p-3.5 sm:flex-wrap sm:justify-center sm:overflow-visible"
         >
           {cliticSlotDefs.map((slot) => {
             const chipId = cliticAssignments[slot.index];
@@ -793,7 +794,11 @@ export function ProductionAndMorphViews({
         </div>
 
         {/* Morpheme tray */}
-        <div dir="rtl" className="flex w-full flex-wrap items-center justify-center gap-2">
+        <div
+          dir="rtl"
+          lang="ar"
+          className="flex w-full flex-wrap items-center justify-center gap-2"
+        >
           {availableCliticChips.map((chip) => (
             <button
               key={chip.id}
@@ -858,11 +863,13 @@ export function ProductionAndMorphViews({
           <div className="text-[1.4rem] font-semibold tracking-tight text-[var(--text)] sm:text-[1.75rem]">
             {current.promptEn}
           </div>
-          {current.kind === "free_translate" && (current.grammarNote ?? current.memoryTip) && (
-            <div className="mt-1 text-[0.8rem] text-[var(--muted)]">
-              <BidiText text={current.grammarNote ?? current.memoryTip ?? ""} dir={dir} />
-            </div>
-          )}
+          {feedback &&
+            current.kind === "free_translate" &&
+            (current.grammarNote ?? current.memoryTip) && (
+              <div className="mt-1 text-[0.8rem] text-[var(--muted)]">
+                <BidiText text={current.grammarNote ?? current.memoryTip ?? ""} dir={dir} />
+              </div>
+            )}
           {current.morphMeta?.root && (
             <div className="mt-1 text-[0.8rem] text-[var(--muted)]">
               Root:{" "}
@@ -871,7 +878,7 @@ export function ProductionAndMorphViews({
               </span>
             </div>
           )}
-          {current.kind === "morphology_snap" && current.memoryTip && (
+          {feedback && current.kind === "morphology_snap" && current.memoryTip && (
             <div className="mt-1.5 text-[0.8rem] text-[var(--note)]">
               <BidiText text={current.memoryTip} dir={dir} />
             </div>
@@ -884,7 +891,7 @@ export function ProductionAndMorphViews({
         <div className="mt-5 flex w-full flex-col gap-4">
           <div
             dir={dir}
-            className="flex min-h-[4.25rem] flex-wrap items-center justify-center gap-2 rounded-[14px] border border-[var(--border-strong)] bg-black/50 p-3"
+            className="flex min-h-[4.25rem] flex-wrap items-center justify-center gap-2 rounded-[14px] border border-white/[0.07] bg-white/[0.035] p-3"
           >
             {pickedTileIds.length === 0 ? (
               <span className="text-[0.8rem] text-[var(--muted)]/65" dir="ltr">
@@ -992,7 +999,7 @@ export function ProductionAndMorphViews({
                 ? { fontFamily: "var(--font-arabic)" }
                 : undefined
             }
-            className={`w-full rounded-[14px] border bg-black/70 px-4 py-3 text-center text-[1.1875rem] focus:outline-none ${
+            className={`w-full rounded-[14px] border bg-white/[0.03] px-4 py-3 text-center text-[1.1875rem] focus:outline-none ${
               current.kind === "type_arabic"
                 ? ""
                 : current.kind === "type_target" ||
@@ -1001,7 +1008,7 @@ export function ProductionAndMorphViews({
                   : "tracking-[0.02em]"
             } ${
               !typedInput
-                ? "border-[var(--border-strong)] text-[var(--text)] focus:border-[var(--accent)]"
+                ? "border-white/[0.09] text-[var(--text)] focus:border-[var(--accent)]"
                 : liveMatch?.complete
                   ? "border-[var(--correct)] text-[var(--text)]"
                   : !liveMatch || liveMatch.validPrefix || current.kind === "free_translate"

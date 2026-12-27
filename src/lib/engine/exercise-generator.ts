@@ -87,7 +87,8 @@ function pickDistractors<T extends { id: string }>(
   count: number,
   filterFn?: (item: T) => boolean,
   dedupeKeyFn?: (item: T) => string | string[],
-  excludeKeys?: Set<string>
+  excludeKeys?: Set<string>,
+  orderFn?: (candidates: T[]) => T[]
 ): T[] {
   const seenIds = new Set<string>([excludeId]);
   const seenKeys = new Set<string>(excludeKeys ?? []);
@@ -99,7 +100,8 @@ function pickDistractors<T extends { id: string }>(
       .filter(Boolean);
   };
   const pickFrom = (items: T[], target: T[]) => {
-    for (const item of shuffle(items)) {
+    const ordered = orderFn ? orderFn(shuffle(items)) : shuffle(items);
+    for (const item of ordered) {
       if (target.length >= count) break;
       if (seenIds.has(item.id)) continue;
       const keys = toKeys(item);
@@ -119,6 +121,32 @@ function pickDistractors<T extends { id: string }>(
     pickFrom(pool, picked);
   }
   return picked;
+}
+
+/**
+ * Orders already-shuffled `meaning_choice` distractor candidates so labels
+ * close in character length to the target English gloss are selected first,
+ * preventing length-tell bias while preserving randomness within close bands.
+ */
+function orderByEnglishLengthProximity(
+  candidates: LexemeRow[],
+  targetLength: number
+): LexemeRow[] {
+  const safeTarget = Math.max(1, targetLength);
+  const closeThreshold = Math.max(8, Math.round(safeTarget * 0.45));
+  const close: LexemeRow[] = [];
+  const rest: LexemeRow[] = [];
+  for (const cand of candidates) {
+    const diff = Math.abs(cand.translationEn.trim().length - safeTarget);
+    if (diff <= closeThreshold) close.push(cand);
+    else rest.push(cand);
+  }
+  rest.sort(
+    (a, b) =>
+      Math.abs(a.translationEn.trim().length - safeTarget) -
+      Math.abs(b.translationEn.trim().length - safeTarget)
+  );
+  return [...close, ...rest];
 }
 
 const CLITIC_ROLE_RANK: Record<
@@ -223,6 +251,8 @@ export function getVisiblePromptQuestion(item: {
 const DEFINITE_ARTICLE_MORPHEMES = new Set(["الـ", "الْـ", "ال", "الْ"]);
 const DEFINITE_ARTICLE_PROMPT_RE =
   /\b(moon[- ]letter|sun[- ]letter|definite article|el-|il-)\b|الْ?ـ/i;
+const DUAL_PROMPT_RE = /\bdual\b/i;
+const FUTURE_PROMPT_RE = /\bfuture\b/i;
 
 /**
  * Some curriculum definite-article (`el-` / moon- & sun-letter) drills are
@@ -238,6 +268,29 @@ export function isDefiniteArticleDrill(
 }
 
 /**
+ * Dual-noun drills (`-een` / `-ayn`) are stored under `drillKind: "suffix_snap"`
+ * where the generic "Suffix Snapping" pronoun-ending banner would mislead learners.
+ */
+export function isDualDrill(
+  drill: Pick<MorphologyRow, "drillKind" | "promptEn" | "morphemes">
+): boolean {
+  if (drill.drillKind !== "suffix_snap") return false;
+  return DUAL_PROMPT_RE.test(drill.promptEn);
+}
+
+/**
+ * Future-particle drills (`ra7` / `ra7` + verb) are stored under
+ * `drillKind: "prefix_conjugate"` where the "Present-Tense Prefix" banner
+ * contradicts the drill.
+ */
+export function isFutureDrill(
+  drill: Pick<MorphologyRow, "drillKind" | "promptEn" | "morphemes">
+): boolean {
+  if (drill.drillKind !== "prefix_conjugate") return false;
+  return FUTURE_PROMPT_RE.test(drill.promptEn);
+}
+
+/**
  * Resolves the rule intro banner for a morphology drill, returning `undefined`
  * when no banner accurately matches the drill's concept.
  */
@@ -245,7 +298,9 @@ export function resolveMorphRuleIntro(
   drill: Pick<MorphologyRow, "drillKind" | "promptEn" | "morphemes">,
   dialectId: TrackId
 ): ExerciseItem["grammarRuleIntro"] {
-  if (isDefiniteArticleDrill(drill)) return undefined;
+  if (isDefiniteArticleDrill(drill) || isDualDrill(drill) || isFutureDrill(drill)) {
+    return undefined;
+  }
   const pack = getPackForTrack(dialectId);
   const packRuleDef = pack.morphology?.morphRuleIntros?.[drill.drillKind];
   const ruleDef = MORPH_RULE_INTROS[drill.drillKind];
@@ -518,13 +573,15 @@ export function buildLexemeExercise(params: {
   const dedupeFn = makeDedupeKeys(dialectId);
 
   if (kind === "meaning_choice") {
+    const targetLen = item.translationEn.trim().length;
     const distractors = pickDistractors(
       pool,
       item.id,
       3,
       (c) => c.pos === item.pos,
       dedupeFn,
-      new Set(dedupeFn(item))
+      new Set(dedupeFn(item)),
+      (cands) => orderByEnglishLengthProximity(cands, targetLen)
     );
     const options: ExerciseOption[] = shuffle([item, ...distractors]).map((c, optIdx) => ({
       id: `${baseId}:opt:${optIdx}:${c.id}`,

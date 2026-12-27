@@ -356,11 +356,13 @@ export function ChoiceAndListenViews({
           <div className="text-[1.4rem] font-semibold tracking-tight text-[var(--text)] sm:text-[1.75rem]">
             {current.promptEn}
           </div>
-          {isRegisterSwap && (current.grammarNote ?? current.memoryTip) && (
-            <div className="mt-1.5 text-[0.8rem] text-[var(--muted)]">
-              <BidiText text={current.grammarNote ?? current.memoryTip ?? ""} dir={dir} />
-            </div>
-          )}
+          {feedback &&
+            isRegisterSwap &&
+            (current.grammarNote ?? current.memoryTip) && (
+              <div className="mt-1.5 text-[0.8rem] text-[var(--muted)]">
+                <BidiText text={current.grammarNote ?? current.memoryTip ?? ""} dir={dir} />
+              </div>
+            )}
         </div>
       )}
 
@@ -469,9 +471,9 @@ export function ChoiceAndListenViews({
             autoCorrect="off"
             autoCapitalize="none"
             spellCheck={false}
-            className={`w-full rounded-[14px] border bg-black/70 px-4 py-3 text-center text-[1.125rem] tracking-[0.01em] focus:outline-none ${
+            className={`w-full rounded-[14px] border bg-white/[0.03] px-4 py-3 text-center text-[1.125rem] tracking-[0.01em] focus:outline-none ${
               !typedInput
-                ? "border-[var(--border-strong)] text-[var(--text)] focus:border-[var(--accent)]"
+                ? "border-white/[0.09] text-[var(--text)] focus:border-[var(--accent)]"
                 : liveMatch?.complete
                   ? "border-[var(--correct)] text-[var(--text)]"
                   : !liveMatch || liveMatch.validPrefix
