@@ -10,12 +10,13 @@ import {
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
-import type { DialectId } from "@/db/schema";
+import { getPackForTrack, getTrackMeta, listLanguages } from "@/lib/languages/registry";
+import type { TrackId } from "@/lib/languages/types";
 import type { ExerciseItem } from "@/lib/engine/types";
 import {
   ARABIC_SIZE_MAP,
   DEFAULT_PREFS,
-  DIALECT_META,
+  resolveReadinessMilestone,
   type AuthUserDTO,
   type UserPrefsDTO,
 } from "@/lib/types-client";
@@ -30,7 +31,6 @@ import { DialectModal, FontModal, ReferenceSheet } from "./Modals";
 import { NateqTypingTrainer } from "./NateqTypingTrainer";
 import {
   PathView,
-  resolveReadinessMilestone,
   type CurriculumPayload,
   type GrammarNoteDTO,
   type LabToolId,
@@ -46,7 +46,7 @@ import { WordInspector } from "./WordInspector";
 interface ActiveSession {
   sessionId: string | null;
   title: string;
-  dialectId: DialectId;
+  dialectId: TrackId;
   mode: string;
   skillId?: string | null;
   unitId?: string | null;
@@ -250,7 +250,7 @@ export function SpeaqApp() {
     return () => window.removeEventListener("keydown", onKey);
   }, [activeSession, activeScenarioId, dialectModalOpen, fontModalOpen]);
 
-  const loadCurriculum = useCallback(async (dialectOverride?: DialectId) => {
+  const loadCurriculum = useCallback(async (dialectOverride?: TrackId) => {
     setLoadingCurriculum(true);
     try {
       const qs = dialectOverride ? `?dialect=${dialectOverride}` : "";
@@ -330,7 +330,7 @@ export function SpeaqApp() {
         setBossCallIntent(null);
         setActiveSession(null);
         setActiveScenarioId(null);
-        showToast(`Switched to ${DIALECT_META[patch.activeDialect].name}`);
+        showToast(`Switched to ${getTrackMeta(patch.activeDialect).name}`);
         void loadCurriculum(patch.activeDialect);
       }
     } catch {
@@ -450,7 +450,11 @@ export function SpeaqApp() {
     );
   }
 
-  const meta = DIALECT_META[prefs.activeDialect];
+  const activePack = getPackForTrack(prefs.activeDialect);
+  const meta = getTrackMeta(prefs.activeDialect);
+  const hasMultipleLanguages = listLanguages().length > 1;
+  const hasDisplayFading = activePack.features.hasHarakatFading;
+  const hasNateqSync = activePack.features.hasNateqSync;
   const summary = curriculum?.summary;
   const dueCount = summary?.dueCount ?? 0;
   const dueBadgeText = dueCount > 99 ? "99+" : String(dueCount);
@@ -527,7 +531,7 @@ export function SpeaqApp() {
             type="button"
             onClick={() => setDialectModalOpen(true)}
             className="glass-pill min-h-[40px] px-3"
-            title="Switch dialect (Alt+D)"
+            title={hasMultipleLanguages ? "Switch language (Alt+D)" : "Switch dialect (Alt+D)"}
           >
             <span
               className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -546,15 +550,17 @@ export function SpeaqApp() {
             />
           </span>
 
-          <button
-            type="button"
-            onClick={() => setFontModalOpen(true)}
-            className="icon-button hidden sm:inline-grid"
-            title="Arabic typeface"
-            aria-label="Arabic typeface"
-          >
-            <span className="font-serif text-[0.8rem] font-semibold text-[var(--accent)]">Aa</span>
-          </button>
+          {hasDisplayFading && (
+            <button
+              type="button"
+              onClick={() => setFontModalOpen(true)}
+              className="icon-button hidden sm:inline-grid"
+              title="Arabic typeface"
+              aria-label="Arabic typeface"
+            >
+              <span className="font-serif text-[0.8rem] font-semibold text-[var(--accent)]">Aa</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -587,7 +593,8 @@ export function SpeaqApp() {
       {/* Main Content */}
       <main className={`main-content flex-1 ${inFocusMode ? "pb-6" : "main-pb-mobile"}`}>
         {activeSession ? (
-          activeSession.mode === "nateq_drill" || activeSession.mode === "reading_plain" ? (
+          hasNateqSync &&
+          (activeSession.mode === "nateq_drill" || activeSession.mode === "reading_plain") ? (
             <NateqTypingTrainer
               sessionId={activeSession.sessionId}
               title={activeSession.title}
@@ -748,12 +755,14 @@ export function SpeaqApp() {
         onSelect={(d) => void updatePrefs({ activeDialect: d })}
         onClose={() => setDialectModalOpen(false)}
       />
-      <FontModal
-        open={fontModalOpen}
-        currentFont={prefs.arabicFont}
-        onSelect={(f) => void updatePrefs({ arabicFont: f })}
-        onClose={() => setFontModalOpen(false)}
-      />
+      {hasDisplayFading && (
+        <FontModal
+          open={fontModalOpen}
+          currentFont={prefs.arabicFont}
+          onSelect={(f) => void updatePrefs({ arabicFont: f })}
+          onClose={() => setFontModalOpen(false)}
+        />
+      )}
       <ReferenceSheet
         open={sheetOpen}
         initialTab={sheetTab}

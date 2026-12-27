@@ -16,55 +16,91 @@ import {
   readHasSignedIn,
   type AuthMode,
 } from "@/lib/auth-client";
+import {
+  DEFAULT_TRACK_ID,
+  getPackForTrack,
+  getTrackMeta,
+  listLanguages,
+  listTracks,
+} from "@/lib/languages/registry";
+import type { LanguageId, TrackId } from "@/lib/languages/types";
 import type { AuthUserDTO } from "@/lib/types-client";
 
 interface AuthGateProps {
-  onSuccess: (user: AuthUserDTO, registeredDialect?: DialectId) => void;
+  onSuccess: (user: AuthUserDTO, registeredDialect?: TrackId) => void;
 }
 
 const GITHUB_REPO_URL = "https://github.com/kirqtech/speaq";
 
-const DIALECT_PREVIEW: Record<
-  DialectId,
+const TRACK_PREVIEW_SAMPLES: Record<
+  string,
   {
-    id: DialectId;
     pillLabel: string;
     region: string;
     voiceLabel: string;
     dotColor: string;
-    sampleAr: string;
+    sampleNative: string;
     sampleTr: string;
     sampleEn: string;
     accentNote: string;
+    heroGreeting: string;
+    heroLang: string;
+    heroDir: "rtl" | "ltr";
   }
 > = {
   algerian: {
-    id: "algerian",
     pillLabel: "Algiers · Darja",
     region: "Algiers",
     voiceLabel: "Algiers Darja",
     dotColor: "#df7d54",
-    sampleAr: "وَاشْ رَاكْ اليُوم؟ كُلْشِي لَابَاسْ؟",
+    sampleNative: "وَاشْ رَاكْ اليُوم؟ كُلْشِي لَابَاسْ؟",
     sampleTr: "wach rak el-youm? koulchi labas?",
     sampleEn: "How are you today? Everything good?",
     accentNote: "Warm Casbah espresso & terracotta",
+    heroGreeting: "أَهْلًا وَسَهْلًا",
+    heroLang: "ar",
+    heroDir: "rtl",
   },
   shami: {
-    id: "shami",
     pillLabel: "Damascus · Beirut",
     region: "Levantine",
     voiceLabel: "Levantine Shami",
     dotColor: "#1ea67a",
-    sampleAr: "كِيفَكْ اليَوْم؟ كِلّو تَمَام؟",
+    sampleNative: "كِيفَكْ اليَوْم؟ كِلّو تَمَام؟",
     sampleTr: "kifak il-yom? killo tamam?",
     sampleEn: "How are you today? All good?",
     accentNote: "Damascus walnut & cedar emerald",
+    heroGreeting: "أَهْلًا وَسَهْلًا",
+    heroLang: "ar",
+    heroDir: "rtl",
   },
 };
 
+function getTrackPreview(trackId: TrackId) {
+  const custom = TRACK_PREVIEW_SAMPLES[trackId];
+  if (custom) return custom;
+  const meta = getTrackMeta(trackId);
+  const pack = getPackForTrack(trackId);
+  return {
+    pillLabel: meta.shortName,
+    region: meta.region,
+    voiceLabel: meta.name,
+    dotColor: meta.accent,
+    sampleNative: meta.nativeName,
+    sampleTr: meta.region,
+    sampleEn: meta.description,
+    accentNote: meta.regionDefault,
+    heroGreeting: meta.nativeName,
+    heroLang: meta.tts.htmlLang,
+    heroDir: pack.dir,
+  };
+}
+
 export function AuthGate({ onSuccess }: AuthGateProps) {
+  const languages = listLanguages();
+  const tracks = listTracks();
   const [mode, setMode] = useState<AuthMode>("register");
-  const [previewDialect, setPreviewDialect] = useState<DialectId>("algerian");
+  const [previewDialect, setPreviewDialect] = useState<TrackId>(DEFAULT_TRACK_ID);
   const [showUnitPreview, setShowUnitPreview] = useState(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -89,7 +125,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
       setMode("login");
     }
     const current = parseDialectId(document.documentElement.getAttribute("data-dialect"));
-    const initialDialect: DialectId = current === "shami" ? "shami" : "algerian";
+    const initialDialect: TrackId = current ?? DEFAULT_TRACK_ID;
     setPreviewDialect(initialDialect);
     persistDialectPreference(initialDialect);
     setSpeechSupported(canUseWebSpeech());
@@ -100,7 +136,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
     };
   }, []);
 
-  const selectPreviewDialect = (dialect: DialectId) => {
+  const selectPreviewDialect = (dialect: TrackId) => {
     stopPreviewAudio();
     setPreviewDialect(dialect);
     persistDialectPreference(dialect);
@@ -134,7 +170,13 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
     setShowUnitPreview(false);
   };
 
-  const sample = DIALECT_PREVIEW[previewDialect];
+  const activePack = getPackForTrack(previewDialect);
+  const activeLanguageId: LanguageId = activePack.id;
+  const activeTrackMeta = getTrackMeta(previewDialect);
+  const sample = getTrackPreview(previewDialect);
+  const isArabicPreview = activePack.id === "arabic";
+  const canOpenUnit00Preview =
+    previewDialect === "algerian" || previewDialect === "shami";
 
   const togglePreviewAudio = useCallback(() => {
     if (isPlayingPreview) {
@@ -145,8 +187,8 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
     const playbackId = ++playbackIdRef.current;
     stopWebSpeech();
     const { started } = speakWithWebSpeech({
-      text: sample.sampleAr,
-      dialectId: sample.id,
+      text: sample.sampleNative,
+      dialectId: previewDialect,
       onStart: () => {
         if (playbackIdRef.current === playbackId) {
           setIsPlayingPreview(true);
@@ -166,7 +208,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
     if (!started && playbackIdRef.current === playbackId) {
       setIsPlayingPreview(false);
     }
-  }, [isPlayingPreview, sample.id, sample.sampleAr, stopPreviewAudio]);
+  }, [isPlayingPreview, previewDialect, sample.sampleNative, stopPreviewAudio]);
 
   const previewAudioLabel = isPlayingPreview
     ? `Stop greeting preview in ${sample.voiceLabel}`
@@ -226,46 +268,81 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
   };
 
   const dialectPills = (compact?: boolean) => (
-    <div
-      className={`inline-flex flex-wrap items-center gap-2 ${compact ? "justify-center" : ""}`}
-      role="group"
-      aria-label="Preview dialect theme"
-    >
-      {(["algerian", "shami"] as DialectId[]).map((id) => {
-        const d = DIALECT_PREVIEW[id];
-        const active = previewDialect === id;
-        return (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={active}
-            onClick={() => selectPreviewDialect(id)}
-            className={`inline-flex min-h-[42px] items-center gap-2 rounded-full border px-3.5 text-[0.78rem] font-medium transition-all duration-200 ${
-              active
-                ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--text)] shadow-sm"
-                : "border-[var(--border)] bg-transparent text-[var(--muted)] hover:border-[var(--border-hover)] hover:text-[var(--text-soft)]"
-            }`}
-          >
-            <span
-              className="h-2.5 w-2.5 shrink-0 rounded-full transition-transform duration-200"
-              style={{
-                background: d.dotColor,
-                boxShadow: active ? `0 0 10px ${d.dotColor}` : "none",
-                transform: active ? "scale(1.1)" : "scale(1)",
-              }}
-            />
-            <span>{d.pillLabel}</span>
-          </button>
-        );
-      })}
+    <div className={`flex flex-col gap-2 ${compact ? "items-center" : "items-start"}`}>
+      {languages.length > 1 && (
+        <div
+          className={`inline-flex flex-wrap items-center gap-1.5 ${compact ? "justify-center" : ""}`}
+          role="group"
+          aria-label="Preview language"
+        >
+          {languages.map((lang) => {
+            const active = activeLanguageId === lang.id;
+            const firstTrack = lang.tracks[0];
+            if (!firstTrack) return null;
+            return (
+              <button
+                key={lang.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => selectPreviewDialect(firstTrack.id)}
+                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3 text-[0.74rem] font-medium transition-all duration-200 ${
+                  active
+                    ? "border-[var(--border-strong)] bg-[var(--panel-raised)] text-[var(--text)]"
+                    : "border-[var(--border)] bg-transparent text-[var(--muted)] hover:border-[var(--border-hover)] hover:text-[var(--text-soft)]"
+                }`}
+              >
+                <span>{lang.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {(activePack.tracks.length > 1 || languages.length === 1) && (
+        <div
+          className={`inline-flex flex-wrap items-center gap-2 ${compact ? "justify-center" : ""}`}
+          role="group"
+          aria-label={
+            activePack.tracks.length > 1 ? "Preview dialect theme" : "Preview track"
+          }
+        >
+          {(activePack.tracks.length > 1 ? activePack.tracks : tracks).map((track) => {
+            const d = getTrackPreview(track.id);
+            const active = previewDialect === track.id;
+            return (
+              <button
+                key={track.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => selectPreviewDialect(track.id)}
+                className={`inline-flex min-h-[42px] items-center gap-2 rounded-full border px-3.5 text-[0.78rem] font-medium transition-all duration-200 ${
+                  active
+                    ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--text)] shadow-sm"
+                    : "border-[var(--border)] bg-transparent text-[var(--muted)] hover:border-[var(--border-hover)] hover:text-[var(--text-soft)]"
+                }`}
+              >
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full transition-transform duration-200"
+                  style={{
+                    background: d.dotColor,
+                    boxShadow: active ? `0 0 10px ${d.dotColor}` : "none",
+                    transform: active ? "scale(1.1)" : "scale(1)",
+                  }}
+                />
+                <span>{d.pillLabel}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 
-  if (showUnitPreview) {
+  if (showUnitPreview && canOpenUnit00Preview) {
     return (
       <Unit00Preview
-        dialect={previewDialect}
-        onSelectDialect={selectPreviewDialect}
+        dialect={previewDialect as DialectId}
+        onSelectDialect={(d) => selectPreviewDialect(d)}
         onBack={closeUnitPreview}
         onCreateAccount={createAccountFromPreview}
       />
@@ -296,26 +373,32 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                 speaq
               </span>
               <span className="text-[0.7rem] tracking-[0.04em] text-[var(--muted)]">
-                Spoken Levantine &amp; Algerian Arabic
+                {languages.length > 1
+                  ? "Spoken languages — starting with Arabic"
+                  : "Spoken-language trainer · Arabic (Darja & Shami)"}
               </span>
             </div>
           </div>
 
           <div className="relative z-10 my-8 flex flex-col gap-5">
             <div
-              className="arabic-inline text-[clamp(2.9rem,4.5vw,4.25rem)] font-bold leading-[1.35] text-[var(--accent-strong)] transition-colors duration-300"
-              lang="ar"
-              dir="rtl"
+              className={`${sample.heroDir === "rtl" ? "arabic-inline" : "font-display-serif"} text-[clamp(2.6rem,4.3vw,4.1rem)] font-bold leading-[1.35] text-[var(--accent-strong)] transition-colors duration-300`}
+              lang={sample.heroLang}
+              dir={sample.heroDir}
             >
-              أَهْلًا وَسَهْلًا
+              {sample.heroGreeting}
             </div>
 
             <div className="max-w-[26rem] space-y-2.5">
               <h1 className="font-display-serif m-0 text-[clamp(2rem,3vw,2.65rem)] font-normal leading-[1.12] text-[var(--text)]">
-                Arabic as it&apos;s actually spoken.
+                {isArabicPreview
+                  ? "Languages as they’re actually spoken."
+                  : `${activeTrackMeta.shortName}, as it’s actually spoken.`}
               </h1>
               <p className="m-0 text-[0.94rem] leading-relaxed text-[var(--muted)]">
-                Two distinct dialects, one quiet place to listen, type, read without vowels, and talk out loud.
+                {isArabicPreview
+                  ? "Spoken-first training built around listening, typing, and talking out loud — starting with Algerian Darja and Levantine Shami."
+                  : activeTrackMeta.description}
               </p>
             </div>
 
@@ -335,17 +418,17 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                 <span className="text-[var(--faint)]">{sample.accentNote}</span>
               </div>
               <div
-                key={sample.id}
+                key={previewDialect}
                 className="animate-fade-up flex flex-col gap-1"
               >
                 <div className="flex items-center justify-between gap-3">
                   {previewListenButton}
                   <div
-                    className="arabic-inline min-w-0 flex-1 text-[1.75rem] font-semibold leading-[1.55] text-[var(--text)]"
-                    lang="ar"
-                    dir="rtl"
+                    className={`${sample.heroDir === "rtl" ? "arabic-inline" : ""} min-w-0 flex-1 text-[1.75rem] font-semibold leading-[1.55] text-[var(--text)]`}
+                    lang={sample.heroLang}
+                    dir={sample.heroDir}
                   >
-                    {sample.sampleAr}
+                    {sample.sampleNative}
                   </div>
                 </div>
                 <div className="font-mono text-[0.78rem] text-[var(--accent-strong)]">
@@ -381,29 +464,31 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
               className="mb-3 h-11 w-11 rounded-[12px]"
             />
             <div
-              className="arabic-inline mb-1 text-[1.85rem] font-bold leading-[1.4] text-[var(--accent-strong)]"
-              lang="ar"
-              dir="rtl"
+              className={`${sample.heroDir === "rtl" ? "arabic-inline" : "font-display-serif"} mb-1 text-[1.85rem] font-bold leading-[1.4] text-[var(--accent-strong)]`}
+              lang={sample.heroLang}
+              dir={sample.heroDir}
             >
-              أَهْلًا وَسَهْلًا
+              {sample.heroGreeting}
             </div>
             <h1 className="font-display-serif m-0 text-[1.85rem] font-normal leading-[1.15] text-[var(--text)]">
               {mode === "register" ? "Create your profile" : "Welcome back"}
             </h1>
             <p className="mt-1.5 text-[0.82rem] text-[var(--muted)]">
-              Pick your dialect to preview
+              {activePack.tracks.length > 1
+                ? "Pick a dialect to preview"
+                : "Pick a track to preview"}
             </p>
             <div className="mt-3.5">{dialectPills(true)}</div>
             {previewListenButton && (
               <div className="mt-3 flex w-full items-center justify-between gap-3 rounded-[14px] border border-[var(--border)] bg-[var(--panel)]/70 px-3.5 py-2 text-left">
                 {previewListenButton}
-                <div key={sample.id} className="animate-fade-up min-w-0 flex-1">
+                <div key={previewDialect} className="animate-fade-up min-w-0 flex-1">
                   <div
-                    className="arabic-inline text-[1.05rem] font-semibold leading-[1.45] text-[var(--text)]"
-                    lang="ar"
-                    dir="rtl"
+                    className={`${sample.heroDir === "rtl" ? "arabic-inline" : ""} text-[1.05rem] font-semibold leading-[1.45] text-[var(--text)]`}
+                    lang={sample.heroLang}
+                    dir={sample.heroDir}
                   >
-                    {sample.sampleAr}
+                    {sample.sampleNative}
                   </div>
                   <div className="truncate font-mono text-[0.7rem] text-[var(--accent-strong)]">
                     {sample.sampleTr}
@@ -533,17 +618,19 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
             </button>
           </form>
 
-          <div className="mt-3 flex justify-center">
-            <button
-              ref={previewTriggerRef}
-              type="button"
-              onClick={openUnitPreview}
-              className="inline-flex min-h-[44px] touch-manipulation items-center gap-1.5 rounded-[12px] px-3.5 text-[0.84rem] font-medium text-[var(--muted)] transition-colors hover:bg-[var(--panel-raised)] hover:text-[var(--text-soft)]"
-            >
-              <span>Preview Unit 00</span>
-              <span aria-hidden="true">→</span>
-            </button>
-          </div>
+          {canOpenUnit00Preview && (
+            <div className="mt-3 flex justify-center">
+              <button
+                ref={previewTriggerRef}
+                type="button"
+                onClick={openUnitPreview}
+                className="inline-flex min-h-[44px] touch-manipulation items-center gap-1.5 rounded-[12px] px-3.5 text-[0.84rem] font-medium text-[var(--muted)] transition-colors hover:bg-[var(--panel-raised)] hover:text-[var(--text-soft)]"
+              >
+                <span>Preview Unit 00</span>
+                <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          )}
 
           <p className="mt-5 text-center text-[11.5px] leading-relaxed text-[var(--faint)] lg:hidden">
             Free &amp; open source (MIT) · No API key required ·{" "}
@@ -557,7 +644,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
             </a>
           </p>
           <p className="mt-5 hidden text-center text-[11.5px] text-[var(--faint)] lg:block">
-            Spoken Levantine &amp; Algerian Arabic · No email required
+            Spoken-language trainer · Arabic (Darja &amp; Shami) · No email required
           </p>
         </section>
       </div>

@@ -1,11 +1,12 @@
-import type { ArabiziSettings, DialectId } from "@/db/schema";
-import { getTrackMeta } from "@/lib/languages/registry";
+import type { ArabiziSettings } from "@/db/schema";
+import { getTrackMeta, listTracks } from "@/lib/languages/registry";
+import type { TrackId } from "@/lib/languages/types";
 
 export type ArabicFont = "modern" | "classical" | "display";
 export type HarakatMode = "adaptive" | "full" | "plain";
 
 export interface UserPrefsDTO {
-  activeDialect: DialectId;
+  activeDialect: TrackId;
   arabicFont: ArabicFont;
   arabicSize: string;
   harakatMode: HarakatMode;
@@ -49,37 +50,71 @@ export const DEFAULT_PREFS: UserPrefsDTO = {
   arabiziSettings: { gh: "gh", kh: "kh", qaf: "q", haa: "7" },
 };
 
-const shamiMeta = getTrackMeta("shami");
-const algerianMeta = getTrackMeta("algerian");
+export interface DialectMetaEntry {
+  id: TrackId;
+  name: string;
+  shortName: string;
+  nativeName: string;
+  region: string;
+  description: string;
+  accent: string;
+}
 
-export const DIALECT_META: Record<
-  DialectId,
-  {
-    id: DialectId;
-    name: string;
-    shortName: string;
-    nativeName: string;
-    region: string;
-    description: string;
-    accent: string;
+export const DIALECT_META: Record<string, DialectMetaEntry> = Object.fromEntries(
+  listTracks().map((meta) => [
+    meta.id,
+    {
+      id: meta.id,
+      name: meta.name,
+      shortName: meta.shortName,
+      nativeName: meta.nativeName,
+      region: meta.region,
+      description: meta.description,
+      accent: meta.accent,
+    },
+  ])
+);
+
+export function getClientTrackMeta(trackId: string | null | undefined): DialectMetaEntry {
+  const meta = getTrackMeta(trackId);
+  return {
+    id: meta.id,
+    name: meta.name,
+    shortName: meta.shortName,
+    nativeName: meta.nativeName,
+    region: meta.region,
+    description: meta.description,
+    accent: meta.accent,
+  };
+}
+
+export interface ReadinessSummaryInput {
+  a1ReadinessPct: number;
+  a1MasteredCount?: number;
+  a1Tier1Count?: number;
+  a2ReadinessPct?: number;
+  masteredCount: number;
+  tier1Count?: number;
+  tier1Lexemes: number;
+}
+
+export function resolveReadinessMilestone(
+  targetCefr: "A1" | "A2",
+  summary: ReadinessSummaryInput
+): { level: "A1" | "A2"; pct: number; masteredCount: number; coreWordTotal: number } {
+  const a2Total = summary.tier1Count ?? summary.tier1Lexemes;
+  if (targetCefr === "A1" || summary.a1ReadinessPct < 100) {
+    return {
+      level: "A1",
+      pct: summary.a1ReadinessPct,
+      masteredCount: summary.a1MasteredCount ?? summary.masteredCount,
+      coreWordTotal: summary.a1Tier1Count ?? a2Total,
+    };
   }
-> = {
-  shami: {
-    id: "shami",
-    name: shamiMeta.name,
-    shortName: shamiMeta.shortName,
-    nativeName: shamiMeta.nativeName,
-    region: shamiMeta.region,
-    description: shamiMeta.description,
-    accent: shamiMeta.accent,
-  },
-  algerian: {
-    id: "algerian",
-    name: algerianMeta.name,
-    shortName: algerianMeta.shortName,
-    nativeName: algerianMeta.nativeName,
-    region: algerianMeta.region,
-    description: algerianMeta.description,
-    accent: algerianMeta.accent,
-  },
-};
+  return {
+    level: "A2",
+    pct: summary.a2ReadinessPct ?? summary.a1ReadinessPct,
+    masteredCount: summary.masteredCount,
+    coreWordTotal: a2Total,
+  };
+}

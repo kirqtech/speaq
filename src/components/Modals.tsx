@@ -15,7 +15,6 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import type { DialectId } from "@/db/schema";
 import {
   aiFetch,
   clearStoredByokKey,
@@ -23,29 +22,17 @@ import {
   maskApiKey,
   setStoredByokKey,
 } from "@/lib/ai/client";
+import { getPackForTrack, getTrackMeta, listLanguages } from "@/lib/languages/registry";
+import type { TrackId } from "@/lib/languages/types";
 import {
-  DIALECT_META,
   type ArabicFont,
   type HarakatMode,
   type UserPrefsDTO,
 } from "@/lib/types-client";
 
-const DIALECT_BRAND: Record<
-  DialectId,
-  { color: string; region: string; description: string; markers: string[] }
-> = {
-  algerian: {
-    color: "#df7d54",
-    region: "Algiers · Central Darja",
-    description: "Everyday Algiers spoken Arabic with Maghrebi verbs and split negation.",
-    markers: ["رَانِي", "تْعَيِّش", "تَاع", "وَاش"],
-  },
-  shami: {
-    color: "#1ea67a",
-    region: "Damascus · Beirut · Amman",
-    description: "Urban Levantine spoken Arabic with 2,500+ everyday phrases.",
-    markers: ["بِدِّي", "عَم", "مُش", "هَلَّق"],
-  },
+const TRACK_MARKERS: Record<string, string[]> = {
+  algerian: ["رَانِي", "تْعَيِّش", "تَاع", "وَاش"],
+  shami: ["بِدِّي", "عَم", "مُش", "هَلَّق"],
 };
 
 interface QuotaUsageCounts {
@@ -94,8 +81,8 @@ export function DialectModal({
   onClose,
 }: {
   open: boolean;
-  activeDialect: DialectId;
-  onSelect: (d: DialectId) => void;
+  activeDialect: TrackId;
+  onSelect: (d: TrackId) => void;
   onClose: () => void;
 }) {
   useEffect(() => {
@@ -109,7 +96,8 @@ export function DialectModal({
 
   if (!open) return null;
 
-  const list: DialectId[] = ["algerian", "shami"];
+  const languages = listLanguages();
+  const hasMultipleLanguages = languages.length > 1;
 
   return (
     <div
@@ -121,7 +109,7 @@ export function DialectModal({
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label="Select dialect"
+        aria-label={hasMultipleLanguages ? "Select language or dialect" : "Select dialect"}
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/15 sm:hidden" />
 
@@ -131,7 +119,7 @@ export function DialectModal({
               Separate Progress
             </p>
             <h2 className="font-display-serif m-0 mt-0.5 text-[1.5rem] font-normal text-[var(--text)]">
-              Select dialect
+              {hasMultipleLanguages ? "Select language" : "Select dialect"}
             </h2>
           </div>
           <button
@@ -144,77 +132,92 @@ export function DialectModal({
           </button>
         </div>
 
-        <div className="flex flex-col gap-2.5">
-          {list.map((id) => {
-            const m = DIALECT_META[id];
-            const b = DIALECT_BRAND[id];
-            const active = id === activeDialect;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => {
-                  onSelect(id);
-                  onClose();
-                }}
-                className="nateq-card flex min-h-[96px] flex-col gap-1.5 rounded-[14px] p-4 text-left transition-colors"
-                style={
-                  active
-                    ? {
-                        borderColor: `color-mix(in srgb, ${b.color} 55%, transparent)`,
-                        background: `color-mix(in srgb, ${b.color} 11%, var(--panel))`,
-                      }
-                    : undefined
-                }
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className="h-3 w-3 shrink-0 rounded-full"
-                      style={{
-                        background: b.color,
-                        boxShadow: active ? `0 0 12px ${b.color}` : "none",
-                      }}
-                    />
-                    <span className="text-[0.98rem] font-semibold text-[var(--text)]">{m.name}</span>
-                    <span
-                      className="arabic-inline text-[1.05rem] text-[var(--muted)]"
-                      lang="ar"
-                      dir="rtl"
-                    >
-                      {m.nativeName}
-                    </span>
-                  </div>
-                  {active && (
-                    <span
-                      className="rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-on-accent)]"
-                      style={{ background: b.color }}
-                    >
-                      Active
-                    </span>
-                  )}
+        <div className="flex flex-col gap-3.5">
+          {languages.map((lang) => (
+            <div key={lang.id} className="flex flex-col gap-2">
+              {hasMultipleLanguages && lang.tracks.length > 1 && (
+                <div className="px-0.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
+                  {lang.name} · {lang.tracks.length} dialects
                 </div>
-                <div className="text-[11.5px] text-[var(--muted)]">
-                  <span>{b.region}</span>
-                </div>
-                <p className="m-0 mt-0.5 text-[0.79rem] leading-relaxed text-[var(--text-soft)]/85">
-                  {b.description}
-                </p>
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  {b.markers.map((mk) => (
-                    <span
-                      key={mk}
-                      dir="rtl"
-                      lang="ar"
-                      className="arabic-inline rounded-full border border-[var(--border)] bg-white/[0.03] px-2.5 py-0.5 text-[0.82rem] font-medium text-[var(--text-soft)]"
-                    >
-                      {mk}
-                    </span>
-                  ))}
-                </div>
-              </button>
-            );
-          })}
+              )}
+              {lang.tracks.map((track) => {
+                const m = getTrackMeta(track.id);
+                const markers = TRACK_MARKERS[track.id] ?? [];
+                const active = track.id === activeDialect;
+                const isRtl = lang.dir === "rtl";
+                return (
+                  <button
+                    key={track.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      onSelect(track.id);
+                      onClose();
+                    }}
+                    className="nateq-card flex min-h-[88px] flex-col gap-1.5 rounded-[14px] p-4 text-left transition-colors"
+                    style={
+                      active
+                        ? {
+                            borderColor: `color-mix(in srgb, ${m.accent} 55%, transparent)`,
+                            background: `color-mix(in srgb, ${m.accent} 11%, var(--panel))`,
+                          }
+                        : undefined
+                    }
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className="h-3 w-3 shrink-0 rounded-full"
+                          style={{
+                            background: m.accent,
+                            boxShadow: active ? `0 0 12px ${m.accent}` : "none",
+                          }}
+                        />
+                        <span className="text-[0.98rem] font-semibold text-[var(--text)]">
+                          {m.name}
+                        </span>
+                        <span
+                          className={`${isRtl ? "arabic-inline" : ""} text-[1.05rem] text-[var(--muted)]`}
+                          lang={m.tts.htmlLang}
+                          dir={lang.dir}
+                        >
+                          {m.nativeName}
+                        </span>
+                      </div>
+                      {active && (
+                        <span
+                          className="rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-on-accent)]"
+                          style={{ background: m.accent }}
+                        >
+                          Active
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11.5px] text-[var(--muted)]">
+                      <span>{m.region}</span>
+                    </div>
+                    <p className="m-0 mt-0.5 text-[0.79rem] leading-relaxed text-[var(--text-soft)]/85">
+                      {m.description}
+                    </p>
+                    {markers.length > 0 && (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        {markers.map((mk) => (
+                          <span
+                            key={mk}
+                            dir={lang.dir}
+                            lang={m.tts.htmlLang}
+                            className={`${isRtl ? "arabic-inline" : ""} rounded-full border border-[var(--border)] bg-white/[0.03] px-2.5 py-0.5 text-[0.82rem] font-medium text-[var(--text-soft)]`}
+                          >
+                            {mk}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </div>
 
         <div className="mt-4 hidden justify-end gap-3 border-t border-[var(--border)] pt-3 text-[11px] text-[var(--muted)] sm:flex">
@@ -449,7 +452,12 @@ export function ReferenceSheet({
 
   if (!open) return null;
 
+  const activePack = getPackForTrack(prefs.activeDialect);
+  const activeMeta = getTrackMeta(prefs.activeDialect);
   const isAlgerian = prefs.activeDialect === "algerian";
+  const hasDisplayFading = activePack.features.hasHarakatFading;
+  const hasArabizi = activePack.features.hasArabizi;
+  const hasNateqSync = activePack.features.hasNateqSync;
 
   const fetchQuota = () => {
     setQuotaLoading(true);
@@ -687,6 +695,7 @@ export function ReferenceSheet({
         <div className="relative flex min-h-0 flex-1 flex-col">
         <div className="flex-1 overflow-y-auto px-5 py-5 pb-[max(2.75rem,env(safe-area-inset-bottom,0px))]">
           {tab === "legend" ? (
+            hasArabizi ? (
             <div className="flex flex-col gap-5 text-[0.82rem]">
               <p className="m-0 leading-relaxed text-[var(--muted)]">
                 Type Arabizi directly (or switch to Arabic keyboard). Press <kbd>?</kbd> in any drill for a hint, <kbd>Alt+F</kbd> for Invisible Ink, <kbd>Alt+D</kbd> to switch dialect.
@@ -785,6 +794,35 @@ export function ReferenceSheet({
                 )}
               </div>
             </div>
+            ) : (
+            <div className="flex flex-col gap-5 text-[0.82rem]">
+              <p className="m-0 leading-relaxed text-[var(--muted)]">
+                Shortcuts for {activeMeta.name}. Type answers directly with your keyboard and listen out loud as you go.
+              </p>
+              <div className="nateq-card p-3.5">
+                <h3 className="m-0 mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
+                  Keyboard Shortcuts
+                </h3>
+                <div className="flex flex-col gap-1.5 text-[0.78rem]">
+                  {[
+                    ["Switch track", "Alt+D / Ctrl+K"],
+                    ["Progressive hint", "?"],
+                    ["Open cheat sheet", "F1"],
+                    ["Invisible Ink", "Alt+F"],
+                    ["Close panel", "Esc"],
+                  ].map(([label, key]) => (
+                    <div
+                      key={label}
+                      className="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--bg)]/60 px-2.5 py-1.5"
+                    >
+                      <span className="text-[var(--text-soft)]">{label}</span>
+                      <kbd>{key}</kbd>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+            )
           ) : (
             <div className="flex flex-col gap-5 text-[0.82rem]">
               {/* Target CEFR */}
@@ -825,6 +863,7 @@ export function ReferenceSheet({
               </section>
 
               {/* Arabic Font */}
+              {hasDisplayFading && (
               <section>
                 <div className="mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
                   Arabic Font
@@ -854,8 +893,10 @@ export function ReferenceSheet({
                   })}
                 </div>
               </section>
+              )}
 
               {/* Arabic Size — single tonal segmented control */}
+              {hasDisplayFading && (
               <section>
                 <div className="mb-2">
                   <span className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
@@ -882,8 +923,10 @@ export function ReferenceSheet({
                   })}
                 </div>
               </section>
+              )}
 
               {/* Vowel Fading Mode — single tonal segmented control */}
+              {hasDisplayFading && (
               <section>
                 <div className="mb-1 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
                   Vowel Marks
@@ -917,6 +960,7 @@ export function ReferenceSheet({
                   })}
                 </div>
               </section>
+              )}
 
               {/* Daily Goal — single tonal segmented control */}
               <section>
@@ -1188,6 +1232,7 @@ export function ReferenceSheet({
               </details>
 
               {/* Calm Collapsed Advanced Nateq Import Bridge */}
+              {hasNateqSync && (
               <details className="group nateq-card rounded-[14px]">
                 <summary className="flex min-h-[50px] cursor-pointer list-none items-center justify-between gap-3 px-3.5 py-2.5 text-[0.84rem] font-medium text-[var(--text)] [&::-webkit-details-marker]:hidden">
                   <span>Advanced · Import from Nateq</span>
@@ -1227,6 +1272,7 @@ export function ReferenceSheet({
                   )}
                 </div>
               </details>
+              )}
 
               {/* Account */}
               <div className="flex items-center justify-between border-t border-[var(--border)] pt-4">
