@@ -109,15 +109,12 @@ export function ChoiceAndListenViews({
 
   return (
     <div className="flex w-full max-w-[42rem] flex-col items-center">
-      {/* Minimal Pair HVPT Focus Pill */}
+      {/* Minimal Pair HVPT Focus */}
       {isMinimalPair && current.minimalPairMeta && (
-        <div className="mb-3 flex w-full min-w-0 flex-col items-center gap-1.5 text-center">
-          <div className="note-pill inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-3.5 py-1.5 text-[0.8rem] font-semibold text-[var(--note)] sm:px-4 sm:text-[0.82rem]">
-            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-soft)] sm:tracking-[0.12em]">
-              Contrast
-            </span>
+        <div className="mb-3 flex w-full min-w-0 flex-col items-center gap-1 text-center">
+          <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[0.86rem] font-medium text-[var(--note)]">
             <span
-              className={`${dir === "rtl" ? "arabic-inline" : "target-inline"} break-words text-[1rem] text-[var(--text)] sm:text-[1.02rem]`}
+              className={`${dir === "rtl" ? "arabic-inline" : "target-inline"} break-words text-[1.08rem] font-semibold text-[var(--text)]`}
               lang={htmlLang}
               dir={dir}
             >
@@ -125,27 +122,27 @@ export function ChoiceAndListenViews({
             </span>
           </div>
           {current.minimalPairMeta.pairHint && (
-            <p className="m-0 max-w-[28rem] text-[0.76rem] text-[var(--muted)]">
+            <p className="m-0 max-w-[28rem] text-[0.78rem] text-[var(--muted)]">
               <BidiText text={current.minimalPairMeta.pairHint} dir={dir} />
             </p>
           )}
         </div>
       )}
 
-      {/* Register Swap Source Badge */}
+      {/* Register Swap Direction */}
       {isRegisterSwap && current.registerMeta && (
-        <div className="mb-3 flex w-full min-w-0 flex-wrap items-center justify-center gap-1.5 sm:gap-2">
+        <div className="mb-2.5 flex w-full min-w-0 flex-wrap items-center justify-center gap-1.5 text-[0.8rem] font-medium">
           <span
-            className={`max-w-full truncate rounded-full border px-2.5 py-1 font-mono text-[0.66rem] font-semibold uppercase tracking-[0.08em] sm:px-3 sm:text-[0.7rem] sm:tracking-[0.1em] ${
+            className={
               current.registerMeta.sourceRegister === "fusha"
-                ? "border-[var(--warn-line)] bg-[var(--warn-soft)] text-[var(--warn)]"
-                : "border-[var(--note-line)] bg-[var(--note-soft)] text-[var(--note)]"
-            }`}
+                ? "text-[var(--warn)]"
+                : "text-[var(--note)]"
+            }
           >
             {current.registerMeta.sourceLabel}
           </span>
           <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" />
-          <span className="max-w-full truncate rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-2.5 py-1 font-mono text-[0.66rem] font-semibold uppercase tracking-[0.08em] text-[var(--accent-strong)] sm:px-3 sm:text-[0.7rem] sm:tracking-[0.1em]">
+          <span className="text-[var(--accent-strong)]">
             {current.registerMeta.targetLabel}
           </span>
         </div>
@@ -162,7 +159,7 @@ export function ChoiceAndListenViews({
             }
           />
           {audioCue.status === "error" && !feedback && (
-            <div className="flex flex-wrap items-center justify-center gap-2 text-center font-mono text-[11px] text-[var(--muted)]">
+            <div className="flex flex-wrap items-center justify-center gap-2 text-center text-[0.78rem] text-[var(--muted)]">
               <span>
                 {audioCue.hasSpeechFallback
                   ? "Studio voice is unavailable — try device voice, peek the script, or skip."
@@ -172,7 +169,7 @@ export function ChoiceAndListenViews({
                 <button
                   type="button"
                   onClick={onSkipCard}
-                  className="inline-flex min-h-[2.4rem] items-center rounded-full border border-[var(--border-strong)] px-3 text-[11px] text-[var(--text-soft)] hover:border-[var(--border-hover)] hover:text-[var(--text)]"
+                  className="inline-flex min-h-[2.4rem] items-center rounded-full border border-[var(--border-strong)] px-3 text-[0.76rem] font-medium text-[var(--text-soft)] hover:border-[var(--border-hover)] hover:text-[var(--text)]"
                 >
                   Skip card
                 </button>
@@ -188,7 +185,7 @@ export function ChoiceAndListenViews({
                     onTapCue?.();
                     setPeekArabic(true);
                   }}
-                  className="inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--panel)] px-4 py-1.5 font-mono text-[0.74rem] text-[var(--muted)] transition hover:border-[var(--voice-line)] hover:text-[var(--text)]"
+                  className="inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--panel)] px-4 py-1.5 text-[0.78rem] font-medium text-[var(--muted)] transition hover:border-[var(--voice-line)] hover:text-[var(--text)]"
                 >
                   <Eye className="h-3.5 w-3.5" />
                   <span>Peek {nativeScriptLabel} script</span>
@@ -208,9 +205,9 @@ export function ChoiceAndListenViews({
                     <button
                       type="button"
                       onClick={() => setPeekArabic(false)}
-                      className="inline-flex min-h-[2.75rem] items-center gap-1 text-[0.7rem] font-mono text-[var(--muted)] hover:text-[var(--text)] sm:min-h-0"
+                      className="inline-flex min-h-[2.75rem] items-center gap-1 text-[0.75rem] text-[var(--muted)] hover:text-[var(--text)] sm:min-h-0"
                     >
-                      <EyeOff className="h-3 w-3" /> hide script
+                      <EyeOff className="h-3 w-3" /> Hide script
                     </button>
                   )}
                 </div>
@@ -246,7 +243,7 @@ export function ChoiceAndListenViews({
               showTranslit &&
               pack.scriptAdapter.normalizeForComparison(current.promptTranslit) !==
                 pack.scriptAdapter.normalizeForComparison(current.promptArabic) && (
-                <div className="font-mono text-[0.84rem] text-[var(--muted)]">
+                <div className="text-[0.88rem] text-[var(--muted)]">
                   {current.promptTranslit}
                 </div>
               )}
@@ -334,18 +331,18 @@ export function ChoiceAndListenViews({
 
       {/* Verb drill metadata */}
       {current.kind === "verb_drill" && current.verbMeta && (
-        <div className="my-2 flex w-full min-w-0 flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center">
-          <span className="note-pill max-w-full truncate rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-2.5 py-1 font-mono text-[0.7rem] text-[var(--note)] sm:px-3 sm:text-[0.74rem]">
+        <div className="my-2 flex w-full min-w-0 flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-center">
+          <span className="text-[0.84rem] font-medium text-[var(--note)]">
             {current.verbMeta.pronounLabel} · {current.verbMeta.tenseLabel}
           </span>
           <span
-            className={`${dir === "rtl" ? "arabic-inline" : "target-inline"} text-[1.2rem] text-[var(--text-soft)]`}
+            className={`${dir === "rtl" ? "arabic-inline" : "target-inline"} text-[1.22rem] text-[var(--text-soft)]`}
             lang={htmlLang}
             dir={dir}
           >
             {current.verbMeta.lemmaAr}
           </span>
-          <span className="text-[0.82rem] text-[var(--muted)]">
+          <span className="text-[0.84rem] text-[var(--muted)]">
             ({current.verbMeta.meaningEn})
           </span>
         </div>
@@ -356,11 +353,11 @@ export function ChoiceAndListenViews({
         current.kind === "contrast_pick" ||
         (isRegisterSwap && current.promptEn)) && (
         <div className="my-2 text-center">
-          <div className="text-[1.35rem] font-semibold tracking-tight text-[var(--text)] sm:text-[1.7rem]">
+          <div className="text-[1.4rem] font-semibold tracking-tight text-[var(--text)] sm:text-[1.75rem]">
             {current.promptEn}
           </div>
           {isRegisterSwap && (current.grammarNote ?? current.memoryTip) && (
-            <div className="mt-1 font-mono text-[11px] text-[var(--muted)]">
+            <div className="mt-1.5 text-[0.8rem] text-[var(--muted)]">
               <BidiText text={current.grammarNote ?? current.memoryTip ?? ""} dir={dir} />
             </div>
           )}
@@ -409,7 +406,7 @@ export function ChoiceAndListenViews({
                   isMinimalPair ? "min-h-[4.25rem]" : "min-h-[3.25rem]"
                 } ${stateCls}`}
               >
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/10 bg-black/40 font-mono text-[11px] text-[var(--muted)]">
+                <span className="hidden h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/10 bg-black/40 text-[11px] tabular-nums text-[var(--muted)] sm:flex">
                   {idx + 1}
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -432,7 +429,7 @@ export function ChoiceAndListenViews({
                   )}
                   {showSublabel && (
                     <span
-                      className={`font-mono text-[11px] text-[var(--muted)] ${
+                      className={`text-[0.78rem] text-[var(--muted)] ${
                         opt.arabic && dir === "rtl" ? "text-right" : "text-left"
                       }`}
                     >
@@ -453,7 +450,7 @@ export function ChoiceAndListenViews({
             e.preventDefault();
             onSubmitTyped();
           }}
-          className="mt-5 flex w-full max-w-[30rem] flex-col items-center gap-2.5"
+          className="kb-compact-form mt-5 flex w-full max-w-[30rem] flex-col items-center gap-2.5"
         >
           <input
             ref={inputRef}
@@ -470,7 +467,7 @@ export function ChoiceAndListenViews({
             autoCorrect="off"
             autoCapitalize="off"
             spellCheck={false}
-            className={`w-full rounded-[14px] border bg-black/70 px-4 py-3 text-center text-[1.125rem] font-mono tracking-[0.04em] focus:outline-none ${
+            className={`w-full rounded-[14px] border bg-black/70 px-4 py-3 text-center text-[1.125rem] tracking-[0.01em] focus:outline-none ${
               !typedInput
                 ? "border-[var(--border-strong)] text-[var(--text)] focus:border-[var(--accent)]"
                 : liveMatch?.complete
@@ -481,8 +478,8 @@ export function ChoiceAndListenViews({
             }`}
           />
           {liveMatch?.complete && !feedback && (
-            <span className="font-mono text-[11px] text-[var(--correct)]">
-              Exact match — hit Enter
+            <span className="text-[0.78rem] font-medium text-[var(--correct)]">
+              Exact match<span className="hidden sm:inline"> — hit Enter</span>
             </span>
           )}
         </form>

@@ -118,6 +118,7 @@ export function SessionPlayer({
   const [elapsedSec, setElapsedSec] = useState(0);
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const activeCardIdRef = useRef<string | null>(null);
   const activeCardIndexRef = useRef<number>(0);
   const answerTokenRef = useRef<number>(0);
@@ -149,6 +150,42 @@ export function SessionPlayer({
     }, 1000);
     return () => window.clearInterval(id);
   }, [sessionStartMs, finished]);
+
+  // Keep typing input centered inside our scroll container when the soft keyboard opens or resizes
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const centerInputInScroll = () => {
+      const el = inputRef.current;
+      const scroller = scrollContainerRef.current;
+      if (!el || !scroller) return;
+      if (document.activeElement !== el) return;
+      const cRect = scroller.getBoundingClientRect();
+      const eRect = el.getBoundingClientRect();
+      const margin = 12;
+      if (eRect.bottom > cRect.bottom - margin || eRect.top < cRect.top + margin) {
+        const delta = eRect.top + eRect.height / 2 - (cRect.top + cRect.height / 2);
+        scroller.scrollBy({
+          top: delta,
+          behavior: reducedMotion ? "auto" : "smooth",
+        });
+      }
+    };
+
+    const vv = window.visualViewport;
+    let timer: number | null = null;
+    const schedule = () => {
+      if (timer !== null) window.clearTimeout(timer);
+      timer = window.setTimeout(centerInputInScroll, 80);
+    };
+
+    document.addEventListener("focusin", schedule);
+    vv?.addEventListener("resize", schedule);
+    return () => {
+      if (timer !== null) window.clearTimeout(timer);
+      document.removeEventListener("focusin", schedule);
+      vv?.removeEventListener("resize", schedule);
+    };
+  }, [reducedMotion]);
 
   useEffect(() => {
     setCardStartTime(Date.now());
@@ -427,7 +464,15 @@ export function SessionPlayer({
         });
 
         const wasCorrect = local.wasCorrect;
-        playTactile(wasCorrect ? "correct" : "wrong", sfx);
+        const nextStreak = wasCorrect ? streak + 1 : 0;
+        if (isTypingKind(submittedCard)) {
+          inputRef.current?.blur();
+        }
+        playTactile(
+          wasCorrect ? "correct" : "wrong",
+          sfx,
+          wasCorrect ? { streak: nextStreak } : undefined
+        );
         setInkRevealed(true);
         setFeedback({
           wasCorrect,
@@ -566,7 +611,15 @@ export function SessionPlayer({
         }
 
         const wasCorrect = Boolean(data.wasCorrect);
-        playTactile(wasCorrect ? "correct" : "wrong", sfx);
+        const nextStreak = wasCorrect ? streak + 1 : 0;
+        if (isTypingKind(submittedCard)) {
+          inputRef.current?.blur();
+        }
+        playTactile(
+          wasCorrect ? "correct" : "wrong",
+          sfx,
+          wasCorrect ? { streak: nextStreak } : undefined
+        );
         setInkRevealed(true);
         setFeedback({
           wasCorrect,
@@ -656,6 +709,7 @@ export function SessionPlayer({
       prefs.arabiziSettings,
       stageNumber,
       hintLevel,
+      streak,
       currentIndex,
       queue.length,
       baseExercises.length,
@@ -933,10 +987,40 @@ export function SessionPlayer({
           ? "review"
           : current.reinforcementSource === "ai_custom"
             ? "targeted"
-            : "extra"
-      : current.harakatStage >= 2
-        ? "plain"
-        : null;
+            : null
+      : null;
+
+  // Strip redundant instruction sentences where the prompt/options already explain the task
+  const visiblePromptQuestion = (() => {
+    switch (current.kind) {
+      case "teach_card":
+      case "meaning_choice":
+      case "arabic_choice":
+      case "contrast_pick":
+      case "verb_drill":
+      case "audio_first_pick":
+      case "minimal_pair_snipe":
+      case "dictation_arabizi":
+      case "dictation":
+      case "tile_build":
+      case "clitic_surgery":
+      case "register_swap":
+        return null;
+      case "type_arabizi":
+        return "Type how it sounds";
+      case "type_arabic":
+        return "Type in Arabic";
+      default:
+        return (
+          current.promptQuestion
+            ?.replace(/\s*\(press \? for a nudge\)/gi, "")
+            .replace(/\s*\(hint:\s*Tab\)/gi, "")
+            .replace(/\s*\(harakat optional\)/gi, "")
+            .replace(/:\s*$/, "")
+            .trim() || null
+        );
+    }
+  })();
 
   const hintText =
     hintLevel === 1
@@ -958,13 +1042,13 @@ export function SessionPlayer({
   const showChoiceOrListen = isChoiceViewKind(current.kind);
 
   return (
-    <div className="mx-auto flex w-full max-w-[54rem] flex-col gap-3 overflow-x-hidden pb-44 sm:pb-6">
+    <div className="session-player-shell mx-auto flex w-full max-w-[54rem] flex-col gap-3 overflow-x-hidden pb-44 sm:pb-6">
       {/* Top bar */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex shrink-0 items-center justify-between gap-2">
         <button
           type="button"
           onClick={onExit}
-          className="glass-pill min-h-[2.75rem] sm:min-h-[2.15rem]"
+          className="glass-pill min-h-[2.5rem] sm:min-h-[2.15rem]"
         >
           <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
           <span className="max-w-[9.5rem] truncate sm:max-w-[18rem]">{title}</span>
@@ -974,8 +1058,8 @@ export function SessionPlayer({
             <button
               type="button"
               onClick={() => setShowGrammarDrawer((v) => !v)}
-              className={`glass-pill min-h-[2.75rem] border-[var(--note-line)] bg-[var(--note-soft)] text-[var(--text-soft)] hover:text-[var(--text)] sm:min-h-[2.15rem] ${
-                showGrammarDrawer ? "text-[var(--note)]" : ""
+              className={`glass-pill min-h-[2.5rem] text-[var(--text-soft)] hover:text-[var(--text)] sm:min-h-[2.15rem] ${
+                showGrammarDrawer ? "border-[var(--note-line)] bg-[var(--note-soft)] text-[var(--note)]" : ""
               }`}
               title="Grammar rule (F1)"
             >
@@ -987,7 +1071,7 @@ export function SessionPlayer({
             <button
               type="button"
               onClick={() => setInkEnabled((v) => !v)}
-              className={`glass-pill min-h-[2.75rem] sm:min-h-[2.15rem] ${
+              className={`glass-pill min-h-[2.5rem] sm:min-h-[2.15rem] ${
                 inkEnabled ? "border-[var(--accent-line)] text-[var(--accent-strong)]" : ""
               }`}
               title="Invisible Ink veil (Alt+F)"
@@ -999,9 +1083,16 @@ export function SessionPlayer({
         </div>
       </div>
 
+      {/* Slim hairline progress shown only on mobile when soft keyboard is open */}
+      <div className="kb-slim-progress progress-track hidden h-[2px] shrink-0 bg-white/[0.06]">
+        <div className="progress-fill" style={{ width: `${progressPct}%` }} />
+      </div>
+
+      {/* Scrollable session body — keeps prompt & typing input cleanly above .thumb-dock */}
+      <div ref={scrollContainerRef} className="session-player-scroll flex flex-col gap-3">
       {/* Serene hairline progress on teach_card; full stats pill only when quizzing */}
       {current.kind === "teach_card" ? (
-        <div className="flex flex-col gap-2 px-1">
+        <div className="kb-hide flex flex-col gap-2 px-1">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[12px] text-[var(--muted)] tabular-nums">
             <span className="min-w-0 font-medium text-[var(--text-soft)]">
               New word {teachPosition} of {teachTotal}
@@ -1017,56 +1108,54 @@ export function SessionPlayer({
           </div>
         </div>
       ) : (
-        <>
+        <div className="kb-hide flex flex-col gap-2">
           <div className="stats-pill-bar relative flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 overflow-hidden px-3.5 py-2 sm:px-5 sm:py-2.5">
             <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 sm:gap-7">
               <div className="flex flex-col">
-                <span className="font-mono text-[0.95rem] font-medium tabular-nums text-[var(--accent)] sm:text-[1rem]">
+                <span className="text-[0.95rem] font-semibold tabular-nums text-[var(--accent)] sm:text-[1rem]">
                   {firstTryCount > 0 ? `${accuracyPct}%` : "—"}
                 </span>
-                <span className="text-[9px] font-semibold uppercase tracking-[0.1em] text-[var(--muted)] sm:tracking-[0.12em]">
-                  first-try
+                <span className="text-[10px] font-medium text-[var(--muted)]">
+                  First-try
                 </span>
               </div>
               <div className="flex flex-col">
                 <span
-                  className={`inline-flex items-center gap-1 font-mono text-[0.95rem] font-medium tabular-nums sm:text-[1rem] ${
+                  className={`inline-flex items-center gap-1 text-[0.95rem] font-semibold tabular-nums sm:text-[1rem] ${
                     streak >= 3 ? "text-[var(--correct)]" : "text-[var(--text-soft)]"
                   }`}
                 >
                   {streak}
                   {streak >= 3 && (
-                    <span
-                      className={`inline-flex items-center rounded-full border border-[var(--correct-line)] bg-[var(--correct-soft)] px-1.5 py-0.5 font-mono text-[9px] font-semibold leading-none text-[var(--correct)] ${
+                    <Flame
+                      className={`h-3.5 w-3.5 text-[var(--correct)] ${
                         reducedMotion ? "" : "animate-check-pop"
                       }`}
-                      style={
-                        reducedMotion
-                          ? undefined
-                          : { boxShadow: "0 0 12px var(--correct-soft)" }
-                      }
-                    >
-                      <Flame className="h-2.5 w-2.5" />
-                    </span>
+                    />
                   )}
                 </span>
-                <span className="text-[9px] font-semibold uppercase tracking-[0.1em] text-[var(--muted)] sm:tracking-[0.12em]">
-                  streak
+                <span className="text-[10px] font-medium text-[var(--muted)]">
+                  Streak
                 </span>
               </div>
               <div className="hidden flex-col sm:flex">
-                <span className="font-mono text-[1rem] font-medium tabular-nums text-[var(--text-soft)]">
+                <span className="text-[1rem] font-semibold tabular-nums text-[var(--text-soft)]">
                   {elapsedSec}s
                 </span>
-                <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
-                  time
+                <span className="text-[10px] font-medium text-[var(--muted)]">
+                  Time
                 </span>
               </div>
             </div>
-            <div className="flex shrink-0 items-center gap-2 font-mono text-[0.7rem] tabular-nums text-[var(--muted)] sm:text-[0.72rem]">
+            <div className="flex shrink-0 items-center gap-2 text-[0.76rem] font-medium tabular-nums text-[var(--muted)]">
+              {waveInfo && waveInfo.totalBatches > 1 && (
+                <span className="hidden text-[var(--note)] sm:inline">
+                  Wave {waveInfo.batch}/{waveInfo.totalBatches} ·
+                </span>
+              )}
               {teachTotal > 0 ? (
                 <span>
-                  {quizPosition}/{quizQueueTotal} quiz
+                  {quizPosition}/{quizQueueTotal}
                 </span>
               ) : (
                 <span>
@@ -1080,28 +1169,28 @@ export function SessionPlayer({
           </div>
 
           {waveInfo && waveInfo.totalBatches > 1 && (
-            <div className="note-pill flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-3.5 py-1.5 font-mono text-[0.7rem] text-[var(--text-soft)] sm:px-4 sm:text-[0.72rem]">
-              <span className="font-semibold text-[var(--note)]">
-                Wave {waveInfo.batch}/{waveInfo.totalBatches}
+            <div className="flex items-center justify-between px-1 text-[0.74rem] text-[var(--muted)] tabular-nums sm:hidden">
+              <span className="font-medium text-[var(--note)]">
+                Wave {waveInfo.batch} of {waveInfo.totalBatches}
               </span>
-              <span className="min-w-0 truncate text-[var(--muted)]">
+              <span>
                 {waveInfo.introducedCount}/{waveInfo.totalInSkill} words
               </span>
             </div>
           )}
-        </>
+        </div>
       )}
 
       {saveNotice && (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[var(--warn-line)] bg-[var(--warn-soft)] px-3 py-1.5 font-mono text-[11px] text-[var(--text-soft)]"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[var(--warn-line)] bg-[var(--warn-soft)] px-3 py-1.5 text-[0.78rem] text-[var(--text-soft)]"
         >
           <span>{saveNotice}</span>
           <button
             type="button"
             onClick={() => setSaveNotice(null)}
-            className="text-[10px] uppercase tracking-wider text-[var(--warn)] hover:underline"
+            className="text-[0.74rem] font-medium text-[var(--warn)] hover:underline"
           >
             Dismiss
           </button>
@@ -1110,11 +1199,11 @@ export function SessionPlayer({
 
       {/* Collapsible grammar reference drawer */}
       {showGrammarDrawer && grammarNote && (
-        <div className="surface-card nateq-card border-[var(--accent-line)] p-4 text-[0.8rem] animate-fade-up">
+        <div className="surface-card nateq-card border-[var(--accent-line)] p-4 text-[0.82rem] animate-fade-up">
           <div className="mb-1 font-semibold text-[var(--accent-strong)]">{grammarNote.title}</div>
           <p className="m-0 text-[var(--text-soft)]">{grammarNote.summary}</p>
           {grammarNote.englishHook && (
-            <p className="m-0 mt-1.5 text-[0.75rem] text-[var(--muted)]">{grammarNote.englishHook}</p>
+            <p className="m-0 mt-1.5 text-[0.78rem] text-[var(--muted)]">{grammarNote.englishHook}</p>
           )}
           {grammarNote.rules.length > 0 && (
             <div className="mt-3 flex flex-col divide-y divide-[var(--border)] border-t border-[var(--border)]">
@@ -1128,8 +1217,8 @@ export function SessionPlayer({
                 return (
                   <div key={i} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                     <div className="min-w-0 flex-1">
-                      <div className="text-[0.78rem] font-semibold text-[var(--text)]">{r.label}</div>
-                      <div className="font-mono text-[10.5px] text-[var(--muted)]">
+                      <div className="text-[0.8rem] font-semibold text-[var(--text)]">{r.label}</div>
+                      <div className="text-[0.75rem] text-[var(--muted)]">
                         {showRuleTr ? `${r.pattern} · ${r.exampleTr}` : r.pattern}
                       </div>
                     </div>
@@ -1149,7 +1238,7 @@ export function SessionPlayer({
             </div>
           )}
           {grammarNote.pitfalls?.length > 0 && (
-            <ul className="m-0 mt-2.5 list-disc space-y-1 border-t border-[var(--border)] pl-4 pt-2.5 text-[0.75rem] text-[var(--muted)]">
+            <ul className="m-0 mt-2.5 list-disc space-y-1 border-t border-[var(--border)] pl-4 pt-2.5 text-[0.78rem] text-[var(--muted)]">
               {grammarNote.pitfalls.map((p, i) => (
                 <li key={i}>{p}</li>
               ))}
@@ -1160,10 +1249,9 @@ export function SessionPlayer({
 
       {/* Main Exercise Stage */}
       <div className="lesson-stage flex min-h-[19rem] w-full flex-col items-center justify-center overflow-x-hidden px-4 py-4 sm:min-h-[20rem] sm:px-8 sm:py-6">
+        <div className="lesson-stage-inner flex w-full flex-col items-center">
         <StageMetaHeader
-          promptBadge={current.promptBadge}
           statusTag={statusTag}
-          hideBadge={current.kind === "teach_card"}
           canToggleVowels={canToggleVowels}
           showFullHarakatPeek={showFullHarakatPeek}
           onToggleVowels={() => {
@@ -1179,13 +1267,15 @@ export function SessionPlayer({
           <RuleIntroBanner intro={current.grammarRuleIntro} dialectId={dialectId} />
         )}
 
-        {current.kind !== "teach_card" && (
-          <p className="m-0 mb-3 text-center text-[0.9rem] text-[var(--muted)]">
-            {current.promptQuestion}
+        {visiblePromptQuestion && (
+          <p className="m-0 mb-2.5 text-center text-[0.9rem] text-[var(--muted)]">
+            {visiblePromptQuestion}
           </p>
         )}
 
-        {hintLevel > 0 && !feedback && <HintLadderBar hintLevel={hintLevel} hintText={hintText} />}
+        {hintLevel > 0 && !feedback && (
+          <HintLadderBar hintLevel={hintLevel} hintText={hintText} dir={pack.dir} />
+        )}
 
         {current.kind === "teach_card" ? (
           <TeachCardView
@@ -1248,7 +1338,13 @@ export function SessionPlayer({
             onSetDialogueAudioText={setDialogueAudioText}
             onTapCue={() => playTactile("tap", sfx)}
             onTileCue={() => playTactile("tile", sfx)}
-            onOutcomeCue={(ok) => playTactile(ok ? "correct" : "wrong", sfx)}
+            onOutcomeCue={(ok) =>
+              playTactile(
+                ok ? "correct" : "wrong",
+                sfx,
+                ok ? { streak: streak + 1 } : undefined
+              )
+            }
             onSkipCard={goNext}
             soundEffects={sfx}
             reducedMotion={Boolean(prefs.reducedMotion)}
@@ -1258,37 +1354,20 @@ export function SessionPlayer({
         {actionError && !feedback && (
           <div
             role="alert"
-            className="feedback-panel-warn mt-4 flex w-full max-w-[38rem] flex-wrap items-center justify-between gap-2 rounded-[12px] px-4 py-2.5 text-[0.8rem]"
+            className="feedback-panel-warn mt-4 flex w-full max-w-[38rem] flex-wrap items-center justify-between gap-2 rounded-[12px] px-4 py-2.5 text-[0.82rem]"
           >
             <span className="text-[var(--text-soft)]">{actionError}</span>
             <button
               type="button"
               onClick={() => setActionError(null)}
-              className="font-mono text-[11px] font-medium text-[var(--warn)] hover:underline"
+              className="text-[0.78rem] font-medium text-[var(--warn)] hover:underline"
             >
               Dismiss
             </button>
           </div>
         )}
-
-        {!feedback && current.kind !== "teach_card" && isIntroStage && hintLevel < 3 && (
-          <button
-            type="button"
-            onClick={advanceHint}
-            className="mt-4 min-h-[2.75rem] rounded-full border border-white/10 bg-white/[0.02] px-4 py-1 text-[0.76rem] text-[var(--muted)] hover:border-[var(--note-line)] hover:text-[var(--text)] sm:min-h-[2rem]"
-          >
-            {hintLevel === 0
-              ? "Need a nudge?"
-              : hintLevel === 1
-                ? pack.features.hasArabizi
-                  ? "Show letter shape"
-                  : "Show word shape"
-                : pack.features.hasArabizi
-                  ? "Reveal sound"
-                  : "Reveal answer"}
-          </button>
-        )}
-
+        </div>
+      </div>
       </div>
 
       {/* Sleek mobile-docked bottom answer sheet / thumb-zone action dock */}
@@ -1309,7 +1388,7 @@ export function SessionPlayer({
                 type="button"
                 disabled={submitting}
                 onClick={() => void submitAnswer({ alreadyKnown: false })}
-                className="button button--primary min-h-[3.1rem] w-full sm:w-auto sm:min-w-[14rem]"
+                className="button button--primary min-h-[3.1rem] w-full rounded-[12px] sm:w-auto sm:min-w-[14rem]"
               >
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Got it — practice"}
                 <kbd
@@ -1350,7 +1429,7 @@ export function SessionPlayer({
               type="button"
               disabled={manualSubmitDisabled}
               onClick={() => void submitAnswer()}
-              className="button button--primary min-h-[3rem] w-full sm:w-auto sm:min-w-[11rem]"
+              className="button button--primary min-h-[48px] w-full rounded-[12px] text-[0.92rem] font-semibold sm:w-auto sm:min-w-[11rem]"
             >
               {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Check"}
             </button>

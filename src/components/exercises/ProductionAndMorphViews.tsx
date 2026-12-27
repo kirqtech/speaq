@@ -334,7 +334,7 @@ export function ProductionAndMorphViews({
 
     return (
       <div className="flex w-full max-w-[42rem] min-w-0 flex-col gap-4 animate-fade-up">
-        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[0.68rem] text-[var(--muted)] sm:text-[0.7rem]">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[0.76rem] text-[var(--muted)] tabular-nums">
           <span>
             Turn {Math.min(dialogueStep + 1, Math.max(1, userTurnIndices.length))} /{" "}
             {Math.max(1, userTurnIndices.length)}
@@ -354,7 +354,7 @@ export function ProductionAndMorphViews({
               );
               return (
                 <div key={idx} className="flex flex-col items-start gap-1">
-                  <span className="px-1 font-mono text-[10px] uppercase tracking-wider text-[var(--muted)]">
+                  <span className="px-1 text-[11px] font-medium text-[var(--muted)]">
                     {turn.speakerName}
                   </span>
                   <div className="max-w-[88%] rounded-[14px] rounded-tl-sm border border-[var(--border-strong)] bg-[var(--panel-raised)] px-3.5 py-2.5">
@@ -380,7 +380,7 @@ export function ProductionAndMorphViews({
                     </div>
                     {(showTurnTr || turn.en) && (
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 text-[0.76rem] text-[var(--muted)]">
-                        {showTurnTr && <span className="font-mono text-[11px]">{turn.tr}</span>}
+                        {showTurnTr && <span className="text-[0.76rem]">{turn.tr}</span>}
                         {turn.en && <span>{showTurnTr ? `· ${turn.en}` : turn.en}</span>}
                       </div>
                     )}
@@ -393,10 +393,10 @@ export function ProductionAndMorphViews({
             if (!picked) {
               return (
                 <div key={idx} className="flex flex-col items-end gap-1">
-                  <span className="px-1 font-mono text-[10px] uppercase tracking-wider text-[var(--accent)]">
+                  <span className="px-1 text-[11px] font-medium text-[var(--accent)]">
                     You
                   </span>
-                  <div className="rounded-[14px] rounded-tr-sm border border-dashed border-[var(--accent-line)] bg-[var(--accent-soft)] px-4 py-2 font-mono text-[0.75rem] text-[var(--accent-strong)]">
+                  <div className="rounded-[14px] rounded-tr-sm border border-dashed border-[var(--accent-line)] bg-[var(--accent-soft)] px-4 py-2 text-[0.8rem] text-[var(--accent-strong)]">
                     Choose your reply below…
                   </div>
                 </div>
@@ -412,7 +412,7 @@ export function ProductionAndMorphViews({
 
             return (
               <div key={idx} className="flex flex-col items-end gap-1">
-                <span className="px-1 font-mono text-[10px] uppercase tracking-wider text-[var(--muted)]">
+                <span className="px-1 text-[11px] font-medium text-[var(--muted)]">
                   You
                 </span>
                 <div
@@ -479,7 +479,7 @@ export function ProductionAndMorphViews({
                   onClick={() => handlePickDialogueOption(opt)}
                   className="surface-card nateq-card nateq-card-hover flex min-h-[3.25rem] w-full min-w-0 items-center justify-between gap-3 px-4 py-3 text-left transition active:scale-[0.99]"
                 >
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/10 bg-black/40 font-mono text-[11px] text-[var(--muted)]">
+                  <span className="hidden h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/10 bg-black/40 text-[11px] tabular-nums text-[var(--muted)] sm:flex">
                     {idx + 1}
                   </span>
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -502,7 +502,7 @@ export function ProductionAndMorphViews({
                     )}
                     {showOptSublabel && (
                       <span
-                        className={`font-mono text-[10.5px] text-[var(--muted)] ${
+                        className={`text-[0.76rem] text-[var(--muted)] ${
                           opt.arabic && dir === "rtl" ? "text-right" : "text-left"
                         }`}
                       >
@@ -539,7 +539,7 @@ export function ProductionAndMorphViews({
   if (isDictation) {
     const isArabiziDictation = current.kind === "dictation_arabizi";
     return (
-      <div className="flex w-full max-w-[34rem] flex-col items-center gap-4 animate-fade-up">
+      <div className="kb-compact-gap flex w-full max-w-[34rem] flex-col items-center gap-3.5 animate-fade-up">
         <VoiceOrbControls
           audioCue={audioCue}
           onTapCue={onTapCue}
@@ -553,7 +553,7 @@ export function ProductionAndMorphViews({
         />
 
         {audioCue.status === "error" && !feedback && (
-          <div className="flex flex-wrap items-center justify-center gap-2 text-center font-mono text-[11px] text-[var(--muted)]">
+          <div className="flex flex-wrap items-center justify-center gap-2 text-center text-[0.78rem] text-[var(--muted)]">
             <span>
               {audioCue.hasSpeechFallback
                 ? `Studio voice is unavailable — try device voice, peek the ${nativeScriptLabel}, or skip.`
@@ -563,7 +563,7 @@ export function ProductionAndMorphViews({
               <button
                 type="button"
                 onClick={onSkipCard}
-                className="inline-flex min-h-[2.4rem] items-center rounded-full border border-[var(--border-strong)] px-3 text-[11px] text-[var(--text-soft)] hover:border-[var(--border-hover)] hover:text-[var(--text)]"
+                className="inline-flex min-h-[2.4rem] items-center rounded-full border border-[var(--border-strong)] px-3 text-[0.76rem] font-medium text-[var(--text-soft)] hover:border-[var(--border-hover)] hover:text-[var(--text)]"
               >
                 Skip card
               </button>
@@ -572,7 +572,7 @@ export function ProductionAndMorphViews({
         )}
 
         {/* Hide target text behind a crisp curtain until answered or explicit peek */}
-        <div className="flex min-h-[3.2rem] w-full items-center justify-center">
+        <div className="flex min-h-[2.75rem] w-full items-center justify-center">
           {!feedback && !peekDictationArabic ? (
             <button
               type="button"
@@ -580,7 +580,7 @@ export function ProductionAndMorphViews({
                 onTapCue?.();
                 setPeekDictationArabic(true);
               }}
-              className="inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--panel)] px-4 py-1.5 font-mono text-[0.74rem] text-[var(--muted)] transition hover:border-[var(--voice-line)] hover:text-[var(--text)]"
+              className="inline-flex min-h-[2.5rem] items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--panel)] px-4 py-1.5 text-[0.78rem] font-medium text-[var(--muted)] transition hover:border-[var(--voice-line)] hover:text-[var(--text)]"
             >
               <Eye className="h-3.5 w-3.5" />
               <span>Peek {nativeScriptLabel}</span>
@@ -600,9 +600,9 @@ export function ProductionAndMorphViews({
                 <button
                   type="button"
                   onClick={() => setPeekDictationArabic(false)}
-                  className="inline-flex min-h-[2.75rem] items-center gap-1 font-mono text-[0.7rem] text-[var(--muted)] hover:text-[var(--text)] sm:min-h-0"
+                  className="inline-flex min-h-[2.5rem] items-center gap-1 text-[0.74rem] text-[var(--muted)] hover:text-[var(--text)] sm:min-h-0"
                 >
-                  <EyeOff className="h-3 w-3" /> hide {nativeScriptLabel}
+                  <EyeOff className="h-3 w-3" /> Hide {nativeScriptLabel}
                 </button>
               )}
             </div>
@@ -610,7 +610,7 @@ export function ProductionAndMorphViews({
         </div>
 
         {(feedback || hintLevel >= 1) && current.promptEn && (
-          <div className="font-mono text-[0.78rem] text-[var(--muted)]">
+          <div className="text-[0.82rem] text-[var(--muted)]">
             Meaning: <span className="text-[var(--text-soft)]">{current.promptEn}</span>
           </div>
         )}
@@ -620,7 +620,7 @@ export function ProductionAndMorphViews({
             e.preventDefault();
             onSubmitTyped();
           }}
-          className="flex w-full max-w-[28rem] flex-col items-center gap-2.5"
+          className="kb-compact-form flex w-full max-w-[28rem] flex-col items-center gap-2.5"
         >
           <input
             ref={inputRef}
@@ -632,15 +632,15 @@ export function ProductionAndMorphViews({
             onChange={(e) => onChangeTypedInput(e.target.value)}
             placeholder={
               isArabiziDictation
-                ? "Type Arabizi (e.g. 7abibi, rani)…"
-                : meta.prompts.typingPlaceholder ?? `Type in ${nativeScriptLabel}...`
+                ? "Type Arabizi…"
+                : meta.prompts.typingPlaceholder ?? `Type in ${nativeScriptLabel}…`
             }
             autoComplete="off"
             autoCorrect="off"
             autoCapitalize="off"
             spellCheck={false}
             className={`w-full rounded-[14px] border bg-black/70 px-4 py-3 text-center text-[1.125rem] focus:outline-none ${
-              isArabiziDictation ? "font-mono tracking-[0.05em]" : "tracking-normal"
+              isArabiziDictation ? "tracking-[0.02em]" : "tracking-normal"
             } ${
               !typedInput
                 ? "border-[var(--border-strong)] text-[var(--text)] focus:border-[var(--voice)]"
@@ -652,8 +652,8 @@ export function ProductionAndMorphViews({
             }`}
           />
           {liveMatch?.complete && !feedback && (
-            <span className="font-mono text-[11px] text-[var(--correct)]">
-              Exact match — hit Enter
+            <span className="text-[0.78rem] font-medium text-[var(--correct)]">
+              Exact match<span className="hidden sm:inline"> — hit Enter</span>
             </span>
           )}
         </form>
@@ -670,7 +670,7 @@ export function ProductionAndMorphViews({
             {current.promptEn}
           </div>
           {current.morphMeta?.root && (
-            <div className="mt-1 font-mono text-[11.5px] text-[var(--muted)]">
+            <div className="mt-1 text-[0.8rem] text-[var(--muted)]">
               Root:{" "}
               <span className="arabic-inline text-[1.08rem] text-[var(--text-soft)]" lang="ar">
                 {current.morphMeta.root}
@@ -729,14 +729,14 @@ export function ProductionAndMorphViews({
                       {cleanTileDisplay(chip.text, true)}
                     </span>
                   ) : (
-                    <span className="font-mono text-[0.7rem] text-[var(--muted)]/50">
+                    <span className="text-[0.76rem] text-[var(--muted)]/50">
                       ···
                     </span>
                   )}
                 </div>
                 <span
                   dir="ltr"
-                  className={`flex items-center gap-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.08em] ${
+                  className={`flex items-center gap-1 text-[10.5px] font-medium capitalize ${
                     feedback
                       ? slotCorrect
                         ? "text-[var(--correct)]"
@@ -755,8 +755,8 @@ export function ProductionAndMorphViews({
         </div>
 
         {/* Direction indicator + clear button */}
-        <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2 px-1 font-mono text-[10.5px] text-[var(--muted)]">
-          <span className="min-w-0">Read right-to-left (←)</span>
+        <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2 px-1 text-[0.76rem] text-[var(--muted)]">
+          <span className="min-w-0">Right to left (←)</span>
           {Object.keys(cliticAssignments).length > 0 && !feedback && (
             <button
               type="button"
@@ -797,7 +797,7 @@ export function ProductionAndMorphViews({
       {current.promptArabic && (
         <div
           key={current.id}
-          className="my-2 flex w-full max-w-[40rem] flex-col items-center gap-2.5 animate-fade-up"
+          className="kb-compact-gap my-2 flex w-full max-w-[40rem] flex-col items-center gap-2.5 animate-fade-up"
         >
           <div className="arabic-display-slot flex min-h-[4rem] w-full items-center justify-center">
             <InvisibleInk
@@ -839,12 +839,12 @@ export function ProductionAndMorphViews({
             {current.promptEn}
           </div>
           {current.kind === "free_translate" && (current.grammarNote ?? current.memoryTip) && (
-            <div className="mt-1 font-mono text-[11px] text-[var(--muted)]">
+            <div className="mt-1 text-[0.8rem] text-[var(--muted)]">
               <BidiText text={current.grammarNote ?? current.memoryTip ?? ""} dir={dir} />
             </div>
           )}
           {current.morphMeta?.root && (
-            <div className="mt-1 font-mono text-[11.5px] text-[var(--muted)]">
+            <div className="mt-1 text-[0.8rem] text-[var(--muted)]">
               Root:{" "}
               <span className="arabic-inline text-[1.05rem] text-[var(--text-soft)]" lang="ar">
                 {current.morphMeta.root}
@@ -852,7 +852,7 @@ export function ProductionAndMorphViews({
             </div>
           )}
           {current.kind === "morphology_snap" && current.memoryTip && (
-            <div className="mt-1.5 font-mono text-[11.5px] text-[var(--note)]">
+            <div className="mt-1.5 text-[0.8rem] text-[var(--note)]">
               <BidiText text={current.memoryTip} dir={dir} />
             </div>
           )}
@@ -867,10 +867,10 @@ export function ProductionAndMorphViews({
             className="flex min-h-[4.25rem] flex-wrap items-center justify-center gap-2 rounded-[14px] border border-[var(--border-strong)] bg-black/50 p-3"
           >
             {pickedTileIds.length === 0 ? (
-              <span className="font-mono text-[0.76rem] text-[var(--muted)]/65" dir="ltr">
+              <span className="text-[0.8rem] text-[var(--muted)]/65" dir="ltr">
                 {dir === "rtl"
-                  ? `Tap ${nativeScriptLabel} pieces below right-to-left…`
-                  : `Tap ${nativeScriptLabel} pieces below left-to-right…`}
+                  ? `Tap ${nativeScriptLabel} pieces below right to left…`
+                  : `Tap ${nativeScriptLabel} pieces below left to right…`}
               </span>
             ) : (
               pickedTileIds.map((id) => {
@@ -926,7 +926,7 @@ export function ProductionAndMorphViews({
             e.preventDefault();
             onSubmitTyped();
           }}
-          className="mt-5 flex w-full max-w-[30rem] flex-col items-center gap-3"
+          className="kb-compact-form mt-5 flex w-full max-w-[30rem] flex-col items-center gap-2.5"
         >
           <input
             ref={inputRef}
@@ -952,14 +952,14 @@ export function ProductionAndMorphViews({
             onChange={(e) => onChangeTypedInput(e.target.value)}
             placeholder={
               current.kind === "type_arabic"
-                ? "اكتب هنا..."
+                ? "اكتب هنا…"
                 : current.kind === "type_target"
-                  ? meta.prompts.typingPlaceholder ?? `Type in ${nativeScriptLabel}...`
+                  ? meta.prompts.typingPlaceholder ?? `Type in ${nativeScriptLabel}…`
                   : current.kind === "free_translate"
                     ? pack.features.hasArabizi
-                      ? "Arabic or Arabizi..."
-                      : meta.prompts.typingPlaceholder ?? `Type in ${nativeScriptLabel}...`
-                    : "Type Arabizi (hint: Tab)..."
+                      ? "Arabic or Arabizi…"
+                      : meta.prompts.typingPlaceholder ?? `Type in ${nativeScriptLabel}…`
+                    : "Type Arabizi…"
             }
             autoComplete="off"
             autoCorrect="off"
@@ -971,7 +971,7 @@ export function ProductionAndMorphViews({
                 : current.kind === "type_target" ||
                     (current.kind === "free_translate" && !pack.features.hasArabizi)
                   ? "tracking-normal"
-                  : "font-mono tracking-[0.06em]"
+                  : "tracking-[0.02em]"
             } ${
               !typedInput
                 ? "border-[var(--border-strong)] text-[var(--text)] focus:border-[var(--accent)]"
@@ -983,8 +983,8 @@ export function ProductionAndMorphViews({
             }`}
           />
           {liveMatch?.complete && !feedback && (
-            <span className="font-mono text-[11px] text-[var(--correct)]">
-              Exact match — hit Enter
+            <span className="text-[0.78rem] font-medium text-[var(--correct)]">
+              Exact match<span className="hidden sm:inline"> — hit Enter</span>
             </span>
           )}
         </form>

@@ -1,75 +1,14 @@
 "use client";
 
-import { ArrowRight, RotateCcw, Sparkles } from "lucide-react";
+import { ArrowRight, RotateCcw } from "lucide-react";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 import type { ReviewEntry, WaveInfoDTO } from "./helpers";
 
-function MetricRing({
-  pct,
-  colorVar,
-  label,
-  valueText,
-  celebrate = false,
-}: {
-  pct: number;
-  colorVar: string;
-  label: string;
-  valueText: string;
-  celebrate?: boolean;
-}) {
-  const clamped = Math.max(0, Math.min(100, pct));
-  const r = 42;
-  const circ = 2 * Math.PI * r;
-  const offset = circ - (clamped / 100) * circ;
-
-  return (
-    <div className="flex flex-col items-center gap-2">
-      <div
-        className="relative h-[6.25rem] w-[6.25rem] rounded-full sm:h-[7.25rem] sm:w-[7.25rem]"
-        style={
-          celebrate
-            ? { boxShadow: `0 0 28px -8px var(${colorVar})` }
-            : undefined
-        }
-      >
-        <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
-          <circle
-            cx="50"
-            cy="50"
-            r={r}
-            fill="none"
-            stroke="rgba(255,255,255,0.08)"
-            strokeWidth="7"
-          />
-          <circle
-            cx="50"
-            cy="50"
-            r={r}
-            fill="none"
-            stroke={`var(${colorVar})`}
-            strokeWidth="7"
-            strokeLinecap="round"
-            strokeDasharray={circ}
-            strokeDashoffset={offset}
-            className="transition-all duration-500 ease-out"
-          />
-        </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span
-            className="font-mono text-[1.35rem] font-medium leading-none tracking-[-0.04em] sm:text-[1.5rem]"
-            style={{ color: `var(${colorVar})` }}
-          >
-            {valueText}
-          </span>
-        </div>
-      </div>
-      <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
-        {label}
-      </span>
-    </div>
-  );
-}
+const ACTIVE_TAB_STYLE = {
+  background: "var(--raised-surface)",
+  boxShadow: "var(--raised-shadow)",
+} as const;
 
 export function SessionSummaryView({
   dialectId,
@@ -116,199 +55,267 @@ export function SessionSummaryView({
   const meta = dialectId ? getTrackMeta(dialectId) : null;
   const dir = pack?.dir ?? "rtl";
   const htmlLang = meta?.tts.htmlLang ?? "ar";
-  const showTranslit = pack ? Boolean(pack.features.hasArabizi || pack.features.hasTranslitMode) : true;
+  const showTranslit = pack
+    ? Boolean(pack.features.hasArabizi || pack.features.hasTranslitMode)
+    : true;
   const mins = Math.max(0.1, elapsedSec / 60);
   const chars = reviewLog
     .filter((r) => r.wasCorrect)
     .reduce((acc, r) => acc + r.exercise.expectedPlain.length, 0);
   const wpm = chars > 0 ? Math.round(chars / 5 / mins) : 0;
 
-  const statusLine = skillUnlocked
-    ? "Mastery gate passed — next stage unlocked"
+  const isSuccess = Boolean(skillUnlocked || passedGate?.passed || accuracyPct >= 80);
+  const totalTested = firstTryCount || Math.max(1, quizTotalCount);
+  const clampedPct = Math.max(0, Math.min(100, accuracyPct));
+
+  const eyebrow = skillUnlocked
+    ? "Stage unlocked"
     : passedGate?.waveSavedOnly && passedGate.passed && waveInfo
-      ? `Wave ${waveInfo.batch}/${waveInfo.totalBatches} complete — ${waveInfo.introducedCount}/${waveInfo.totalInSkill} words learned`
+      ? `Wave ${waveInfo.batch} of ${waveInfo.totalBatches} complete`
       : passedGate && !passedGate.passed
-        ? `First-try accuracy ${accuracyPct}% — need ${passedGate.required}% to unlock`
+        ? `Need ${passedGate.required}% to unlock`
         : "Round complete";
 
-  const secondRingPct = waveInfo
-    ? Math.round((waveInfo.introducedCount / Math.max(1, waveInfo.totalInSkill)) * 100)
-    : quizTotalCount > 0
-      ? Math.round((Math.min(quizTotalCount, firstTryCorrect) / quizTotalCount) * 100)
-      : accuracyPct;
+  const headline = skillUnlocked
+    ? "Ready for what’s next."
+    : accuracyPct === 100
+      ? "Flawless round."
+      : isSuccess
+        ? "Strong recall."
+        : "Good reps.";
 
-  const secondRingLabel = waveInfo
-    ? `Wave ${waveInfo.batch}/${waveInfo.totalBatches}`
+  const subline = skillUnlocked
+    ? `${firstTryCorrect} of ${totalTested} right on the first try — next stage is open.`
+    : passedGate?.waveSavedOnly && passedGate.passed && waveInfo
+      ? `${waveInfo.introducedCount} of ${waveInfo.totalInSkill} words learned in this stage.`
+      : passedGate && !passedGate.passed
+        ? `${firstTryCorrect} of ${totalTested} right on the first try. Review the misses and run it again.`
+        : `${firstTryCorrect} of ${totalTested} right on the first try.`;
+
+  const progressLabel = waveInfo
+    ? `Stage words learned`
     : passedGate
-      ? `Gate ${passedGate.required}%`
-      : "Mastered";
+      ? `Mastery gate (${passedGate.required}%)`
+      : `First-try accuracy`;
 
-  const secondRingValue = waveInfo
-    ? `${waveInfo.introducedCount}/${waveInfo.totalInSkill}`
-    : `${Math.min(quizTotalCount, firstTryCorrect)}/${Math.max(1, quizTotalCount)}`;
+  const progressPct = waveInfo
+    ? Math.max(0, Math.min(100, Math.round((waveInfo.introducedCount / Math.max(1, waveInfo.totalInSkill)) * 100)))
+    : clampedPct;
 
-  const celebrateMastery = Boolean(
-    skillUnlocked || passedGate?.passed || accuracyPct >= 85
-  );
+  const stats: Array<{ label: string; value: string; unit?: string }> = [
+    { label: "First-try", value: `${firstTryCorrect}/${totalTested}` },
+    { label: "Best streak", value: `${bestStreak}` },
+    { label: "Pace", value: `${wpm}`, unit: "wpm" },
+    { label: "Time", value: `${elapsedSec}`, unit: "s" },
+  ];
 
   return (
     <div
-      className={`mx-auto w-full max-w-[44rem] pb-36 pt-3 sm:py-4 ${
+      className={`mx-auto flex w-full max-w-[44rem] flex-col gap-5 pb-36 pt-2 sm:py-4 ${
         reducedMotion ? "" : "animate-fade-up"
       }`}
     >
-      <div className="lesson-stage px-4 py-6 text-center sm:p-9">
-        <div className="mb-4 flex flex-wrap items-center justify-center gap-2">
-          {celebrateMastery && (
-            <span
-              className={`inline-flex items-center gap-1 rounded-full border border-[var(--correct-line)] bg-[var(--correct-soft)] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--correct)] ${
-                reducedMotion ? "" : "animate-check-pop"
-              }`}
-            >
-              <Sparkles className="h-3 w-3" />
-              {skillUnlocked ? "Stage unlocked" : accuracyPct >= 95 ? "Sharp round" : "Goal met"}
-            </span>
-          )}
-          <p className="m-0 text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-[var(--accent-strong)] sm:tracking-[0.15em]">
-            {statusLine}
-          </p>
-        </div>
-
-        {/* Distinct --correct vs --note (warm brass) rings in both dialects */}
-        <div className="my-4 flex flex-wrap items-center justify-center gap-6 sm:gap-12">
-          <MetricRing
-            pct={accuracyPct}
-            colorVar="--correct"
-            label="First-try"
-            valueText={`${accuracyPct}%`}
-            celebrate={celebrateMastery && !reducedMotion}
-          />
-          <MetricRing
-            pct={secondRingPct}
-            colorVar="--note"
-            label={secondRingLabel}
-            valueText={secondRingValue}
-          />
-        </div>
-
-        <div className="my-5 grid grid-cols-2 gap-y-4 border-y border-[var(--border)] py-4 sm:grid-cols-4 sm:gap-y-0 sm:divide-x sm:divide-[var(--border)]">
-          {[
-            ["first-try", `${firstTryCorrect} / ${firstTryCount || quizTotalCount}`],
-            ["best streak", `${bestStreak}`],
-            ["pace", `${wpm} wpm`],
-            ["time", `${elapsedSec}s`],
-          ].map(([label, value]) => (
-            <div
-              key={label}
-              className="flex flex-col items-center gap-1 px-3 max-sm:odd:border-r max-sm:odd:border-[var(--border)]"
-            >
-              <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
-                {label}
-              </span>
-              <strong className="font-mono text-[1.25rem] font-medium tabular-nums text-[var(--text)]">
-                {value}
-              </strong>
-            </div>
-          ))}
-        </div>
-
-        {/* Flat review section directly inside .lesson-stage (no redundant nested card border) */}
-        <div className="mx-auto mb-4 max-w-[36rem] pt-1 text-left sm:mb-6">
-          <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-[var(--border)] pb-2.5">
-            <button
-              type="button"
-              onClick={() => onChangeReviewTab("mistakes")}
-              className={`min-h-[2.75rem] rounded-full px-3.5 py-1 text-[0.76rem] font-medium sm:min-h-[2rem] sm:px-3 sm:text-[0.72rem] ${
-                reviewTab === "mistakes"
-                  ? "bg-white/10 text-white"
-                  : "text-[var(--muted)] hover:text-white"
-              }`}
-            >
-              Missed ({firstTryMistakes.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangeReviewTab("all")}
-              className={`min-h-[2.75rem] rounded-full px-3.5 py-1 text-[0.76rem] font-medium sm:min-h-[2rem] sm:px-3 sm:text-[0.72rem] ${
-                reviewTab === "all"
-                  ? "bg-white/10 text-white"
-                  : "text-[var(--muted)] hover:text-white"
-              }`}
-            >
-              All ({reviewLog.length})
-            </button>
-          </div>
-          {list.length === 0 ? (
-            <p className="py-4 text-center text-[0.82rem] text-[var(--muted)]">
-              Clean first-try round — zero misses.
-            </p>
-          ) : (
-            <ul className="m-0 flex max-h-[16rem] list-none flex-col gap-2 overflow-y-auto p-0">
-              {list.map((entry, idx) => {
-                const tr = entry.exercise.expectedTranslit[0];
-                const showEntryTr = Boolean(
-                  tr &&
-                    showTranslit &&
-                    (!pack ||
-                      pack.scriptAdapter.normalizeForComparison(tr) !==
-                        pack.scriptAdapter.normalizeForComparison(entry.exercise.expectedArabic))
-                );
-                return (
-                  <li
-                    key={idx}
-                    className={`rounded-[10px] border border-white/5 bg-white/[0.02] px-3 py-2.5 border-l-[3px] ${
-                      entry.wasCorrect ? "border-l-[var(--correct)]" : "border-l-[var(--error)]"
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span
-                        className={`${dir === "rtl" ? "arabic-inline text-[1.2rem]" : "target-inline text-[1.05rem]"} font-semibold`}
-                        lang={htmlLang}
-                        dir={dir}
-                      >
-                        {entry.exercise.expectedArabic}
-                      </span>
-                      {showEntryTr && (
-                        <span className="font-mono text-[11px] text-[var(--text-soft)]">
-                          {tr}
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-0.5 text-[0.78rem] text-[var(--muted)]">
-                      {entry.exercise.expectedEn}
-                    </div>
-                    {!entry.wasCorrect && entry.explanation && (
-                      <div className="mt-1 text-[0.74rem] text-[var(--error-strong)]">
-                        {entry.explanation}
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-
-        {/* Sticky mobile thumb-dock (positioning owned by globals.css) */}
-        <div className="thumb-dock">
-          <div className="mx-auto flex w-full max-w-[36rem] flex-col gap-2 sm:flex-row sm:items-center sm:justify-center sm:gap-2.5">
-            {firstTryMistakes.length > 0 && (
-              <button
-                type="button"
-                onClick={() => onPracticeMissed(firstTryMistakes)}
-                className="button button--accent min-h-[3rem] w-full sm:w-auto sm:min-w-[11rem]"
+      {/* Hero Summary Card — recycled from Today / Path / Lab */}
+      <section className="hero-surface hero-lattice overflow-hidden p-5 sm:p-8">
+        <div className="relative z-[1] flex flex-col gap-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0 flex-1">
+              <p
+                className="m-0 text-[12px] font-medium tracking-[0.02em]"
+                style={{
+                  color: isSuccess ? "var(--correct)" : "var(--accent-strong)",
+                }}
               >
-                <RotateCcw className="h-4 w-4" /> Practice missed
-              </button>
-            )}
+                {eyebrow}
+              </p>
+              <h2 className="font-display-serif m-0 mt-2 text-balance text-[1.85rem] font-medium leading-[1.1] text-[var(--text)] sm:text-[2.35rem]">
+                {headline}
+              </h2>
+              <p className="m-0 mt-2.5 max-w-[30rem] text-[0.9rem] leading-relaxed text-[var(--text-soft)]">
+                {subline}
+              </p>
+            </div>
+
+            <div className="shrink-0 text-right">
+              <div
+                className="font-display-serif text-[2.65rem] font-medium leading-none tabular-nums sm:text-[3.1rem]"
+                style={{
+                  color: isSuccess ? "var(--text)" : "var(--accent-strong)",
+                }}
+              >
+                {clampedPct}%
+              </div>
+              <div className="mt-1.5 text-[11px] font-medium text-[var(--muted)]">
+                First-try
+              </div>
+            </div>
+          </div>
+
+          {/* Calm hairline progress bar */}
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between text-[11.5px] text-[var(--muted)]">
+              <span>{progressLabel}</span>
+              <span
+                className="font-medium tabular-nums"
+                style={{
+                  color: isSuccess ? "var(--correct)" : "var(--accent-strong)",
+                }}
+              >
+                {waveInfo
+                  ? `${waveInfo.introducedCount}/${waveInfo.totalInSkill}`
+                  : `${progressPct}%`}
+              </span>
+            </div>
+            <div className="progress-track">
+              <div
+                className="progress-fill"
+                style={{
+                  width: `${progressPct}%`,
+                  background: isSuccess
+                    ? "linear-gradient(90deg, var(--correct) 0%, var(--correct-strong) 100%)"
+                    : undefined,
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Clean tonal stat cells */}
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            {stats.map((stat) => (
+              <div
+                key={stat.label}
+                className="rounded-[14px] border border-white/[0.06] bg-white/[0.03] px-3.5 py-3 text-left"
+              >
+                <div className="text-[11px] font-medium text-[var(--muted)]">
+                  {stat.label}
+                </div>
+                <div className="mt-1 flex items-baseline gap-1 font-display-serif text-[1.45rem] font-medium leading-none tabular-nums text-[var(--text)]">
+                  <span>{stat.value}</span>
+                  {stat.unit && (
+                    <span className="text-[11.5px] font-normal text-[var(--muted)]" style={{ fontFamily: "var(--font-ui)" }}>
+                      {stat.unit}
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Round Review Card */}
+      <section className="surface-card flex flex-col gap-3.5 rounded-[18px] p-4 sm:p-5">
+        <div
+          role="tablist"
+          aria-label="Round review filter"
+          className="grid w-full grid-cols-2 gap-1 rounded-[12px] bg-white/[0.035] p-1 sm:inline-grid sm:w-auto sm:self-start"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={reviewTab === "mistakes"}
+            onClick={() => onChangeReviewTab("mistakes")}
+            style={reviewTab === "mistakes" ? ACTIVE_TAB_STYLE : undefined}
+            className={`inline-flex min-h-[40px] items-center justify-center rounded-[9px] px-4 text-[0.82rem] font-medium transition-colors ${
+              reviewTab === "mistakes"
+                ? "text-[var(--text)]"
+                : "text-[var(--muted)] hover:text-[var(--text-soft)]"
+            }`}
+          >
+            Missed ({firstTryMistakes.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={reviewTab === "all"}
+            onClick={() => onChangeReviewTab("all")}
+            style={reviewTab === "all" ? ACTIVE_TAB_STYLE : undefined}
+            className={`inline-flex min-h-[40px] items-center justify-center rounded-[9px] px-4 text-[0.82rem] font-medium transition-colors ${
+              reviewTab === "all"
+                ? "text-[var(--text)]"
+                : "text-[var(--muted)] hover:text-[var(--text-soft)]"
+            }`}
+          >
+            All ({reviewLog.length})
+          </button>
+        </div>
+
+        {list.length === 0 ? (
+          <p className="m-0 py-6 text-center text-[0.86rem] text-[var(--muted)]">
+            Clean round — nothing missed on the first try.
+          </p>
+        ) : (
+          <ul className="m-0 flex max-h-[18rem] list-none flex-col gap-2 overflow-y-auto p-0">
+            {list.map((entry, idx) => {
+              const tr = entry.exercise.expectedTranslit[0];
+              const showEntryTr = Boolean(
+                tr &&
+                  showTranslit &&
+                  (!pack ||
+                    pack.scriptAdapter.normalizeForComparison(tr) !==
+                      pack.scriptAdapter.normalizeForComparison(entry.exercise.expectedArabic))
+              );
+              return (
+                <li
+                  key={idx}
+                  className={`rounded-[12px] border border-white/[0.06] border-l-2 bg-white/[0.025] px-3.5 py-2.5 ${
+                    entry.wasCorrect
+                      ? "border-l-[var(--correct)]"
+                      : "border-l-[var(--error)]"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span
+                      className={`${
+                        dir === "rtl"
+                          ? "arabic-inline text-[1.2rem]"
+                          : "target-inline text-[1.04rem]"
+                      } font-semibold text-[var(--text)]`}
+                      lang={htmlLang}
+                      dir={dir}
+                    >
+                      {entry.exercise.expectedArabic}
+                    </span>
+                    {showEntryTr && (
+                      <span className="text-[0.8rem] text-[var(--text-soft)]">
+                        {tr}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-0.5 text-[0.8rem] text-[var(--muted)]">
+                    {entry.exercise.expectedEn}
+                  </div>
+                  {!entry.wasCorrect && entry.explanation && (
+                    <div className="mt-1 text-[0.76rem] text-[var(--error-strong)]">
+                      {entry.explanation}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      {/* Sticky mobile thumb-dock / clean desktop row */}
+      <div className="thumb-dock">
+        <div className="mx-auto flex w-full max-w-[44rem] flex-row items-center justify-end gap-2.5">
+          {firstTryMistakes.length > 0 && (
             <button
               type="button"
-              onClick={onExit}
-              className="button button--primary min-h-[3rem] w-full sm:w-auto sm:min-w-[11rem]"
+              onClick={() => onPracticeMissed(firstTryMistakes)}
+              className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-[12px] border border-[var(--border-strong)] bg-[rgba(245,241,234,0.045)] px-4 text-[0.88rem] font-medium text-[var(--text-soft)] shadow-[inset_0_1px_0_rgba(245,241,234,0.08)] transition-colors hover:border-[var(--border-hover)] hover:bg-[rgba(245,241,234,0.08)] hover:text-[var(--text)] active:scale-[0.985] sm:flex-none sm:min-w-[11.5rem]"
             >
-              Continue <ArrowRight className="h-4 w-4" />
+              <RotateCcw className="h-4 w-4" /> Practice missed
             </button>
-          </div>
+          )}
+          <button
+            type="button"
+            onClick={onExit}
+            className="button button--primary min-h-[48px] flex-1 rounded-[12px] px-5 text-[0.9rem] font-semibold sm:flex-none sm:min-w-[11.5rem]"
+          >
+            Continue <ArrowRight className="h-4 w-4" />
+          </button>
         </div>
       </div>
     </div>
