@@ -13,6 +13,7 @@ import {
 } from "@/lib/arabic/morphology-engine";
 import {
   buildProgressiveHints,
+  buildScriptProgressiveHints,
   buildTokens,
   generateTokenSolutions,
   getArabiziLegend,
@@ -350,13 +351,29 @@ function buildGenericProgressiveHints(target: string): {
   };
 }
 
-function makeHintMeta(arabicVoweled: string, translit: string | undefined, dialectId: TrackId) {
+function makeHintMeta(
+  arabicVoweled: string,
+  translit: string | undefined,
+  dialectId: TrackId,
+  targetScript?: "latin" | "arabic" | "cyrillic"
+) {
   const pack = getPackForTrack(dialectId);
   if (!pack.features.hasArabizi) {
     const hintTarget = arabicVoweled.trim() || translit?.trim() || "";
     if (!hintTarget) return {};
+    const inferredScript: "latin" | "arabic" | "cyrillic" =
+      targetScript ??
+      (pack.script === "arabic" ? "arabic" : pack.script === "cyrillic" ? "cyrillic" : "latin");
     return {
-      hintLevels: buildGenericProgressiveHints(hintTarget),
+      hintLevels:
+        inferredScript === "latin"
+          ? buildGenericProgressiveHints(hintTarget)
+          : buildScriptProgressiveHints(hintTarget, inferredScript),
+    };
+  }
+  if (targetScript === "arabic" && arabicVoweled.trim()) {
+    return {
+      hintLevels: buildScriptProgressiveHints(arabicVoweled, "arabic"),
     };
   }
   if (!translit) return {};
@@ -364,7 +381,12 @@ function makeHintMeta(arabicVoweled: string, translit: string | undefined, diale
   const legend = getArabiziLegend(arabicVoweled, translit);
   return {
     arabiziLegend: legend.length > 0 ? legend : undefined,
-    hintLevels: buildProgressiveHints({ arabicVoweled, translit, dialectId: arDialect }),
+    hintLevels: buildProgressiveHints({
+      arabicVoweled,
+      translit,
+      dialectId: arDialect,
+      targetScript: targetScript ?? "latin",
+    }),
   };
 }
 
@@ -482,7 +504,17 @@ export function buildLexemeExercise(params: {
   }
 
   const baseId = `${item.id}:${kind}:${index}:${Date.now().toString(36).slice(-4)}`;
-  const hintMeta = makeHintMeta(item.arabicVoweled, item.translit[0], dialectId);
+  const hintTargetScript: "latin" | "arabic" | "cyrillic" =
+    kind === "type_arabic"
+      ? "arabic"
+      : kind === "type_target"
+        ? pack.script === "arabic"
+          ? "arabic"
+          : pack.script === "cyrillic"
+            ? "cyrillic"
+            : "latin"
+        : "latin";
+  const hintMeta = makeHintMeta(item.arabicVoweled, item.translit[0], dialectId, hintTargetScript);
   const dedupeFn = makeDedupeKeys(dialectId);
 
   if (kind === "meaning_choice") {

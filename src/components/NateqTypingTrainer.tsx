@@ -1398,8 +1398,14 @@ export function NateqTypingTrainer({
             dialect={dialectId}
           >
             <span
+              lang="ar"
+              dir="rtl"
               className="block text-center font-semibold tracking-normal"
-              style={{ fontSize: "var(--arabic-sample-size, clamp(2.4rem, 1.5rem + 2.8vw, 3.6rem))", lineHeight: 1.65 }}
+              style={{
+                fontFamily: "var(--font-arabic)",
+                fontSize: "var(--arabic-sample-size, clamp(2.4rem, 1.5rem + 2.8vw, 3.6rem))",
+                lineHeight: 1.65,
+              }}
             >
               {displayedArabic}
             </span>
@@ -1442,7 +1448,10 @@ export function NateqTypingTrainer({
             }}
             onFocus={() => setIsFocused(true)}
             onBlur={() => setIsFocused(false)}
-            autoCapitalize="off"
+            lang={scriptMode === "arabic" ? "ar" : "en"}
+            dir={scriptMode === "arabic" ? "rtl" : "ltr"}
+            inputMode="text"
+            autoCapitalize="none"
             autoCorrect="off"
             autoComplete="off"
             spellCheck={false}
@@ -1467,11 +1476,12 @@ export function NateqTypingTrainer({
             key={errorFlashKey}
             dir={scriptMode === "arabic" ? "rtl" : "ltr"}
             lang={scriptMode === "arabic" ? "ar" : "en"}
+            style={scriptMode === "arabic" ? { fontFamily: "var(--font-arabic)" } : undefined}
             className={`flex min-h-[1.7em] flex-wrap items-baseline justify-center text-center leading-relaxed ${
               errorFlashKey > 0 ? "animate-word-nudge" : ""
             } ${
               scriptMode === "arabic"
-                ? "font-[var(--font-arabic)] text-[clamp(1.75rem,1.35rem+1.2vw,2.3rem)] font-semibold tracking-normal"
+                ? "text-[clamp(1.75rem,1.35rem+1.2vw,2.3rem)] font-semibold tracking-normal"
                 : "text-[clamp(1.3rem,1.05rem+0.85vw,1.7rem)] font-medium tracking-[0.06em]"
             }`}
           >
@@ -1535,6 +1545,7 @@ export function NateqTypingTrainer({
             <code
               className={reviewLine.isArabic ? "arabic-inline text-base text-[var(--text)]" : ""}
               dir={reviewLine.isArabic ? "rtl" : "ltr"}
+              lang={reviewLine.isArabic ? "ar" : undefined}
             >
               {reviewLine.target}
             </code>
