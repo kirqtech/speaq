@@ -214,6 +214,12 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
+    if (mode === "reading_plain" && !features.hasHarakatFading) {
+      return NextResponse.json(
+        { error: `Plain reading mode is not available for ${getTrackMeta(dialectId).shortName}.` },
+        { status: 400 }
+      );
+    }
 
     const db = getDb();
 
@@ -310,12 +316,14 @@ export async function POST(req: Request) {
             cards: cardsByLex.get(b.id) ?? [],
             activeErrorTags,
             avgLatencyMs: latencyByLex.get(b.id) ?? 0,
+            trackId: dialectId,
           }) -
           computeAdaptivePriority({
             item: a,
             cards: cardsByLex.get(a.id) ?? [],
             activeErrorTags,
             avgLatencyMs: latencyByLex.get(a.id) ?? 0,
+            trackId: dialectId,
           })
       );
 
@@ -398,7 +406,7 @@ export async function POST(req: Request) {
 
       const unlockedVerbs = allVerbs.filter((v) => !v.unitId || allowedUnitIds.includes(v.unitId));
       const verbSource = unlockedVerbs.length >= 2 ? unlockedVerbs : allVerbs.slice(0, 4);
-      const allowedTenses = allowedVerbTensesForUnit(Math.max(3, maxStartedUnitNumber));
+      const allowedTenses = allowedVerbTensesForUnit(Math.max(3, maxStartedUnitNumber), dialectId);
       const picked = verbSource.slice(0, targetCount);
 
       for (let i = 0; i < picked.length; i += 1) {
@@ -729,7 +737,7 @@ export async function POST(req: Request) {
             .orderBy(asc(schema.verbParadigms.frequencyRank))
             .limit(4)) as VerbRow[];
 
-          const allowedTenses = allowedVerbTensesForUnit(currentUnitNumber);
+          const allowedTenses = allowedVerbTensesForUnit(currentUnitNumber, dialectId);
           verbExercises = eligibleVerbs
             .slice(0, 2)
             .map((v, i) =>
@@ -751,11 +759,17 @@ export async function POST(req: Request) {
         );
         const buildItems = skillLexemes.slice(0, buildBudget);
         const buildExercises: ExerciseItem[] = [];
+        const typingKind = features.hasArabizi ? "type_arabizi" : "type_target";
+        const tileCount = (txt: string) =>
+          (pack.scriptAdapter.tokenizeTiles
+            ? pack.scriptAdapter.tokenizeTiles(txt)
+            : pack.scriptAdapter.tokenizeSentence(txt)
+          ).length;
         buildItems.forEach((item, idx) => {
           if (!seenLexIds.has(item.id)) {
             buildExercises.push(buildTeachCard({ item, dialectId, index: idx }));
           }
-          const words = item.arabicVoweled.split(/\s+/).length;
+          const words = tileCount(item.arabicVoweled);
           buildExercises.push({
             ...buildLexemeExercise({
               item,
@@ -764,7 +778,7 @@ export async function POST(req: Request) {
               stageNumber: 2,
               harakatStage: harakatMap.get(item.id) ?? 0,
               harakatMode,
-              forceKind: words >= 2 && idx % 2 === 0 ? "tile_build" : "type_arabizi",
+              forceKind: words >= 2 && idx % 2 === 0 ? "tile_build" : typingKind,
               index: idx,
             }),
             reinforcementSource: "current" as const,
@@ -946,9 +960,18 @@ export async function POST(req: Request) {
 
         exercises = stage3Items;
       } else if (stage === 4) {
-        // Stage 4 — Street Reading: partial harakat in Units 0–2, plain unvoweled in Unit 3+!
-        const stage4Harakat = currentUnitNumber <= 2 ? 1 : 2;
-        const stage4Mode: "adaptive" | "plain" = currentUnitNumber <= 2 ? "adaptive" : "plain";
+        // Stage 4 — Street Reading (Arabic) / Fluency & Recall (LTR packs)
+        const stage4Harakat = features.hasHarakatFading
+          ? currentUnitNumber <= 2
+            ? 1
+            : 2
+          : 0;
+        const stage4Mode: "adaptive" | "full" | "plain" = features.hasHarakatFading
+          ? currentUnitNumber <= 2
+            ? "adaptive"
+            : "plain"
+          : "full";
+        const stage4Typing = features.hasArabizi ? "type_arabizi" : "type_target";
         const pick = skillLexemes.slice(0, Math.min(targetCount, 10));
         const stage4Items: ExerciseItem[] = [];
         for (let idx = 0; idx < pick.length; idx += 1) {
@@ -964,7 +987,7 @@ export async function POST(req: Request) {
               stageNumber: 4,
               harakatStage: stage4Harakat,
               harakatMode: stage4Mode,
-              forceKind: idx % 3 === 0 ? "cloze" : idx % 2 === 0 ? "type_arabizi" : "meaning_choice",
+              forceKind: idx % 3 === 0 ? "cloze" : idx % 2 === 0 ? stage4Typing : "meaning_choice",
               index: idx,
             }),
             reinforcementSource: "current" as const,
@@ -1101,16 +1124,21 @@ export async function POST(req: Request) {
                   harakatStage: harakatMap.get(item.id) ?? 0,
                 });
           }
-          const words = item.arabicVoweled.split(/\s+/).length;
+          const words = (pack.scriptAdapter.tokenizeTiles
+            ? pack.scriptAdapter.tokenizeTiles(item.arabicVoweled)
+            : pack.scriptAdapter.tokenizeSentence(item.arabicVoweled)
+          ).length;
+          const reviewTyping = features.hasArabizi ? "type_arabizi" : "type_target";
+          const isPlainSkill = features.hasHarakatFading && dc.skill === "reading_plain";
           const forceKind =
             dc.skill === "reading_plain"
               ? idx % 2 === 0
-                ? "type_arabizi"
+                ? reviewTyping
                 : "meaning_choice"
               : dc.skill === "production"
                 ? words >= 2
                   ? "tile_build"
-                  : "type_arabizi"
+                  : reviewTyping
                 : idx % 2 === 0
                   ? "meaning_choice"
                   : "arabic_choice";
@@ -1118,9 +1146,9 @@ export async function POST(req: Request) {
             item,
             pool: safePool,
             dialectId,
-            stageNumber: dc.skill === "reading_plain" ? 4 : 2,
-            harakatStage: dc.skill === "reading_plain" ? 2 : harakatMap.get(item.id) ?? 0,
-            harakatMode: dc.skill === "reading_plain" ? "plain" : harakatMode,
+            stageNumber: isPlainSkill ? 4 : 2,
+            harakatStage: isPlainSkill ? 2 : harakatMap.get(item.id) ?? 0,
+            harakatMode: isPlainSkill ? "plain" : harakatMode,
             forceKind,
             index: idx,
           });
@@ -1373,7 +1401,7 @@ export async function POST(req: Request) {
             stageNumber: 3,
             harakatStage: harakatMap.get(item.id) ?? 0,
             harakatMode,
-            forceKind: "type_arabizi",
+            forceKind: features.hasArabizi ? "type_arabizi" : "type_target",
             index: idx,
           })
       );
@@ -1400,7 +1428,7 @@ export async function POST(req: Request) {
           stageNumber: 4,
           harakatStage: 2,
           harakatMode: "plain",
-          forceKind: idx % 2 === 0 ? "meaning_choice" : "type_arabizi",
+          forceKind: idx % 2 === 0 ? "meaning_choice" : features.hasArabizi ? "type_arabizi" : "type_target",
           index: idx,
         })
       );
@@ -1420,12 +1448,14 @@ export async function POST(req: Request) {
           pool,
           dialectId,
           stageNumber: 4,
-          harakatStage: 2,
-          harakatMode: "plain",
+          harakatStage: features.hasHarakatFading ? 2 : 0,
+          harakatMode: features.hasHarakatFading ? "plain" : "full",
           index: idx,
         })
       );
-      sessionTitle = "Unit Test-Out Exam (85% Plain Arabic Gate)";
+      sessionTitle = features.hasHarakatFading
+        ? "Unit Test-Out Exam (85% Plain Arabic Gate)"
+        : `Unit Test-Out Exam (85% ${getTrackMeta(dialectId).shortName} Gate)`;
     } else {
       // Adaptive mixed practice — only reviewed items cold, unseen items get teach_card!
       const basePool =

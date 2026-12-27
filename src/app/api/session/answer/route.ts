@@ -9,9 +9,6 @@ import {
   trackIdSchema,
 } from "@/lib/languages/registry";
 import {
-  normalizeArabicForComparison,
-} from "@/lib/arabic/translit";
-import {
   createIntroducedCardSnapshot,
   ratingFromOutcome,
   scheduleFsrsReview,
@@ -32,6 +29,7 @@ const answerSchema = z.object({
     "arabic_choice",
     "type_arabizi",
     "type_arabic",
+    "type_target",
     "tile_build",
     "cloze",
     "verb_drill",
@@ -41,6 +39,7 @@ const answerSchema = z.object({
     "audio_first_pick",
     "minimal_pair_snipe",
     "dictation_arabizi",
+    "dictation",
     "clitic_surgery",
     "dialogue_sprint",
     "register_swap",
@@ -113,14 +112,14 @@ export async function POST(req: Request) {
       const expectedSeq = (p.expectedTileOrder ?? []).join("|");
       wasCorrect = expectedSeq
         ? p.userInput === expectedSeq
-        : normalizeArabicForComparison(p.userInput) ===
-          normalizeArabicForComparison(p.expectedArabic);
+        : pack.scriptAdapter.normalizeForComparison(p.userInput) ===
+          pack.scriptAdapter.normalizeForComparison(p.expectedArabic);
       verdict = wasCorrect ? "correct" : "wrong";
     } else if (p.exerciseKind === "tile_build") {
       scriptMode = "tiles";
       wasCorrect =
-        normalizeArabicForComparison(p.userInput) ===
-        normalizeArabicForComparison(p.expectedArabic);
+        pack.scriptAdapter.normalizeForComparison(p.userInput) ===
+        pack.scriptAdapter.normalizeForComparison(p.expectedArabic);
       verdict = wasCorrect ? "correct" : "wrong";
     } else if (p.exerciseKind === "free_translate") {
       const graded = pack.matcher.gradeTextInput({
@@ -184,8 +183,10 @@ export async function POST(req: Request) {
       p.allowAiJudge &&
       (p.exerciseKind === "type_arabizi" ||
         p.exerciseKind === "type_arabic" ||
+        p.exerciseKind === "type_target" ||
         p.exerciseKind === "tile_build" ||
         p.exerciseKind === "dictation_arabizi" ||
+        p.exerciseKind === "dictation" ||
         (p.exerciseKind === "register_swap" && p.selectedOptionCorrect === undefined)) &&
       p.userInput.trim().length >= 2
     ) {
@@ -231,9 +232,13 @@ export async function POST(req: Request) {
                 verdict === "almost"
                   ? "Very close — minor tweak"
                   : verdict === "fusha_leak"
-                    ? "Fusha leak detected"
+                    ? pack.features.hasDialectContrast
+                      ? "Fusha leak detected"
+                      : "Stiff / textbook phrasing"
                     : verdict === "dialect_leak"
-                      ? "Cross-dialect leak"
+                      ? pack.features.hasDialectContrast
+                        ? "Cross-dialect leak"
+                        : "Register / phrasing mismatch"
                       : "Coach feedback",
               explanation: aiExplanation,
             }

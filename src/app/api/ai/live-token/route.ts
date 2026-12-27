@@ -8,7 +8,7 @@ import {
   BYOK_REQUIRED_MESSAGE,
   resolveGeminiKey,
 } from "@/lib/ai/byok";
-import { resolveTrackId, trackIdSchema } from "@/lib/languages/registry";
+import { getTrackMeta, resolveTrackId, trackIdSchema } from "@/lib/languages/registry";
 import { createLiveVoiceToken } from "@/lib/ai/gemini";
 
 const liveSchema = z.object({
@@ -141,10 +141,10 @@ export async function POST(req: Request) {
       return tr ? `${row.ar} (${tr} = ${row.en})` : `${row.ar} (${row.en})`;
     });
 
+    const trackMeta = getTrackMeta(dialectId);
     const defaultContext =
-      dialectId === "shami"
-        ? "Ordering coffee and making casual plans with a friend in Amman or Beirut."
-        : "Ordering coffee and chatting casually with a friend in Algiers.";
+      trackMeta.prompts.chatSettingContext ??
+      `Ordering coffee and chatting casually with a friendly ${trackMeta.shortName} speaker.`;
 
     let scenarioContext = defaultContext;
     if (scenario && parsed.data.scenarioContext) {

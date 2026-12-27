@@ -2,8 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { getSessionUser } from "@/lib/auth";
-import { stripArabicDiacritics } from "@/lib/arabic/translit";
-import { trackIdSchema } from "@/lib/languages/registry";
+import { getPackForTrack, trackIdSchema } from "@/lib/languages/registry";
 import { scheduleFsrsReview, Rating } from "@/lib/fsrs/scheduler";
 
 const saveSchema = z.object({
@@ -25,7 +24,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invalid vocab item." }, { status: 400 });
     }
 
-    const plain = parsed.data.plain || stripArabicDiacritics(parsed.data.arabic);
+    const pack = getPackForTrack(parsed.data.dialectId);
+    const plain = parsed.data.plain || pack.scriptAdapter.stripDiacritics(parsed.data.arabic);
     const hash = Buffer.from(plain, "utf8").toString("base64url").slice(0, 18);
     const lexemeId = `saved:${parsed.data.dialectId}:${hash}`;
 
