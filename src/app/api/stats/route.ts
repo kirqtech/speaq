@@ -5,12 +5,166 @@ import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
 import { resolveGeminiKey } from "@/lib/ai/byok";
 import { getQuotaStatus } from "@/lib/ai/models";
 import { friendlyErrorTag } from "@/lib/copy";
-import { resolveTrackId } from "@/lib/languages/registry";
+import { getPackForTrack, resolveTrackId } from "@/lib/languages/registry";
 import {
   computeAxisReadiness,
   getLexemeTrackStatus,
   type FsrsSnapshot,
 } from "@/lib/engine/adaptive-policy";
+
+const CANONICAL_SKILLS = [
+  "recognition",
+  "production",
+  "reading_plain",
+  "listening",
+] as const;
+
+type CanonicalSkill = (typeof CANONICAL_SKILLS)[number];
+
+const SKILL_DISPLAY_LABEL: Record<CanonicalSkill, string> = {
+  recognition: "Recognition",
+  production: "Recall",
+  reading_plain: "Plain reading",
+  listening: "Listening",
+};
+
+type FocusRecommendation = {
+  id: string;
+  kind: "skill" | "reviews" | "rule" | "reading" | "voice" | "next_unit";
+  title: string;
+  detail: string;
+  actionLabel: string;
+  target: "mistakes" | "today" | "path" | "talk";
+};
+
+function roundOneDecimal(value: number): number {
+  if (!Number.isFinite(value) || value <= 0) return 0;
+  return Math.round(value * 10) / 10;
+}
+
+function computeFocusRecommendations(params: {
+  skillBreakdown: Array<{
+    skill: CanonicalSkill;
+    total: number;
+    correct: number;
+    accuracyPct: number;
+    avgResponseMs: number;
+  }>;
+  overdueCount: number;
+  dueTodayCount: number;
+  topActiveRule: {
+    errorTag: string;
+    label: string;
+    totalMisses: number;
+    recoveryStreak: number;
+  } | null;
+  hasHarakatFading: boolean;
+  completedPlain: number;
+  totalPassages: number;
+  plainStage: number;
+  totalCards: number;
+  remainingA1: number;
+  voiceCount: number;
+  avgFluencyScore: number | null;
+}): FocusRecommendation[] {
+  const recs: FocusRecommendation[] = [];
+
+  if (params.overdueCount > 0 || params.dueTodayCount >= 5) {
+    const dueTotal = params.overdueCount + params.dueTodayCount;
+    recs.push({
+      id: "reviews-due",
+      kind: "reviews",
+      title:
+        params.overdueCount > 0
+          ? `Clear ${params.overdueCount} overdue ${params.overdueCount === 1 ? "review" : "reviews"}`
+          : `${dueTotal} reviews ready today`,
+      detail:
+        params.overdueCount > 0
+          ? "Clearing overdue cards first keeps your memory intervals stable before adding new words."
+          : "A quick review sweep locks in today's scheduled words while recall is still fresh.",
+      actionLabel: "Open Today",
+      target: "today",
+    });
+  }
+
+  const weakSkill = params.skillBreakdown
+    .filter((s) => (params.hasHarakatFading || s.skill !== "reading_plain") && s.total >= 5 && s.accuracyPct < 85)
+    .sort((a, b) => a.accuracyPct - b.accuracyPct || b.total - a.total)[0];
+
+  if (weakSkill) {
+    const skillName = SKILL_DISPLAY_LABEL[weakSkill.skill];
+    recs.push({
+      id: `skill-${weakSkill.skill}`,
+      kind: "skill",
+      title: `Sharpen ${skillName} (${weakSkill.accuracyPct}%)`,
+      detail: `${weakSkill.correct}/${weakSkill.total} correct so far — it's your lowest-accuracy skill and has the fastest payoff.`,
+      actionLabel: "Practice weak spots",
+      target: "mistakes",
+    });
+  }
+
+  if (params.topActiveRule) {
+    const left = Math.max(1, 3 - Math.min(3, params.topActiveRule.recoveryStreak));
+    recs.push({
+      id: `rule-${params.topActiveRule.errorTag}`,
+      kind: "rule",
+      title: `Drill "${params.topActiveRule.label}"`,
+      detail: `${params.topActiveRule.totalMisses} ${params.topActiveRule.totalMisses === 1 ? "miss" : "misses"} logged. ${left} clean ${left === 1 ? "check" : "checks"} left to clear this pattern.`,
+      actionLabel: "Practice weak spots",
+      target: "mistakes",
+    });
+  }
+
+  if (
+    recs.length < 3 &&
+    params.hasHarakatFading &&
+    params.totalPassages > 0 &&
+    params.completedPlain < params.totalPassages
+  ) {
+    const plainShare = params.totalCards > 0 ? params.plainStage / params.totalCards : 0;
+    if (plainShare < 0.5 || params.completedPlain === 0) {
+      const remaining = params.totalPassages - params.completedPlain;
+      recs.push({
+        id: "plain-reading",
+        kind: "reading",
+        title: "Build plain-script reading fluency",
+        detail: `${params.completedPlain}/${params.totalPassages} unvoweled passages complete (${remaining} left). Short plain reads speed up real-world recognition.`,
+        actionLabel: "Continue Path",
+        target: "path",
+      });
+    }
+  }
+
+  if (recs.length < 2 && (params.voiceCount < 3 || (params.avgFluencyScore != null && params.avgFluencyScore < 75))) {
+    recs.push({
+      id: "live-call",
+      kind: "voice",
+      title: params.voiceCount === 0 ? "Try your first live call" : "Take a short speaking session",
+      detail:
+        params.voiceCount === 0
+          ? "Turn passive recall into real spoken speed with a short guided voice call in Talk."
+          : "Speaking out loud surfaces phrasing gaps that flashcards miss and raises your fluency score.",
+      actionLabel: "Open Talk",
+      target: "talk",
+    });
+  }
+
+  if (recs.length < 2) {
+    recs.push({
+      id: "next-unit",
+      kind: "next_unit",
+      title: params.remainingA1 > 0 ? "Advance your next unit" : "Keep your momentum going",
+      detail:
+        params.remainingA1 > 0
+          ? `Your accuracy is strong across active skills — ${params.remainingA1} core words left in A0–A1.`
+          : "Everything active looks solid. Move to a new scenario in Path or test yourself in Talk.",
+      actionLabel: "Open Path",
+      target: "path",
+    });
+  }
+
+  return recs.slice(0, 3);
+}
 
 const GRAMMAR_EXERCISE_TYPES = [
   "verb_drill",
@@ -67,6 +221,9 @@ export async function GET(req: Request) {
       grammarAccRows,
       voiceAggRows,
       recentVoiceRows,
+      skillBreakdownRows,
+      crossLangStudyRows,
+      crossLangVoiceRows,
       passageAggRows,
       passageTotalRows,
       recentSessions,
@@ -234,6 +391,7 @@ export async function GET(req: Request) {
       db
         .select({
           count: sql<number>`count(*)::int`,
+          totalDurationSec: sql<number>`coalesce(sum(${schema.voiceSessions.durationSec}), 0)::int`,
           avgFluencyScore: sql<number | null>`avg(${schema.voiceSessions.fluencyScore})::real`,
           avgPurityScore: sql<number | null>`avg(${schema.voiceSessions.purityScore})::real`,
           avgVocabReuseScore: sql<number | null>`avg(${schema.voiceSessions.vocabReuseScore})::real`,
@@ -267,6 +425,39 @@ export async function GET(req: Request) {
         )
         .orderBy(desc(schema.voiceSessions.completedAt))
         .limit(5),
+      db
+        .select({
+          skill: schema.reviewLogs.skill,
+          total: sql<number>`count(*)::int`,
+          correct: sql<number>`count(*) filter (where ${schema.reviewLogs.wasCorrect} = true)::int`,
+          avgResponseMs: sql<number>`round(coalesce(avg(${schema.reviewLogs.responseMs}) filter (where ${schema.reviewLogs.responseMs} > 0), 0))::int`,
+        })
+        .from(schema.reviewLogs)
+        .where(
+          and(
+            eq(schema.reviewLogs.userId, user.id),
+            eq(schema.reviewLogs.dialectId, dialectId)
+          )
+        )
+        .groupBy(schema.reviewLogs.skill),
+      db
+        .select({
+          dialectId: schema.dailyActivity.dialectId,
+          studyMinutes: sql<number>`coalesce(sum(${schema.dailyActivity.minutesStudied}), 0)::real`,
+          lastActiveDate: sql<string | null>`max(${schema.dailyActivity.date})`,
+        })
+        .from(schema.dailyActivity)
+        .where(eq(schema.dailyActivity.userId, user.id))
+        .groupBy(schema.dailyActivity.dialectId),
+      db
+        .select({
+          dialectId: schema.voiceSessions.dialectId,
+          voiceSeconds: sql<number>`coalesce(sum(${schema.voiceSessions.durationSec}), 0)::int`,
+          lastCallDate: sql<string | null>`max(to_char(${schema.voiceSessions.completedAt} at time zone 'UTC', 'YYYY-MM-DD'))`,
+        })
+        .from(schema.voiceSessions)
+        .where(eq(schema.voiceSessions.userId, user.id))
+        .groupBy(schema.voiceSessions.dialectId),
       db
         .select({
           completedPlain: sql<number>`count(*) filter (where ${schema.userPassageProgress.completedPlain} = true)::int`,
@@ -531,11 +722,107 @@ export async function GET(req: Request) {
     const totalPassages = passageTotalRows[0]?.total ?? 0;
     const vAgg = voiceAggRows[0];
     const voiceCount = vAgg?.count ?? 0;
+    const voiceTotalMinutes = roundOneDecimal((vAgg?.totalDurationSec ?? 0) / 60);
     const avgFluencyScore =
       vAgg?.avgFluencyScore != null ? Math.round(vAgg.avgFluencyScore) : null;
     const avgPurityScore = vAgg?.avgPurityScore != null ? Math.round(vAgg.avgPurityScore) : null;
     const avgVocabReuseScore =
       vAgg?.avgVocabReuseScore != null ? Math.round(vAgg.avgVocabReuseScore) : null;
+
+    // Review-log skill breakdown (recognition, production, reading_plain, listening)
+    const skillRowByKey = new Map(skillBreakdownRows.map((row) => [row.skill, row]));
+    const skillBreakdown = CANONICAL_SKILLS.map((skill) => {
+      const row = skillRowByKey.get(skill);
+      const total = row?.total ?? 0;
+      const correct = row?.correct ?? 0;
+      const accuracyPct = total > 0 ? Math.round((correct / total) * 100) : 0;
+      const avgResponseMs = row?.avgResponseMs ?? 0;
+      return {
+        skill,
+        total,
+        correct,
+        accuracyPct,
+        avgResponseMs,
+      };
+    });
+
+    // Cross-language time spent (dailyActivity.minutesStudied + voiceSessions.durationSec / 60)
+    const langMap = new Map<
+      string,
+      { studyMinutes: number; voiceMinutes: number; lastActiveDate: string | null }
+    >();
+    for (const row of crossLangStudyRows) {
+      langMap.set(row.dialectId, {
+        studyMinutes: Math.max(0, Number(row.studyMinutes) || 0),
+        voiceMinutes: 0,
+        lastActiveDate: row.lastActiveDate ?? null,
+      });
+    }
+    for (const row of crossLangVoiceRows) {
+      const voiceMinutes = Math.max(0, (Number(row.voiceSeconds) || 0) / 60);
+      const existing = langMap.get(row.dialectId);
+      if (existing) {
+        existing.voiceMinutes += voiceMinutes;
+        if (
+          row.lastCallDate &&
+          (!existing.lastActiveDate || row.lastCallDate > existing.lastActiveDate)
+        ) {
+          existing.lastActiveDate = row.lastCallDate;
+        }
+      } else {
+        langMap.set(row.dialectId, {
+          studyMinutes: 0,
+          voiceMinutes,
+          lastActiveDate: row.lastCallDate ?? null,
+        });
+      }
+    }
+    const timeByLanguage = Array.from(langMap.entries())
+      .map(([id, entry]) => {
+        const studyMinutes = roundOneDecimal(entry.studyMinutes);
+        const voiceMinutes = roundOneDecimal(entry.voiceMinutes);
+        const totalMinutes = roundOneDecimal(entry.studyMinutes + entry.voiceMinutes);
+        return {
+          dialectId: id,
+          totalMinutes,
+          studyMinutes,
+          voiceMinutes,
+          lastActiveDate: entry.lastActiveDate,
+        };
+      })
+      .sort((a, b) => {
+        if (b.totalMinutes !== a.totalMinutes) return b.totalMinutes - a.totalMinutes;
+        if (a.lastActiveDate !== b.lastActiveDate) {
+          return (b.lastActiveDate ?? "").localeCompare(a.lastActiveDate ?? "");
+        }
+        return a.dialectId === dialectId ? -1 : b.dialectId === dialectId ? 1 : 0;
+      });
+
+    // Forecast overdue / due-today counts for Focus Next recommendations
+    const todayIso = today.toISOString().slice(0, 10);
+    let overdueCount = 0;
+    let dueTodayCount = 0;
+    for (const row of forecastRows) {
+      if (row.day < todayIso) overdueCount += row.count;
+      else if (row.day === todayIso) dueTodayCount += row.count;
+    }
+
+    const activePack = getPackForTrack(dialectId);
+    const topActiveRule = ruleMatrix.find((r) => !r.cured) ?? null;
+    const focusRecommendations = computeFocusRecommendations({
+      skillBreakdown,
+      overdueCount,
+      dueTodayCount,
+      topActiveRule,
+      hasHarakatFading: activePack.features.hasHarakatFading,
+      completedPlain,
+      totalPassages,
+      plainStage,
+      totalCards,
+      remainingA1,
+      voiceCount,
+      avgFluencyScore,
+    });
 
     const axisReadiness = computeAxisReadiness({
       cards: userCards,
@@ -593,6 +880,7 @@ export async function GET(req: Request) {
       plainScriptTrend,
       voiceStats: {
         count: voiceCount,
+        totalMinutes: voiceTotalMinutes,
         avgFluencyScore,
         avgPurityScore,
         avgVocabReuseScore,
@@ -601,6 +889,9 @@ export async function GET(req: Request) {
           completedAt: row.completedAt.toISOString(),
         })),
       },
+      skillBreakdown,
+      focusRecommendations,
+      timeByLanguage,
       passageStats: {
         completedPlain,
         totalReads,

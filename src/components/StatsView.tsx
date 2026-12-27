@@ -3,15 +3,48 @@
 import { useEffect, useState } from "react";
 import {
   AlertTriangle,
+  ArrowUpRight,
   BookOpen,
   CheckCircle2,
+  Compass,
   Loader2,
   Mic,
 } from "lucide-react";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TextDirection, TrackId } from "@/lib/languages/types";
 import { splitScriptSegments } from "@/lib/bidi";
-import { friendlyErrorTag, friendlyErrorTip, friendlyModeName } from "@/lib/copy";
+import { friendlyErrorTag, friendlyErrorTip } from "@/lib/copy";
+
+export interface SkillBreakdownItem {
+  skill: "recognition" | "production" | "reading_plain" | "listening";
+  total: number;
+  correct: number;
+  accuracyPct: number;
+  avgResponseMs: number;
+}
+
+export interface FocusRecommendation {
+  id: string;
+  kind: "skill" | "reviews" | "rule" | "reading" | "voice" | "next_unit";
+  title: string;
+  detail: string;
+  actionLabel: string;
+  target: "mistakes" | "today" | "path" | "talk";
+}
+
+export interface TimeByLanguageItem {
+  dialectId: string;
+  totalMinutes: number;
+  studyMinutes: number;
+  voiceMinutes: number;
+  lastActiveDate: string | null;
+}
+
+export interface DailyTimePoint {
+  date: string;
+  minutes: number;
+  cards: number;
+}
 
 interface StatsPayload {
   dialectId: TrackId;
@@ -87,6 +120,7 @@ interface StatsPayload {
   }>;
   voiceStats?: {
     count: number;
+    totalMinutes?: number;
     avgFluencyScore: number | null;
     avgPurityScore: number | null;
     avgVocabReuseScore: number | null;
@@ -103,6 +137,9 @@ interface StatsPayload {
       completedAt: string;
     }>;
   };
+  skillBreakdown?: SkillBreakdownItem[];
+  focusRecommendations?: FocusRecommendation[];
+  timeByLanguage?: TimeByLanguageItem[];
   passageStats?: {
     completedPlain: number;
     totalReads: number;
@@ -154,11 +191,60 @@ function clampPct(value: number): number {
   return Math.max(0, Math.min(100, Math.round(value)));
 }
 
-function formatDuration(sec: number): string {
-  const s = Math.max(0, Math.round(sec));
-  const m = Math.floor(s / 60);
-  const rem = s % 60;
-  return m > 0 ? `${m}m ${String(rem).padStart(2, "0")}s` : `${rem}s`;
+export function formatMinutesCompact(minutes: number): string {
+  if (!Number.isFinite(minutes) || minutes <= 0) return "0m";
+  if (minutes < 1) return "<1m";
+  const rounded = Math.round(minutes);
+  const hours = Math.floor(rounded / 60);
+  const rem = rounded % 60;
+  if (hours === 0) return `${rem}m`;
+  if (rem === 0) return `${hours}h`;
+  return `${hours}h ${rem}m`;
+}
+
+export function formatResponseSpeed(ms: number): string {
+  if (!Number.isFinite(ms) || ms <= 0) return "—";
+  if (ms < 1000) return `${Math.round(ms)}ms`;
+  return `${(ms / 1000).toFixed(1)}s`;
+}
+
+export function buildTimePerDaySeries(
+  heatmap: Array<{ date: string; cards: number; minutes: number }>,
+  days = 14,
+  now = new Date()
+): {
+  series: DailyTimePoint[];
+  total7: number;
+  total14: number;
+  avgPerDay: number;
+} {
+  const byDate = new Map<string, { minutes: number; cards: number }>();
+  for (const row of heatmap) {
+    const prev = byDate.get(row.date);
+    byDate.set(row.date, {
+      minutes: (prev?.minutes ?? 0) + Math.max(0, Number(row.minutes) || 0),
+      cards: (prev?.cards ?? 0) + Math.max(0, Number(row.cards) || 0),
+    });
+  }
+
+  const series: DailyTimePoint[] = Array.from({ length: days }, (_, idx) => {
+    const d = new Date(now.getTime() - (days - 1 - idx) * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    const entry = byDate.get(d);
+    return {
+      date: d,
+      minutes: Math.round((entry?.minutes ?? 0) * 10) / 10,
+      cards: entry?.cards ?? 0,
+    };
+  });
+
+  const total14 = Math.round(series.reduce((sum, pt) => sum + pt.minutes, 0) * 10) / 10;
+  const last7 = series.slice(-7);
+  const total7 = Math.round(last7.reduce((sum, pt) => sum + pt.minutes, 0) * 10) / 10;
+  const avgPerDay = days > 0 ? Math.round((total14 / days) * 10) / 10 : 0;
+
+  return { series, total7, total14, avgPerDay };
 }
 
 function formatEtaSummary(days: number | null | undefined, paceText: string): string {
@@ -621,6 +707,221 @@ function UpcomingReviewsChart({
   );
 }
 
+function DailyPracticeTimeChart({
+  days,
+  total7,
+  total14,
+  avgPerDay,
+}: {
+  days: DailyTimePoint[];
+  total7: number;
+  total14: number;
+  avgPerDay: number;
+}) {
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+
+  const activeIdx = hoveredIdx ?? selectedIdx;
+  const maxMinutes = Math.max(1, ...days.map((d) => d.minutes));
+  const peakIdx = days.reduce(
+    (best, curr, idx) => (curr.minutes > (days[best]?.minutes ?? 0) ? idx : best),
+    0
+  );
+
+  const inspected = activeIdx != null ? days[activeIdx] : null;
+  const inspectedReadout = (() => {
+    if (!inspected || activeIdx == null) return null;
+    const isToday = activeIdx === days.length - 1;
+    const isYesterday = activeIdx === days.length - 2;
+    const dateLabel = isToday
+      ? "Today"
+      : isYesterday
+        ? "Yesterday"
+        : formatForecastShortDate(inspected.date);
+    return `${dateLabel} · ${formatMinutesCompact(inspected.minutes)} · ${inspected.cards} ${inspected.cards === 1 ? "card" : "cards"}`;
+  })();
+
+  const tickIndices = [0, 4, 9, days.length - 1];
+
+  return (
+    <section className="surface-card p-5 sm:p-6">
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <div>
+          <h3 className="font-display-serif m-0 text-[1.35rem] font-medium text-[var(--text)]">
+            Daily Practice Time
+          </h3>
+          <p className="m-0 mt-0.5 text-[0.82rem] text-[var(--muted)]">
+            Last 14 days of study and review minutes
+          </p>
+        </div>
+        <span
+          className={`text-[12px] tabular-nums transition-colors ${
+            inspectedReadout
+              ? "font-medium text-[var(--accent-strong)]"
+              : "text-[var(--muted)]"
+          }`}
+          aria-live="polite"
+        >
+          {inspectedReadout ?? `${formatMinutesCompact(total14)} total`}
+        </span>
+      </div>
+
+      <div className="mb-4 grid grid-cols-3 gap-2.5 sm:gap-3">
+        {[
+          { label: "7-day total", value: formatMinutesCompact(total7) },
+          { label: "14-day total", value: formatMinutesCompact(total14) },
+          { label: "Daily avg", value: formatMinutesCompact(avgPerDay) },
+        ].map((stat) => (
+          <div
+            key={stat.label}
+            className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5"
+          >
+            <div className="text-[11px] text-[var(--muted)]">{stat.label}</div>
+            <div className="mt-0.5 text-[1.05rem] font-semibold text-[var(--text)] tabular-nums sm:text-[1.15rem]">
+              {stat.value}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {total14 === 0 ? (
+        <p className="m-0 py-6 text-center text-[0.84rem] text-[var(--muted)]">
+          No practice minutes logged in the last 14 days yet. Complete a quick session to start charting time.
+        </p>
+      ) : (
+        <div
+          className="select-none"
+          onMouseLeave={() => setHoveredIdx(null)}
+        >
+          <div className="relative pt-5">
+            <div className="grid h-[7.25rem] grid-cols-[repeat(14,minmax(0,1fr))] gap-[5px] border-b border-[rgba(244,242,236,0.12)] pb-0 sm:gap-1.5">
+              {days.map((d, idx) => {
+                const isToday = idx === days.length - 1;
+                const isActive = activeIdx === idx;
+                const isSelected = selectedIdx === idx;
+                const isDimmed = activeIdx != null && !isActive;
+                const hasTime = d.minutes > 0;
+                const isPeak = idx === peakIdx && hasTime;
+
+                const showMicroLabel =
+                  isActive ||
+                  (activeIdx == null &&
+                    hasTime &&
+                    (isPeak || (isToday && peakIdx < days.length - 2)));
+
+                const barHeightPct = hasTime
+                  ? Math.max(8, Math.round((d.minutes / maxMinutes) * 100))
+                  : 0;
+
+                const fillBackground = !hasTime
+                  ? undefined
+                  : isToday
+                    ? "linear-gradient(to top, var(--accent) 0%, var(--accent-strong) 100%)"
+                    : isActive
+                      ? "linear-gradient(to top, rgba(var(--accent-rgb), 0.48) 0%, rgba(var(--accent-rgb), 0.8) 100%)"
+                      : "linear-gradient(to top, rgba(var(--accent-rgb), 0.22) 0%, rgba(var(--accent-rgb), 0.42) 100%)";
+
+                const fillShadow = !hasTime
+                  ? undefined
+                  : isToday
+                    ? isActive
+                      ? "0 0 18px -2px rgba(var(--accent-rgb), 0.62), inset 0 1px 0 rgba(255,255,255,0.34)"
+                      : "0 0 14px -3px rgba(var(--accent-rgb), 0.42), inset 0 1px 0 rgba(255,255,255,0.26)"
+                    : isActive
+                      ? "0 0 12px -3px rgba(var(--accent-rgb), 0.36), inset 0 1px 0 rgba(255,255,255,0.2)"
+                      : "inset 0 1px 0 rgba(var(--accent-rgb), 0.28)";
+
+                const dayLabel = isToday
+                  ? "Today"
+                  : idx === days.length - 2
+                    ? "Yesterday"
+                    : formatForecastShortDate(d.date);
+
+                return (
+                  <button
+                    key={d.date}
+                    type="button"
+                    aria-label={`${dayLabel}: ${formatMinutesCompact(d.minutes)}, ${d.cards} ${d.cards === 1 ? "card" : "cards"}`}
+                    aria-pressed={isSelected}
+                    onMouseEnter={() => setHoveredIdx(idx)}
+                    onFocus={() => setHoveredIdx(idx)}
+                    onBlur={() => setHoveredIdx((prev) => (prev === idx ? null : prev))}
+                    onClick={() =>
+                      setSelectedIdx((prev) => (prev === idx ? null : idx))
+                    }
+                    className={`group relative flex h-full w-full min-w-0 cursor-pointer items-end rounded-t-[5px] rounded-b-[2px] border-0 p-0 transition-[background-color,opacity,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent-strong)]/70 ${
+                      isActive ? "bg-white/[0.06]" : "bg-white/[0.03]"
+                    } ${isDimmed ? "opacity-55" : "opacity-100"}`}
+                  >
+                    {showMicroLabel && (
+                      <span
+                        className={`pointer-events-none absolute -top-4 left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] leading-none tabular-nums transition-colors ${
+                          isActive || isToday
+                            ? "font-semibold text-[var(--accent-strong)]"
+                            : "font-medium text-[var(--text-soft)]"
+                        }`}
+                      >
+                        {formatMinutesCompact(d.minutes)}
+                      </span>
+                    )}
+
+                    {hasTime ? (
+                      <span
+                        className="block w-full rounded-t-[5px] rounded-b-[2px] transition-all duration-200"
+                        style={{
+                          height: `${barHeightPct}%`,
+                          background: fillBackground,
+                          boxShadow: fillShadow,
+                        }}
+                      />
+                    ) : isActive ? (
+                      <span className="block h-[2px] w-full rounded-full bg-[rgba(244,242,236,0.22)]" />
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="relative mt-2 h-4 text-[11px] leading-none text-[var(--muted)] tabular-nums">
+            {tickIndices.map((idx) => {
+              const d = days[idx];
+              if (!d) return null;
+              const isFirst = idx === 0;
+              const isLast = idx === days.length - 1;
+              const isActive = activeIdx === idx;
+              const label = isLast ? "Today" : formatForecastShortDate(d.date);
+              const pct = days.length > 1 ? (idx / (days.length - 1)) * 100 : 0;
+
+              return (
+                <span
+                  key={d.date}
+                  className={`absolute top-0 whitespace-nowrap transition-colors ${
+                    isFirst
+                      ? "left-0"
+                      : isLast
+                        ? "right-0"
+                        : "-translate-x-1/2"
+                  } ${
+                    isActive
+                      ? "font-medium text-[var(--accent-strong)]"
+                      : isLast
+                        ? "font-medium text-[var(--text-soft)]"
+                        : "text-[var(--muted)]"
+                  }`}
+                  style={!isFirst && !isLast ? { left: `${pct}%` } : undefined}
+                >
+                  {label}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function StatsView({
   dialectId,
   onStartMistakes,
@@ -716,11 +1017,36 @@ export function StatsView({
   const hasWeakSpots = ruleMatrix.some((r) => !r.cured) || stats.errorBreakdown.length > 0;
   const voiceStats = stats.voiceStats ?? {
     count: 0,
+    totalMinutes: 0,
     avgFluencyScore: null,
     avgPurityScore: null,
     avgVocabReuseScore: null,
     recent: [],
   };
+  const skillMeta: Record<
+    SkillBreakdownItem["skill"],
+    { label: string; color: string }
+  > = {
+    recognition: { label: "Recognition", color: "var(--accent)" },
+    production: { label: "Recall", color: "var(--note)" },
+    reading_plain: { label: "Plain reading", color: "var(--correct)" },
+    listening: { label: "Listening", color: "#6ac7da" },
+  };
+  const rawSkills = stats.skillBreakdown ?? [];
+  const visibleSkills = rawSkills.filter(
+    (s) => hasHarakatFading || s.skill !== "reading_plain" || s.total > 0
+  );
+  const focusRecommendations = stats.focusRecommendations ?? [];
+  const timeByLanguage = stats.timeByLanguage ?? [];
+  const maxLanguageMinutes = Math.max(
+    1,
+    ...timeByLanguage.map((row) => row.totalMinutes)
+  );
+  const totalCrossLangMinutes = timeByLanguage.reduce(
+    (sum, row) => sum + row.totalMinutes,
+    0
+  );
+  const timePerDay = buildTimePerDaySeries(stats.heatmap, 14);
   const passageStats = stats.passageStats ?? {
     completedPlain: 0,
     totalReads: 0,
@@ -919,7 +1245,220 @@ export function StatsView({
         ))}
       </section>
 
-      {/* 3. Language Progress */}
+      {/* 3. Focus Next */}
+      {focusRecommendations.length > 0 && (
+        <section className="surface-card p-5 sm:p-6">
+          <div className="mb-4 flex items-baseline justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Compass className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+              <h3 className="font-display-serif m-0 text-[1.35rem] font-medium text-[var(--text)]">
+                Focus Next
+              </h3>
+            </div>
+            <span className="text-[12px] text-[var(--muted)]">
+              Based on your recent sessions
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {focusRecommendations.map((rec) => {
+              const canTriggerMistakes = rec.target === "mistakes" && hasWeakSpots;
+              return (
+                <div
+                  key={rec.id}
+                  className="flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] p-4"
+                >
+                  <div className="min-w-0">
+                    <div className="text-[0.94rem] font-medium leading-snug text-[var(--text)]">
+                      {rec.title}
+                    </div>
+                    <p className="m-0 mt-1.5 text-[0.8rem] leading-relaxed text-[var(--muted)]">
+                      {rec.detail}
+                    </p>
+                  </div>
+
+                  {canTriggerMistakes ? (
+                    <button
+                      type="button"
+                      onClick={onStartMistakes}
+                      className="inline-flex min-h-[38px] w-fit items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 text-[0.78rem] font-medium text-[var(--accent-strong)] transition-colors hover:bg-white/[0.08]"
+                    >
+                      <span>{rec.actionLabel}</span>
+                      <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
+                    </button>
+                  ) : (
+                    <span className="text-[12px] font-medium text-[var(--text-soft)]">
+                      {rec.actionLabel}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* 4. Daily Practice Time (14 days) */}
+      <DailyPracticeTimeChart
+        days={timePerDay.series}
+        total7={timePerDay.total7}
+        total14={timePerDay.total14}
+        avgPerDay={timePerDay.avgPerDay}
+      />
+
+      {/* 5. Skills Breakdown + Time by Language */}
+      <div className="grid grid-cols-1 gap-7 md:grid-cols-2">
+        <section className="surface-card flex min-w-0 flex-col p-5 sm:p-6">
+          <div className="mb-4 flex items-baseline justify-between gap-2">
+            <div>
+              <h3 className="font-display-serif m-0 text-[1.3rem] font-medium text-[var(--text)]">
+                Skills Breakdown
+              </h3>
+              <p className="m-0 mt-0.5 text-[0.82rem] text-[var(--muted)]">
+                Accuracy and average recall speed
+              </p>
+            </div>
+          </div>
+
+          {visibleSkills.every((s) => s.total === 0) ? (
+            <p className="m-0 py-6 text-[0.84rem] text-[var(--muted)]">
+              Complete a few review cards to break down your accuracy and speed by skill.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-2.5">
+              {visibleSkills.map((s) => {
+                const meta = skillMeta[s.skill];
+                const barWidth = s.total > 0 ? Math.max(4, clampPct(s.accuracyPct)) : 0;
+                return (
+                  <div
+                    key={s.skill}
+                    className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3.5 py-3"
+                  >
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="flex min-w-0 items-center gap-2 text-[0.88rem] font-medium text-[var(--text)]">
+                        <span
+                          className="h-2 w-2 shrink-0 rounded-full"
+                          style={{ background: meta.color }}
+                        />
+                        <span className="truncate">{meta.label}</span>
+                      </span>
+                      <span className="shrink-0 text-[0.9rem] font-semibold text-[var(--text)] tabular-nums">
+                        {s.total > 0 ? `${clampPct(s.accuracyPct)}%` : "—"}
+                      </span>
+                    </div>
+
+                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[rgba(244,242,236,0.08)]">
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{
+                          width: `${barWidth}%`,
+                          background: meta.color,
+                        }}
+                      />
+                    </div>
+
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11.5px] text-[var(--muted)] tabular-nums">
+                      <span>
+                        {s.correct.toLocaleString()}/{s.total.toLocaleString()} correct
+                      </span>
+                      <span>
+                        {s.total > 0 ? `${formatResponseSpeed(s.avgResponseMs)} avg` : "No reviews yet"}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        <section className="surface-card flex min-w-0 flex-col p-5 sm:p-6">
+          <div className="mb-4 flex items-baseline justify-between gap-2">
+            <div>
+              <h3 className="font-display-serif m-0 text-[1.3rem] font-medium text-[var(--text)]">
+                Time by Language
+              </h3>
+              <p className="m-0 mt-0.5 text-[0.82rem] text-[var(--muted)]">
+                Study and voice minutes across all tracks
+              </p>
+            </div>
+            {totalCrossLangMinutes > 0 && (
+              <span className="shrink-0 text-[12px] font-medium text-[var(--text-soft)] tabular-nums">
+                {formatMinutesCompact(totalCrossLangMinutes)}
+              </span>
+            )}
+          </div>
+
+          {timeByLanguage.length === 0 ? (
+            <p className="m-0 py-6 text-[0.84rem] text-[var(--muted)]">
+              Time spent studying and speaking will appear here across every language you practice.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-2.5">
+              {timeByLanguage.map((row) => {
+                const trackMeta = getTrackMeta(row.dialectId);
+                const isActive = row.dialectId === dialectId;
+                const barWidth =
+                  row.totalMinutes > 0
+                    ? Math.max(4, Math.round((row.totalMinutes / maxLanguageMinutes) * 100))
+                    : 0;
+                return (
+                  <div
+                    key={row.dialectId}
+                    className={`rounded-xl border px-3.5 py-3 ${
+                      isActive
+                        ? "border-[var(--accent)]/35 bg-white/[0.045]"
+                        : "border-white/[0.07] bg-white/[0.03]"
+                    }`}
+                  >
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="flex min-w-0 items-baseline gap-2">
+                        <span className="truncate text-[0.88rem] font-medium text-[var(--text)]">
+                          {trackMeta.name}
+                        </span>
+                        {isActive && (
+                          <span className="shrink-0 text-[11px] font-medium text-[var(--accent-strong)]">
+                            Active
+                          </span>
+                        )}
+                      </span>
+                      <span className="shrink-0 text-[0.9rem] font-semibold text-[var(--text)] tabular-nums">
+                        {formatMinutesCompact(row.totalMinutes)}
+                      </span>
+                    </div>
+
+                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[rgba(244,242,236,0.08)]">
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{
+                          width: `${barWidth}%`,
+                          background: isActive
+                            ? "var(--accent)"
+                            : "rgba(244,242,236,0.34)",
+                        }}
+                      />
+                    </div>
+
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11.5px] text-[var(--muted)] tabular-nums">
+                      <span>
+                        {formatMinutesCompact(row.studyMinutes)} study
+                        {row.voiceMinutes > 0
+                          ? ` · ${formatMinutesCompact(row.voiceMinutes)} voice`
+                          : ""}
+                      </span>
+                      {row.lastActiveDate && (
+                        <span>{formatForecastShortDate(row.lastActiveDate)}</span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* 6. Language Progress */}
       {(() => {
         const visibleUnitBands = unitBands.filter((b) => b.totalUnits > 0 && b.totalTier1 > 0);
         const hasA1Band = visibleUnitBands.some((b) => b.band === "A1");
@@ -1135,7 +1674,7 @@ export function StatsView({
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="font-display-serif m-0 text-[1.35rem] font-medium text-[var(--text)]">
-                Patterns &amp; Recent Activity
+                Patterns &amp; Live Calls
               </h3>
               <p className="m-0 mt-1 text-[0.82rem] text-[var(--muted)]">
                 Three clean checks clear a grammar or sound pattern.
@@ -1225,7 +1764,7 @@ export function StatsView({
           )}
         </div>
 
-        {/* Live Boss Calls */}
+        {/* Live Boss Calls — Aggregate Summary */}
         <div className="px-5 py-5 sm:px-6">
           <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-2">
             <div>
@@ -1233,82 +1772,49 @@ export function StatsView({
                 Live Boss Calls
               </h4>
               <p className="m-0 mt-0.5 text-[12px] text-[var(--muted)]">
-                Scored on Fluency, {purityLabel}, and Vocabulary Reuse.
+                Aggregate averages scored on Fluency, {purityLabel}, and Vocabulary Reuse.
               </p>
             </div>
             {voiceStats.count > 0 && (
-              <div className="flex flex-wrap items-center gap-4 text-[12px] tabular-nums">
-                <span className="text-[var(--voice)]">
-                  Fluency {voiceStats.avgFluencyScore ?? "—"}
-                </span>
-                <span className="text-[var(--accent-strong)]">
-                  {shortPurityLabel} {voiceStats.avgPurityScore ?? "—"}
-                </span>
-                <span className="text-[var(--correct-strong)]">
-                  Reuse {voiceStats.avgVocabReuseScore ?? "—"}
-                </span>
-              </div>
+              <span className="text-[12px] font-medium text-[var(--text-soft)] tabular-nums">
+                {voiceStats.count} {voiceStats.count === 1 ? "call" : "calls"} ·{" "}
+                {formatMinutesCompact(voiceStats.totalMinutes ?? 0)}
+              </span>
             )}
           </div>
 
-          {voiceStats.recent.length === 0 ? (
+          {voiceStats.count === 0 ? (
             <p className="m-0 py-3 text-[0.84rem] leading-relaxed text-[var(--muted)]">
               No live calls recorded yet. Start a voice session in Talk to unlock Fluency, {shortPurityLabel} &amp; Reuse scorecards.
             </p>
           ) : (
-            <div className="grid grid-cols-1 gap-x-8 divide-y divide-[var(--border)] sm:grid-cols-2 sm:divide-y-0">
-              {voiceStats.recent.map((call) => {
-                const bars = [
-                  { label: "Fluency", val: call.fluencyScore, color: "var(--voice)" },
-                  { label: shortPurityLabel, val: call.purityScore, color: "var(--accent)" },
-                  { label: "Reuse", val: call.vocabReuseScore, color: "var(--correct)" },
-                ];
-                return (
-                  <div
-                    key={call.id}
-                    className="py-3.5 sm:border-t sm:border-[var(--border)]"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="truncate text-[0.9rem] font-medium text-[var(--text)]">
-                          {call.scenarioTitle}
-                        </div>
-                        <div className="mt-0.5 text-[11px] text-[var(--muted)] tabular-nums">
-                          {friendlyModeName(call.mode)} · {formatDuration(call.durationSec)} ·{" "}
-                          {new Date(call.completedAt).toLocaleDateString()}
-                        </div>
-                      </div>
-                      {call.savedVocabCount > 0 && (
-                        <span className="shrink-0 text-[12px] font-medium text-[var(--correct-strong)] tabular-nums">
-                          +{call.savedVocabCount} saved
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="mt-3 flex flex-col gap-1.5">
-                      {bars.map((b) => (
-                        <div key={b.label} className="flex items-center gap-2.5">
-                          <span className="w-14 shrink-0 text-[11px] text-[var(--muted)]">
-                            {b.label}
-                          </span>
-                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[rgba(244,242,236,0.08)]">
-                            <div
-                              className="h-full rounded-full"
-                              style={{
-                                width: `${b.val != null ? clampPct(b.val) : 0}%`,
-                                background: b.color,
-                              }}
-                            />
-                          </div>
-                          <span className="w-7 shrink-0 text-right text-[11px] text-[var(--text-soft)] tabular-nums">
-                            {b.val != null ? Math.round(b.val) : "—"}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {[
+                { label: "Avg Fluency", val: voiceStats.avgFluencyScore, color: "var(--voice)" },
+                { label: `Avg ${shortPurityLabel}`, val: voiceStats.avgPurityScore, color: "var(--accent)" },
+                { label: "Avg Vocab Reuse", val: voiceStats.avgVocabReuseScore, color: "var(--correct)" },
+              ].map((metric) => (
+                <div
+                  key={metric.label}
+                  className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3.5 py-3"
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-[12px] text-[var(--muted)]">{metric.label}</span>
+                    <span className="text-[1.05rem] font-semibold text-[var(--text)] tabular-nums">
+                      {metric.val != null ? Math.round(metric.val) : "—"}
+                    </span>
                   </div>
-                );
-              })}
+                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[rgba(244,242,236,0.08)]">
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{
+                        width: `${metric.val != null ? clampPct(metric.val) : 0}%`,
+                        background: metric.color,
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </div>
@@ -1376,57 +1882,6 @@ export function StatsView({
             maxForecast={maxForecast}
           />
         </div>
-
-        {/* Recent Sessions */}
-        {(() => {
-          const completedRecentSessions = stats.recentSessions.filter((s) => s.cardsSeen > 0);
-          return (
-        <div className="px-5 py-5 sm:px-6">
-          <h4 className="m-0 mb-3 text-[1rem] font-semibold text-[var(--text)]">
-            Recent Sessions
-          </h4>
-          {completedRecentSessions.length === 0 ? (
-            <p className="m-0 text-[0.84rem] text-[var(--muted)]">No completed sessions yet.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-[0.84rem]">
-                <thead>
-                  <tr className="border-b border-[var(--border)] text-[11px] font-medium uppercase tracking-[0.1em] text-[var(--muted)]">
-                    <th className="py-2.5 pr-3">Session</th>
-                    <th className="py-2.5 pr-3">Accuracy</th>
-                    <th className="py-2.5 pr-3">Cards</th>
-                    <th className="py-2.5 pr-3">Speed</th>
-                    <th className="py-2.5 text-right">Date</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border)] tabular-nums">
-                  {completedRecentSessions.map((s) => (
-                    <tr key={s.id}>
-                      <td className="py-3 pr-3 font-medium text-[var(--text-soft)]">
-                        {friendlyModeName(s.mode)}
-                      </td>
-                      <td className="py-3 pr-3 text-[var(--correct-strong)]">
-                        {Math.round(s.accuracyPct)}%
-                      </td>
-                      <td className="py-3 pr-3 text-[var(--text)]">{s.cardsSeen}</td>
-                      <td className="py-3 pr-3 text-[var(--muted)]">
-                        {s.wpm ? `${Math.round(s.wpm)} wpm` : "—"}
-                      </td>
-                      <td className="py-3 text-right text-[var(--muted)]">
-                        {new Date(s.startedAt).toLocaleDateString(undefined, {
-                          month: "short",
-                          day: "numeric",
-                        })}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-          );
-        })()}
       </section>
     </div>
   );
