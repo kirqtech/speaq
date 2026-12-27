@@ -27,6 +27,8 @@ import {
 import { getPackForTrack, getTrackMeta, listLanguages } from "@/lib/languages/registry";
 import type { LanguageId, TrackId } from "@/lib/languages/types";
 import {
+  DISPLAY_NAME_MAX_LENGTH,
+  formatGreetingName,
   type ArabicFont,
   type HarakatMode,
   type UserPrefsDTO,
@@ -618,7 +620,9 @@ export function ReferenceSheet({
   initialSection,
   prefs,
   username,
+  displayName,
   onUpdatePrefs,
+  onUpdateDisplayName,
   onLogout,
   onClose,
 }: {
@@ -627,11 +631,19 @@ export function ReferenceSheet({
   initialSection?: "byok";
   prefs: UserPrefsDTO;
   username: string;
+  displayName?: string | null;
   onUpdatePrefs: (patch: Partial<UserPrefsDTO>) => Promise<void>;
+  onUpdateDisplayName?: (next: string | null) => Promise<boolean>;
   onLogout: () => Promise<void>;
   onClose: () => void;
 }) {
   const [tab, setTab] = useState<"legend" | "settings">(initialTab);
+  const [displayNameDraft, setDisplayNameDraft] = useState(displayName ?? "");
+  const [displayNameSaving, setDisplayNameSaving] = useState(false);
+  const [displayNameFeedback, setDisplayNameFeedback] = useState<{
+    kind: "ok" | "error";
+    text: string;
+  } | null>(null);
   const [syncText, setSyncText] = useState("");
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
   const [quota, setQuota] = useState<QuotaResponse | null>(null);
@@ -656,8 +668,10 @@ export function ReferenceSheet({
     if (open) {
       setTab(initialSection === "byok" ? "settings" : initialTab);
       setLocalByokLast4(maskApiKey(getStoredByokKey()));
+      setDisplayNameDraft(displayName ?? "");
+      setDisplayNameFeedback(null);
     }
-  }, [open, initialTab, initialSection]);
+  }, [open, initialTab, initialSection, displayName]);
 
   useEffect(() => {
     if (!open || initialSection !== "byok" || tab !== "settings") return;
@@ -843,6 +857,36 @@ export function ReferenceSheet({
       setKeyFeedback({ kind: "error", text: "Network error removing key — try again." });
     } finally {
       setKeyBusy(null);
+    }
+  };
+
+  const displayNamePlaceholder = formatGreetingName(null, username) || "Your name";
+
+  const handleSaveDisplayName = async () => {
+    if (!onUpdateDisplayName || displayNameSaving) return;
+    const trimmed = displayNameDraft.trim();
+    const current = (displayName ?? "").trim();
+    if (trimmed === current) return;
+    if (trimmed.length > DISPLAY_NAME_MAX_LENGTH) {
+      setDisplayNameFeedback({
+        kind: "error",
+        text: `Keep it under ${DISPLAY_NAME_MAX_LENGTH} characters.`,
+      });
+      return;
+    }
+    setDisplayNameSaving(true);
+    setDisplayNameFeedback(null);
+    try {
+      const ok = await onUpdateDisplayName(trimmed.length > 0 ? trimmed : null);
+      if (ok) {
+        setDisplayNameFeedback({ kind: "ok", text: "Saved" });
+      } else {
+        setDisplayNameFeedback({ kind: "error", text: "Couldn't save — try again." });
+      }
+    } catch {
+      setDisplayNameFeedback({ kind: "error", text: "Couldn't save — try again." });
+    } finally {
+      setDisplayNameSaving(false);
     }
   };
 
@@ -1663,15 +1707,77 @@ export function ReferenceSheet({
               )}
 
               {/* Account */}
-              <div className="flex items-center justify-between border-t border-[var(--border)] pt-4">
-                <span className="font-mono text-[12px] text-[var(--muted)]">@{username}</span>
-                <button
-                  type="button"
-                  onClick={() => void onLogout()}
-                  className="button button--danger min-h-[46px] px-4"
-                >
-                  <LogOut className="h-3.5 w-3.5" /> Sign out
-                </button>
+              <div className="flex flex-col gap-3 border-t border-[var(--border)] pt-4">
+                {onUpdateDisplayName && (
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="settings-display-name"
+                        className="text-[11px] font-medium text-[var(--muted)]"
+                      >
+                        Display name
+                      </label>
+                      {displayNameFeedback && (
+                        <span
+                          role="status"
+                          className={`text-[11px] font-medium ${
+                            displayNameFeedback.kind === "ok"
+                              ? "text-[var(--correct-strong)]"
+                              : "text-[var(--error-strong)]"
+                          }`}
+                        >
+                          {displayNameFeedback.text}
+                        </span>
+                      )}
+                    </div>
+                    <form
+                      className="flex items-center gap-2"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void handleSaveDisplayName();
+                      }}
+                    >
+                      <input
+                        id="settings-display-name"
+                        type="text"
+                        value={displayNameDraft}
+                        onChange={(e) => {
+                          setDisplayNameDraft(e.target.value);
+                          if (displayNameFeedback) setDisplayNameFeedback(null);
+                        }}
+                        onBlur={() => void handleSaveDisplayName()}
+                        placeholder={displayNamePlaceholder}
+                        maxLength={DISPLAY_NAME_MAX_LENGTH}
+                        autoComplete="nickname"
+                        className="min-h-[42px] min-w-0 flex-1 rounded-[10px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)]/65 focus:border-[var(--accent)] focus:outline-none sm:text-[13px]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={
+                          displayNameSaving ||
+                          displayNameDraft.trim() === (displayName ?? "").trim()
+                        }
+                        className="button min-h-[42px] shrink-0 px-3.5 text-[12.5px] disabled:opacity-45"
+                      >
+                        {displayNameSaving ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          "Save"
+                        )}
+                      </button>
+                    </form>
+                  </div>
+                )}
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[12px] text-[var(--muted)]">@{username}</span>
+                  <button
+                    type="button"
+                    onClick={() => void onLogout()}
+                    className="button button--danger min-h-[46px] px-4"
+                  >
+                    <LogOut className="h-3.5 w-3.5" /> Sign out
+                  </button>
+                </div>
               </div>
             </div>
           )}
