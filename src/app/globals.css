@@ -390,20 +390,20 @@ html.font-display {
     color: var(--text);
   }
 
-  [lang="ar"] {
+  [lang^="ar"] {
     font-family: var(--font-arabic);
     unicode-bidi: isolate;
   }
 
-  [lang="bg"] {
+  [lang^="bg"] {
     font-family: var(--font-cyrillic);
     font-feature-settings: "locl" 1;
     direction: ltr;
     unicode-bidi: isolate;
   }
 
-  [lang="de"],
-  [lang="lt"] {
+  [lang^="de"],
+  [lang^="lt"] {
     direction: ltr;
     unicode-bidi: isolate;
   }
@@ -1097,6 +1097,33 @@ html[data-dir="rtl"] .hero-lattice::before {
   line-height: 1.88;
   font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
   direction: rtl;
+  unicode-bidi: isolate;
+}
+
+/* Neutral target-script display helpers for LTR tracks */
+.target-display {
+  font-size: clamp(1.75rem, 1.25rem + 2.2vw, 2.85rem);
+  line-height: 1.35;
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+  direction: ltr;
+  unicode-bidi: isolate;
+  transition: opacity 0.18s ease-out, filter 0.18s ease-out;
+}
+
+.target-display.is-ink-hidden {
+  opacity: 0.04;
+  filter: blur(8px);
+}
+
+.target-inline {
+  line-height: 1.55;
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+  unicode-bidi: isolate;
+}
+
+.target-reading {
+  line-height: 1.75;
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
   unicode-bidi: isolate;
 }
 

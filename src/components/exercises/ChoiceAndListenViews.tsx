@@ -2,11 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
-import { getPackForTrack } from "@/lib/languages/registry";
+import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 import type { ExerciseItem, ExerciseOption } from "@/lib/engine/types";
 import type { ArabiziSettings } from "@/db/schema";
-import { matchArabiziInput, matchArabicScript } from "@/lib/arabic/translit";
 import { ClickableArabic } from "../ClickableArabic";
 import { InvisibleInk } from "../InvisibleInk";
 import { SpeakButton } from "../SpeakButton";
@@ -60,6 +59,14 @@ export function ChoiceAndListenViews({
 }) {
   const [peekArabic, setPeekArabic] = useState(false);
 
+  const pack = getPackForTrack(dialectId);
+  const meta = getTrackMeta(dialectId);
+  const dir = pack.dir;
+  const htmlLang = meta.tts.htmlLang;
+  const wordCharRegex = pack.scriptAdapter.wordCharRegex;
+  const nativeScriptLabel = pack.features.nativeScriptLabel ?? meta.shortName;
+  const showTranslit = Boolean(pack.features.hasArabizi || pack.features.hasTranslitMode);
+
   const isAudioFirst = current.kind === "audio_first_pick";
   const isMinimalPair = current.kind === "minimal_pair_snipe";
   const isRegisterSwap = current.kind === "register_swap";
@@ -82,10 +89,13 @@ export function ChoiceAndListenViews({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current.id]);
 
-  const clozeVoweled = current.kind === "cloze" ? maskClozeVoweled(current) : null;
+  const clozeVoweled =
+    current.kind === "cloze" && pack.features.hasHarakatFading
+      ? maskClozeVoweled(current)
+      : null;
 
   const liveMatch = isTypedRegisterSwap
-    ? getPackForTrack(dialectId).matcher.gradeTextInput({
+    ? pack.matcher.gradeTextInput({
         trackId: dialectId,
         userInput: typedInput,
         expectedTarget: current.expectedArabic,
@@ -106,13 +116,17 @@ export function ChoiceAndListenViews({
             <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-soft)]">
               Contrast
             </span>
-            <span className="arabic-inline text-[1.02rem] text-[var(--text)]" lang="ar">
+            <span
+              className={`${dir === "rtl" ? "arabic-inline" : "target-inline"} text-[1.02rem] text-[var(--text)]`}
+              lang={htmlLang}
+              dir={dir}
+            >
               {current.minimalPairMeta.focusRule}
             </span>
           </div>
           {current.minimalPairMeta.pairHint && (
             <p className="m-0 max-w-[28rem] text-[0.76rem] text-[var(--muted)]">
-              <BidiText text={current.minimalPairMeta.pairHint} />
+              <BidiText text={current.minimalPairMeta.pairHint} dir={dir} />
             </p>
           )}
         </div>
@@ -177,15 +191,15 @@ export function ChoiceAndListenViews({
                   className="inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--panel)] px-4 py-1.5 font-mono text-[0.74rem] text-[var(--muted)] transition hover:border-[var(--voice-line)] hover:text-[var(--text)]"
                 >
                   <Eye className="h-3.5 w-3.5" />
-                  <span>Peek Arabic script</span>
+                  <span>Peek {nativeScriptLabel} script</span>
                 </button>
               ) : (
                 <div className="flex flex-col items-center gap-1 animate-fade-up">
                   <div className="arabic-display-slot flex min-h-[3.2rem] items-center justify-center">
                     <span
-                      className="arabic-display font-semibold text-[var(--text)]"
-                      lang="ar"
-                      dir="rtl"
+                      className={`${dir === "rtl" ? "arabic-display" : "target-display"} font-semibold text-[var(--text)]`}
+                      lang={htmlLang}
+                      dir={dir}
                     >
                       {displayedArabic ?? current.promptArabic}
                     </span>
@@ -206,7 +220,7 @@ export function ChoiceAndListenViews({
         </div>
       )}
 
-      {/* Standard Arabic prompt with Invisible Ink & SpeakButton */}
+      {/* Standard target prompt with Invisible Ink & SpeakButton */}
       {current.promptArabic &&
         !isAudioFirst &&
         !isMinimalPair &&
@@ -221,15 +235,21 @@ export function ChoiceAndListenViews({
                 enabled={current.invisibleInkEligible && inkEnabled}
                 concealed={!inkRevealed && !feedback}
                 dialect={dialectId}
+                dir={dir}
+                lang={htmlLang}
               >
                 {displayedArabic}
               </InvisibleInk>
             </div>
-            {isRegisterSwap && current.promptTranslit && (
-              <div className="font-mono text-[0.84rem] text-[var(--muted)]">
-                {current.promptTranslit}
-              </div>
-            )}
+            {isRegisterSwap &&
+              current.promptTranslit &&
+              showTranslit &&
+              pack.scriptAdapter.normalizeForComparison(current.promptTranslit) !==
+                pack.scriptAdapter.normalizeForComparison(current.promptArabic) && (
+                <div className="font-mono text-[0.84rem] text-[var(--muted)]">
+                  {current.promptTranslit}
+                </div>
+              )}
             <div className="flex flex-wrap items-center justify-center gap-2">
               <SpeakButton
                 text={isRegisterSwap ? current.promptArabic : current.expectedArabic}
@@ -253,25 +273,28 @@ export function ChoiceAndListenViews({
         <div className="my-4 flex w-full flex-col items-center gap-2.5 animate-fade-up">
           {showFullHarakatPeek && clozeVoweled && !feedback ? (
             <div
-              dir="rtl"
-              lang="ar"
-              className="arabic-reading text-center text-[1.7rem] font-semibold text-[var(--text)] sm:text-[2.1rem]"
+              dir={dir}
+              lang={htmlLang}
+              className={`${dir === "rtl" ? "arabic-reading text-[1.7rem] sm:text-[2.1rem]" : "target-reading text-[1.45rem] sm:text-[1.75rem]"} text-center font-semibold text-[var(--text)]`}
             >
               {clozeVoweled}
             </div>
           ) : (
             <div
-              dir="rtl"
-              lang="ar"
-              className="arabic-reading flex flex-wrap items-center justify-center gap-2 text-[1.7rem] font-semibold text-[var(--text)] sm:text-[2.15rem]"
+              dir={dir}
+              lang={htmlLang}
+              className={`${dir === "rtl" ? "arabic-reading text-[1.7rem] sm:text-[2.15rem]" : "target-reading text-[1.45rem] sm:text-[1.75rem]"} flex flex-wrap items-center justify-center gap-2 font-semibold text-[var(--text)]`}
             >
               {onInspectWord ? (
                 <ClickableArabic
                   text={current.sentenceParts.before}
                   onInspect={onInspectWord}
+                  dir={dir}
+                  lang={htmlLang}
+                  wordCharRegex={wordCharRegex}
                 />
               ) : (
-                <span>{current.sentenceParts.before}</span>
+                <bdi dir={dir}>{current.sentenceParts.before}</bdi>
               )}
               <span className="inline-block min-w-[4.5rem] rounded-[10px] border border-dashed border-[var(--accent-line)] bg-[var(--accent-soft)] px-3 py-0.5 text-center text-[var(--accent-strong)]">
                 {feedback ? current.sentenceParts.blank : "___"}
@@ -280,9 +303,12 @@ export function ChoiceAndListenViews({
                 <ClickableArabic
                   text={current.sentenceParts.after}
                   onInspect={onInspectWord}
+                  dir={dir}
+                  lang={htmlLang}
+                  wordCharRegex={wordCharRegex}
                 />
               ) : (
-                <span>{current.sentenceParts.after}</span>
+                <bdi dir={dir}>{current.sentenceParts.after}</bdi>
               )}
             </div>
           )}
@@ -312,7 +338,11 @@ export function ChoiceAndListenViews({
           <span className="note-pill rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-3 py-1 font-mono text-[0.74rem] text-[var(--note)]">
             {current.verbMeta.pronounLabel} · {current.verbMeta.tenseLabel}
           </span>
-          <span className="arabic-inline text-[1.2rem] text-[var(--text-soft)]" lang="ar">
+          <span
+            className={`${dir === "rtl" ? "arabic-inline" : "target-inline"} text-[1.2rem] text-[var(--text-soft)]`}
+            lang={htmlLang}
+            dir={dir}
+          >
             {current.verbMeta.lemmaAr}
           </span>
           <span className="text-[0.82rem] text-[var(--muted)]">
@@ -321,7 +351,7 @@ export function ChoiceAndListenViews({
         </div>
       )}
 
-      {/* English prompt for target-Arabic or contrast choices */}
+      {/* English prompt for target-language or contrast choices */}
       {(current.kind === "arabic_choice" ||
         current.kind === "contrast_pick" ||
         (isRegisterSwap && current.promptEn)) && (
@@ -331,7 +361,7 @@ export function ChoiceAndListenViews({
           </div>
           {isRegisterSwap && (current.grammarNote ?? current.memoryTip) && (
             <div className="mt-1 font-mono text-[11px] text-[var(--muted)]">
-              <BidiText text={current.grammarNote ?? current.memoryTip ?? ""} />
+              <BidiText text={current.grammarNote ?? current.memoryTip ?? ""} dir={dir} />
             </div>
           )}
         </div>
@@ -360,6 +390,15 @@ export function ChoiceAndListenViews({
                 stateCls = "opacity-45";
               }
             }
+            const rawSublabel =
+              opt.sublabel ?? (isMinimalPair && opt.arabic ? opt.label : undefined);
+            const showSublabel = Boolean(
+              rawSublabel &&
+                (!opt.arabic ||
+                  showTranslit ||
+                  pack.scriptAdapter.normalizeForComparison(rawSublabel) !==
+                    pack.scriptAdapter.normalizeForComparison(opt.arabic))
+            );
             return (
               <button
                 key={`${current.id}:${opt.id}:${idx}`}
@@ -375,26 +414,29 @@ export function ChoiceAndListenViews({
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   {opt.arabic ? (
-                    <span
-                      className={`arabic-inline w-full text-right font-semibold text-[var(--text)] ${
-                        isMinimalPair ? "text-[1.6rem]" : "text-[1.35rem]"
+                    <bdi
+                      dir={dir}
+                      lang={htmlLang}
+                      className={`w-full font-semibold text-[var(--text)] ${
+                        dir === "rtl"
+                          ? `arabic-inline text-right ${isMinimalPair ? "text-[1.6rem]" : "text-[1.35rem]"}`
+                          : `target-inline text-left ${isMinimalPair ? "text-[1.35rem]" : "text-[1.08rem]"}`
                       }`}
-                      lang="ar"
                     >
                       {opt.arabic}
-                    </span>
+                    </bdi>
                   ) : (
                     <span className="w-full break-words text-left text-[0.95rem] font-medium text-[var(--text)]">
                       {opt.label}
                     </span>
                   )}
-                  {(opt.sublabel || (isMinimalPair && opt.arabic && opt.label)) && (
+                  {showSublabel && (
                     <span
                       className={`font-mono text-[11px] text-[var(--muted)] ${
-                        opt.arabic ? "text-right" : "text-left"
+                        opt.arabic && dir === "rtl" ? "text-right" : "text-left"
                       }`}
                     >
-                      {opt.sublabel ?? opt.label}
+                      {rawSublabel}
                     </span>
                   )}
                 </div>
@@ -416,11 +458,14 @@ export function ChoiceAndListenViews({
           <input
             ref={inputRef}
             type="text"
-            dir={/[\u0600-\u06FF]/.test(typedInput) ? "rtl" : "ltr"}
+            dir={dir === "rtl" ? (/[\u0600-\u06FF]/.test(typedInput) ? "rtl" : "ltr") : dir}
+            lang={dir === "ltr" ? htmlLang : undefined}
             value={typedInput}
             disabled={feedback}
             onChange={(e) => onChangeTypedInput(e.target.value)}
-            placeholder="Type natural spoken dialect…"
+            placeholder={
+              meta.prompts.typingPlaceholder ?? "Type natural spoken phrasing…"
+            }
             autoComplete="off"
             autoCorrect="off"
             autoCapitalize="off"

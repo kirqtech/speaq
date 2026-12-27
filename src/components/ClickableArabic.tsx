@@ -4,8 +4,8 @@ import type { TextDirection } from "@/lib/languages/types";
 
 /**
  * Splits a sentence into clickable individual words so learners can tap
- * any word to open the Word Inspector. Defaults to Arabic/RTL for full
- * backward compatibility.
+ * any word to open the Word Inspector. Defaults to Arabic/RTL when props
+ * are omitted for full backward compatibility.
  */
 export function ClickableArabic({
   text,
@@ -13,26 +13,30 @@ export function ClickableArabic({
   className = "",
   dir = "rtl",
   lang = "ar",
-  wordCharRegex = /[\u0600-\u06FF]/,
+  wordCharRegex,
 }: {
   text: string;
   onInspect: (word: string) => void;
   className?: string;
-  dir?: TextDirection;
+  dir?: TextDirection | "auto";
   lang?: string;
   wordCharRegex?: RegExp;
 }) {
+  const effectiveRegex =
+    wordCharRegex ?? (dir === "rtl" ? /[\u0600-\u06FF]/ : /[\p{L}\p{M}]/u);
   const tokens = String(text || "").split(/(\s+)/);
+  const scriptClass =
+    dir === "rtl" ? "arabic-inline" : dir === "ltr" ? "target-inline" : "";
+
   return (
-    <span
-      dir={dir}
-      lang={lang}
-      className={`${dir === "rtl" ? "arabic-inline" : ""} ${className}`}
-    >
+    <bdi dir={dir} lang={lang} className={`${scriptClass} ${className}`}>
       {tokens.map((tok, i) => {
         if (!tok.trim()) return <span key={i}>{tok}</span>;
-        const clean = tok.replace(/[،؛؟,.!?()«»„“”"':;—–]/g, "");
-        if (!clean || !wordCharRegex.test(clean)) return <span key={i}>{tok}</span>;
+        const clean = tok.replace(
+          /^[،؛؟,.!?()[\]{}«»„“”"'’‘:;—–…]+|[،؛؟,.!?()[\]{}«»„“”"'’‘:;—–…]+$/g,
+          ""
+        );
+        if (!clean || !effectiveRegex.test(clean)) return <span key={i}>{tok}</span>;
         return (
           <button
             key={i}
@@ -52,6 +56,8 @@ export function ClickableArabic({
           </button>
         );
       })}
-    </span>
+    </bdi>
   );
 }
+
+export { ClickableArabic as ClickableTargetText };

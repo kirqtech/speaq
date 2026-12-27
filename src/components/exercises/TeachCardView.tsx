@@ -1,5 +1,6 @@
 "use client";
 
+import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 import type { ExerciseItem } from "@/lib/engine/types";
 import { ClickableArabic } from "../ClickableArabic";
@@ -19,6 +20,28 @@ export function TeachCardView({
   matchedInlineRule: GrammarNoteDTO["rules"][number] | null;
   onInspectWord?: (word: string) => void;
 }) {
+  const pack = getPackForTrack(dialectId);
+  const meta = getTrackMeta(dialectId);
+  const dir = pack.dir;
+  const htmlLang = meta.tts.htmlLang;
+  const wordCharRegex = pack.scriptAdapter.wordCharRegex;
+  const showTranslit = Boolean(pack.features.hasArabizi || pack.features.hasTranslitMode);
+
+  const heroText = displayedArabic ?? current.promptArabic ?? "";
+  const normHero = pack.scriptAdapter.normalizeForComparison(heroText);
+  const showPromptTranslit = Boolean(
+    current.promptTranslit &&
+      showTranslit &&
+      pack.scriptAdapter.normalizeForComparison(current.promptTranslit) !== normHero
+  );
+  const showExampleTranslit = Boolean(
+    current.exampleTr &&
+      showTranslit &&
+      (!current.exampleAr ||
+        pack.scriptAdapter.normalizeForComparison(current.exampleTr) !==
+          pack.scriptAdapter.normalizeForComparison(current.exampleAr))
+  );
+
   const rawNoteText = current.grammarNote ?? current.memoryTip ?? null;
   // Strip duplicated "Arabizi `7` = ح:" prefix when the crisp legend pill right above already shows it
   const noteText =
@@ -47,18 +70,25 @@ export function TeachCardView({
       key={current.id}
       className="my-0.5 flex w-full max-w-[34rem] flex-col items-center gap-2 text-center animate-fade-up sm:gap-2.5"
     >
-      {/* Naked hero Arabic directly on .lesson-stage (zero-CLS slot) */}
+      {/* Naked hero target directly on .lesson-stage (zero-CLS slot) */}
       <div className="flex min-h-[3.5rem] w-full items-center justify-center px-2 sm:min-h-[4rem]">
         <div
-          className="arabic-inline font-semibold text-[var(--text)]"
-          style={{
-            fontSize: "calc(clamp(2.2rem, 6.2vw, 3.35rem) * var(--arabic-scale))",
-            lineHeight: 1.32,
-          }}
-          lang="ar"
-          dir="rtl"
+          className={`${dir === "rtl" ? "arabic-inline" : "target-inline"} font-semibold text-[var(--text)]`}
+          style={
+            dir === "rtl"
+              ? {
+                  fontSize: "calc(clamp(2.2rem, 6.2vw, 3.35rem) * var(--arabic-scale))",
+                  lineHeight: 1.32,
+                }
+              : {
+                  fontSize: "clamp(2rem, 5.4vw, 3rem)",
+                  lineHeight: 1.28,
+                }
+          }
+          lang={htmlLang}
+          dir={dir}
         >
-          {displayedArabic ?? current.promptArabic}
+          {heroText}
         </div>
       </div>
 
@@ -81,7 +111,7 @@ export function TeachCardView({
 
       {/* Transliteration + meaning cleanly below */}
       <div className="flex flex-col items-center gap-0.5">
-        {current.promptTranslit && (
+        {showPromptTranslit && (
           <div className="font-mono text-[0.98rem] tracking-[0.04em] text-[var(--accent-strong)] sm:text-[1.06rem]">
             {current.promptTranslit}
           </div>
@@ -97,7 +127,7 @@ export function TeachCardView({
           {current.literalGloss && (
             <div className="text-[0.8rem] text-[var(--muted)]">
               <span className="font-medium text-[var(--note)]">Literally </span>
-              <BidiText text={current.literalGloss} className="text-[var(--text-soft)]" />
+              <BidiText text={current.literalGloss} dir={dir} className="text-[var(--text-soft)]" />
             </div>
           )}
 
@@ -109,17 +139,17 @@ export function TeachCardView({
             <div className="max-w-[26rem] space-y-1 text-[0.82rem] leading-relaxed text-[var(--muted)]">
               {noteText && (
                 <div>
-                  <BidiText text={noteText} />
+                  <BidiText text={noteText} dir={dir} />
                 </div>
               )}
               {secondaryTip && (
                 <div className="text-[0.78rem] text-[var(--note)]">
-                  <BidiText text={secondaryTip} />
+                  <BidiText text={secondaryTip} dir={dir} />
                 </div>
               )}
               {current.regionNote && (
                 <div className="text-[11.5px] text-[var(--faint)]">
-                  Region: <BidiText text={current.regionNote} />
+                  Region: <BidiText text={current.regionNote} dir={dir} />
                 </div>
               )}
             </div>
@@ -140,7 +170,7 @@ export function TeachCardView({
                     dir="ltr"
                     className="whitespace-nowrap rounded-full border border-[var(--border)] bg-white/[0.025] px-2 py-0.5 font-mono text-[11px] text-[var(--text-soft)]"
                   >
-                    <BidiText text={chunk} />
+                    <BidiText text={chunk} dir={dir} />
                   </span>
                 ))}
               </div>
@@ -150,11 +180,24 @@ export function TeachCardView({
           {current.exampleAr && (
             <div className="flex w-full flex-col items-center gap-0.5 pt-0.5">
               <div className="flex items-center justify-center gap-2">
-                <div className="arabic-reading text-[1.22rem] font-medium text-[var(--text)] sm:text-[1.34rem]" dir="rtl">
+                <div
+                  className={`${dir === "rtl" ? "arabic-reading" : "target-reading"} text-[1.22rem] font-medium text-[var(--text)] sm:text-[1.34rem]`}
+                  dir={dir}
+                >
                   {onInspectWord ? (
-                    <ClickableArabic text={current.exampleAr} onInspect={onInspectWord} />
+                    <ClickableArabic
+                      text={current.exampleAr}
+                      onInspect={onInspectWord}
+                      dir={dir}
+                      lang={htmlLang}
+                      wordCharRegex={wordCharRegex}
+                    />
                   ) : (
-                    <span className="arabic-inline" lang="ar">
+                    <span
+                      className={dir === "rtl" ? "arabic-inline" : "target-inline"}
+                      lang={htmlLang}
+                      dir={dir}
+                    >
                       {current.exampleAr}
                     </span>
                   )}
@@ -166,7 +209,7 @@ export function TeachCardView({
                   className="h-9 w-9 sm:h-8 sm:w-8"
                 />
               </div>
-              {current.exampleTr && (
+              {showExampleTranslit && (
                 <div className="font-mono text-[11.5px] text-[var(--text-soft)]">
                   {current.exampleTr}
                 </div>

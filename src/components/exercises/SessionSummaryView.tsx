@@ -1,6 +1,8 @@
 "use client";
 
 import { ArrowRight, RotateCcw } from "lucide-react";
+import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
+import type { TrackId } from "@/lib/languages/types";
 import type { ReviewEntry, WaveInfoDTO } from "./helpers";
 
 function MetricRing({
@@ -61,6 +63,7 @@ function MetricRing({
 }
 
 export function SessionSummaryView({
+  dialectId,
   accuracyPct,
   firstTryCorrect,
   firstTryCount,
@@ -76,6 +79,7 @@ export function SessionSummaryView({
   onPracticeMissed,
   onExit,
 }: {
+  dialectId?: TrackId;
   accuracyPct: number;
   firstTryCorrect: number;
   firstTryCount: number;
@@ -97,6 +101,11 @@ export function SessionSummaryView({
 }) {
   const firstTryMistakes = reviewLog.filter((r) => !r.isRetry && !r.wasCorrect);
   const list = reviewTab === "mistakes" ? firstTryMistakes : reviewLog;
+  const pack = dialectId ? getPackForTrack(dialectId) : null;
+  const meta = dialectId ? getTrackMeta(dialectId) : null;
+  const dir = pack?.dir ?? "rtl";
+  const htmlLang = meta?.tts.htmlLang ?? "ar";
+  const showTranslit = pack ? Boolean(pack.features.hasArabizi || pack.features.hasTranslitMode) : true;
   const mins = Math.max(0.1, elapsedSec / 60);
   const chars = reviewLog
     .filter((r) => r.wasCorrect)
@@ -202,31 +211,47 @@ export function SessionSummaryView({
             </p>
           ) : (
             <ul className="m-0 flex max-h-[16rem] list-none flex-col gap-2 overflow-y-auto p-0">
-              {list.map((entry, idx) => (
-                <li
-                  key={idx}
-                  className={`rounded-[10px] border border-white/5 bg-white/[0.02] px-3 py-2.5 border-l-[3px] ${
-                    entry.wasCorrect ? "border-l-[var(--correct)]" : "border-l-[var(--error)]"
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="arabic-inline text-[1.2rem] font-semibold" lang="ar">
-                      {entry.exercise.expectedArabic}
-                    </span>
-                    <span className="font-mono text-[11px] text-[var(--text-soft)]">
-                      {entry.exercise.expectedTranslit[0]}
-                    </span>
-                  </div>
-                  <div className="mt-0.5 text-[0.78rem] text-[var(--muted)]">
-                    {entry.exercise.expectedEn}
-                  </div>
-                  {!entry.wasCorrect && entry.explanation && (
-                    <div className="mt-1 text-[0.74rem] text-[var(--error-strong)]">
-                      {entry.explanation}
+              {list.map((entry, idx) => {
+                const tr = entry.exercise.expectedTranslit[0];
+                const showEntryTr = Boolean(
+                  tr &&
+                    showTranslit &&
+                    (!pack ||
+                      pack.scriptAdapter.normalizeForComparison(tr) !==
+                        pack.scriptAdapter.normalizeForComparison(entry.exercise.expectedArabic))
+                );
+                return (
+                  <li
+                    key={idx}
+                    className={`rounded-[10px] border border-white/5 bg-white/[0.02] px-3 py-2.5 border-l-[3px] ${
+                      entry.wasCorrect ? "border-l-[var(--correct)]" : "border-l-[var(--error)]"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span
+                        className={`${dir === "rtl" ? "arabic-inline text-[1.2rem]" : "target-inline text-[1.05rem]"} font-semibold`}
+                        lang={htmlLang}
+                        dir={dir}
+                      >
+                        {entry.exercise.expectedArabic}
+                      </span>
+                      {showEntryTr && (
+                        <span className="font-mono text-[11px] text-[var(--text-soft)]">
+                          {tr}
+                        </span>
+                      )}
                     </div>
-                  )}
-                </li>
-              ))}
+                    <div className="mt-0.5 text-[0.78rem] text-[var(--muted)]">
+                      {entry.exercise.expectedEn}
+                    </div>
+                    {!entry.wasCorrect && entry.explanation && (
+                      <div className="mt-1 text-[0.74rem] text-[var(--error-strong)]">
+                        {entry.explanation}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
