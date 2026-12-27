@@ -383,3 +383,176 @@ export function computeUnitUnlockMap(
   }
   return map;
 }
+
+export interface PlacementSkillTarget {
+  id: string;
+  stageCount: number;
+}
+
+export interface PlacementAttempt {
+  skillId?: string | null;
+  lexemeId?: string | null;
+  wasCorrect: boolean;
+}
+
+export interface PlacementSkillOutcome {
+  skillId: string;
+  testedCount: number;
+  correctCount: number;
+  accuracyPct: number;
+  passed: boolean;
+  reason: "passed" | "untested" | "low_coverage" | "low_accuracy";
+}
+
+export interface PlacementEvaluationResult {
+  overallPassed: boolean;
+  allSkillsPassed: boolean;
+  overallAccuracyPct: number;
+  requiredOverallPct: number;
+  minItemsPerSkill: number;
+  requiredSkillPct: number;
+  passedSkillIds: string[];
+  failedSkillIds: string[];
+  untestedSkillIds: string[];
+  skillOutcomes: PlacementSkillOutcome[];
+  correctLexemeIds: string[];
+}
+
+/**
+ * Evaluates a unit placement / test-out session honestly at the per-skill and
+ * per-lexeme level so untested or failed skills are never blindly marked done
+ * and untested/missed words are never seeded into FSRS as Rating.Good.
+ */
+export function evaluatePlacementSkillResults(params: {
+  unitSkills: PlacementSkillTarget[];
+  attempts: PlacementAttempt[];
+  overallAccuracyPct?: number;
+  requiredOverallPct?: number;
+  minItemsPerSkill?: number;
+  requiredSkillPct?: number;
+}): PlacementEvaluationResult {
+  const requiredOverallPct = params.requiredOverallPct ?? getStagePassThreshold(1, "placement");
+  const minItemsPerSkill = params.minItemsPerSkill ?? 2;
+  const requiredSkillPct = params.requiredSkillPct ?? 75;
+
+  const uniqueSkillIds: string[] = [];
+  const seenSkillIds = new Set<string>();
+  for (const s of params.unitSkills) {
+    if (!seenSkillIds.has(s.id)) {
+      seenSkillIds.add(s.id);
+      uniqueSkillIds.push(s.id);
+    }
+  }
+
+  const skillStats = new Map<string, { tested: number; correct: number }>();
+  for (const id of uniqueSkillIds) {
+    skillStats.set(id, { tested: 0, correct: 0 });
+  }
+
+  const lexemeStats = new Map<string, { correct: number; wrong: number }>();
+  let totalAttempts = 0;
+  let totalCorrect = 0;
+
+  for (const a of params.attempts) {
+    totalAttempts += 1;
+    if (a.wasCorrect) totalCorrect += 1;
+
+    if (a.skillId) {
+      const bucket = skillStats.get(a.skillId);
+      if (bucket) {
+        bucket.tested += 1;
+        if (a.wasCorrect) bucket.correct += 1;
+      }
+    }
+
+    if (a.lexemeId) {
+      const lexBucket = lexemeStats.get(a.lexemeId) ?? { correct: 0, wrong: 0 };
+      if (a.wasCorrect) lexBucket.correct += 1;
+      else lexBucket.wrong += 1;
+      lexemeStats.set(a.lexemeId, lexBucket);
+    }
+  }
+
+  const overallAccuracyPct =
+    params.overallAccuracyPct ??
+    (totalAttempts > 0 ? Math.round((totalCorrect / totalAttempts) * 100) : 0);
+
+  const skillOutcomes: PlacementSkillOutcome[] = [];
+  const passedSkillIds: string[] = [];
+  const failedSkillIds: string[] = [];
+  const untestedSkillIds: string[] = [];
+
+  for (const skillId of uniqueSkillIds) {
+    const stats = skillStats.get(skillId) ?? { tested: 0, correct: 0 };
+    const accuracyPct =
+      stats.tested > 0 ? Math.round((stats.correct / stats.tested) * 100) : 0;
+
+    if (stats.tested === 0) {
+      untestedSkillIds.push(skillId);
+      skillOutcomes.push({
+        skillId,
+        testedCount: 0,
+        correctCount: 0,
+        accuracyPct: 0,
+        passed: false,
+        reason: "untested",
+      });
+    } else if (stats.tested < minItemsPerSkill) {
+      untestedSkillIds.push(skillId);
+      skillOutcomes.push({
+        skillId,
+        testedCount: stats.tested,
+        correctCount: stats.correct,
+        accuracyPct,
+        passed: false,
+        reason: "low_coverage",
+      });
+    } else if (accuracyPct < requiredSkillPct) {
+      failedSkillIds.push(skillId);
+      skillOutcomes.push({
+        skillId,
+        testedCount: stats.tested,
+        correctCount: stats.correct,
+        accuracyPct,
+        passed: false,
+        reason: "low_accuracy",
+      });
+    } else {
+      passedSkillIds.push(skillId);
+      skillOutcomes.push({
+        skillId,
+        testedCount: stats.tested,
+        correctCount: stats.correct,
+        accuracyPct,
+        passed: true,
+        reason: "passed",
+      });
+    }
+  }
+
+  // Only seed lexemes that were actually tested and answered cleanly without misses.
+  const correctLexemeIds: string[] = [];
+  for (const [lexemeId, stats] of lexemeStats.entries()) {
+    if (stats.correct > 0 && stats.wrong === 0) {
+      correctLexemeIds.push(lexemeId);
+    }
+  }
+
+  const allSkillsPassed =
+    uniqueSkillIds.length > 0 && passedSkillIds.length === uniqueSkillIds.length;
+  const overallPassed = overallAccuracyPct >= requiredOverallPct && allSkillsPassed;
+
+  return {
+    overallPassed,
+    allSkillsPassed,
+    overallAccuracyPct,
+    requiredOverallPct,
+    minItemsPerSkill,
+    requiredSkillPct,
+    passedSkillIds,
+    failedSkillIds,
+    untestedSkillIds,
+    skillOutcomes,
+    correctLexemeIds,
+  };
+}
