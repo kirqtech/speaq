@@ -21,6 +21,7 @@ import {
 } from "@/lib/types-client";
 import { AuthGate } from "./AuthGate";
 import { aiFetch, clearStoredByokKey } from "@/lib/ai/client";
+import { persistDialectPreference } from "@/lib/auth-client";
 import { TTS_FALLBACK_EVENT, type TtsFallbackNoticeDetail } from "@/lib/audio/web-speech";
 import { ChatView } from "./ChatView";
 import { DailyRing } from "./DailyRing";
@@ -107,6 +108,7 @@ export function SpeaqApp() {
   const [authChecked, setAuthChecked] = useState(false);
   const [user, setUser] = useState<AuthUserDTO | null>(null);
   const [prefs, setPrefs] = useState<UserPrefsDTO>(DEFAULT_PREFS);
+  const [prefsSynced, setPrefsSynced] = useState(false);
   const [curriculum, setCurriculum] = useState<CurriculumPayload | null>(null);
   const [loadingCurriculum, setLoadingCurriculum] = useState(false);
 
@@ -178,14 +180,8 @@ export function SpeaqApp() {
   useEffect(() => {
     if (!authChecked) return;
     const html = document.documentElement;
-    if (user) {
-      html.setAttribute("data-dialect", prefs.activeDialect);
-      try {
-        localStorage.setItem("speaq_dialect", prefs.activeDialect);
-        document.cookie = `speaq_dialect=${prefs.activeDialect}; max-age=31536000; path=/; samesite=lax`;
-      } catch {
-        // ignore storage errors in private browsing
-      }
+    if (user && prefsSynced) {
+      persistDialectPreference(prefs.activeDialect);
     }
     html.classList.remove("font-modern", "font-classical", "font-display");
     html.classList.add(`font-${prefs.arabicFont}`);
@@ -199,7 +195,7 @@ export function SpeaqApp() {
       html.removeAttribute("data-reduced-motion");
       html.classList.remove("reduced-motion");
     }
-  }, [authChecked, user, prefs.activeDialect, prefs.arabicFont, prefs.arabicSize, prefs.reducedMotion]);
+  }, [authChecked, user, prefsSynced, prefs.activeDialect, prefs.arabicFont, prefs.arabicSize, prefs.reducedMotion]);
 
   // Show a calm one-time toast when TTS falls back to device voice (429 / unconfigured / error)
   useEffect(() => {
@@ -261,13 +257,17 @@ export function SpeaqApp() {
       const res = await fetch(`/api/curriculum${qs}`);
       if (res.status === 401) {
         clearStoredByokKey();
-    setUser(null);
+        setUser(null);
+        setPrefsSynced(false);
         return;
       }
       const data = (await res.json()) as CurriculumPayload;
       if (res.ok) {
         setCurriculum(data);
-        if (data.prefs) setPrefs(data.prefs);
+        if (data.prefs) {
+          setPrefs(data.prefs);
+          setPrefsSynced(true);
+        }
         setExpandedUnitId((prev) => {
           if (prev && data.units.some((u) => u.id === prev)) return prev;
           const firstIncomplete =
@@ -292,7 +292,10 @@ export function SpeaqApp() {
       .then((d) => {
         if (d?.user) {
           setUser(d.user);
-          if (d.prefs) setPrefs(d.prefs);
+          if (d.prefs) {
+            setPrefs(d.prefs);
+            setPrefsSynced(true);
+          }
           void loadCurriculum(d.prefs?.activeDialect);
         }
       })
@@ -354,6 +357,7 @@ export function SpeaqApp() {
     }
     clearStoredByokKey();
     setUser(null);
+    setPrefsSynced(false);
     setCurriculum(null);
     setSheetOpen(false);
     setBossCallIntent(null);
@@ -432,9 +436,15 @@ export function SpeaqApp() {
   if (!user) {
     return (
       <AuthGate
-        onSuccess={(u) => {
+        onSuccess={(u, registeredDialect) => {
+          if (registeredDialect) {
+            setPrefs((prev) => ({ ...prev, activeDialect: registeredDialect }));
+            setPrefsSynced(true);
+          } else {
+            setPrefsSynced(false);
+          }
           setUser(u);
-          void loadCurriculum();
+          void loadCurriculum(registeredDialect);
         }}
       />
     );

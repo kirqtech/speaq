@@ -3,10 +3,17 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, Loader2 } from "lucide-react";
 import type { DialectId } from "@/db/schema";
+import {
+  markHasSignedIn,
+  parseDialectId,
+  persistDialectPreference,
+  readHasSignedIn,
+  type AuthMode,
+} from "@/lib/auth-client";
 import type { AuthUserDTO } from "@/lib/types-client";
 
 interface AuthGateProps {
-  onSuccess: (user: AuthUserDTO) => void;
+  onSuccess: (user: AuthUserDTO, registeredDialect?: DialectId) => void;
 }
 
 const DIALECT_PREVIEW: Record<
@@ -45,7 +52,7 @@ const DIALECT_PREVIEW: Record<
 };
 
 export function AuthGate({ onSuccess }: AuthGateProps) {
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<AuthMode>("register");
   const [previewDialect, setPreviewDialect] = useState<DialectId>("algerian");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -54,17 +61,18 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const current = document.documentElement.getAttribute("data-dialect");
-    if (current === "shami" || current === "algerian") {
-      setPreviewDialect(current);
-    } else {
-      document.documentElement.setAttribute("data-dialect", "algerian");
+    if (readHasSignedIn()) {
+      setMode("login");
     }
+    const current = parseDialectId(document.documentElement.getAttribute("data-dialect"));
+    const initialDialect = current ?? "algerian";
+    setPreviewDialect(initialDialect);
+    persistDialectPreference(initialDialect);
   }, []);
 
   const selectPreviewDialect = (dialect: DialectId) => {
     setPreviewDialect(dialect);
-    document.documentElement.setAttribute("data-dialect", dialect);
+    persistDialectPreference(dialect);
   };
 
   const sample = DIALECT_PREVIEW[previewDialect];
@@ -89,7 +97,8 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
         setError(data.error ?? "Authentication failed.");
         return;
       }
-      onSuccess(data.user);
+      markHasSignedIn();
+      onSuccess(data.user, mode === "register" ? previewDialect : undefined);
     } catch {
       setError("Network error. Please try again.");
     } finally {
