@@ -166,6 +166,102 @@ const TENSE_LABELS: Record<string, string> = {
   participle: "Active Participle",
 };
 
+export function normalizePromptText(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[\p{P}\p{S}]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Returns the secondary instruction line to render above an exercise prompt,
+ * or `null` when it is redundant for the card kind or duplicates `promptEn`.
+ */
+export function getVisiblePromptQuestion(item: {
+  kind: ExerciseItem["kind"];
+  promptQuestion?: string | null;
+  promptEn?: string | null;
+}): string | null {
+  switch (item.kind) {
+    case "teach_card":
+    case "meaning_choice":
+    case "arabic_choice":
+    case "contrast_pick":
+    case "verb_drill":
+    case "audio_first_pick":
+    case "minimal_pair_snipe":
+    case "dictation_arabizi":
+    case "dictation":
+    case "tile_build":
+    case "morphology_snap":
+    case "clitic_surgery":
+    case "register_swap":
+      return null;
+    case "type_arabizi":
+      return "Type how it sounds";
+    case "type_arabic":
+      return "Type in Arabic";
+    default: {
+      const cleaned =
+        item.promptQuestion
+          ?.replace(/\s*\(press \? for a nudge\)/gi, "")
+          .replace(/\s*\(hint:\s*Tab\)/gi, "")
+          .replace(/\s*\(harakat optional\)/gi, "")
+          .replace(/:\s*$/, "")
+          .trim() || null;
+      if (!cleaned) return null;
+      if (item.promptEn && normalizePromptText(cleaned) === normalizePromptText(item.promptEn)) {
+        return null;
+      }
+      return cleaned;
+    }
+  }
+}
+
+const DEFINITE_ARTICLE_MORPHEMES = new Set(["الـ", "الْـ", "ال", "الْ"]);
+const DEFINITE_ARTICLE_PROMPT_RE =
+  /\b(moon[- ]letter|sun[- ]letter|definite article|el-|il-)\b|الْ?ـ/i;
+
+/**
+ * Some curriculum definite-article (`el-` / moon- & sun-letter) drills are
+ * stored under `drillKind: "suffix_snap"`. Detect them so we never attach the
+ * unrelated "Suffix Snapping" pronoun-ending banner.
+ */
+export function isDefiniteArticleDrill(
+  drill: Pick<MorphologyRow, "drillKind" | "promptEn" | "morphemes">
+): boolean {
+  if (drill.drillKind !== "suffix_snap") return false;
+  if (drill.morphemes.some((m) => DEFINITE_ARTICLE_MORPHEMES.has(m.trim()))) return true;
+  return DEFINITE_ARTICLE_PROMPT_RE.test(drill.promptEn);
+}
+
+/**
+ * Resolves the rule intro banner for a morphology drill, returning `undefined`
+ * when no banner accurately matches the drill's concept.
+ */
+export function resolveMorphRuleIntro(
+  drill: Pick<MorphologyRow, "drillKind" | "promptEn" | "morphemes">,
+  dialectId: TrackId
+): ExerciseItem["grammarRuleIntro"] {
+  if (isDefiniteArticleDrill(drill)) return undefined;
+  const pack = getPackForTrack(dialectId);
+  const packRuleDef = pack.morphology?.morphRuleIntros?.[drill.drillKind];
+  const ruleDef = MORPH_RULE_INTROS[drill.drillKind];
+  const exPair =
+    packRuleDef?.examples[dialectId] ??
+    (dialectId === "shami" ? ruleDef?.shamiEx : ruleDef?.algEx);
+  const introMeta = packRuleDef ?? ruleDef;
+  if (!introMeta || !exPair) return undefined;
+  return {
+    kind: drill.drillKind,
+    title: introMeta.title,
+    summary: introMeta.summary,
+    exampleAr: exPair[0],
+    exampleTr: exPair[1],
+  };
+}
+
 const MORPH_RULE_INTROS: Record<
   string,
   { title: string; summary: string; shamiEx: [string, string]; algEx: [string, string] }
@@ -602,7 +698,7 @@ export function buildLexemeExercise(params: {
       dialectId,
       lexemeId: item.id,
       promptBadge: "Fill the Gap",
-      promptQuestion: item.exampleEn ?? item.translationEn,
+      promptQuestion: "",
       promptEn: item.exampleEn ?? item.translationEn,
       promptArabicFull: item.exampleAr,
       sentenceParts: { before, blank: blankDisplay, after },
@@ -844,14 +940,6 @@ export function buildMorphologyExercise(params: {
           ? "Root Family"
           : "Suffixes";
 
-  const pack = getPackForTrack(dialectId);
-  const packRuleDef = pack.morphology?.morphRuleIntros?.[drill.drillKind];
-  const ruleDef = MORPH_RULE_INTROS[drill.drillKind];
-  const exPair =
-    packRuleDef?.examples[dialectId] ??
-    (dialectId === "shami" ? ruleDef?.shamiEx : ruleDef?.algEx);
-  const introMeta = packRuleDef ?? ruleDef;
-
   return {
     id: `morph:${drill.id}:${index}:${Date.now().toString(36).slice(-4)}`,
     kind: "morphology_snap",
@@ -859,7 +947,7 @@ export function buildMorphologyExercise(params: {
     dialectId,
     lexemeId: drill.id,
     promptBadge: reinforcementSource === "remedial_burst" ? `Repair · ${kindLabel}` : kindLabel,
-    promptQuestion: drill.promptEn,
+    promptQuestion: "",
     promptEn: drill.promptEn,
     grammarNote: drill.explanation,
     memoryTip: drill.memoryTip ?? null,
@@ -871,16 +959,9 @@ export function buildMorphologyExercise(params: {
     tiles,
     expectedTileOrder: drill.morphemes,
     ...makeHintMeta(drill.resultAr, drill.resultTr, dialectId),
-    grammarRuleIntro:
-      includeRuleIntro && introMeta && exPair
-        ? {
-            kind: drill.drillKind,
-            title: introMeta.title,
-            summary: introMeta.summary,
-            exampleAr: exPair[0],
-            exampleTr: exPair[1],
-          }
-        : undefined,
+    grammarRuleIntro: includeRuleIntro
+      ? resolveMorphRuleIntro(drill, dialectId)
+      : undefined,
     morphMeta: {
       drillKind: drill.drillKind,
       stemAr: drill.stemAr,
