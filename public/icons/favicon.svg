@@ -1,52 +1,52 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Speaq">
   <defs>
     <radialGradient id="bg-glow-terracotta" cx="28%" cy="50%" r="54%">
-      <stop offset="0%" stop-color="#de7d55" stop-opacity="0.22" />
-      <stop offset="62%" stop-color="#de7d55" stop-opacity="0.04" />
-      <stop offset="100%" stop-color="#07080b" stop-opacity="0" />
+      <stop offset="0%" stop-color="#df7d54" stop-opacity="0.22" />
+      <stop offset="62%" stop-color="#df7d54" stop-opacity="0.04" />
+      <stop offset="100%" stop-color="#090706" stop-opacity="0" />
     </radialGradient>
     <radialGradient id="bg-glow-emerald" cx="72%" cy="50%" r="54%">
-      <stop offset="0%" stop-color="#10b981" stop-opacity="0.2" />
-      <stop offset="62%" stop-color="#10b981" stop-opacity="0.04" />
-      <stop offset="100%" stop-color="#07080b" stop-opacity="0" />
+      <stop offset="0%" stop-color="#1ea67a" stop-opacity="0.2" />
+      <stop offset="62%" stop-color="#1ea67a" stop-opacity="0.04" />
+      <stop offset="100%" stop-color="#090706" stop-opacity="0" />
     </radialGradient>
     <linearGradient id="rim-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#de7d55" stop-opacity="0.42" />
-      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.1" />
-      <stop offset="100%" stop-color="#10b981" stop-opacity="0.42" />
+      <stop offset="0%" stop-color="#df7d54" stop-opacity="0.44" />
+      <stop offset="50%" stop-color="#f5f1ea" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#1ea67a" stop-opacity="0.44" />
     </linearGradient>
     <linearGradient id="surface-sheen" x1="50%" y1="0%" x2="50%" y2="100%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.065" />
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.06" />
       <stop offset="42%" stop-color="#ffffff" stop-opacity="0.01" />
-      <stop offset="100%" stop-color="#000000" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.22" />
     </linearGradient>
     <linearGradient id="terracotta-inner" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#f4ad8c" />
-      <stop offset="52%" stop-color="#de7d55" />
-      <stop offset="100%" stop-color="#c9653d" />
+      <stop offset="0%" stop-color="#f2a482" />
+      <stop offset="52%" stop-color="#df7d54" />
+      <stop offset="100%" stop-color="#c4623b" />
     </linearGradient>
     <linearGradient id="terracotta-outer" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stop-color="#ea9570" />
-      <stop offset="100%" stop-color="#b95a35" />
+      <stop offset="100%" stop-color="#b45733" />
     </linearGradient>
     <linearGradient id="emerald-inner" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#6ee7b7" />
-      <stop offset="52%" stop-color="#10b981" />
-      <stop offset="100%" stop-color="#059669" />
+      <stop offset="0%" stop-color="#68d4ae" />
+      <stop offset="52%" stop-color="#1ea67a" />
+      <stop offset="100%" stop-color="#0f835e" />
     </linearGradient>
     <linearGradient id="emerald-outer" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#34d399" />
-      <stop offset="100%" stop-color="#047857" />
+      <stop offset="0%" stop-color="#43c995" />
+      <stop offset="100%" stop-color="#0b6a4b" />
     </linearGradient>
     <linearGradient id="nuqta-grad" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#fffaf3" />
-      <stop offset="55%" stop-color="#f2ece4" />
-      <stop offset="100%" stop-color="#d7cfc4" />
+      <stop offset="55%" stop-color="#f5f1ea" />
+      <stop offset="100%" stop-color="#d9d1c6" />
     </linearGradient>
   </defs>
 
-  <!-- Layered obsidian rounded square -->
-  <rect width="512" height="512" rx="112" fill="#07080b" />
+  <!-- Layered Casbah Espresso rounded square -->
+  <rect width="512" height="512" rx="112" fill="#090706" />
   <rect width="512" height="512" rx="112" fill="url(#surface-sheen)" />
   <rect width="512" height="512" rx="112" fill="url(#bg-glow-terracotta)" />
   <rect width="512" height="512" rx="112" fill="url(#bg-glow-emerald)" />
