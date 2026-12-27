@@ -5,25 +5,10 @@ import dotenv from "dotenv";
 dotenv.config({ path: ".env.local" });
 dotenv.config({ path: ".env" });
 
-import { getDb, schema } from "../src/db";
-import { SHAMI_UNITS, SHAMI_GRAMMAR_NOTES, SHAMI_SKILLS } from "../src/data/shami/structure";
-import { SHAMI_LEXEMES } from "../src/data/shami/lexemes";
-import { SHAMI_VERBS } from "../src/data/shami/verbs";
-import { SHAMI_SCENARIOS } from "../src/data/shami/scenarios";
-import {
-  ALGERIAN_UNITS,
-  ALGERIAN_GRAMMAR_NOTES,
-  ALGERIAN_SKILLS,
-} from "../src/data/algerian/structure";
-import { ALGERIAN_LEXEMES } from "../src/data/algerian/lexemes";
-import { ALGERIAN_EXPANSION } from "../src/data/algerian/expansion";
-import { ALGERIAN_VERBS } from "../src/data/algerian/verbs";
-import { ALGERIAN_SCENARIOS } from "../src/data/algerian/scenarios";
-import { CONTRAST_PAIRS } from "../src/data/contrast-pairs";
-import { MORPHOLOGY_DRILLS } from "../src/data/morphology";
-import { READING_PASSAGES } from "../src/data/passages";
-import { stripArabicDiacritics } from "../src/lib/arabic/translit";
 import { and, eq, sql } from "drizzle-orm";
+import { getDb, schema } from "../src/db";
+import { LANGUAGE_PACKS } from "../src/lib/languages/registry";
+import type { CurriculumSeedBundle, LanguagePack } from "../src/lib/languages/types";
 
 async function batchUpsert<T>(
   label: string,
@@ -44,34 +29,37 @@ async function main() {
   const db = getDb();
   console.log("Seeding Speaq (upsert mode — preserves all user progress)...");
 
-  // 1. Dialects
+  // 1. Registered dialects / tracks (with additive language_id and dir metadata)
+  const dialectRows: Array<typeof schema.dialects.$inferInsert> = [];
+  const loadedBundles: Array<{ pack: LanguagePack; bundle: CurriculumSeedBundle }> = [];
+
+  for (const pack of LANGUAGE_PACKS) {
+    for (const track of pack.tracks) {
+      dialectRows.push({
+        id: track.id,
+        languageId: pack.id,
+        dir: pack.dir,
+        name: track.name,
+        nativeName: track.nativeName,
+        shortName: track.shortName,
+        accentHex: track.accent,
+        description: track.description,
+        regionDefault: track.regionDefault,
+        sortOrder: track.sortOrder,
+      });
+      const bundle = await pack.loadCurriculum(track.id);
+      loadedBundles.push({ pack, bundle });
+    }
+  }
+
   await db
     .insert(schema.dialects)
-    .values([
-      {
-        id: "shami",
-        name: "Shami (Levantine)",
-        nativeName: "شامي",
-        shortName: "Shami",
-        accentHex: "#10b981",
-        description: "Urban Levantine spoken Arabic across Damascus, Beirut, and Amman.",
-        regionDefault: "Damascus / Beirut / Amman neutral",
-        sortOrder: 1,
-      },
-      {
-        id: "algerian",
-        name: "Algerian Darja",
-        nativeName: "دارجة",
-        shortName: "Darja",
-        accentHex: "#de7d55",
-        description: "Authentic Algiers/central spoken Algerian Darja.",
-        regionDefault: "Algiers / Central",
-        sortOrder: 2,
-      },
-    ])
+    .values(dialectRows)
     .onConflictDoUpdate({
       target: schema.dialects.id,
       set: {
+        languageId: sql`excluded.language_id`,
+        dir: sql`excluded.dir`,
         name: sql`excluded.name`,
         nativeName: sql`excluded.native_name`,
         shortName: sql`excluded.short_name`,
@@ -81,11 +69,11 @@ async function main() {
         sortOrder: sql`excluded.sort_order`,
       },
     });
-  console.log("  ✓ dialects: 2");
+  console.log(`  ✓ dialects: ${dialectRows.length}`);
 
   // 2. Units (two-phase unit_number shift prevents unique-index collisions when renumbering!)
   await db.execute(sql`UPDATE units SET unit_number = unit_number + 100 WHERE unit_number < 100`);
-  const allUnits = [...SHAMI_UNITS, ...ALGERIAN_UNITS];
+  const allUnits = loadedBundles.flatMap(({ bundle }) => bundle.units);
   await batchUpsert("units", allUnits, 25, (chunk) =>
     db
       .insert(schema.units)
@@ -107,7 +95,7 @@ async function main() {
   );
 
   // 3. Grammar Notes
-  const allGrammar = [...SHAMI_GRAMMAR_NOTES, ...ALGERIAN_GRAMMAR_NOTES];
+  const allGrammar = loadedBundles.flatMap(({ bundle }) => bundle.grammarNotes);
   await batchUpsert("grammar_notes", allGrammar, 25, (chunk) =>
     db
       .insert(schema.grammarNotes)
@@ -130,7 +118,7 @@ async function main() {
   );
 
   // 4. Skills
-  const allSkills = [...SHAMI_SKILLS, ...ALGERIAN_SKILLS];
+  const allSkills = loadedBundles.flatMap(({ bundle }) => bundle.skills);
   await batchUpsert("skills", allSkills, 50, (chunk) =>
     db
       .insert(schema.skills)
@@ -152,15 +140,18 @@ async function main() {
   );
   await db.update(schema.skills).set({ stageCount: 5 }).where(sql`${schema.skills.stageCount} < 5`);
 
-  // 5. Curated Tier-1 / Tier-2 Lexemes (incl. literalGloss & updated unit/skill links!)
-  const shamiPlainSet = new Set(
-    SHAMI_LEXEMES.map((l) => l.arabicPlain || stripArabicDiacritics(l.arabicVoweled))
+  // 5. Curated Tier-1 / Tier-2 Lexemes (normalized via each pack's scriptAdapter)
+  const curatedLexemes = loadedBundles.flatMap(({ pack, bundle }) =>
+    bundle.lexemes.map((raw) => {
+      const l = raw as Record<string, unknown>;
+      const arabicVoweled = String(l.arabicVoweled ?? "");
+      const existingPlain = typeof l.arabicPlain === "string" ? l.arabicPlain : "";
+      return {
+        ...l,
+        arabicPlain: existingPlain || pack.scriptAdapter.stripDiacritics(arabicVoweled),
+      };
+    })
   );
-
-  const curatedLexemes = [...SHAMI_LEXEMES, ...ALGERIAN_LEXEMES, ...ALGERIAN_EXPANSION].map((l) => ({
-    ...l,
-    arabicPlain: l.arabicPlain || stripArabicDiacritics(l.arabicVoweled),
-  }));
 
   await batchUpsert("curated lexemes", curatedLexemes, 60, (chunk) =>
     db
@@ -195,67 +186,79 @@ async function main() {
       })
   );
 
-  // 6. Nateq Levantine Corpus (SHA-256 IDs — zero silent collisions!)
-  const nateqPath = path.resolve(process.cwd(), "src/data/generated/nateq-levantine.json");
-  if (fs.existsSync(nateqPath)) {
-    const rawNateq = JSON.parse(fs.readFileSync(nateqPath, "utf8")) as Array<{
-      id: string;
-      dialectId: "shami";
-      kind: "word" | "phrase";
-      arabicVoweled: string;
-      arabicPlain: string;
-      translit: string[];
-      translationEn: string;
-      pos: string;
-      a1Tier: 2 | 3;
-      frequencyRank: number;
-      source: "nateq";
-      nateqKey: string;
-    }>;
+  // 6. Nateq Levantine Corpus (gated cleanly on packs with hasNateqSync)
+  const shamiEntry = loadedBundles.find(
+    ({ pack, bundle }) => pack.features.hasNateqSync && bundle.trackId === "shami"
+  );
+  if (shamiEntry) {
+    const shamiPlainSet = new Set(
+      shamiEntry.bundle.lexemes.map((raw) => {
+        const l = raw as { arabicPlain?: string; arabicVoweled?: string };
+        return (
+          l.arabicPlain || shamiEntry.pack.scriptAdapter.stripDiacritics(l.arabicVoweled ?? "")
+        );
+      })
+    );
 
-    // Only insert new Nateq entries whose arabicPlain isn't already covered by curated Shami
-    // or an older-ID Nateq row already linked to user FSRS cards.
-    const existingNateqRows = await db
-      .select({ arabicPlain: schema.lexemes.arabicPlain })
-      .from(schema.lexemes)
-      .where(and(eq(schema.lexemes.dialectId, "shami"), eq(schema.lexemes.source, "nateq")));
-    const existingNateqPlain = new Set(existingNateqRows.map((r) => r.arabicPlain));
+    const nateqPath = path.resolve(process.cwd(), "src/data/generated/nateq-levantine.json");
+    if (fs.existsSync(nateqPath)) {
+      const rawNateq = JSON.parse(fs.readFileSync(nateqPath, "utf8")) as Array<{
+        id: string;
+        dialectId: "shami";
+        kind: "word" | "phrase";
+        arabicVoweled: string;
+        arabicPlain: string;
+        translit: string[];
+        translationEn: string;
+        pos: string;
+        a1Tier: 2 | 3;
+        frequencyRank: number;
+        source: "nateq";
+        nateqKey: string;
+      }>;
 
-    const dedupedNateq = rawNateq
-      .filter((e) => !shamiPlainSet.has(e.arabicPlain) && !existingNateqPlain.has(e.arabicPlain))
-      .map((e) => ({
-        id: e.id,
-        dialectId: "shami" as const,
-        unitId: null,
-        skillId: null,
-        kind: e.kind,
-        arabicVoweled: e.arabicVoweled,
-        arabicPlain: e.arabicPlain,
-        translit: e.translit,
-        translationEn: e.translationEn,
-        pos: e.pos,
-        a1Tier: e.a1Tier,
-        frequencyRank: e.frequencyRank,
-        source: "nateq" as const,
-        nateqKey: e.nateqKey,
-      }));
+      const existingNateqRows = await db
+        .select({ arabicPlain: schema.lexemes.arabicPlain })
+        .from(schema.lexemes)
+        .where(and(eq(schema.lexemes.dialectId, "shami"), eq(schema.lexemes.source, "nateq")));
+      const existingNateqPlain = new Set(existingNateqRows.map((r) => r.arabicPlain));
 
-    if (dedupedNateq.length > 0) {
-      await batchUpsert("new nateq levantine corpus", dedupedNateq, 100, (chunk) =>
-        db
-          .insert(schema.lexemes)
-          .values(chunk as Array<typeof schema.lexemes.$inferInsert>)
-          .onConflictDoNothing()
-      );
+      const dedupedNateq = rawNateq
+        .filter((e) => !shamiPlainSet.has(e.arabicPlain) && !existingNateqPlain.has(e.arabicPlain))
+        .map((e) => ({
+          id: e.id,
+          dialectId: "shami" as const,
+          unitId: null,
+          skillId: null,
+          kind: e.kind,
+          arabicVoweled: e.arabicVoweled,
+          arabicPlain: e.arabicPlain,
+          translit: e.translit,
+          translationEn: e.translationEn,
+          pos: e.pos,
+          a1Tier: e.a1Tier,
+          frequencyRank: e.frequencyRank,
+          source: "nateq" as const,
+          nateqKey: e.nateqKey,
+        }));
+
+      if (dedupedNateq.length > 0) {
+        await batchUpsert("new nateq levantine corpus", dedupedNateq, 100, (chunk) =>
+          db
+            .insert(schema.lexemes)
+            .values(chunk as Array<typeof schema.lexemes.$inferInsert>)
+            .onConflictDoNothing()
+        );
+      } else {
+        console.log("  ✓ nateq levantine corpus: already up to date");
+      }
     } else {
-      console.log("  ✓ nateq levantine corpus: already up to date");
+      console.warn("  ! nateq-levantine.json missing — run npm run curriculum:import-nateq first");
     }
-  } else {
-    console.warn("  ! nateq-levantine.json missing — run npm run curriculum:import-nateq first");
   }
 
-  // 7. Verb Paradigms (upserts lexemeId links on all 40 verbs!)
-  const allVerbs = [...SHAMI_VERBS, ...ALGERIAN_VERBS];
+  // 7. Verb Paradigms
+  const allVerbs = loadedBundles.flatMap(({ bundle }) => bundle.verbs);
   await batchUpsert("verb_paradigms", allVerbs, 25, (chunk) =>
     db
       .insert(schema.verbParadigms)
@@ -278,8 +281,8 @@ async function main() {
       })
   );
 
-  // 8. Scenarios (upserts branching nextTurnId turns + new scenarios!)
-  const allScenarios = [...SHAMI_SCENARIOS, ...ALGERIAN_SCENARIOS];
+  // 8. Scenarios
+  const allScenarios = loadedBundles.flatMap(({ bundle }) => bundle.scenarios);
   await batchUpsert("scenarios", allScenarios, 15, (chunk) =>
     db
       .insert(schema.scenarios)
@@ -301,93 +304,109 @@ async function main() {
       })
   );
 
-  // 9. Contrast Pairs
-  await batchUpsert("contrast_pairs", CONTRAST_PAIRS, 40, (chunk) =>
-    db
-      .insert(schema.contrastPairs)
-      .values(chunk as Array<typeof schema.contrastPairs.$inferInsert>)
-      .onConflictDoUpdate({
-        target: schema.contrastPairs.id,
-        set: {
-          concept: sql`excluded.concept`,
-          category: sql`excluded.category`,
-          shamiAr: sql`excluded.shami_ar`,
-          shamiPlain: sql`excluded.shami_plain`,
-          shamiTr: sql`excluded.shami_tr`,
-          algerianAr: sql`excluded.algerian_ar`,
-          algerianPlain: sql`excluded.algerian_plain`,
-          algerianTr: sql`excluded.algerian_tr`,
-          english: sql`excluded.english`,
-          german: sql`excluded.german`,
-          trapNote: sql`excluded.trap_note`,
-          sortOrder: sql`excluded.sort_order`,
-        },
-      })
-  );
+  // 9. Contrast Pairs (deduplicated across sibling dialect bundles)
+  const seenContrastIds = new Set<string>();
+  const allContrastPairs: Array<Record<string, unknown>> = [];
+  for (const { bundle } of loadedBundles) {
+    for (const pair of bundle.contrastPairs ?? []) {
+      const id = String(pair.id ?? "");
+      if (!id || seenContrastIds.has(id)) continue;
+      seenContrastIds.add(id);
+      allContrastPairs.push(pair);
+    }
+  }
+  if (allContrastPairs.length > 0) {
+    await batchUpsert("contrast_pairs", allContrastPairs, 40, (chunk) =>
+      db
+        .insert(schema.contrastPairs)
+        .values(chunk as Array<typeof schema.contrastPairs.$inferInsert>)
+        .onConflictDoUpdate({
+          target: schema.contrastPairs.id,
+          set: {
+            concept: sql`excluded.concept`,
+            category: sql`excluded.category`,
+            shamiAr: sql`excluded.shami_ar`,
+            shamiPlain: sql`excluded.shami_plain`,
+            shamiTr: sql`excluded.shami_tr`,
+            algerianAr: sql`excluded.algerian_ar`,
+            algerianPlain: sql`excluded.algerian_plain`,
+            algerianTr: sql`excluded.algerian_tr`,
+            english: sql`excluded.english`,
+            german: sql`excluded.german`,
+            trapNote: sql`excluded.trap_note`,
+            sortOrder: sql`excluded.sort_order`,
+          },
+        })
+    );
+  }
 
   // 10. Morphology Drills
-  await batchUpsert("morphology_drills", MORPHOLOGY_DRILLS, 40, (chunk) =>
-    db
-      .insert(schema.morphologyDrills)
-      .values(chunk as Array<typeof schema.morphologyDrills.$inferInsert>)
-      .onConflictDoUpdate({
-        target: schema.morphologyDrills.id,
-        set: {
-          unitId: sql`excluded.unit_id`,
-          skillId: sql`excluded.skill_id`,
-          drillKind: sql`excluded.drill_kind`,
-          root: sql`excluded.root`,
-          promptEn: sql`excluded.prompt_en`,
-          germanTip: sql`excluded.german_tip`,
-          memoryTip: sql`COALESCE(excluded.memory_tip, morphology_drills.memory_tip)`,
-          stemAr: sql`excluded.stem_ar`,
-          morphemes: sql`excluded.morphemes`,
-          distractors: sql`excluded.distractors`,
-          resultAr: sql`excluded.result_ar`,
-          resultPlain: sql`excluded.result_plain`,
-          resultTr: sql`excluded.result_tr`,
-          explanation: sql`excluded.explanation`,
-          errorTagTarget: sql`excluded.error_tag_target`,
-          sortOrder: sql`excluded.sort_order`,
-        },
-      })
-  );
+  const allMorphology = loadedBundles.flatMap(({ bundle }) => bundle.morphologyDrills ?? []);
+  if (allMorphology.length > 0) {
+    await batchUpsert("morphology_drills", allMorphology, 40, (chunk) =>
+      db
+        .insert(schema.morphologyDrills)
+        .values(chunk as Array<typeof schema.morphologyDrills.$inferInsert>)
+        .onConflictDoUpdate({
+          target: schema.morphologyDrills.id,
+          set: {
+            unitId: sql`excluded.unit_id`,
+            skillId: sql`excluded.skill_id`,
+            drillKind: sql`excluded.drill_kind`,
+            root: sql`excluded.root`,
+            promptEn: sql`excluded.prompt_en`,
+            germanTip: sql`excluded.german_tip`,
+            memoryTip: sql`COALESCE(excluded.memory_tip, morphology_drills.memory_tip)`,
+            stemAr: sql`excluded.stem_ar`,
+            morphemes: sql`excluded.morphemes`,
+            distractors: sql`excluded.distractors`,
+            resultAr: sql`excluded.result_ar`,
+            resultPlain: sql`excluded.result_plain`,
+            resultTr: sql`excluded.result_tr`,
+            explanation: sql`excluded.explanation`,
+            errorTagTarget: sql`excluded.error_tag_target`,
+            sortOrder: sql`excluded.sort_order`,
+          },
+        })
+    );
+  }
 
   // 11. Graded Reading Passages
-  await batchUpsert("reading_passages", READING_PASSAGES, 15, (chunk) =>
-    db
-      .insert(schema.readingPassages)
-      .values(chunk as Array<typeof schema.readingPassages.$inferInsert>)
-      .onConflictDoUpdate({
-        target: schema.readingPassages.id,
-        set: {
-          unitId: sql`excluded.unit_id`,
-          slug: sql`excluded.slug`,
-          title: sql`excluded.title`,
-          format: sql`excluded.format`,
-          cefrBand: sql`excluded.cefr_band`,
-          difficulty: sql`excluded.difficulty`,
-          culturalNote: sql`excluded.cultural_note`,
-          germanNote: sql`excluded.german_note`,
-          lines: sql`excluded.lines`,
-          questions: sql`excluded.questions`,
-          sortOrder: sql`excluded.sort_order`,
-        },
-      })
-  );
+  const allPassages = loadedBundles.flatMap(({ bundle }) => bundle.readingPassages ?? []);
+  if (allPassages.length > 0) {
+    await batchUpsert("reading_passages", allPassages, 15, (chunk) =>
+      db
+        .insert(schema.readingPassages)
+        .values(chunk as Array<typeof schema.readingPassages.$inferInsert>)
+        .onConflictDoUpdate({
+          target: schema.readingPassages.id,
+          set: {
+            unitId: sql`excluded.unit_id`,
+            slug: sql`excluded.slug`,
+            title: sql`excluded.title`,
+            format: sql`excluded.format`,
+            cefrBand: sql`excluded.cefr_band`,
+            difficulty: sql`excluded.difficulty`,
+            culturalNote: sql`excluded.cultural_note`,
+            germanNote: sql`excluded.german_note`,
+            lines: sql`excluded.lines`,
+            questions: sql`excluded.questions`,
+            sortOrder: sql`excluded.sort_order`,
+          },
+        })
+    );
+  }
 
-  // 12. Backfill roots on lexemes linked to verb paradigms (now 20/20 Shami + 20/20 Algerian!)
+  // 12. Backfill roots on lexemes linked to verb paradigms
   let rootsLinked = 0;
-  for (const v of allVerbs) {
-    if (!v.root) continue;
-    const targetId = v.lexemeId ?? null;
-    if (targetId) {
-      await db
-        .update(schema.lexemes)
-        .set({ root: v.root })
-        .where(and(eq(schema.lexemes.id, targetId), sql`${schema.lexemes.root} is null`));
-      rootsLinked += 1;
-    }
+  for (const rawVerb of allVerbs) {
+    const v = rawVerb as { root?: string | null; lexemeId?: string | null };
+    if (!v.root || !v.lexemeId) continue;
+    await db
+      .update(schema.lexemes)
+      .set({ root: v.root })
+      .where(and(eq(schema.lexemes.id, v.lexemeId), sql`${schema.lexemes.root} is null`));
+    rootsLinked += 1;
   }
   console.log(`  ✓ verb roots backfilled: ${rootsLinked}`);
 

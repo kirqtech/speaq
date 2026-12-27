@@ -18,25 +18,8 @@ import {
   SHAMI_EXCLUSIVE,
 } from "../src/lib/arabic/phonology";
 
-import {
-  SHAMI_GRAMMAR_NOTES,
-  SHAMI_SKILLS,
-  SHAMI_UNITS,
-} from "../src/data/shami/structure";
-import { SHAMI_LEXEMES } from "../src/data/shami/lexemes";
-import { SHAMI_VERBS } from "../src/data/shami/verbs";
-import { SHAMI_SCENARIOS } from "../src/data/shami/scenarios";
-
-import {
-  ALGERIAN_GRAMMAR_NOTES,
-  ALGERIAN_SKILLS,
-  ALGERIAN_UNITS,
-} from "../src/data/algerian/structure";
-import { ALGERIAN_LEXEMES } from "../src/data/algerian/lexemes";
-import { ALGERIAN_EXPANSION } from "../src/data/algerian/expansion";
-import { ALGERIAN_VERBS } from "../src/data/algerian/verbs";
-import { ALGERIAN_SCENARIOS } from "../src/data/algerian/scenarios";
-
+import { LANGUAGE_PACKS } from "../src/lib/languages/registry";
+import type { LanguagePack } from "../src/lib/languages/types";
 import { CONTRAST_PAIRS } from "../src/data/contrast-pairs";
 import { MORPHOLOGY_DRILLS } from "../src/data/morphology";
 import { READING_PASSAGES } from "../src/data/passages";
@@ -1262,41 +1245,89 @@ function checkUnitContiguous(scope: string, unitList: UnitLike[]): void {
   }
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const jsonOutput = process.argv.includes("--json");
 
-  const shami: DialectBundle = {
-    dialectId: "shami",
-    units: SHAMI_UNITS,
-    grammarNotes: SHAMI_GRAMMAR_NOTES,
-    skills: SHAMI_SKILLS,
-    lexemes: SHAMI_LEXEMES,
-    verbs: SHAMI_VERBS,
-    scenarios: SHAMI_SCENARIOS,
-  };
+  const loadedEntries: Array<{ pack: LanguagePack; bundle: DialectBundle }> = [];
+  for (const pack of LANGUAGE_PACKS) {
+    for (const track of pack.tracks) {
+      const seed = await pack.loadCurriculum(track.id);
+      loadedEntries.push({
+        pack,
+        bundle: {
+          dialectId: track.id as DialectId,
+          units: seed.units as unknown as UnitLike[],
+          grammarNotes: seed.grammarNotes as unknown as GrammarNoteLike[],
+          skills: seed.skills as unknown as SkillLike[],
+          lexemes: seed.lexemes as unknown as LexemeLike[],
+          verbs: seed.verbs as unknown as VerbLike[],
+          scenarios: seed.scenarios as unknown as ScenarioLike[],
+        },
+      });
+    }
+  }
 
-  const algerian: DialectBundle = {
-    dialectId: "algerian",
-    units: ALGERIAN_UNITS,
-    grammarNotes: ALGERIAN_GRAMMAR_NOTES,
-    skills: ALGERIAN_SKILLS,
-    lexemes: [...ALGERIAN_LEXEMES, ...ALGERIAN_EXPANSION],
-    verbs: ALGERIAN_VERBS,
-    scenarios: ALGERIAN_SCENARIOS,
-  };
+  // Cross-pack ID uniqueness checks for lexemes and skills
+  const globalLexemeOwner = new Map<string, string>();
+  const globalSkillOwner = new Map<string, string>();
+  for (const { bundle } of loadedEntries) {
+    for (const lex of bundle.lexemes) {
+      const prev = globalLexemeOwner.get(lex.id);
+      if (prev && prev !== bundle.dialectId) {
+        addError(
+          "registry",
+          "cross_pack_lexeme_id",
+          lex.id,
+          `Lexeme ID "${lex.id}" collides across tracks "${prev}" and "${bundle.dialectId}"`
+        );
+      } else {
+        globalLexemeOwner.set(lex.id, bundle.dialectId);
+      }
+    }
+    for (const skill of bundle.skills) {
+      const prev = globalSkillOwner.get(skill.id);
+      if (prev && prev !== bundle.dialectId) {
+        addError(
+          "registry",
+          "cross_pack_skill_id",
+          skill.id,
+          `Skill ID "${skill.id}" collides across tracks "${prev}" and "${bundle.dialectId}"`
+        );
+      } else {
+        globalSkillOwner.set(skill.id, bundle.dialectId);
+      }
+    }
+  }
 
-  const bundles = [shami, algerian];
-  checkUnitContiguous("shami", shami.units);
-  checkUnitContiguous("algerian", algerian.units);
-  const verbStats: Record<string, VerbCompletenessStat> = {
-    shami: validateDialect(shami),
-    algerian: validateDialect(algerian),
-  };
+  const bundles = loadedEntries.map((e) => e.bundle);
+  const arabicBundles = loadedEntries
+    .filter((e) => e.pack.id === "arabic")
+    .map((e) => e.bundle);
+  const verbStats: Record<string, VerbCompletenessStat> = {};
+
+  for (const { pack, bundle } of loadedEntries) {
+    checkUnitContiguous(bundle.dialectId, bundle.units);
+    if (pack.id === "arabic") {
+      verbStats[bundle.dialectId] = validateDialect(bundle);
+    } else {
+      checkUniqueIds(bundle.dialectId, "unit", bundle.units);
+      checkUniqueIds(bundle.dialectId, "grammarNote", bundle.grammarNotes);
+      checkUniqueIds(bundle.dialectId, "skill", bundle.skills);
+      checkUniqueIds(bundle.dialectId, "lexeme", bundle.lexemes);
+      verbStats[bundle.dialectId] = {
+        dialectId: bundle.dialectId,
+        totalVerbs: bundle.verbs.length,
+        completePresentAndPast: 0,
+        incompleteVerbIds: [],
+      };
+    }
+  }
+
   const contrastCats = validateContrastPairs(CONTRAST_PAIRS);
-  const allUnitIds = new Set([...shami.units, ...algerian.units].map((u) => u.id));
-  const allSkillIds = new Set([...shami.skills, ...algerian.skills].map((s) => s.id));
+  const allUnitIds = new Set(bundles.flatMap((b) => b.units.map((u) => u.id)));
+  const allSkillIds = new Set(bundles.flatMap((b) => b.skills.map((s) => s.id)));
   validateMorphologyAndPassages(allUnitIds, allSkillIds);
-  const passageCoverage = auditPassageCoverage(bundles);
+  const passageCoverage = auditPassageCoverage(arabicBundles);
   const morphTips = collectMorphTipTelemetry();
   const nateqStats = validateNateqCorpus();
 
@@ -1401,4 +1432,7 @@ function main(): void {
   console.log(`\nPASS: 0 errors, ${warnings.length} warning(s).`);
 }
 
-main();
+void main().catch((err) => {
+  console.error("Validation failed:", err);
+  process.exit(1);
+});
