@@ -6,20 +6,29 @@ import {
   Amiri,
   Readex_Pro,
   IBM_Plex_Mono,
+  Sofia_Sans,
 } from "next/font/google";
 import "./globals.css";
 
 const spaceGrotesk = Space_Grotesk({
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-ui-loaded",
   display: "swap",
 });
 
 const fraunces = Fraunces({
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   weight: ["400", "500", "600"],
   variable: "--font-display-loaded",
+  display: "swap",
+});
+
+const sofiaSans = Sofia_Sans({
+  subsets: ["cyrillic", "latin-ext"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-cyrillic-loaded",
+  preload: false,
   display: "swap",
 });
 
@@ -34,6 +43,7 @@ const amiri = Amiri({
   subsets: ["arabic", "latin"],
   weight: ["400", "700"],
   variable: "--font-arabic-classical-loaded",
+  preload: false,
   display: "swap",
 });
 
@@ -41,21 +51,22 @@ const readexPro = Readex_Pro({
   subsets: ["arabic", "latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-arabic-display-loaded",
+  preload: false,
   display: "swap",
 });
 
 const ibmPlexMono = IBM_Plex_Mono({
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext", "cyrillic"],
   weight: ["400", "500"],
   variable: "--font-mono-loaded",
   display: "swap",
 });
 
 const DEFAULT_SITE_URL = "https://speaq.czett.tech";
-const SITE_TITLE = "speaq — Darja & Shami Arabic to A2";
+const SITE_TITLE = "speaq — Languages as they're actually spoken";
 const SITE_DESCRIPTION =
-  "Long-horizon spoken Arabic trainer for Algerian Darja and Levantine (Shami) with FSRS scheduling, Nateq integration, and adaptive harakat fading.";
-const OG_IMAGE_ALT = "speaq — Arabic as it's actually spoken.";
+  "Open-source spoken-language trainer built around how people actually talk. Flagship Arabic (Algerian Darja & Levantine Shami) plus German, Bulgarian, and Lithuanian starters. FSRS v6, pure BYOK Gemini, offline-ready PWA.";
+const OG_IMAGE_ALT = "speaq — Languages as they're actually spoken.";
 
 function resolveMetadataBase(): URL {
   const raw = process.env.NEXT_PUBLIC_SITE_URL?.trim();
@@ -124,13 +135,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`font-modern ${spaceGrotesk.variable} ${fraunces.variable} ${ibmPlexArabic.variable} ${amiri.variable} ${readexPro.variable} ${ibmPlexMono.variable}`}
+      className={`font-modern ${spaceGrotesk.variable} ${fraunces.variable} ${sofiaSans.variable} ${ibmPlexArabic.variable} ${amiri.variable} ${readexPro.variable} ${ibmPlexMono.variable}`}
       suppressHydrationWarning
     >
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var d=localStorage.getItem('speaq_dialect');if(!d){var m=document.cookie.match(/(?:^|; )speaq_dialect=([^;]*)/);if(m)d=decodeURIComponent(m[1]);}document.documentElement.dataset.dialect=d==='shami'?'shami':'algerian';}catch(e){document.documentElement.dataset.dialect='algerian';}})();`,
+            __html: `(function(){try{var d=localStorage.getItem('speaq_dialect');if(!d){var m=document.cookie.match(/(?:^|; )speaq_dialect=([^;]*)/);if(m)d=decodeURIComponent(m[1]);}var ok={shami:1,algerian:1,german:1,bulgarian:1,lithuanian:1};var t=d&&ok[d]?d:'algerian';document.documentElement.dataset.dialect=t;document.documentElement.dataset.dir=(t==='shami'||t==='algerian')?'rtl':'ltr';}catch(e){document.documentElement.dataset.dialect='algerian';document.documentElement.dataset.dir='rtl';}})();`,
           }}
         />
       </head>

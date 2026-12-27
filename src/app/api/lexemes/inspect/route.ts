@@ -2,10 +2,10 @@ import { NextResponse } from "next/server";
 import { and, eq, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getSessionUser } from "@/lib/auth";
-import { resolveTrackId } from "@/lib/languages/registry";
+import { getPackForTrack, resolveTrackId } from "@/lib/languages/registry";
 import { stripArabicDiacritics } from "@/lib/arabic/translit";
 
-function candidateStems(word: string): string[] {
+function candidateArabicStems(word: string): string[] {
   const clean = stripArabicDiacritics(word).replace(/[،؛؟,.!?()«»"':—–]/g, "").trim();
   if (!clean) return [];
   const out = new Set<string>([clean]);
@@ -58,7 +58,28 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const rawWord = searchParams.get("q") ?? "";
     const dialectId = resolveTrackId(searchParams.get("dialect"));
-    const stems = candidateStems(rawWord);
+    const pack = getPackForTrack(dialectId);
+    const isArabic = pack.id === "arabic";
+
+    const stems = isArabic
+      ? candidateArabicStems(rawWord)
+      : (() => {
+          const normalized = pack.scriptAdapter.normalizeForComparison(rawWord);
+          const stripped = pack.scriptAdapter.normalizeForComparison(
+            pack.scriptAdapter.stripDiacritics(rawWord)
+          );
+          const cleanedEdge = rawWord
+            .trim()
+            .replace(/^[.,!?;:"'()[\]{}…„“”«»—–]+|[.,!?;:"'()[\]{}…„“”«»—–]+$/g, "")
+            .toLowerCase();
+          const noApostrophe = cleanedEdge.replace(/['’]/g, "");
+          const variants = [normalized, stripped, cleanedEdge, noApostrophe];
+          // Recover contracted `'s` (e.g. German `geht's` / `gibt's` / `mach's` after apostrophe stripping)
+          if (noApostrophe.length >= 4 && noApostrophe.endsWith("s")) {
+            variants.push(`${noApostrophe.slice(0, -1)}'s`);
+          }
+          return Array.from(new Set(variants.filter((s) => s.length >= 2)));
+        })();
 
     if (!stems.length) {
       return NextResponse.json({ query: rawWord, primary: null, matches: [], rootSiblings: [], verb: null, contrasts: [], fsrsTracks: [] });
@@ -66,7 +87,15 @@ export async function GET(req: Request) {
 
     const db = getDb();
     const arrayLit = sql`ARRAY[${sql.join(stems.map((s) => sql`${s}`), sql`, `)}]::text[]`;
-    const coreStem = stems.sort((a, b) => a.length - b.length).find((s) => s.length >= 3) ?? stems[0]!;
+    const coreStem = isArabic
+      ? stems.sort((a, b) => a.length - b.length).find((s) => s.length >= 3) ?? stems[0]!
+      : stems[0]!;
+    const coreStemNoApos = coreStem.replace(/['’]/g, "");
+    const apostropheIlikes = isArabic
+      ? []
+      : stems
+          .filter((s) => s.includes("'"))
+          .map((s) => sql`${schema.lexemes.arabicPlain} ILIKE ${"%" + s + "%"}`);
 
     const exactMatches = await db
       .select()
@@ -74,15 +103,26 @@ export async function GET(req: Request) {
       .where(
         and(
           eq(schema.lexemes.dialectId, dialectId),
-          or(
-            sql`${schema.lexemes.arabicPlain} = ANY(${arrayLit})`,
-            sql`regexp_replace(regexp_replace(${schema.lexemes.arabicPlain}, '[أإآٱ]', 'ا', 'g'), 'ة$', 'ه') = ANY(${arrayLit})`,
-            sql`${schema.lexemes.arabicPlain} ILIKE ${"%" + coreStem + "%"}`
-          )
+          isArabic
+            ? or(
+                sql`${schema.lexemes.arabicPlain} = ANY(${arrayLit})`,
+                sql`regexp_replace(regexp_replace(${schema.lexemes.arabicPlain}, '[أإآٱ]', 'ا', 'g'), 'ة$', 'ه') = ANY(${arrayLit})`,
+                sql`${schema.lexemes.arabicPlain} ILIKE ${"%" + coreStem + "%"}`
+              )
+            : or(
+                sql`LOWER(${schema.lexemes.arabicPlain}) = ANY(${arrayLit})`,
+                sql`REPLACE(LOWER(${schema.lexemes.arabicPlain}), '''', '') = ANY(${arrayLit})`,
+                sql`LOWER(${schema.lexemes.arabicVoweled}) = ANY(${arrayLit})`,
+                sql`${schema.lexemes.arabicPlain} ILIKE ${"%" + coreStem + "%"}`,
+                sql`REPLACE(LOWER(${schema.lexemes.arabicPlain}), '''', '') ILIKE ${"%" + coreStemNoApos + "%"}`,
+                ...apostropheIlikes
+              )
         )
       )
       .orderBy(
-        sql`CASE WHEN ${schema.lexemes.arabicPlain} = ANY(${arrayLit}) THEN 0 ELSE 1 END`,
+        isArabic
+          ? sql`CASE WHEN ${schema.lexemes.arabicPlain} = ANY(${arrayLit}) THEN 0 ELSE 1 END`
+          : sql`CASE WHEN LOWER(${schema.lexemes.arabicPlain}) = ANY(${arrayLit}) OR REPLACE(LOWER(${schema.lexemes.arabicPlain}), '''', '') = ANY(${arrayLit}) THEN 0 ELSE 1 END`,
         schema.lexemes.a1Tier,
         sql`length(${schema.lexemes.arabicPlain})`,
         schema.lexemes.frequencyRank
@@ -118,6 +158,7 @@ export async function GET(req: Request) {
             or(
               eq(schema.verbParadigms.lexemeId, primary.id),
               eq(schema.verbParadigms.lemmaPlain, primary.arabicPlain),
+              sql`LOWER(${schema.verbParadigms.lemmaPlain}) = LOWER(${primary.arabicPlain})`,
               ...(primary.root ? [eq(schema.verbParadigms.root, primary.root)] : [])
             )
           )
@@ -126,12 +167,15 @@ export async function GET(req: Request) {
       verb = verbRows[0] ?? null;
     }
 
-    const contrastCol = dialectId === "shami" ? schema.contrastPairs.shamiPlain : schema.contrastPairs.algerianPlain;
-    const contrasts = await db
-      .select()
-      .from(schema.contrastPairs)
-      .where(sql`${contrastCol} ILIKE ${"%" + coreStem + "%"}`)
-      .limit(3);
+    const contrasts = pack.features.hasDialectContrast
+      ? await db
+          .select()
+          .from(schema.contrastPairs)
+          .where(
+            sql`${dialectId === "shami" ? schema.contrastPairs.shamiPlain : schema.contrastPairs.algerianPlain} ILIKE ${"%" + coreStem + "%"}`
+          )
+          .limit(3)
+      : [];
 
     let fsrsTracks: Array<{ skill: string; stability: number; reps: number; lapses: number; harakatStage: number }> = [];
     if (primary) {

@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { BookmarkPlus, Check, Loader2, Network, X } from "lucide-react";
-import type { DialectId } from "@/db/schema";
+import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
+import type { TrackId } from "@/lib/languages/types";
 import { friendlyMasteryLabel } from "@/lib/copy";
 import { SpeakButton } from "./SpeakButton";
 
@@ -73,7 +74,7 @@ export function WordInspector({
   onClose,
 }: {
   word: string | null;
-  dialectId: DialectId;
+  dialectId: TrackId;
   onSelectWord: (nextWord: string) => void;
   onClose: () => void;
 }) {
@@ -121,6 +122,18 @@ export function WordInspector({
   }, [word, dialectId]);
 
   if (!word) return null;
+
+  const pack = getPackForTrack(dialectId);
+  const meta = getTrackMeta(dialectId);
+  const dir = pack.dir;
+  const htmlLang = meta.tts.htmlLang;
+  const showTranslit = Boolean(pack.features.hasArabizi || pack.features.hasTranslitMode);
+  const masteryTracks = pack.features.hasHarakatFading
+    ? MASTERY_TRACKS
+    : MASTERY_TRACKS.filter((t) => t.skill !== "reading_plain");
+  const snapshotPronouns =
+    pack.morphology?.snapshotPronouns ?? (["ana", "enta", "enti", "ehna"] as const);
+  const pronounLabels = pack.morphology?.pronounLabels;
 
   const saveWord = async () => {
     if (!data?.primary) return;
@@ -185,7 +198,11 @@ export function WordInspector({
             </div>
           ) : !data?.primary ? (
             <div className="py-8 text-center">
-              <div className="arabic-inline mb-2 text-[2rem] text-[var(--text)]" lang="ar">
+              <div
+                className={`${dir === "rtl" ? "arabic-inline" : "target-inline"} mb-2 text-[2rem] text-[var(--text)]`}
+                lang={htmlLang}
+                dir={dir}
+              >
                 {word}
               </div>
               <p className="text-[0.84rem] text-[var(--muted)]">
@@ -199,15 +216,26 @@ export function WordInspector({
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div
-                      className="arabic-inline text-[2rem] font-bold text-[var(--text)]"
-                      lang="ar"
-                      dir="rtl"
+                      className={`${dir === "rtl" ? "arabic-inline text-[2rem]" : "target-inline text-[1.55rem]"} font-bold text-[var(--text)]`}
+                      lang={htmlLang}
+                      dir={dir}
                     >
                       {data.primary.arabicVoweled}
                     </div>
-                    <div className="font-mono text-[12px] text-[var(--accent-strong)]">
-                      {data.primary.translit.join(" · ")}
-                    </div>
+                    {showTranslit &&
+                      (() => {
+                        const targetNorm = pack.scriptAdapter.normalizeForComparison(
+                          data.primary.arabicVoweled
+                        );
+                        const filtered = data.primary.translit.filter(
+                          (t) => pack.scriptAdapter.normalizeForComparison(t) !== targetNorm
+                        );
+                        return filtered.length > 0 ? (
+                          <div className="font-mono text-[12px] text-[var(--accent-strong)]">
+                            {filtered.join(" · ")}
+                          </div>
+                        ) : null;
+                      })()}
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
                     <SpeakButton
@@ -232,9 +260,9 @@ export function WordInspector({
                   <div className="mt-3 border-t border-[var(--border)] pt-3">
                     <div className="flex items-start justify-between gap-2">
                       <div
-                        className="arabic-inline text-[1.15rem] leading-[1.7] text-[var(--text)]"
-                        lang="ar"
-                        dir="rtl"
+                        className={`${dir === "rtl" ? "arabic-inline text-[1.15rem] leading-[1.7]" : "target-inline text-[1.02rem] leading-[1.55]"} text-[var(--text)]`}
+                        lang={htmlLang}
+                        dir={dir}
                       >
                         {data.primary.exampleAr}
                       </div>
@@ -250,9 +278,13 @@ export function WordInspector({
                   </div>
                 )}
 
-                {/* 4-track Mastery Overview */}
-                <div className="mt-3.5 grid grid-cols-2 gap-2.5 border-t border-[var(--border)] pt-3.5">
-                  {MASTERY_TRACKS.map(({ skill, label }) => {
+                {/* Mastery Overview */}
+                <div
+                  className={`mt-3.5 grid gap-2.5 border-t border-[var(--border)] pt-3.5 ${
+                    masteryTracks.length === 3 ? "grid-cols-3" : "grid-cols-2"
+                  }`}
+                >
+                  {masteryTracks.map(({ skill, label }) => {
                     const found = data.fsrsTracks.find((t) => t.skill === skill);
                     const status = friendlyMasteryLabel(found?.stability ?? 0, found?.reps ?? 0);
                     const pct = MASTERY_PCT[status];
@@ -344,10 +376,13 @@ export function WordInspector({
               {data.verb && (
                 <div className="nateq-card p-4">
                   <div className="mb-2 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
-                    Conjugation Snapshot · {data.verb.lemmaAr}
+                    Conjugation Snapshot ·{" "}
+                    <span lang={htmlLang} dir={dir}>
+                      {data.verb.lemmaAr}
+                    </span>
                   </div>
                   <div className="grid grid-cols-2 gap-1.5 text-[0.78rem]">
-                    {(["ana", "enta", "enti", "ehna"] as const).map((p) => {
+                    {snapshotPronouns.map((p) => {
                       const f = data.verb!.conjugations.present?.[p];
                       if (!f) return null;
                       return (
@@ -355,8 +390,14 @@ export function WordInspector({
                           key={p}
                           className="rounded-[10px] border border-[var(--border)] bg-[var(--bg)]/50 px-2.5 py-2"
                         >
-                          <span className="font-mono text-[10px] text-[var(--muted)]">{p}: </span>
-                          <span className="arabic-inline font-semibold" lang="ar">
+                          <span className="font-mono text-[10px] text-[var(--muted)]">
+                            {pronounLabels?.[p] ?? p}:{" "}
+                          </span>
+                          <span
+                            className={`${dir === "rtl" ? "arabic-inline" : "target-inline"} font-semibold`}
+                            lang={htmlLang}
+                            dir={dir}
+                          >
                             {f.ar}
                           </span>
                         </div>
@@ -367,7 +408,7 @@ export function WordInspector({
               )}
 
               {/* Cross-dialect mirror */}
-              {data.contrasts.length > 0 && (
+              {pack.features.hasDialectContrast && data.contrasts.length > 0 && (
                 <div className="nateq-card p-4">
                   <div className="mb-2.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
                     Shami ↔ Darja Mirror

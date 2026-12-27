@@ -5,6 +5,9 @@
    Atmospheric craft palettes (no cold blue-slate gunmetal):
    - Shami (`:root` / `html[data-dialect="shami"]`): Damascus Walnut & Cedar Emerald
    - Algerian (`html[data-dialect="algerian"]`):     Warm Casbah Espresso, Terracotta & Mint
+   - German (`html[data-dialect="german"]`):         Warm Graphite, Brass & Slate Blue
+   - Bulgarian (`html[data-dialect="bulgarian"]`):   Deep Forest Slate, Balkan Sage & Mist
+   - Lithuanian (`html[data-dialect="lithuanian"]`): Baltic Obsidian, Amber & Pine
    ========================================================================== */
 
 :root,
@@ -93,7 +96,8 @@ html[data-dialect="shami"] {
     inset 0 -1px 0 rgba(0, 0, 0, 0.52),
     0 6px 20px rgba(0, 0, 0, 0.48);
 
-  --font-ui: var(--font-ui-loaded), "Space Grotesk", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-ui: var(--font-ui-loaded), var(--font-cyrillic-loaded), "Space Grotesk", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-cyrillic: var(--font-cyrillic-loaded), "Sofia Sans", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-display-loaded), "Fraunces", Georgia, serif;
   --font-arabic-modern: var(--font-arabic-modern-loaded), "IBM Plex Sans Arabic", "Noto Sans Arabic", "SF Arabic", "Segoe UI", sans-serif;
   --font-arabic-classical: var(--font-arabic-classical-loaded), "Amiri", "Noto Naskh Arabic", "Traditional Arabic", serif;
@@ -178,6 +182,126 @@ html[data-dialect="algerian"] {
     inset 0 -1px 0 rgba(0, 0, 0, 0.52),
     0 6px 20px rgba(0, 0, 0, 0.48);
   --shadow-soft: 0 30px 80px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(245, 241, 234, 0.06);
+}
+
+/* German — Warm Graphite, Brass & Slate Blue */
+html[data-dialect="german"] {
+  --bg: #090807;
+  --bg-elevated: #11100e;
+  --panel: #161412;
+  --panel-raised: #1e1c19;
+  --panel-soft: rgba(245, 241, 234, 0.035);
+
+  --text: #f5f1ea;
+  --text-soft: #d9d3c9;
+  --muted: #a19b92;
+  --faint: #8c867d;
+
+  --accent: #cfae62;
+  --accent-strong: #e6cc8c;
+  --accent-soft: rgba(207, 174, 98, 0.11);
+  --accent-line: rgba(207, 174, 98, 0.32);
+  --accent-glow: rgba(207, 174, 98, 0.14);
+  --accent-rgb: 207, 174, 98;
+
+  --note: #ca5f57;
+  --note-soft: rgba(202, 95, 87, 0.09);
+  --note-line: rgba(202, 95, 87, 0.28);
+
+  --voice: #8aa3ba;
+  --voice-soft: rgba(138, 163, 186, 0.11);
+  --voice-line: rgba(138, 163, 186, 0.28);
+  --voice-rgb: 138, 163, 186;
+
+  --next: rgba(217, 211, 201, 0.26);
+  --ink-on-accent: #0d0907;
+
+  --border: rgba(245, 241, 234, 0.075);
+  --border-strong: rgba(245, 241, 234, 0.13);
+  --border-glass: rgba(245, 241, 234, 0.065);
+  --border-hover: rgba(245, 241, 234, 0.17);
+  --top-surface: rgba(17, 16, 14, 0.985);
+  --typed-gradient: linear-gradient(180deg, #faf7f1 0%, #d9d3c9 100%);
+}
+
+/* Bulgarian — Deep Forest Slate, Balkan Sage & Mist */
+html[data-dialect="bulgarian"] {
+  --bg: #070908;
+  --bg-elevated: #0d120f;
+  --panel: #111613;
+  --panel-raised: #181f1b;
+  --panel-soft: rgba(245, 241, 234, 0.035);
+
+  --text: #f5f1ea;
+  --text-soft: #d5d7d4;
+  --muted: #989c97;
+  --faint: #848a84;
+
+  --accent: #5ca37e;
+  --accent-strong: #8ec7a8;
+  --accent-soft: rgba(92, 163, 126, 0.11);
+  --accent-line: rgba(92, 163, 126, 0.32);
+  --accent-glow: rgba(92, 163, 126, 0.14);
+  --accent-rgb: 92, 163, 126;
+
+  --note: #cb5f64;
+  --note-soft: rgba(203, 95, 100, 0.09);
+  --note-line: rgba(203, 95, 100, 0.28);
+
+  --voice: #b8c2c7;
+  --voice-soft: rgba(184, 194, 199, 0.105);
+  --voice-line: rgba(184, 194, 199, 0.28);
+  --voice-rgb: 184, 194, 199;
+
+  --next: rgba(213, 215, 212, 0.26);
+  --ink-on-accent: #0d0907;
+
+  --border: rgba(245, 241, 234, 0.075);
+  --border-strong: rgba(245, 241, 234, 0.13);
+  --border-glass: rgba(245, 241, 234, 0.065);
+  --border-hover: rgba(245, 241, 234, 0.17);
+  --top-surface: rgba(13, 18, 15, 0.985);
+  --typed-gradient: linear-gradient(180deg, #f8faf8 0%, #d5d7d4 100%);
+}
+
+/* Lithuanian — Baltic Obsidian, Amber & Pine */
+html[data-dialect="lithuanian"] {
+  --bg: #090806;
+  --bg-elevated: #0e100d;
+  --panel: #121512;
+  --panel-raised: #1a1e19;
+  --panel-soft: rgba(245, 241, 234, 0.035);
+
+  --text: #f5f1ea;
+  --text-soft: #d9d4c7;
+  --muted: #9e9a90;
+  --faint: #8a867c;
+
+  --accent: #d89c46;
+  --accent-strong: #ecc07a;
+  --accent-soft: rgba(216, 156, 70, 0.11);
+  --accent-line: rgba(216, 156, 70, 0.32);
+  --accent-glow: rgba(216, 156, 70, 0.14);
+  --accent-rgb: 216, 156, 70;
+
+  --note: #c86258;
+  --note-soft: rgba(200, 98, 88, 0.09);
+  --note-line: rgba(200, 98, 88, 0.28);
+
+  --voice: #3e9a6b;
+  --voice-soft: rgba(62, 154, 107, 0.11);
+  --voice-line: rgba(62, 154, 107, 0.28);
+  --voice-rgb: 62, 154, 107;
+
+  --next: rgba(217, 212, 199, 0.26);
+  --ink-on-accent: #0d0907;
+
+  --border: rgba(245, 241, 234, 0.075);
+  --border-strong: rgba(245, 241, 234, 0.13);
+  --border-glass: rgba(245, 241, 234, 0.065);
+  --border-hover: rgba(245, 241, 234, 0.17);
+  --top-surface: rgba(14, 16, 13, 0.985);
+  --typed-gradient: linear-gradient(180deg, #faf7f0 0%, #d9d4c7 100%);
 }
 
 /* Arabic optical font-size parity */
@@ -266,8 +390,21 @@ html.font-display {
     color: var(--text);
   }
 
-  [lang="ar"] {
+  [lang^="ar"] {
     font-family: var(--font-arabic);
+    unicode-bidi: isolate;
+  }
+
+  [lang^="bg"] {
+    font-family: var(--font-cyrillic);
+    font-feature-settings: "locl" 1;
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+
+  [lang^="de"],
+  [lang^="lt"] {
+    direction: ltr;
     unicode-bidi: isolate;
   }
 
@@ -495,6 +632,17 @@ html.font-display {
   pointer-events: none;
   content: "";
   border-radius: inherit;
+  background-image:
+    linear-gradient(to right, rgba(245, 241, 234, 0.022) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(245, 241, 234, 0.022) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 88% 78% at 50% 22%, #000 0%, rgba(0, 0, 0, 0.42) 48%, transparent 84%);
+  -webkit-mask-image: radial-gradient(ellipse 88% 78% at 50% 22%, #000 0%, rgba(0, 0, 0, 0.42) 48%, transparent 84%);
+}
+
+html[data-dialect="algerian"] .hero-lattice::before,
+html[data-dialect="shami"] .hero-lattice::before,
+html[data-dir="rtl"] .hero-lattice::before {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64' fill='none'%3E%3Cg stroke='%23f5f1ea' stroke-opacity='0.025' stroke-width='0.8'%3E%3Crect x='17' y='17' width='30' height='30'/%3E%3Crect x='17' y='17' width='30' height='30' transform='rotate(45 32 32)'/%3E%3Cpath d='M0 32L32 0L64 32L32 64Z' stroke-opacity='0.014'/%3E%3C/g%3E%3C/svg%3E");
   background-size: 64px 64px;
   mask-image: radial-gradient(ellipse 88% 78% at 50% 22%, #000 0%, rgba(0, 0, 0, 0.48) 46%, transparent 84%);
@@ -788,7 +936,7 @@ html.font-display {
 .speaq-switch[data-state="checked"]::after,
 .speaq-switch.is-checked::after,
 .speaq-switch.is-on::after {
-  background: #fff9f2;
+  background: var(--ink-on-accent);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
   transform: translate(18px, -50%);
 }
@@ -952,6 +1100,33 @@ html.font-display {
   unicode-bidi: isolate;
 }
 
+/* Neutral target-script display helpers for LTR tracks */
+.target-display {
+  font-size: clamp(1.75rem, 1.25rem + 2.2vw, 2.85rem);
+  line-height: 1.35;
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+  direction: ltr;
+  unicode-bidi: isolate;
+  transition: opacity 0.18s ease-out, filter 0.18s ease-out;
+}
+
+.target-display.is-ink-hidden {
+  opacity: 0.04;
+  filter: blur(8px);
+}
+
+.target-inline {
+  line-height: 1.55;
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+  unicode-bidi: isolate;
+}
+
+.target-reading {
+  line-height: 1.75;
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+  unicode-bidi: isolate;
+}
+
 /* Semantic feedback panels */
 .feedback-panel-ok {
   border: 1px solid var(--correct-line);
@@ -1025,9 +1200,9 @@ html.font-display {
 }
 
 .button--primary kbd {
-  border-color: rgba(13, 9, 7, 0.28);
-  background: rgba(13, 9, 7, 0.16);
-  color: #0d0907;
+  border-color: color-mix(in srgb, var(--ink-on-accent) 28%, transparent);
+  background: color-mix(in srgb, var(--ink-on-accent) 16%, transparent);
+  color: var(--ink-on-accent);
 }
 
 /* Mobile bottom nav — opaque dock with soft top fade scrim (zero sliced text bleed) */
@@ -1466,6 +1641,22 @@ html.font-display {
 .word-feedback-pill.is-veiled {
   opacity: 0.04;
   filter: blur(7px);
+}
+
+.auth-gate-shell {
+  padding: clamp(16rem, 29vh, 17.5rem) 1.25rem 2rem;
+}
+
+@media (min-width: 640px) {
+  .auth-gate-shell {
+    padding-inline: 1.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .auth-gate-shell {
+    padding: 3rem 2rem 3rem clamp(3.5rem, 9vw, 8.5rem);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

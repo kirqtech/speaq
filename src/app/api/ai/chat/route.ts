@@ -8,7 +8,7 @@ import {
   BYOK_REQUIRED_MESSAGE,
   resolveGeminiKey,
 } from "@/lib/ai/byok";
-import { resolveTrackId, trackIdSchema } from "@/lib/languages/registry";
+import { getTrackMeta, resolveTrackId, trackIdSchema } from "@/lib/languages/registry";
 import { generateRoleplayTurn } from "@/lib/ai/gemini";
 import { todayIsoDate } from "@/lib/ai/models";
 
@@ -105,10 +105,10 @@ export async function POST(req: Request) {
       }
     }
 
+    const trackMeta = getTrackMeta(dialectId);
     let scenarioContext =
-      dialectId === "shami"
-        ? "Casual everyday chat with a friendly Damascus/Beirut friend over coffee."
-        : "Casual everyday chat with a friendly Algiers friend at a neighborhood café.";
+      trackMeta.prompts.chatSettingContext ??
+      `Casual everyday chat with a friendly ${trackMeta.shortName} speaker over coffee.`;
 
     if (parsed.data.scenarioId) {
       const [sc] = await db

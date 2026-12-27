@@ -12,25 +12,28 @@ import {
   VolumeX,
   XCircle,
 } from "lucide-react";
-import type { DialectId } from "@/db/schema";
+import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
+import type { TrackId, TextDirection } from "@/lib/languages/types";
 import type { ExerciseItem, ExerciseKind } from "@/lib/engine/types";
 import { friendlyErrorTag } from "@/lib/copy";
-import { splitBidiSegments } from "@/lib/bidi";
+import { splitScriptSegments } from "@/lib/bidi";
 import { ClickableArabic } from "../ClickableArabic";
 import { SpeakButton } from "../SpeakButton";
 
 export function BidiText({
   text,
   className = "",
+  dir = "rtl",
 }: {
   text: string;
   className?: string;
+  dir?: TextDirection;
 }) {
   const cleaned = text.replace(/`([^`]+)`/g, "$1");
   return (
     <span dir="ltr" className={className} style={{ unicodeBidi: "isolate" }}>
-      {splitBidiSegments(cleaned).map((seg, idx) =>
-        seg.isArabic ? (
+      {splitScriptSegments(cleaned, dir).map((seg, idx) =>
+        seg.isRtl ? (
           <bdi key={idx} dir="rtl" lang="ar" className="arabic-inline font-semibold">
             {seg.text}
           </bdi>
@@ -137,8 +140,10 @@ export function isTypingKind(item: ExerciseItem): boolean {
   if (
     item.kind === "type_arabizi" ||
     item.kind === "type_arabic" ||
+    item.kind === "type_target" ||
     item.kind === "free_translate" ||
-    item.kind === "dictation_arabizi"
+    item.kind === "dictation_arabizi" ||
+    item.kind === "dictation"
   ) {
     return true;
   }
@@ -162,7 +167,8 @@ export function isEarFirstKind(kind: ExerciseKind): boolean {
   return (
     kind === "audio_first_pick" ||
     kind === "minimal_pair_snipe" ||
-    kind === "dictation_arabizi"
+    kind === "dictation_arabizi" ||
+    kind === "dictation"
   );
 }
 
@@ -235,7 +241,7 @@ function stopSharedCue() {
   }
 }
 
-export function useAudioCue(text: string | undefined, dialectId: DialectId): AudioCueController {
+export function useAudioCue(text: string | undefined, dialectId: TrackId): AudioCueController {
   const [status, setStatus] = useState<AudioCueController["status"]>("idle");
   const [error, setError] = useState<string | null>(null);
   const [hasSpeechFallback, setHasSpeechFallback] = useState(false);
@@ -399,16 +405,20 @@ export function useAudioCue(text: string | undefined, dialectId: DialectId): Aud
           return;
         }
         const isAutoplayBlock =
-          isAutoPlay ||
-          (err instanceof DOMException && err.name === "NotAllowedError");
+          err instanceof DOMException && err.name === "NotAllowedError";
         if (isAutoplayBlock) {
           setStatus("blocked");
           setError(null);
         } else {
           const fallbackStarted = playSpeechFallback(slow, "error");
           if (!fallbackStarted) {
-            setStatus("error");
-            setError("Audio is unavailable right now.");
+            if (isAutoPlay) {
+              setStatus("blocked");
+              setError(null);
+            } else {
+              setStatus("error");
+              setError("Audio is unavailable right now.");
+            }
           }
         }
       }
@@ -581,9 +591,24 @@ export function HintLadderBar({
 
 export function RuleIntroBanner({
   intro,
+  dialectId,
 }: {
   intro: NonNullable<ExerciseItem["grammarRuleIntro"]>;
+  dialectId?: TrackId;
 }) {
+  const pack = dialectId ? getPackForTrack(dialectId) : null;
+  const meta = dialectId ? getTrackMeta(dialectId) : null;
+  const dir = pack?.dir ?? "rtl";
+  const htmlLang = meta?.tts.htmlLang ?? "ar";
+  const showTr = pack
+    ? Boolean(
+        intro.exampleTr &&
+          (pack.features.hasArabizi || pack.features.hasTranslitMode) &&
+          pack.scriptAdapter.normalizeForComparison(intro.exampleTr) !==
+            pack.scriptAdapter.normalizeForComparison(intro.exampleAr)
+      )
+    : Boolean(intro.exampleTr);
+
   return (
     <div className="note-card mb-4 flex w-full max-w-[38rem] flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[var(--note-line)] bg-[var(--note-soft)] px-4 py-3 text-[0.8rem]">
       <div className="min-w-0 flex-1">
@@ -591,14 +616,20 @@ export function RuleIntroBanner({
           New pattern · {intro.title}
         </div>
         <div className="mt-0.5 text-[var(--text-soft)]">
-          <BidiText text={intro.summary} />
+          <BidiText text={intro.summary} dir={dir} />
         </div>
       </div>
       <div className="shrink-0 text-right">
-        <div className="arabic-inline text-[1.1rem] font-semibold text-[var(--text)]" lang="ar">
+        <div
+          className={`${dir === "rtl" ? "arabic-inline text-[1.1rem]" : "target-inline text-[1rem]"} font-semibold text-[var(--text)]`}
+          lang={htmlLang}
+          dir={dir}
+        >
           {intro.exampleAr}
         </div>
-        <div className="font-mono text-[10.5px] text-[var(--muted)]">{intro.exampleTr}</div>
+        {showTr && (
+          <div className="font-mono text-[10.5px] text-[var(--muted)]">{intro.exampleTr}</div>
+        )}
       </div>
     </div>
   );
@@ -688,7 +719,7 @@ export function AnswerFeedbackBanner({
   onInspectWord,
 }: {
   current: ExerciseItem;
-  dialectId: DialectId;
+  dialectId: TrackId;
   feedback: AnswerFeedbackState;
   isIntroStage: boolean;
   remedialAdded: boolean;
@@ -700,12 +731,25 @@ export function AnswerFeedbackBanner({
   onOverride: () => void;
   onInspectWord?: (word: string) => void;
 }) {
+  const pack = getPackForTrack(dialectId);
+  const meta = getTrackMeta(dialectId);
+  const dir = pack.dir;
+  const htmlLang = meta.tts.htmlLang;
+  const showTranslit = Boolean(
+    current.expectedTranslit[0] &&
+      (pack.features.hasArabizi || pack.features.hasTranslitMode) &&
+      pack.scriptAdapter.normalizeForComparison(current.expectedTranslit[0]) !==
+        pack.scriptAdapter.normalizeForComparison(current.expectedArabic)
+  );
+
   const canOfferOverride =
     !feedback.aiJudged &&
     (current.kind === "type_arabizi" ||
       current.kind === "type_arabic" ||
+      current.kind === "type_target" ||
       current.kind === "tile_build" ||
       current.kind === "dictation_arabizi" ||
+      current.kind === "dictation" ||
       (current.kind === "register_swap" && !current.options?.length));
 
   return (
@@ -740,34 +784,40 @@ export function AnswerFeedbackBanner({
               </span>
               {!feedback.wasCorrect && feedback.diagnosis?.tag && (
                 <span className="rounded-full border border-[var(--border-strong)] bg-black/25 px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--text-soft)]">
-                  {friendlyErrorTag(feedback.diagnosis.tag)}
+                  {friendlyErrorTag(feedback.diagnosis.tag, dialectId)}
                 </span>
               )}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-[0.84rem]">
-              <span className="arabic-inline text-[1.2rem] font-semibold text-[var(--text)]" lang="ar">
+              <span
+                className={`${dir === "rtl" ? "arabic-inline text-[1.2rem]" : "target-inline text-[1.06rem]"} font-semibold text-[var(--text)]`}
+                lang={htmlLang}
+                dir={dir}
+              >
                 {current.expectedArabic}
               </span>
               <SpeakButton text={current.expectedArabic} dialectId={dialectId} variant="icon" />
               <SpeakButton text={current.expectedArabic} dialectId={dialectId} slow variant="icon" />
-              <span className="font-mono text-[12px] text-[var(--text-soft)]">
-                {current.expectedTranslit[0]}
-              </span>
+              {showTranslit && (
+                <span className="font-mono text-[12px] text-[var(--text-soft)]">
+                  {current.expectedTranslit[0]}
+                </span>
+              )}
               <span className="text-[var(--muted)]">— {current.expectedEn}</span>
             </div>
             {feedback.wasCorrect && feedback.softNote && (
               <p className="m-0 mt-1.5 font-mono text-[11px] text-[var(--warn)]">
-                <BidiText text={feedback.softNote} />
+                <BidiText text={feedback.softNote} dir={dir} />
               </p>
             )}
             {!feedback.wasCorrect && feedback.diagnosis?.explanation && (
               <p className="m-0 mt-1.5 text-[0.82rem] text-[var(--text-soft)]">
-                <BidiText text={feedback.diagnosis.explanation} />
+                <BidiText text={feedback.diagnosis.explanation} dir={dir} />
               </p>
             )}
             {current.memoryTip && !feedback.wasCorrect && (
               <p className="m-0 mt-1.5 font-mono text-[11px] text-[var(--note)]">
-                Tip: <BidiText text={current.memoryTip} />
+                Tip: <BidiText text={current.memoryTip} dir={dir} />
               </p>
             )}
             {feedback.coachingQuotaBlocked && (
@@ -778,11 +828,24 @@ export function AnswerFeedbackBanner({
             {current.exampleAr && (
               <div className="mt-2.5 border-t border-white/[0.07] pt-2 text-[0.78rem]">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="arabic-reading min-w-0 text-[1.08rem] text-[var(--text)]">
+                  <div
+                    className={`${dir === "rtl" ? "arabic-reading text-[1.08rem]" : "target-reading text-[0.98rem]"} min-w-0 text-[var(--text)]`}
+                    dir={dir}
+                  >
                     {onInspectWord ? (
-                      <ClickableArabic text={current.exampleAr} onInspect={onInspectWord} />
+                      <ClickableArabic
+                        text={current.exampleAr}
+                        onInspect={onInspectWord}
+                        dir={dir}
+                        lang={htmlLang}
+                        wordCharRegex={pack.scriptAdapter.wordCharRegex}
+                      />
                     ) : (
-                      <span className="arabic-inline" lang="ar">
+                      <span
+                        className={dir === "rtl" ? "arabic-inline" : "target-inline"}
+                        lang={htmlLang}
+                        dir={dir}
+                      >
                         {current.exampleAr}
                       </span>
                     )}

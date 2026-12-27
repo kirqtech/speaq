@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, BookOpen, Eye, EyeOff, Loader2 } from "lucide-react";
-import type { DialectId } from "@/db/schema";
+import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
+import type { TrackId } from "@/lib/languages/types";
 import { aiFetch } from "@/lib/ai/client";
 import { playTactile } from "@/lib/audio/tactile";
 import type { ExerciseItem, ExerciseOption } from "@/lib/engine/types";
@@ -51,7 +52,7 @@ export function SessionPlayer({
 }: {
   sessionId: string | null;
   title: string;
-  dialectId: DialectId;
+  dialectId: TrackId;
   mode: string;
   skillId?: string | null;
   unitId?: string | null;
@@ -115,6 +116,9 @@ export function SessionPlayer({
   const current = queue[currentIndex];
   const baseKey = (id: string) => id.replace(/:retry$/, "");
   const sfx = prefs.soundEffects;
+  const pack = useMemo(() => getPackForTrack(dialectId), [dialectId]);
+  const meta = useMemo(() => getTrackMeta(dialectId), [dialectId]);
+  const showTranslit = Boolean(pack.features.hasArabizi || pack.features.hasTranslitMode);
 
   const activeAudioText = useMemo(() => {
     if (!current) return undefined;
@@ -524,11 +528,13 @@ export function SessionPlayer({
     }
   }, [current, feedback, dialectId]);
 
-  const displayedArabic = showFullHarakatPeek
-    ? current?.promptArabicFull ?? current?.promptArabic
-    : current?.promptArabic;
+  const displayedArabic =
+    pack.features.hasHarakatFading && showFullHarakatPeek
+      ? current?.promptArabicFull ?? current?.promptArabic
+      : current?.promptArabic;
   const canToggleVowels = Boolean(
-    current?.promptArabicFull &&
+    pack.features.hasHarakatFading &&
+      current?.promptArabicFull &&
       current.promptArabicFull !== current.promptArabic &&
       (current.kind !== "cloze" || maskClozeVoweled(current))
   );
@@ -653,16 +659,16 @@ export function SessionPlayer({
 
   const matchedInlineRule = useMemo(() => {
     if (!grammarNote || !current || current.kind !== "teach_card") return null;
-    const plain = current.expectedPlain.replace(/[\u064B-\u065F\u0670\u0640]/g, "").trim();
+    const plain = pack.scriptAdapter.stripDiacritics(current.expectedPlain).trim();
     if (!plain || plain.length < 2) return null;
     const firstWord = plain.split(/\s+/)[0] ?? plain;
     return (
       grammarNote.rules.find((r) => {
-        const ex = r.exampleAr.replace(/[\u064B-\u065F\u0670\u0640]/g, "");
+        const ex = pack.scriptAdapter.stripDiacritics(r.exampleAr);
         return ex.includes(plain) || (firstWord.length >= 3 && ex.includes(firstWord));
       }) ?? null
     );
-  }, [grammarNote, current]);
+  }, [grammarNote, current, pack]);
 
   if (finished) {
     return (
@@ -684,6 +690,7 @@ export function SessionPlayer({
           </div>
         )}
         <SessionSummaryView
+          dialectId={dialectId}
           accuracyPct={accuracyPct}
           firstTryCorrect={firstTryCorrect}
           firstTryCount={firstTryCount}
@@ -892,22 +899,34 @@ export function SessionPlayer({
           )}
           {grammarNote.rules.length > 0 && (
             <div className="mt-3 flex flex-col divide-y divide-[var(--border)] border-t border-[var(--border)]">
-              {grammarNote.rules.map((r, i) => (
-                <div key={i} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[0.78rem] font-semibold text-[var(--text)]">{r.label}</div>
-                    <div className="font-mono text-[10.5px] text-[var(--muted)]">
-                      {r.pattern} · {r.exampleTr}
+              {grammarNote.rules.map((r, i) => {
+                const showRuleTr = Boolean(
+                  r.exampleTr &&
+                    showTranslit &&
+                    pack.scriptAdapter.normalizeForComparison(r.exampleTr) !==
+                      pack.scriptAdapter.normalizeForComparison(r.exampleAr)
+                );
+                return (
+                  <div key={i} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[0.78rem] font-semibold text-[var(--text)]">{r.label}</div>
+                      <div className="font-mono text-[10.5px] text-[var(--muted)]">
+                        {showRuleTr ? `${r.pattern} · ${r.exampleTr}` : r.pattern}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`${pack.dir === "rtl" ? "arabic-inline text-[1.15rem]" : "target-inline text-[1.02rem]"} font-semibold text-[var(--text)]`}
+                        lang={meta.tts.htmlLang}
+                        dir={pack.dir}
+                      >
+                        {r.exampleAr}
+                      </span>
+                      <SpeakButton text={r.exampleAr} dialectId={dialectId} variant="icon" />
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="arabic-inline text-[1.15rem] font-semibold text-[var(--text)]" lang="ar">
-                      {r.exampleAr}
-                    </span>
-                    <SpeakButton text={r.exampleAr} dialectId={dialectId} variant="icon" />
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
           {grammarNote.pitfalls?.length > 0 && (
@@ -937,7 +956,9 @@ export function SessionPlayer({
           onAdvanceHint={advanceHint}
         />
 
-        {current.grammarRuleIntro && !feedback && <RuleIntroBanner intro={current.grammarRuleIntro} />}
+        {current.grammarRuleIntro && !feedback && (
+          <RuleIntroBanner intro={current.grammarRuleIntro} dialectId={dialectId} />
+        )}
 
         {current.kind !== "teach_card" && (
           <p className="m-0 mb-3 text-center text-[0.9rem] text-[var(--muted)]">
@@ -1037,7 +1058,15 @@ export function SessionPlayer({
             onClick={advanceHint}
             className="mt-4 min-h-[2.75rem] rounded-full border border-white/10 bg-white/[0.02] px-4 py-1 text-[0.76rem] text-[var(--muted)] hover:border-[var(--note-line)] hover:text-[var(--text)] sm:min-h-[2rem]"
           >
-            {hintLevel === 0 ? "Need a nudge?" : hintLevel === 1 ? "Show letter shape" : "Reveal sound"}
+            {hintLevel === 0
+              ? "Need a nudge?"
+              : hintLevel === 1
+                ? pack.features.hasArabizi
+                  ? "Show letter shape"
+                  : "Show word shape"
+                : pack.features.hasArabizi
+                  ? "Reveal sound"
+                  : "Reveal answer"}
           </button>
         )}
 

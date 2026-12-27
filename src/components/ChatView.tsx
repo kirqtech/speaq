@@ -11,8 +11,10 @@ import {
   Send,
   Sparkles,
 } from "lucide-react";
-import type { ChatFeedback, DialectId } from "@/db/schema";
+import type { ChatFeedback } from "@/db/schema";
 import { aiFetch } from "@/lib/ai/client";
+import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
+import type { TrackId } from "@/lib/languages/types";
 import { ClickableArabic } from "./ClickableArabic";
 import { LiveVoicePanel, type LiveUnitSummary } from "./LiveVoicePanel";
 import { SpeakButton } from "./SpeakButton";
@@ -52,7 +54,7 @@ export function ChatView({
   units,
   forceBossCall = false,
 }: {
-  dialectId: DialectId;
+  dialectId: TrackId;
   scenarios: Array<{ id: string; title: string; setting: string; slug?: string }>;
   onInspectWord: (word: string) => void;
   activeUnitId?: string;
@@ -199,6 +201,17 @@ export function ChatView({
     }
   };
 
+  const activePack = getPackForTrack(dialectId);
+  const activeMeta = getTrackMeta(dialectId);
+  const textDir = activePack.dir;
+  const htmlLang = activeMeta.tts.htmlLang;
+  const wordCharRegex = activePack.scriptAdapter.wordCharRegex;
+  const hasHarakatFading = activePack.features.hasHarakatFading;
+  const showTranslit =
+    activePack.features.hasArabizi || Boolean(activePack.features.hasTranslitMode);
+  const registerLabel = activeMeta.prompts.registerComparisonLabel ?? "Textbook phrasing";
+  const otherDialectLabel = activeMeta.prompts.judgeOtherLabel;
+
   const activeTabStyle = {
     background: "var(--raised-surface)",
     boxShadow: "var(--raised-shadow)",
@@ -294,10 +307,10 @@ export function ChatView({
           <div className="flex flex-col gap-3 border-b border-[var(--border)] pb-3.5 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <h2 className="font-display-serif m-0 text-[1.24rem] font-semibold text-[var(--text)]">
-                {dialectId === "shami" ? "Shami" : "Algerian Darja"} Tutor Chat
+                {getTrackMeta(dialectId).shortName} Tutor Chat
               </h2>
               <p className="m-0 mt-0.5 text-[0.82rem] text-[var(--muted)]">
-                Instant street-dialect feedback — real spoken Arabic, never textbook.
+                Instant spoken-register feedback — natural everyday speech, never textbook.
               </p>
             </div>
             <select
@@ -323,13 +336,20 @@ export function ChatView({
             {messages.length === 0 ? (
               <div className="flex flex-1 flex-col items-center justify-center py-8 text-center">
                 <span
-                  className="arabic-inline mb-2 text-[2rem] leading-[1.75] text-[var(--accent)]"
-                  lang="ar"
+                  className={`${getPackForTrack(dialectId).dir === "rtl" ? "arabic-inline" : "font-display-serif"} mb-2 text-[2rem] leading-[1.75] text-[var(--accent)]`}
+                  lang={getTrackMeta(dialectId).tts.htmlLang}
+                  dir={getPackForTrack(dialectId).dir}
                 >
-                  {dialectId === "shami" ? "يَلَّا، كِيفَك اليُوم؟" : "وَاش رَاك، لَابَاس؟"}
+                  {dialectId === "shami"
+                    ? "يَلَّا، كِيفَك اليُوم؟"
+                    : dialectId === "algerian"
+                      ? "وَاش رَاك، لَابَاس؟"
+                      : getTrackMeta(dialectId).nativeName}
                 </span>
                 <p className="m-0 max-w-[26rem] text-[0.84rem] leading-relaxed text-[var(--muted)]">
-                  Reply in Arabic or Arabizi — even broken. Get instant street-dialect feedback and save useful words for review.
+                  {getPackForTrack(dialectId).features.hasArabizi
+                    ? "Reply in Arabic or Arabizi — even broken. Get instant street-dialect feedback and save useful words for review."
+                    : `Reply naturally in ${getTrackMeta(dialectId).shortName} — even broken. Get instant coaching and save useful words for review.`}
                 </p>
               </div>
             ) : (
@@ -345,8 +365,22 @@ export function ChatView({
                   {m.role === "assistant" ? (
                     <>
                       <div className="flex items-start justify-between gap-2.5">
-                        <div className="min-w-0 flex-1 text-[1.32rem] font-semibold leading-[1.75] text-[var(--text)]">
-                          <ClickableArabic text={m.arabic ?? ""} onInspect={onInspectWord} />
+                        <div
+                          className={`min-w-0 flex-1 ${
+                            textDir === "rtl"
+                              ? "text-[1.32rem] leading-[1.75]"
+                              : "text-[1.06rem] leading-[1.55]"
+                          } font-semibold text-[var(--text)]`}
+                          dir={textDir}
+                          lang={htmlLang}
+                        >
+                          <ClickableArabic
+                            text={m.arabic ?? ""}
+                            dir={textDir}
+                            lang={htmlLang}
+                            wordCharRegex={wordCharRegex}
+                            onInspect={onInspectWord}
+                          />
                         </div>
                         {m.arabic && (
                           <SpeakButton
@@ -357,16 +391,22 @@ export function ChatView({
                           />
                         )}
                       </div>
-                      <div className="font-mono text-[11px] text-[var(--accent-strong)]">
-                        {m.translit}
-                      </div>
+                      {showTranslit && m.translit && m.translit !== m.arabic && (
+                        <div className="font-mono text-[11px] text-[var(--accent-strong)]">
+                          {m.translit}
+                        </div>
+                      )}
                       <div className="text-[0.82rem] leading-relaxed text-[var(--text-soft)]">
                         {m.english}
                       </div>
                     </>
                   ) : (
                     <>
-                      <div className="break-words text-[0.95rem] leading-[1.75] text-[var(--text)]" dir="auto">
+                      <div
+                        className="break-words text-[0.95rem] leading-[1.75] text-[var(--text)]"
+                        dir={textDir}
+                        lang={htmlLang}
+                      >
                         {m.arabicPlain}
                       </div>
                       {m.feedback && (
@@ -379,17 +419,17 @@ export function ChatView({
                             )}
                             {m.feedback.fushaLeaks?.length ? (
                               <span className="rounded-full border border-[var(--error-line)] bg-[var(--error-soft)] px-2.5 py-0.5 text-[11px] text-[var(--error-strong)]">
-                                Formal Arabic: {m.feedback.fushaLeaks.join(", ")}
+                                {registerLabel}: {m.feedback.fushaLeaks.join(", ")}
                               </span>
                             ) : null}
-                            {m.feedback.dialectLeaks?.length ? (
+                            {activePack.features.hasDialectContrast && m.feedback.dialectLeaks?.length ? (
                               <span className="rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-2.5 py-0.5 text-[11px] text-[var(--note)]">
-                                Other dialect: {m.feedback.dialectLeaks.join(", ")}
+                                {otherDialectLabel ?? "Other dialect"}: {m.feedback.dialectLeaks.join(", ")}
                               </span>
                             ) : null}
                           </div>
                           {m.feedback.corrections?.map((c, ci) => (
-                            <div key={ci} className="leading-[1.75] text-[var(--text-soft)]" dir="auto">
+                            <div key={ci} className="leading-[1.75] text-[var(--text-soft)]" dir={textDir}>
                               <span className="line-through opacity-65">{c.original}</span> →{" "}
                               <strong className="text-[var(--accent-strong)]">{c.better}</strong>{" "}
                               <span className="text-[var(--muted)]">({c.reason})</span>
@@ -422,7 +462,11 @@ export function ChatView({
                                     ) : (
                                       <BookmarkPlus className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
                                     )}
-                                    <span className="arabic-inline leading-[1.6]" lang="ar">
+                                    <span
+                                      className={`${textDir === "rtl" ? "arabic-inline leading-[1.6]" : "font-medium"}`}
+                                      lang={htmlLang}
+                                      dir={textDir}
+                                    >
                                       {v.ar}
                                     </span>
                                     <span className="text-[var(--muted)]">{v.en}</span>
@@ -448,7 +492,10 @@ export function ChatView({
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Type Arabic or Arabizi..."
+              placeholder={
+                activeMeta.prompts.typingPlaceholder ?? `Type in ${activeMeta.shortName}...`
+              }
+              dir={textDir}
               className="min-h-[48px] min-w-0 flex-1 rounded-[12px] border border-[var(--border-strong)] bg-black/70 px-3.5 py-2.5 text-[1rem] text-[var(--text)] placeholder:text-[var(--muted)]/60 focus:border-[var(--accent)] focus:outline-none"
             />
             <button
@@ -528,13 +575,15 @@ export function ChatView({
                 <h3 className="font-display-serif m-0 text-[1.12rem] font-semibold text-[var(--text)]">
                   {story.title}
                 </h3>
-                <button
-                  type="button"
-                  onClick={() => setShowPlainStory((v) => !v)}
-                  className="min-h-[40px] rounded-full border border-[var(--border-strong)] bg-white/[0.04] px-3.5 text-[0.78rem] font-medium text-[var(--text-soft)] hover:text-[var(--text)]"
-                >
-                  {showPlainStory ? "Show vowels" : "Plain script"}
-                </button>
+                {hasHarakatFading && (
+                  <button
+                    type="button"
+                    onClick={() => setShowPlainStory((v) => !v)}
+                    className="min-h-[40px] rounded-full border border-[var(--border-strong)] bg-white/[0.04] px-3.5 text-[0.78rem] font-medium text-[var(--text-soft)] hover:text-[var(--text)]"
+                  >
+                    {showPlainStory ? "Show vowels" : "Plain script"}
+                  </button>
+                )}
               </div>
 
               <div className="space-y-2.5">
@@ -554,15 +603,28 @@ export function ChatView({
                         className="h-11 w-11"
                       />
                     </div>
-                    <div className="mt-1 text-[1.28rem] font-semibold leading-[1.75] text-[var(--text)]">
+                    <div
+                      className={`mt-1 ${
+                        textDir === "rtl"
+                          ? "text-[1.28rem] leading-[1.75]"
+                          : "text-[1.06rem] leading-[1.55]"
+                      } font-semibold text-[var(--text)]`}
+                      dir={textDir}
+                      lang={htmlLang}
+                    >
                       <ClickableArabic
-                        text={showPlainStory ? line.plain : line.ar}
+                        text={hasHarakatFading && showPlainStory ? line.plain : line.ar}
+                        dir={textDir}
+                        lang={htmlLang}
+                        wordCharRegex={wordCharRegex}
                         onInspect={onInspectWord}
                       />
                     </div>
-                    <div className="mt-0.5 font-mono text-[11px] text-[var(--muted)]">
-                      {line.tr}
-                    </div>
+                    {showTranslit && line.tr && line.tr !== line.ar && (
+                      <div className="mt-0.5 font-mono text-[11px] text-[var(--muted)]">
+                        {line.tr}
+                      </div>
+                    )}
                     <div className="mt-0.5 text-[0.82rem] leading-relaxed text-[var(--text-soft)]">
                       {line.en}
                     </div>

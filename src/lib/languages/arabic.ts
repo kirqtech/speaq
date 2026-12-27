@@ -6,6 +6,7 @@ import {
   stripArabicDiacritics,
   tokenizeArabicSentence,
 } from "@/lib/arabic/translit";
+import { tokenizeTiles } from "./defaults";
 import {
   classifyAnswerError,
   errorTagsForGrammarTag,
@@ -86,6 +87,19 @@ const ARABIC_ERROR_TAG_ELICITATION_HINTS: Record<string, string> = {
   shadda_miss:
     "Use common doubled-consonant words naturally (e.g., بَزَّاف / هَلَّق / شْوِيَّة) with clear articulation.",
 };
+
+const ARABIC_PRONOUN_LABELS: Record<string, string> = {
+  ana: "I (أنا)",
+  enta: "you m. (إنت / نت)",
+  enti: "you f. (إنتي / نتي)",
+  huwwe: "he (هو)",
+  hiyye: "she (هي)",
+  ehna: "we (نحن / حنا)",
+  entu: "you pl. (إنتو / نتوما)",
+  hunne: "they (هن / هوما)",
+};
+
+const ARABIC_SNAPSHOT_PRONOUNS = ["ana", "enta", "enti", "ehna"] as const;
 
 const ARABIC_DEBRIEF_SCORING_RULES =
   "Scoring rules (0-100 integers): fluencyScore (flow/turn-taking/completeness), purityScore (penalize Fusha or cross-dialect leaks), vocabReuseScore (use of target/natural spoken chunks).";
@@ -197,6 +211,11 @@ const shamiMeta: DialectVariantMeta = {
     coachLabel: "Levantine Shami",
     judgeLabel: "Levantine Shami",
     judgeOtherLabel: "Algerian Darja",
+    typingPlaceholder: "Type Arabic or Arabizi...",
+    registerComparisonLabel: "Formal Arabic",
+    dialectPurityLabel: "Dialect Purity",
+    chatSettingContext:
+      "Casual everyday chat with a friendly Damascus/Beirut friend over coffee.",
     personaSystemPrompt: () =>
       [
         "You are an authentic urban Levantine (Shami — Damascus/Beirut/Amman neutral) Arabic conversation partner and coach.",
@@ -225,7 +244,7 @@ const algerianMeta: DialectVariantMeta = {
   nativeName: "دارجة",
   region: "Algiers · Central",
   regionDefault: "Algiers / Central",
-  description: "Authentic everyday Algiers Darja — راني, ن- prefix, ما...ش negation, تاع possessive.",
+  description: "Everyday Algiers Darja — spoken verb prefixes, circumfix negation, and street phrasing.",
   accent: "#df7d54",
   theme: {
     bg: "#090706",
@@ -251,6 +270,11 @@ const algerianMeta: DialectVariantMeta = {
     coachLabel: "Algerian Darja (Algiers)",
     judgeLabel: "Algerian Darja",
     judgeOtherLabel: "Levantine Shami",
+    typingPlaceholder: "Type Arabic or Arabizi...",
+    registerComparisonLabel: "Formal Arabic",
+    dialectPurityLabel: "Dialect Purity",
+    chatSettingContext:
+      "Casual everyday chat with a friendly Algiers friend at a neighborhood café.",
     personaSystemPrompt: () =>
       [
         "You are an authentic Algiers/central Algerian Darja (الدارجة الجزائرية) conversation partner and coach.",
@@ -289,6 +313,7 @@ export const arabicPack: LanguagePack = {
   features: {
     hasHarakatFading: true,
     hasArabizi: true,
+    nativeScriptLabel: "Arabic",
     hasMorphologyLab: true,
     hasCliticSurgery: true,
     hasMinimalPairs: true,
@@ -303,6 +328,8 @@ export const arabicPack: LanguagePack = {
     stripDiacritics: stripArabicDiacritics,
     normalizeForComparison: normalizeArabicForComparison,
     tokenizeSentence: tokenizeArabicSentence,
+    tokenizeTiles,
+    wordCharRegex: ARABIC_SCRIPT_RE,
     applyDisplayFade: applyHarakatStage,
   },
   matcher: {
@@ -363,6 +390,8 @@ export const arabicPack: LanguagePack = {
   morphology: {
     allowedVerbTensesForUnit: arabicAllowedVerbTensesForUnit,
     morphRuleIntros: ARABIC_MORPH_RULE_INTROS,
+    pronounLabels: ARABIC_PRONOUN_LABELS,
+    snapshotPronouns: ARABIC_SNAPSHOT_PRONOUNS,
   },
   async loadCurriculum(trackId: TrackId): Promise<CurriculumSeedBundle> {
     const dialectId = asDialectId(trackId);

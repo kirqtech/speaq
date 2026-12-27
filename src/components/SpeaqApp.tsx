@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   BarChart3,
   Compass,
@@ -10,12 +11,13 @@ import {
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
-import type { DialectId } from "@/db/schema";
+import { getPackForTrack, getTrackMeta, listLanguages } from "@/lib/languages/registry";
+import type { TrackId } from "@/lib/languages/types";
 import type { ExerciseItem } from "@/lib/engine/types";
 import {
   ARABIC_SIZE_MAP,
   DEFAULT_PREFS,
-  DIALECT_META,
+  resolveReadinessMilestone,
   type AuthUserDTO,
   type UserPrefsDTO,
 } from "@/lib/types-client";
@@ -23,30 +25,67 @@ import { AuthGate } from "./AuthGate";
 import { aiFetch, clearStoredByokKey } from "@/lib/ai/client";
 import { persistDialectPreference } from "@/lib/auth-client";
 import { TTS_FALLBACK_EVENT, type TtsFallbackNoticeDetail } from "@/lib/audio/web-speech";
-import { ChatView } from "./ChatView";
 import { DailyRing } from "./DailyRing";
-import { LabView } from "./LabView";
-import { DialectModal, FontModal, ReferenceSheet } from "./Modals";
-import { NateqTypingTrainer } from "./NateqTypingTrainer";
 import {
   PathView,
-  resolveReadinessMilestone,
   type CurriculumPayload,
   type GrammarNoteDTO,
   type LabToolId,
   type StartSessionParams,
   type TabId,
 } from "./PathView";
-import { ScenarioPlayer } from "./ScenarioPlayer";
-import { SessionPlayer } from "./SessionPlayer";
-import { StatsView } from "./StatsView";
 import { TodayView } from "./TodayView";
 import { WordInspector } from "./WordInspector";
+
+function ViewLoadingFallback() {
+  return (
+    <div className="flex min-h-[16rem] items-center justify-center">
+      <Loader2 className="h-5 w-5 animate-spin text-[var(--accent)]" />
+    </div>
+  );
+}
+
+const ChatView = dynamic(
+  () => import("./ChatView").then((m) => m.ChatView),
+  { ssr: false, loading: ViewLoadingFallback }
+);
+const LabView = dynamic(
+  () => import("./LabView").then((m) => m.LabView),
+  { ssr: false, loading: ViewLoadingFallback }
+);
+const StatsView = dynamic(
+  () => import("./StatsView").then((m) => m.StatsView),
+  { ssr: false, loading: ViewLoadingFallback }
+);
+const NateqTypingTrainer = dynamic(
+  () => import("./NateqTypingTrainer").then((m) => m.NateqTypingTrainer),
+  { ssr: false, loading: ViewLoadingFallback }
+);
+const SessionPlayer = dynamic(
+  () => import("./SessionPlayer").then((m) => m.SessionPlayer),
+  { ssr: false, loading: ViewLoadingFallback }
+);
+const ScenarioPlayer = dynamic(
+  () => import("./ScenarioPlayer").then((m) => m.ScenarioPlayer),
+  { ssr: false, loading: ViewLoadingFallback }
+);
+const DialectModal = dynamic(
+  () => import("./Modals").then((m) => m.DialectModal),
+  { ssr: false, loading: () => null }
+);
+const FontModal = dynamic(
+  () => import("./Modals").then((m) => m.FontModal),
+  { ssr: false, loading: () => null }
+);
+const ReferenceSheet = dynamic(
+  () => import("./Modals").then((m) => m.ReferenceSheet),
+  { ssr: false, loading: () => null }
+);
 
 interface ActiveSession {
   sessionId: string | null;
   title: string;
-  dialectId: DialectId;
+  dialectId: TrackId;
   mode: string;
   skillId?: string | null;
   unitId?: string | null;
@@ -250,7 +289,7 @@ export function SpeaqApp() {
     return () => window.removeEventListener("keydown", onKey);
   }, [activeSession, activeScenarioId, dialectModalOpen, fontModalOpen]);
 
-  const loadCurriculum = useCallback(async (dialectOverride?: DialectId) => {
+  const loadCurriculum = useCallback(async (dialectOverride?: TrackId) => {
     setLoadingCurriculum(true);
     try {
       const qs = dialectOverride ? `?dialect=${dialectOverride}` : "";
@@ -330,7 +369,7 @@ export function SpeaqApp() {
         setBossCallIntent(null);
         setActiveSession(null);
         setActiveScenarioId(null);
-        showToast(`Switched to ${DIALECT_META[patch.activeDialect].name}`);
+        showToast(`Switched to ${getTrackMeta(patch.activeDialect).name}`);
         void loadCurriculum(patch.activeDialect);
       }
     } catch {
@@ -450,7 +489,11 @@ export function SpeaqApp() {
     );
   }
 
-  const meta = DIALECT_META[prefs.activeDialect];
+  const activePack = getPackForTrack(prefs.activeDialect);
+  const meta = getTrackMeta(prefs.activeDialect);
+  const hasMultipleLanguages = listLanguages().length > 1;
+  const hasDisplayFading = activePack.features.hasHarakatFading;
+  const hasNateqSync = activePack.features.hasNateqSync;
   const summary = curriculum?.summary;
   const dueCount = summary?.dueCount ?? 0;
   const dueBadgeText = dueCount > 99 ? "99+" : String(dueCount);
@@ -527,7 +570,7 @@ export function SpeaqApp() {
             type="button"
             onClick={() => setDialectModalOpen(true)}
             className="glass-pill min-h-[40px] px-3"
-            title="Switch dialect (Alt+D)"
+            title={hasMultipleLanguages ? "Switch language (Alt+D)" : "Switch dialect (Alt+D)"}
           >
             <span
               className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -546,15 +589,17 @@ export function SpeaqApp() {
             />
           </span>
 
-          <button
-            type="button"
-            onClick={() => setFontModalOpen(true)}
-            className="icon-button hidden sm:inline-grid"
-            title="Arabic typeface"
-            aria-label="Arabic typeface"
-          >
-            <span className="font-serif text-[0.8rem] font-semibold text-[var(--accent)]">Aa</span>
-          </button>
+          {hasDisplayFading && (
+            <button
+              type="button"
+              onClick={() => setFontModalOpen(true)}
+              className="icon-button hidden sm:inline-grid"
+              title="Arabic typeface"
+              aria-label="Arabic typeface"
+            >
+              <span className="font-serif text-[0.8rem] font-semibold text-[var(--accent)]">Aa</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -587,7 +632,8 @@ export function SpeaqApp() {
       {/* Main Content */}
       <main className={`main-content flex-1 ${inFocusMode ? "pb-6" : "main-pb-mobile"}`}>
         {activeSession ? (
-          activeSession.mode === "nateq_drill" || activeSession.mode === "reading_plain" ? (
+          hasNateqSync &&
+          (activeSession.mode === "nateq_drill" || activeSession.mode === "reading_plain") ? (
             <NateqTypingTrainer
               sessionId={activeSession.sessionId}
               title={activeSession.title}
@@ -741,28 +787,34 @@ export function SpeaqApp() {
         </nav>
       )}
 
-      {/* Modals & Reference Sheet */}
-      <DialectModal
-        open={dialectModalOpen}
-        activeDialect={prefs.activeDialect}
-        onSelect={(d) => void updatePrefs({ activeDialect: d })}
-        onClose={() => setDialectModalOpen(false)}
-      />
-      <FontModal
-        open={fontModalOpen}
-        currentFont={prefs.arabicFont}
-        onSelect={(f) => void updatePrefs({ arabicFont: f })}
-        onClose={() => setFontModalOpen(false)}
-      />
-      <ReferenceSheet
-        open={sheetOpen}
-        initialTab={sheetTab}
-        prefs={prefs}
-        username={user.username}
-        onUpdatePrefs={updatePrefs}
-        onLogout={handleLogout}
-        onClose={() => setSheetOpen(false)}
-      />
+      {/* Modals & Reference Sheet (mount lazily on first open) */}
+      {dialectModalOpen && (
+        <DialectModal
+          open={dialectModalOpen}
+          activeDialect={prefs.activeDialect}
+          onSelect={(d) => void updatePrefs({ activeDialect: d })}
+          onClose={() => setDialectModalOpen(false)}
+        />
+      )}
+      {hasDisplayFading && fontModalOpen && (
+        <FontModal
+          open={fontModalOpen}
+          currentFont={prefs.arabicFont}
+          onSelect={(f) => void updatePrefs({ arabicFont: f })}
+          onClose={() => setFontModalOpen(false)}
+        />
+      )}
+      {sheetOpen && (
+        <ReferenceSheet
+          open={sheetOpen}
+          initialTab={sheetTab}
+          prefs={prefs}
+          username={user.username}
+          onUpdatePrefs={updatePrefs}
+          onLogout={handleLogout}
+          onClose={() => setSheetOpen(false)}
+        />
+      )}
 
       <WordInspector
         word={inspectWord}

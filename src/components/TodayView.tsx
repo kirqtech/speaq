@@ -12,13 +12,13 @@ import {
   Play,
   RefreshCw,
 } from "lucide-react";
-import type { DialectId } from "@/db/schema";
-import { STAGE_LABELS } from "@/lib/engine/adaptive-policy";
-import { DIALECT_META } from "@/lib/types-client";
+import { getPackForTrack, getSiblingTrack, getTrackMeta } from "@/lib/languages/registry";
+import type { TrackId } from "@/lib/languages/types";
+import { getStageLabel } from "@/lib/engine/adaptive-policy";
+import { resolveReadinessMilestone } from "@/lib/types-client";
 import { DailyRing } from "./DailyRing";
 import {
   BidiText,
-  resolveReadinessMilestone,
   type CurriculumPayload,
   type StartSessionParams,
   type UnitDTO,
@@ -72,7 +72,7 @@ export function TodayView({
   onSwitchDialect,
 }: {
   curriculum: CurriculumPayload;
-  activeDialect: DialectId;
+  activeDialect: TrackId;
   expandedUnitId: string | null;
   targetCefr: "A1" | "A2";
   startingMode: string | null;
@@ -80,7 +80,7 @@ export function TodayView({
   onStartBossCall: (unitId?: string) => void;
   onOpenTabPath: () => void;
   onOpenTabProgress: () => void;
-  onSwitchDialect: (dialect: DialectId) => void;
+  onSwitchDialect: (dialect: TrackId) => void;
 }) {
   const [greeting, setGreeting] = useState("Welcome back");
 
@@ -90,9 +90,13 @@ export function TodayView({
 
   const summary = curriculum.summary;
   const activeUnit = getActiveUnit(curriculum, expandedUnitId);
-  const dialectMeta = DIALECT_META[activeDialect];
-  const otherDialect: DialectId = activeDialect === "algerian" ? "shami" : "algerian";
-  const otherMeta = DIALECT_META[otherDialect];
+  const activePack = getPackForTrack(activeDialect);
+  const dialectMeta = getTrackMeta(activeDialect);
+  const siblingTrack = getSiblingTrack(activeDialect);
+  const siblingDialect: TrackId | null = siblingTrack?.id ?? null;
+  const siblingMeta = siblingTrack;
+  const heroGreetingLabel =
+    activePack.id === "arabic" ? "Marhaba" : dialectMeta.nativeName;
   const activeErrorCount = summary.activeErrorTagsCount ?? curriculum.activeErrors?.length ?? 0;
   const milestone = resolveReadinessMilestone(targetCefr, summary);
   const coreWordTotal = milestone.coreWordTotal;
@@ -114,8 +118,9 @@ export function TodayView({
     hero = {
       eyebrow: "Smart review · 5 min",
       title: `Review ${summary.dueCount} cards before new words`,
-      description:
-        "A quick round locks fragile phrases into memory and gradually fades vowel marks.",
+      description: activePack.features.hasHarakatFading
+        ? "A quick round locks fragile phrases into memory and gradually fades vowel marks."
+        : "A quick round locks fragile phrases into active memory.",
       ctaLabel: `Review ${waveSize} Cards`,
       progressLabel: `${summary.todayCards} / ${summary.todayGoal} cards today`,
       progressPct: Math.min(100, Math.round((summary.todayCards * 100) / Math.max(1, summary.todayGoal))),
@@ -159,7 +164,7 @@ export function TodayView({
     };
   } else if (nextIncompleteSkill) {
     const nextStage = Math.min(nextIncompleteSkill.stageCount, nextIncompleteSkill.stageCompleted + 1);
-    const stageInfo = STAGE_LABELS[nextStage];
+    const stageInfo = getStageLabel(nextStage, activePack.features);
     const ownerUnit = curriculum.units.find((u) => u.id === nextIncompleteSkill.unitId) ?? activeUnit;
     const isWave =
       nextStage === 1 &&
@@ -192,7 +197,7 @@ export function TodayView({
         onClick: onOpenTabPath,
       },
     };
-  } else {
+  } else if (activePack.features.hasHarakatFading) {
     hero = {
       eyebrow: `${targetCefr} path complete`,
       title: "Train unvoweled street speed",
@@ -204,6 +209,23 @@ export function TodayView({
       loadingKey: "reading_plain",
       isComplete: true,
       onStart: () => onStartSession({ mode: "reading_plain", count: 15 }),
+      secondary: {
+        label: "Open Live Boss Call",
+        onClick: () => onStartBossCall(activeUnit?.id),
+      },
+    };
+  } else {
+    hero = {
+      eyebrow: `${targetCefr} path complete`,
+      title: `Keep your ${dialectMeta.shortName} sharp`,
+      description:
+        "Every stage is cleared. Stay sharp with smart review, listening, and live voice calls.",
+      ctaLabel: "Practice Smart Review",
+      progressLabel: `${summary.masteredCount} / ${coreWordTotal} core words mastered`,
+      progressPct: 100,
+      loadingKey: "review",
+      isComplete: true,
+      onStart: () => onStartSession({ mode: "review", count: 15 }),
       secondary: {
         label: "Open Live Boss Call",
         onClick: () => onStartBossCall(activeUnit?.id),
@@ -238,26 +260,34 @@ export function TodayView({
       loading: startingMode === "mistakes",
       onClick: () => onStartSession({ mode: "mistakes", count: 12 }),
     },
-    {
-      key: "ear_pairs",
-      title: "Ear & Pairs",
-      subtitle: summary.dueCount > 0 ? `${summary.dueCount} ready` : `${summary.contrastCount} pairs`,
-      icon: Headphones,
-      iconColor: "var(--accent-strong)",
-      washBg: undefined,
-      loading: startingMode === "ear_pairs",
-      onClick: () => onStartSession({ mode: "ear_pairs", count: 12 }),
-    },
-    {
-      key: "nateq_drill",
-      title: "Speed Typing",
-      subtitle: "Speed & script",
-      icon: Keyboard,
-      iconColor: "var(--note)",
-      washBg: undefined,
-      loading: startingMode === "nateq_drill",
-      onClick: () => onStartSession({ mode: "nateq_drill", count: 16 }),
-    },
+    ...(activePack.features.hasMinimalPairs
+      ? [
+          {
+            key: "ear_pairs",
+            title: "Ear & Pairs",
+            subtitle: summary.dueCount > 0 ? `${summary.dueCount} ready` : `${summary.contrastCount} pairs`,
+            icon: Headphones,
+            iconColor: "var(--accent-strong)",
+            washBg: undefined,
+            loading: startingMode === "ear_pairs",
+            onClick: () => onStartSession({ mode: "ear_pairs", count: 12 }),
+          },
+        ]
+      : []),
+    ...(activePack.features.hasNateqSync
+      ? [
+          {
+            key: "nateq_drill",
+            title: "Speed Typing",
+            subtitle: "Speed & script",
+            icon: Keyboard,
+            iconColor: "var(--note)",
+            washBg: undefined,
+            loading: startingMode === "nateq_drill",
+            onClick: () => onStartSession({ mode: "nateq_drill", count: 16 }),
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -269,7 +299,7 @@ export function TodayView({
             {greeting} · {dialectMeta.shortName}
           </p>
           <h1 className="font-display-serif m-0 mt-0.5 text-[2rem] font-medium leading-[1.05] text-[var(--text)] sm:text-[2.45rem]">
-            Marhaba
+            {heroGreetingLabel}
           </h1>
         </div>
 
@@ -307,7 +337,7 @@ export function TodayView({
             </h2>
 
             <p className="m-0 mt-3 max-w-[34rem] text-[0.92rem] leading-relaxed text-[var(--text-soft)]">
-              <BidiText text={hero.description} />
+              <BidiText text={hero.description} dir={activePack.dir} />
             </p>
           </div>
 
@@ -443,9 +473,9 @@ export function TodayView({
             })}
           </section>
 
-          {/* Two Clean Hairline Rows: Active Unit & Dialect Bridge */}
+          {/* Active Unit & optional Sibling Dialect Bridge */}
           <section
-            aria-label="Current unit and dialect bridge"
+            aria-label={siblingDialect ? "Current unit and dialect bridge" : "Current unit"}
             className="divide-y divide-[var(--border)] border-t border-b border-[var(--border)] lg:border-t-0"
           >
             <button
@@ -468,7 +498,11 @@ export function TodayView({
                   </span>
                 </div>
                 <div className="mt-1 truncate text-[0.92rem] font-semibold text-[var(--text)]">
-                  {activeUnit ? <BidiText text={activeUnit.title} /> : "Open learning path"}
+                  {activeUnit ? (
+                    <BidiText text={activeUnit.title} dir={activePack.dir} />
+                  ) : (
+                    "Open learning path"
+                  )}
                 </div>
                 <div className="progress-track mt-2">
                   <div
@@ -485,9 +519,10 @@ export function TodayView({
               <ChevronRight className="h-4 w-4 shrink-0 text-[var(--faint)] transition-transform group-hover:translate-x-0.5" />
             </button>
 
+            {siblingDialect && siblingMeta && (
             <button
               type="button"
-              onClick={() => onSwitchDialect(otherDialect)}
+              onClick={() => onSwitchDialect(siblingDialect)}
               className="group flex min-h-[68px] w-full items-center justify-between gap-4 px-1 py-3.5 text-left transition-colors hover:bg-white/[0.02] lg:px-2"
             >
               <div className="min-w-0 flex-1">
@@ -500,28 +535,29 @@ export function TodayView({
                   <ArrowLeftRight className="h-3 w-3 opacity-60" />
                   <span
                     className="h-1.5 w-1.5 rounded-full"
-                    style={{ background: otherMeta.accent }}
+                    style={{ background: siblingMeta.accent }}
                   />
-                  <span>{otherMeta.shortName}</span>
+                  <span>{siblingMeta.shortName}</span>
                 </div>
                 <div className="mt-1 truncate text-[0.92rem] font-semibold text-[var(--text)]">
-                  Bridge to {otherMeta.shortName}{" "}
+                  Bridge to {siblingMeta.shortName}{" "}
                   <span
-                    className="arabic-inline ml-1 text-[0.96rem] font-normal text-[var(--muted)]"
-                    lang="ar"
-                    dir="rtl"
+                    className={`${getPackForTrack(siblingDialect).dir === "rtl" ? "arabic-inline" : ""} ml-1 text-[0.96rem] font-normal text-[var(--muted)]`}
+                    lang={siblingMeta.tts.htmlLang}
+                    dir={getPackForTrack(siblingDialect).dir}
                   >
-                    {otherMeta.nativeName}
+                    {siblingMeta.nativeName}
                   </span>
                 </div>
               </div>
               <span
                 className="shrink-0 text-[12px] font-medium transition-opacity group-hover:opacity-80"
-                style={{ color: otherMeta.accent }}
+                style={{ color: siblingMeta.accent }}
               >
                 Switch
               </span>
             </button>
+            )}
           </section>
         </div>
       </div>

@@ -1,6 +1,6 @@
 import { GoogleGenAI, Modality, Type } from "@google/genai";
 import { z } from "zod";
-import { getDiagnosticsForTrack, getTrackMeta } from "@/lib/languages/registry";
+import { getDiagnosticsForTrack, getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 import type { ChatFeedback, VoiceScorecard } from "@/db/schema";
 import {
@@ -154,6 +154,7 @@ export interface LiveBossPromptParams {
 }
 
 export function buildLiveBossSystemPrompt(params: LiveBossPromptParams): string {
+  const pack = getPackForTrack(params.dialectId);
   const meta = getTrackMeta(params.dialectId);
   const dialectLabel = meta.prompts.liveLabel;
   const elicitationHints =
@@ -161,12 +162,17 @@ export function buildLiveBossSystemPrompt(params: LiveBossPromptParams): string 
     getDiagnosticsForTrack(params.dialectId).errorTagElicitationHints ??
     {};
 
-  const registerGuide =
-    params.registerMode === "street"
+  const registerGuide = pack.features.hasDialectContrast
+    ? params.registerMode === "street"
       ? "REGISTER: Relaxed, friendly street-level speech with a peer — natural contractions, warmth, zero stiffness, ZERO Fusha."
       : params.registerMode === "polite"
         ? "REGISTER: Warm, polite everyday spoken dialect (like speaking to a shopkeeper, elder, or new acquaintance) — still 100% spoken dialect with ZERO Fusha."
-        : "REGISTER: Balanced everyday spoken dialect — natural, warm, and unforced, ZERO Fusha.";
+        : "REGISTER: Balanced everyday spoken dialect — natural, warm, and unforced, ZERO Fusha."
+    : params.registerMode === "street"
+      ? `REGISTER: Relaxed, friendly everyday spoken ${meta.shortName} with a peer — natural contractions, warmth, zero textbook stiffness.`
+      : params.registerMode === "polite"
+        ? `REGISTER: Warm, polite everyday spoken ${meta.shortName} (like speaking to a shopkeeper, elder, or new acquaintance) — natural and unforced.`
+        : `REGISTER: Balanced everyday spoken ${meta.shortName} — natural, warm, and unforced.`;
 
   const paceGuide =
     params.pace === "brisk"
@@ -190,9 +196,17 @@ export function buildLiveBossSystemPrompt(params: LiveBossPromptParams): string 
       return `- [${tag}] ${cue}`;
     });
 
+  const liveRoleRule = pack.features.hasDialectContrast
+    ? `LIVE VOICE BOSS CALL RULES: You are speaking LIVE in ${dialectLabel}. Stay 100% in natural spoken dialect with ZERO Fusha (MSA) bleed and zero cross-dialect bleed.`
+    : `LIVE VOICE CALL RULES: You are speaking LIVE in ${dialectLabel}. Stay 100% in natural spoken ${meta.shortName} without stiff textbook phrasing.`;
+
+  const rescueRule = pack.features.hasDialectContrast
+    ? "ENGLISH RESCUE: If the learner asks for help in English, says 'rescue' or 'what does that mean', or sounds stuck, give ONE crisp English hint/translation (max 1 sentence) and smoothly resume the roleplay in natural spoken dialect."
+    : `ENGLISH RESCUE: If the learner asks for help in English, says 'rescue' or 'what does that mean', or sounds stuck, give ONE crisp English hint/translation (max 1 sentence) and smoothly resume the roleplay in natural ${meta.shortName}.`;
+
   const sections = [
     dialectPersonaPrompt(params.dialectId),
-    `LIVE VOICE BOSS CALL RULES: You are speaking LIVE in ${dialectLabel}. Stay 100% in natural spoken dialect with ZERO Fusha (MSA) bleed and zero cross-dialect bleed.`,
+    liveRoleRule,
     "SPOKEN OUTPUT ONLY: Reply like a real person on a phone call — no markdown, no bullet lists, no transliteration, no meta-commentary.",
     registerGuide,
     paceGuide,
@@ -224,9 +238,7 @@ export function buildLiveBossSystemPrompt(params: LiveBossPromptParams): string 
     );
   }
 
-  sections.push(
-    "ENGLISH RESCUE: If the learner asks for help in English, says 'rescue' or 'what does that mean', or sounds stuck, give ONE crisp English hint/translation (max 1 sentence) and smoothly resume the roleplay in natural spoken dialect."
-  );
+  sections.push(rescueRule);
 
   return sections.join("\n\n");
 }
@@ -376,12 +388,16 @@ export async function generateRoleplayTurn(params: {
       .map((m) => `${m.role === "user" ? "Learner" : "Partner"}: ${m.text}`)
       .join("\n");
 
+    const meta = getTrackMeta(params.dialectId);
+    const pack = getPackForTrack(params.dialectId);
     const prompt = [
       `Scenario: ${params.scenarioContext}`,
       historyBlock ? `Recent turns:\n${historyBlock}` : "",
       `Learner just wrote: ${params.userMessage}`,
       "Reply naturally in character as the partner AND give concise coaching feedback on the learner's message.",
-      "Only add saveableVocab items that are genuinely useful A1 spoken dialect words/chunks (max 3).",
+      pack.features.hasHarakatFading
+        ? "Only add saveableVocab items that are genuinely useful A1 spoken dialect words/chunks (max 3)."
+        : `Only add saveableVocab items that are genuinely useful A1 spoken ${meta.shortName} words/chunks (max 3), putting the ${meta.shortName} phrase in both \`ar\` and \`plain\`, and ${pack.features.hasTranslitMode ? "streamlined Latin transliteration" : "the target text or pronunciation note"} in \`tr\`.`,
     ]
       .filter(Boolean)
       .join("\n\n");
@@ -662,13 +678,19 @@ export async function generateMiniStory(params: {
 
   const start = Date.now();
   try {
+    const pack = getPackForTrack(params.dialectId);
+    const meta = getTrackMeta(params.dialectId);
     const prompt = [
       `Write a natural 6-line everyday mini-dialogue about: "${params.topic}".`,
       `Target words to weave in naturally: ${params.targetWords.join(", ")}.`,
       params.knownWords.length
         ? `Prefer words the learner already knows: ${params.knownWords.slice(0, 45).join(", ")}.`
         : "",
-      "Keep sentences short, authentic A1 spoken dialect, with full harakat on `ar` and unvoweled `plain`.",
+      pack.features.hasHarakatFading
+        ? "Keep sentences short, authentic A1 spoken dialect, with full harakat on `ar` and unvoweled `plain`."
+        : pack.features.hasTranslitMode
+          ? `Keep sentences short, authentic A1 spoken ${meta.shortName}, with native script in \`ar\` and \`plain\`, and Latin transliteration in \`tr\`.`
+          : `Keep sentences short, authentic A1 spoken ${meta.shortName}, putting the ${meta.shortName} sentence in \`ar\`, \`plain\`, and \`tr\`.`,
     ]
       .filter(Boolean)
       .join("\n");
@@ -993,7 +1015,9 @@ export async function generateVoiceCallDebrief(params: {
       .map((t) => `${t.role === "user" ? "Learner" : "Partner"}: ${t.text}`)
       .join("\n");
 
-    const promptMeta = getTrackMeta(params.dialectId).prompts;
+    const pack = getPackForTrack(params.dialectId);
+    const meta = getTrackMeta(params.dialectId);
+    const promptMeta = meta.prompts;
     const prompt = [
       promptMeta.debriefPromptFraming,
       params.unitTitle ? `Unit: ${params.unitTitle}` : "",
@@ -1004,7 +1028,9 @@ export async function generateVoiceCallDebrief(params: {
         : "",
       `Transcript:\n${transcriptBlock}`,
       promptMeta.debriefScoringRules,
-      "Give 1-4 concise strengths, up to 5 actionable fixes (quote what the learner said, give the natural voweled dialect upgrade, why, and optional errorTag like negation_sh_drop / gender_flip / prefix_verb / suffix_pronoun / fusha_leak / dialect_leak), list any Fusha or other_dialect leaks with natural replacements, and up to 5 high-value saveableVocab chunks with full harakat in `ar`, unvoweled `plain`, natural Arabizi `tr`, and concise English `en`.",
+      pack.features.hasHarakatFading
+        ? "Give 1-4 concise strengths, up to 5 actionable fixes (quote what the learner said, give the natural voweled dialect upgrade, why, and optional errorTag like negation_sh_drop / gender_flip / prefix_verb / suffix_pronoun / fusha_leak / dialect_leak), list any Fusha or other_dialect leaks with natural replacements, and up to 5 high-value saveableVocab chunks with full harakat in `ar`, unvoweled `plain`, natural Arabizi `tr`, and concise English `en`."
+        : `Give 1-4 concise strengths, up to 5 actionable fixes (quote what the learner said, give the natural spoken ${meta.shortName} upgrade, why, and optional errorTag like word_order / gender_flip / prefix_verb / suffix_pronoun / vowel_length / vocab_recall), list any stiff textbook or foreign-language leaks with natural spoken replacements, and up to 5 high-value saveableVocab chunks with the ${meta.shortName} phrase in \`ar\` and \`plain\`, ${pack.features.hasTranslitMode ? "streamlined Latin transliteration" : "the target phrase or pronunciation note"} in \`tr\`, and concise English \`en\`.`,
     ]
       .filter(Boolean)
       .join("\n\n");
@@ -1172,15 +1198,19 @@ export async function generateDeepExplanation(params: {
 
   const start = Date.now();
   try {
+    const pack = getPackForTrack(params.dialectId);
+    const meta = getTrackMeta(params.dialectId);
     const res = await ai.models.generateContent({
       model,
       contents: [
-        `Target dialect: ${getTrackMeta(params.dialectId).prompts.coachLabel}`,
+        `Target track: ${meta.prompts.coachLabel}`,
         `Target meaning: ${params.meaningEn}`,
-        `Expected: ${params.expectedArabic} (${params.expectedTranslit})`,
+        `Expected: ${params.expectedArabic}${params.expectedTranslit && params.expectedTranslit !== params.expectedArabic ? ` (${params.expectedTranslit})` : ""}`,
         `Learner wrote: ${params.userAnswer}`,
         params.errorTag ? `Detected error pattern: ${params.errorTag}` : "",
-        "Give a sharp, unforgettable, anti-Fusha coaching breakdown in crisp English only. Max 2 sentences per field. Include full harakat on Arabic words.",
+        pack.features.hasHarakatFading
+          ? "Give a sharp, unforgettable, anti-Fusha coaching breakdown in crisp English only. Max 2 sentences per field. Include full harakat on Arabic words."
+          : `Give a sharp, practical spoken-${meta.shortName} coaching breakdown in crisp English only. Max 2 sentences per field.`,
       ]
         .filter(Boolean)
         .join("\n"),
@@ -1307,7 +1337,7 @@ export async function evaluateFreeTranslation(params: {
       confidence: decision.confidence,
       naturalAlternativeAr: params.referenceAr,
       naturalAlternativeTr: params.referenceTr,
-      explanation: "Natural spoken dialect! Matches the target meaning cleanly.",
+      explanation: `Natural spoken ${getTrackMeta(params.dialectId).shortName}! Matches the target meaning cleanly.`,
       cached: decision.cached,
     };
   }
@@ -1331,7 +1361,7 @@ export async function evaluateFreeTranslation(params: {
       confidence: decision.confidence,
       naturalAlternativeAr: params.referenceAr,
       naturalAlternativeTr: params.referenceTr,
-      explanation: "Check the dialect phrasing and try again. Daily coaching limit reached.",
+      explanation: "Check the spoken phrasing and try again. Daily coaching limit reached.",
       cached: decision.cached,
       coachingQuotaBlocked: true,
     };
@@ -1342,7 +1372,7 @@ export async function evaluateFreeTranslation(params: {
     confidence: decision.confidence,
     naturalAlternativeAr: deep.contrastPair?.right || params.referenceAr,
     naturalAlternativeTr: params.referenceTr,
-    explanation: deep.whyWrong || "Check the dialect phrasing and try again.",
+    explanation: deep.whyWrong || "Check the spoken phrasing and try again.",
     cached: deep.cached,
   };
 }
@@ -1420,15 +1450,17 @@ export async function generateAdaptiveReinforcementLesson(params: {
 
   const start = Date.now();
   try {
+    const pack = getPackForTrack(params.dialectId);
+    const meta = getTrackMeta(params.dialectId);
     const res = await ai.models.generateContent({
       model,
       contents: [
-        `Design a focused 6-sentence reinforcement mini-lesson in natural spoken ${
-          getTrackMeta(params.dialectId).prompts.coachLabel
-        }.`,
-        `Learner's weakest words to recycle in NEW contexts: ${params.weakWords.join(", ") || "everyday A1 greetings, wants, negation"}.`,
-        `Active recurring error patterns to specifically test & repair: ${params.activeErrorTags.join(", ") || "negation, gender agreement, present prefix"}.`,
-        "For EACH of the 6 drills: write a crisp English prompt, the exact full-harakat Arabic sentence (`expectedArabic`), unvoweled (`expectedPlain`), Arabizi (`expectedTranslit`), a 1-sentence `grammarNote`, `tiles` (words split from expectedArabic), and 2 realistic trap `distractors` (wrong gender/negation/prefix).",
+        `Design a focused 6-sentence reinforcement mini-lesson in natural spoken ${meta.prompts.coachLabel}.`,
+        `Learner's weakest words to recycle in NEW contexts: ${params.weakWords.join(", ") || "everyday A1 greetings, wants, everyday phrases"}.`,
+        `Active recurring error patterns to specifically test & repair: ${params.activeErrorTags.join(", ") || (pack.features.hasHarakatFading ? "negation, gender agreement, present prefix" : "word order, verb endings, everyday phrasing")}.`,
+        pack.features.hasHarakatFading
+          ? "For EACH of the 6 drills: write a crisp English prompt, the exact full-harakat Arabic sentence (`expectedArabic`), unvoweled (`expectedPlain`), Arabizi (`expectedTranslit`), a 1-sentence `grammarNote`, `tiles` (words split from expectedArabic), and 2 realistic trap `distractors` (wrong gender/negation/prefix)."
+          : `For EACH of the 6 drills: write a crisp English prompt, the natural spoken ${meta.shortName} sentence (\`expectedArabic\` and \`expectedPlain\`), ${pack.features.hasTranslitMode ? "streamlined Latin transliteration" : "the target sentence"} (\`expectedTranslit\`), a 1-sentence \`grammarNote\`, \`tiles\` (words split from expectedArabic), and 2 realistic trap \`distractors\` (wrong word order, case/gender, or verb ending).`,
       ].join("\n"),
       config: {
         systemInstruction: dialectPersonaPrompt(params.dialectId, params.showGermanHints),

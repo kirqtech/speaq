@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "speaq — Darja & Shami Arabic",
+  "name": "speaq — Languages as they're actually spoken",
   "short_name": "speaq",
-  "description": "Long-horizon spoken Arabic trainer for Algerian Darja and Levantine (Shami) to A2.",
+  "description": "Open-source spoken-language trainer built around how people actually talk. Flagship Arabic (Algerian Darja & Levantine Shami) plus German, Bulgarian, and Lithuanian starters. FSRS v6, pure BYOK Gemini, offline-ready PWA.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

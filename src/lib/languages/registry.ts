@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { arabicPack } from "./arabic";
+import { bulgarianPack } from "./bulgarian";
 import { createGenericDiagnosticsAdapter } from "./defaults";
+import { germanPack } from "./german";
+import { lithuanianPack } from "./lithuanian";
 import type {
   DiagnosticsAdapter,
   DialectId,
@@ -13,10 +16,15 @@ import type {
 
 /**
  * Registered LanguagePacks.
- * PR 4 adds `germanPack`, `bulgarianPack`, and `lithuanianPack` here as a
- * drop-in addition — unimplemented tracks remain unselectable until then.
+ * Keeps `arabicPack` (Shami + Algerian Darja) as the default flagship track
+ * alongside starter Unit 00 packs for German, Bulgarian, and Lithuanian.
  */
-export const LANGUAGE_PACKS: readonly LanguagePack[] = [arabicPack];
+export const LANGUAGE_PACKS: readonly LanguagePack[] = [
+  arabicPack,
+  germanPack,
+  bulgarianPack,
+  lithuanianPack,
+];
 
 export const DEFAULT_TRACK_ID: TrackId = "algerian";
 
@@ -90,6 +98,14 @@ export function listTracks(): DialectVariantMeta[] {
 
 export function listLanguages(): LanguagePack[] {
   return [...LANGUAGE_PACKS];
+}
+
+export function getSiblingTrack(
+  trackId: string | null | undefined
+): DialectVariantMeta | null {
+  const resolved = resolveTrackId(trackId);
+  const pack = getPackForTrack(resolved);
+  return pack.tracks.find((t) => t.id !== resolved) ?? null;
 }
 
 export function selectionFromTrackId(trackId: TrackId): LanguageSelection {

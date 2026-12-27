@@ -1,4 +1,4 @@
-import { parseTrackId } from "@/lib/languages/registry";
+import { getPackForTrack, parseTrackId } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 
 export type AuthMode = "login" | "register";
@@ -37,6 +37,7 @@ export function persistDialectPreference(
     (hasDocument
       ? (value: TrackId) => {
           document.documentElement.setAttribute("data-dialect", value);
+          document.documentElement.setAttribute("data-dir", getPackForTrack(value).dir);
         }
       : undefined);
 

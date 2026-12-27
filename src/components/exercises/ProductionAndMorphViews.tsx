@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, Eye, EyeOff, RotateCcw } from "lucide-react";
-import type { ArabiziSettings, DialectId } from "@/db/schema";
+import type { ArabiziSettings } from "@/db/schema";
+import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
+import type { TrackId } from "@/lib/languages/types";
 import type { ExerciseItem, ExerciseOption } from "@/lib/engine/types";
-import { matchArabiziInput, matchArabicScript } from "@/lib/arabic/translit";
 import { InvisibleInk } from "../InvisibleInk";
 import { SpeakButton } from "../SpeakButton";
 import {
@@ -48,7 +49,7 @@ export function ProductionAndMorphViews({
   reducedMotion = false,
 }: {
   current: ExerciseItem;
-  dialectId: DialectId;
+  dialectId: TrackId;
   arabiziSettings: ArabiziSettings;
   displayedArabic?: string;
   inkEnabled: boolean;
@@ -75,12 +76,21 @@ export function ProductionAndMorphViews({
   soundEffects?: boolean;
   reducedMotion?: boolean;
 }) {
-  const isDictation = current.kind === "dictation_arabizi";
+  const pack = getPackForTrack(dialectId);
+  const meta = getTrackMeta(dialectId);
+  const dir = pack.dir;
+  const htmlLang = meta.tts.htmlLang;
+  const nativeScriptLabel = pack.features.nativeScriptLabel ?? meta.shortName;
+  const showTranslit = Boolean(pack.features.hasArabizi || pack.features.hasTranslitMode);
+
+  const isDictation =
+    current.kind === "dictation_arabizi" || current.kind === "dictation";
   const isCliticSurgery = current.kind === "clitic_surgery";
   const isDialogueSprint = current.kind === "dialogue_sprint";
   const isTyping =
     current.kind === "type_arabizi" ||
     current.kind === "type_arabic" ||
+    current.kind === "type_target" ||
     current.kind === "free_translate" ||
     isDictation;
 
@@ -157,17 +167,20 @@ export function ProductionAndMorphViews({
 
   const liveMatch = useMemo(() => {
     if (!isTyping) return null;
-    if (current.kind === "type_arabic" || /[\u0600-\u06FF]/.test(typedInput)) {
-      return matchArabicScript(current.expectedArabic, typedInput);
+    if (current.kind === "type_arabic") {
+      return getPackForTrack(dialectId).matcher.matchNativeScript(
+        current.expectedArabic,
+        typedInput
+      );
     }
-    return matchArabiziInput(
-      current.expectedArabic,
-      current.expectedTranslit,
-      typedInput,
-      dialectId,
+    return getPackForTrack(dialectId).matcher.gradeTextInput({
+      trackId: dialectId,
+      userInput: typedInput,
+      expectedTarget: current.expectedArabic,
+      expectedTranslit: current.expectedTranslit,
       arabiziSettings,
-      true
-    );
+      fuzzy: true,
+    });
   }, [isTyping, current, typedInput, dialectId, arabiziSettings]);
 
   // Clitic slot definitions derived in canonical RTL reading order (neg_open rightmost -> neg_close leftmost)
@@ -326,13 +339,19 @@ export function ProductionAndMorphViews({
             Turn {Math.min(dialogueStep + 1, Math.max(1, userTurnIndices.length))} /{" "}
             {Math.max(1, userTurnIndices.length)}
           </span>
-          <span>Pick the natural street reply</span>
+          <span>Pick the natural reply</span>
         </div>
 
         <div className="surface-card flex flex-col gap-3 rounded-[18px] border border-[var(--border)] bg-[var(--panel)]/65 p-4">
           {turns.slice(0, visibleUpTo + 1).map((turn, idx) => {
             if (turn.speaker === "npc") {
               const isCurrentNpc = activeNpcTurn === turn;
+              const showTurnTr = Boolean(
+                turn.tr &&
+                  showTranslit &&
+                  pack.scriptAdapter.normalizeForComparison(turn.tr) !==
+                    pack.scriptAdapter.normalizeForComparison(turn.ar)
+              );
               return (
                 <div key={idx} className="flex flex-col items-start gap-1">
                   <span className="px-1 font-mono text-[10px] uppercase tracking-wider text-[var(--muted)]">
@@ -341,9 +360,9 @@ export function ProductionAndMorphViews({
                   <div className="max-w-[88%] rounded-[14px] rounded-tl-sm border border-[var(--border-strong)] bg-[var(--panel-raised)] px-3.5 py-2.5">
                     <div className="flex items-start justify-between gap-2.5">
                       <span
-                        className="arabic-inline text-right text-[1.22rem] font-semibold text-[var(--text)]"
-                        lang="ar"
-                        dir="rtl"
+                        className={`${dir === "rtl" ? "arabic-inline text-right text-[1.22rem]" : "target-inline text-left text-[1.06rem]"} font-semibold text-[var(--text)]`}
+                        lang={htmlLang}
+                        dir={dir}
                       >
                         {turn.ar}
                       </span>
@@ -359,10 +378,10 @@ export function ProductionAndMorphViews({
                         )}
                       </div>
                     </div>
-                    {(turn.tr || turn.en) && (
+                    {(showTurnTr || turn.en) && (
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 text-[0.76rem] text-[var(--muted)]">
-                        {turn.tr && <span className="font-mono text-[11px]">{turn.tr}</span>}
-                        {turn.en && <span>· {turn.en}</span>}
+                        {showTurnTr && <span className="font-mono text-[11px]">{turn.tr}</span>}
+                        {turn.en && <span>{showTurnTr ? `· ${turn.en}` : turn.en}</span>}
                       </div>
                     )}
                   </div>
@@ -384,6 +403,13 @@ export function ProductionAndMorphViews({
               );
             }
 
+            const showBetterTr = Boolean(
+              turn.tr &&
+                showTranslit &&
+                pack.scriptAdapter.normalizeForComparison(turn.tr) !==
+                  pack.scriptAdapter.normalizeForComparison(turn.ar)
+            );
+
             return (
               <div key={idx} className="flex flex-col items-end gap-1">
                 <span className="px-1 font-mono text-[10px] uppercase tracking-wider text-[var(--muted)]">
@@ -399,9 +425,9 @@ export function ProductionAndMorphViews({
                   <div className="flex items-center justify-end gap-2">
                     {picked.arabic ? (
                       <span
-                        className="arabic-inline text-right text-[1.18rem] font-semibold text-[var(--text)]"
-                        lang="ar"
-                        dir="rtl"
+                        className={`${dir === "rtl" ? "arabic-inline text-right text-[1.18rem]" : "target-inline text-left text-[1.05rem]"} font-semibold text-[var(--text)]`}
+                        lang={htmlLang}
+                        dir={dir}
                       >
                         {picked.arabic}
                       </span>
@@ -412,12 +438,20 @@ export function ProductionAndMorphViews({
                     )}
                   </div>
                   {!picked.isCorrect && (
-                    <div className="mt-1 text-right text-[0.74rem] text-[var(--text-soft)]">
+                    <div
+                      className={`mt-1 text-[0.74rem] text-[var(--text-soft)] ${
+                        dir === "rtl" ? "text-right" : "text-left"
+                      }`}
+                    >
                       Better:{" "}
-                      <span className="arabic-inline font-semibold text-[var(--correct)]" lang="ar">
+                      <bdi
+                        className={`${dir === "rtl" ? "arabic-inline" : "target-inline"} font-semibold text-[var(--correct)]`}
+                        lang={htmlLang}
+                        dir={dir}
+                      >
                         {turn.ar}
-                      </span>{" "}
-                      {turn.tr ? `(${turn.tr})` : ""}
+                      </bdi>
+                      {showBetterTr ? ` (${turn.tr})` : ""}
                     </div>
                   )}
                 </div>
@@ -429,38 +463,56 @@ export function ProductionAndMorphViews({
         {/* Active reply choices */}
         {activeDialogueOptions.length > 0 && (
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {activeDialogueOptions.map((opt, idx) => (
-              <button
-                key={`${activeUserTurnIdx}:${opt.id}:${idx}`}
-                type="button"
-                disabled={submitting}
-                onClick={() => handlePickDialogueOption(opt)}
-                className="surface-card nateq-card nateq-card-hover flex min-h-[3.25rem] w-full min-w-0 items-center justify-between gap-3 px-4 py-3 text-left transition active:scale-[0.99]"
-              >
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/10 bg-black/40 font-mono text-[11px] text-[var(--muted)]">
-                  {idx + 1}
-                </span>
-                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  {opt.arabic ? (
-                    <span
-                      className="arabic-inline w-full text-right text-[1.28rem] font-semibold text-[var(--text)]"
-                      lang="ar"
-                    >
-                      {opt.arabic}
-                    </span>
-                  ) : (
-                    <span className="w-full break-words text-left text-[0.92rem] font-medium text-[var(--text)]">
-                      {opt.label}
-                    </span>
-                  )}
-                  {opt.sublabel && (
-                    <span className="text-right font-mono text-[10.5px] text-[var(--muted)]">
-                      {opt.sublabel}
-                    </span>
-                  )}
-                </div>
-              </button>
-            ))}
+            {activeDialogueOptions.map((opt, idx) => {
+              const showOptSublabel = Boolean(
+                opt.sublabel &&
+                  (!opt.arabic ||
+                    showTranslit ||
+                    pack.scriptAdapter.normalizeForComparison(opt.sublabel) !==
+                      pack.scriptAdapter.normalizeForComparison(opt.arabic))
+              );
+              return (
+                <button
+                  key={`${activeUserTurnIdx}:${opt.id}:${idx}`}
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => handlePickDialogueOption(opt)}
+                  className="surface-card nateq-card nateq-card-hover flex min-h-[3.25rem] w-full min-w-0 items-center justify-between gap-3 px-4 py-3 text-left transition active:scale-[0.99]"
+                >
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/10 bg-black/40 font-mono text-[11px] text-[var(--muted)]">
+                    {idx + 1}
+                  </span>
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    {opt.arabic ? (
+                      <bdi
+                        dir={dir}
+                        lang={htmlLang}
+                        className={`w-full font-semibold text-[var(--text)] ${
+                          dir === "rtl"
+                            ? "arabic-inline text-right text-[1.28rem]"
+                            : "target-inline text-left text-[1.05rem]"
+                        }`}
+                      >
+                        {opt.arabic}
+                      </bdi>
+                    ) : (
+                      <span className="w-full break-words text-left text-[0.92rem] font-medium text-[var(--text)]">
+                        {opt.label}
+                      </span>
+                    )}
+                    {showOptSublabel && (
+                      <span
+                        className={`font-mono text-[10.5px] text-[var(--muted)] ${
+                          opt.arabic && dir === "rtl" ? "text-right" : "text-left"
+                        }`}
+                      >
+                        {opt.sublabel}
+                      </span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
           </div>
         )}
 
@@ -485,20 +537,27 @@ export function ProductionAndMorphViews({
 
   // --- DICTATION (EAR-FIRST) ---
   if (isDictation) {
+    const isArabiziDictation = current.kind === "dictation_arabizi";
     return (
       <div className="flex w-full max-w-[34rem] flex-col items-center gap-4 animate-fade-up">
         <VoiceOrbControls
           audioCue={audioCue}
           onTapCue={onTapCue}
-          promptLabel="Transcribe what you hear in Arabizi"
+          promptLabel={
+            isArabiziDictation
+              ? "Transcribe what you hear in Arabizi"
+              : pack.features.hasTranslitMode
+                ? `Listen and type in ${nativeScriptLabel} or ${pack.features.translitLabel ?? "Latin"}`
+                : `Listen and type in ${nativeScriptLabel}`
+          }
         />
 
         {audioCue.status === "error" && !feedback && (
           <div className="flex flex-wrap items-center justify-center gap-2 text-center font-mono text-[11px] text-[var(--muted)]">
             <span>
               {audioCue.hasSpeechFallback
-                ? "Studio voice is unavailable — try device voice, peek the Arabic, or skip."
-                : "Audio is unavailable right now — peek the Arabic or skip this card."}
+                ? `Studio voice is unavailable — try device voice, peek the ${nativeScriptLabel}, or skip.`
+                : `Audio is unavailable right now — peek the ${nativeScriptLabel} or skip this card.`}
             </span>
             {onSkipCard && (
               <button
@@ -512,7 +571,7 @@ export function ProductionAndMorphViews({
           </div>
         )}
 
-        {/* Hide Arabic behind a crisp curtain until answered or explicit peek */}
+        {/* Hide target text behind a crisp curtain until answered or explicit peek */}
         <div className="flex min-h-[3.2rem] w-full items-center justify-center">
           {!feedback && !peekDictationArabic ? (
             <button
@@ -524,15 +583,15 @@ export function ProductionAndMorphViews({
               className="inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--panel)] px-4 py-1.5 font-mono text-[0.74rem] text-[var(--muted)] transition hover:border-[var(--voice-line)] hover:text-[var(--text)]"
             >
               <Eye className="h-3.5 w-3.5" />
-              <span>Peek Arabic</span>
+              <span>Peek {nativeScriptLabel}</span>
             </button>
           ) : (
             <div className="flex flex-col items-center gap-1">
               <div className="arabic-display-slot flex min-h-[3rem] items-center justify-center">
                 <span
-                  className="arabic-display font-semibold text-[var(--text)]"
-                  lang="ar"
-                  dir="rtl"
+                  className={`${dir === "rtl" ? "arabic-display" : "target-display"} font-semibold text-[var(--text)]`}
+                  lang={htmlLang}
+                  dir={dir}
                 >
                   {displayedArabic ?? current.expectedArabic}
                 </span>
@@ -543,7 +602,7 @@ export function ProductionAndMorphViews({
                   onClick={() => setPeekDictationArabic(false)}
                   className="inline-flex min-h-[2.75rem] items-center gap-1 font-mono text-[0.7rem] text-[var(--muted)] hover:text-[var(--text)] sm:min-h-0"
                 >
-                  <EyeOff className="h-3 w-3" /> hide Arabic
+                  <EyeOff className="h-3 w-3" /> hide {nativeScriptLabel}
                 </button>
               )}
             </div>
@@ -566,17 +625,23 @@ export function ProductionAndMorphViews({
           <input
             ref={inputRef}
             type="text"
-            dir="ltr"
-            lang="en"
+            dir={isArabiziDictation ? "ltr" : dir}
+            lang={isArabiziDictation ? "en" : htmlLang}
             value={typedInput}
             disabled={feedback}
             onChange={(e) => onChangeTypedInput(e.target.value)}
-            placeholder="Type Arabizi (e.g. 7abibi, rani)…"
+            placeholder={
+              isArabiziDictation
+                ? "Type Arabizi (e.g. 7abibi, rani)…"
+                : meta.prompts.typingPlaceholder ?? `Type in ${nativeScriptLabel}...`
+            }
             autoComplete="off"
             autoCorrect="off"
             autoCapitalize="off"
             spellCheck={false}
-            className={`w-full rounded-[14px] border bg-black/70 px-4 py-3 text-center font-mono text-[1.125rem] tracking-[0.05em] focus:outline-none ${
+            className={`w-full rounded-[14px] border bg-black/70 px-4 py-3 text-center text-[1.125rem] focus:outline-none ${
+              isArabiziDictation ? "font-mono tracking-[0.05em]" : "tracking-normal"
+            } ${
               !typedInput
                 ? "border-[var(--border-strong)] text-[var(--text)] focus:border-[var(--voice)]"
                 : liveMatch?.complete
@@ -740,6 +805,8 @@ export function ProductionAndMorphViews({
               enabled={current.invisibleInkEligible && inkEnabled}
               concealed={!inkRevealed && !feedback}
               dialect={dialectId}
+              dir={dir}
+              lang={htmlLang}
             >
               {displayedArabic}
             </InvisibleInk>
@@ -765,14 +832,15 @@ export function ProductionAndMorphViews({
       {(current.kind === "tile_build" ||
         current.kind === "morphology_snap" ||
         current.kind === "free_translate" ||
-        current.kind === "type_arabic") && (
+        current.kind === "type_arabic" ||
+        current.kind === "type_target") && (
         <div className="my-2 text-center">
           <div className="text-[1.4rem] font-semibold tracking-tight text-[var(--text)] sm:text-[1.75rem]">
             {current.promptEn}
           </div>
           {current.kind === "free_translate" && (current.grammarNote ?? current.memoryTip) && (
             <div className="mt-1 font-mono text-[11px] text-[var(--muted)]">
-              <BidiText text={current.grammarNote ?? current.memoryTip ?? ""} />
+              <BidiText text={current.grammarNote ?? current.memoryTip ?? ""} dir={dir} />
             </div>
           )}
           {current.morphMeta?.root && (
@@ -785,22 +853,24 @@ export function ProductionAndMorphViews({
           )}
           {current.kind === "morphology_snap" && current.memoryTip && (
             <div className="mt-1.5 font-mono text-[11.5px] text-[var(--note)]">
-              <BidiText text={current.memoryTip} />
+              <BidiText text={current.memoryTip} dir={dir} />
             </div>
           )}
         </div>
       )}
 
-      {/* RTL Word-Tile Builder & Morphology Snap */}
+      {/* Pack-directed Word-Tile Builder & Morphology Snap */}
       {(current.kind === "tile_build" || current.kind === "morphology_snap") && current.tiles && (
         <div className="mt-5 flex w-full flex-col gap-4">
           <div
-            dir="rtl"
+            dir={dir}
             className="flex min-h-[4.25rem] flex-wrap items-center justify-center gap-2 rounded-[14px] border border-[var(--border-strong)] bg-black/50 p-3"
           >
             {pickedTileIds.length === 0 ? (
               <span className="font-mono text-[0.76rem] text-[var(--muted)]/65" dir="ltr">
-                Tap Arabic pieces below right-to-left…
+                {dir === "rtl"
+                  ? `Tap ${nativeScriptLabel} pieces below right-to-left…`
+                  : `Tap ${nativeScriptLabel} pieces below left-to-right…`}
               </span>
             ) : (
               pickedTileIds.map((id) => {
@@ -815,8 +885,9 @@ export function ProductionAndMorphViews({
                       triggerTileFeedback();
                       onRemoveTile(id);
                     }}
-                    className="arabic-inline min-h-[2.85rem] rounded-[10px] border border-[var(--accent-line)] bg-[var(--accent-soft)] px-3.5 py-2 text-[1.25rem] font-semibold text-[var(--text)] animate-tile-snap active:scale-95"
-                    lang="ar"
+                    className={`${dir === "rtl" ? "arabic-inline text-[1.25rem]" : "target-inline text-[1.06rem]"} min-h-[2.85rem] rounded-[10px] border border-[var(--accent-line)] bg-[var(--accent-soft)] px-3.5 py-2 font-semibold text-[var(--text)] animate-tile-snap active:scale-95`}
+                    lang={htmlLang}
+                    dir={dir}
                   >
                     {cleanTileDisplay(tile.text, current.kind === "morphology_snap")}
                   </button>
@@ -824,7 +895,7 @@ export function ProductionAndMorphViews({
               })
             )}
           </div>
-          <div dir="rtl" className="flex flex-wrap items-center justify-center gap-2">
+          <div dir={dir} className="flex flex-wrap items-center justify-center gap-2">
             {remainingTiles.map((tile) => (
               <button
                 key={tile.id}
@@ -834,8 +905,9 @@ export function ProductionAndMorphViews({
                   triggerTileFeedback();
                   onPickTile(tile.id);
                 }}
-                className="arabic-inline surface-card nateq-card nateq-card-hover min-h-[2.85rem] px-3.5 py-2 text-[1.25rem] font-medium text-[var(--text)] active:scale-95"
-                lang="ar"
+                className={`${dir === "rtl" ? "arabic-inline text-[1.25rem]" : "target-inline text-[1.06rem]"} surface-card nateq-card nateq-card-hover min-h-[2.85rem] px-3.5 py-2 font-medium text-[var(--text)] active:scale-95`}
+                lang={htmlLang}
+                dir={dir}
               >
                 {cleanTileDisplay(tile.text, current.kind === "morphology_snap")}
               </button>
@@ -847,6 +919,7 @@ export function ProductionAndMorphViews({
       {/* Free Typing (>= 16px input to prevent mobile zoom) */}
       {(current.kind === "type_arabizi" ||
         current.kind === "type_arabic" ||
+        current.kind === "type_target" ||
         current.kind === "free_translate") && (
         <form
           onSubmit={(e) => {
@@ -858,17 +931,35 @@ export function ProductionAndMorphViews({
           <input
             ref={inputRef}
             type="text"
-            dir={current.kind === "type_arabic" ? "rtl" : "ltr"}
-            lang={current.kind === "type_arabic" ? "ar" : "en"}
+            dir={
+              current.kind === "type_arabic"
+                ? "rtl"
+                : current.kind === "type_target" ||
+                    (current.kind === "free_translate" && !pack.features.hasArabizi)
+                  ? dir
+                  : "ltr"
+            }
+            lang={
+              current.kind === "type_arabic"
+                ? "ar"
+                : current.kind === "type_target" ||
+                    (current.kind === "free_translate" && !pack.features.hasArabizi)
+                  ? htmlLang
+                  : "en"
+            }
             value={typedInput}
             disabled={feedback}
             onChange={(e) => onChangeTypedInput(e.target.value)}
             placeholder={
               current.kind === "type_arabic"
                 ? "اكتب هنا..."
-                : current.kind === "free_translate"
-                  ? "Arabic or Arabizi..."
-                  : "Type Arabizi (hint: Tab)..."
+                : current.kind === "type_target"
+                  ? meta.prompts.typingPlaceholder ?? `Type in ${nativeScriptLabel}...`
+                  : current.kind === "free_translate"
+                    ? pack.features.hasArabizi
+                      ? "Arabic or Arabizi..."
+                      : meta.prompts.typingPlaceholder ?? `Type in ${nativeScriptLabel}...`
+                    : "Type Arabizi (hint: Tab)..."
             }
             autoComplete="off"
             autoCorrect="off"
@@ -877,7 +968,10 @@ export function ProductionAndMorphViews({
             className={`w-full rounded-[14px] border bg-black/70 px-4 py-3 text-center text-[1.1875rem] focus:outline-none ${
               current.kind === "type_arabic"
                 ? "font-[var(--font-arabic)]"
-                : "font-mono tracking-[0.06em]"
+                : current.kind === "type_target" ||
+                    (current.kind === "free_translate" && !pack.features.hasArabizi)
+                  ? "tracking-normal"
+                  : "font-mono tracking-[0.06em]"
             } ${
               !typedInput
                 ? "border-[var(--border-strong)] text-[var(--text)] focus:border-[var(--accent)]"

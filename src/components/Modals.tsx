@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import {
   Check,
   ChevronDown,
+  ChevronRight,
   Download,
   ExternalLink,
   Eye,
@@ -15,7 +16,6 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import type { DialectId } from "@/db/schema";
 import {
   aiFetch,
   clearStoredByokKey,
@@ -23,29 +23,20 @@ import {
   maskApiKey,
   setStoredByokKey,
 } from "@/lib/ai/client";
+import { getPackForTrack, getTrackMeta, listLanguages } from "@/lib/languages/registry";
+import type { LanguageId, TrackId } from "@/lib/languages/types";
 import {
-  DIALECT_META,
   type ArabicFont,
   type HarakatMode,
   type UserPrefsDTO,
 } from "@/lib/types-client";
 
-const DIALECT_BRAND: Record<
-  DialectId,
-  { color: string; region: string; description: string; markers: string[] }
-> = {
-  algerian: {
-    color: "#df7d54",
-    region: "Algiers · Central Darja",
-    description: "Everyday Algiers spoken Arabic with Maghrebi verbs and split negation.",
-    markers: ["رَانِي", "تْعَيِّش", "تَاع", "وَاش"],
-  },
-  shami: {
-    color: "#1ea67a",
-    region: "Damascus · Beirut · Amman",
-    description: "Urban Levantine spoken Arabic with 2,500+ everyday phrases.",
-    markers: ["بِدِّي", "عَم", "مُش", "هَلَّق"],
-  },
+const TRACK_MARKERS: Record<string, string[]> = {
+  algerian: ["رَانِي", "تْعَيِّش", "تَاع", "وَاش"],
+  shami: ["بِدِّي", "عَم", "مُش", "هَلَّق"],
+  german: ["geht's", "mal", "doch", "passt schon"],
+  bulgarian: ["Здравей", "да", "няма", "моля"],
+  lithuanian: ["Labas", "kavos", "Ačiū", "tai"],
 };
 
 interface QuotaUsageCounts {
@@ -94,8 +85,8 @@ export function DialectModal({
   onClose,
 }: {
   open: boolean;
-  activeDialect: DialectId;
-  onSelect: (d: DialectId) => void;
+  activeDialect: TrackId;
+  onSelect: (d: TrackId) => void;
   onClose: () => void;
 }) {
   useEffect(() => {
@@ -107,9 +98,22 @@ export function DialectModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
+  const languages = listLanguages();
+  const hasMultipleLanguages = languages.length > 1;
+  const activePack = getPackForTrack(activeDialect);
+  const [focusedLangId, setFocusedLangId] = useState<LanguageId>(activePack.id);
+
+  useEffect(() => {
+    if (open) {
+      setFocusedLangId(getPackForTrack(activeDialect).id);
+    }
+  }, [open, activeDialect]);
+
   if (!open) return null;
 
-  const list: DialectId[] = ["algerian", "shami"];
+  const focusedLang = languages.find((l) => l.id === focusedLangId) ?? activePack;
+  const focusedHasDialects = focusedLang.tracks.length > 1;
+  const showSplit = hasMultipleLanguages;
 
   return (
     <div
@@ -117,107 +121,280 @@ export function DialectModal({
       onClick={onClose}
     >
       <div
-        className="overlay-surface animate-sheet-up sm:animate-fade-up w-full max-w-[32rem] rounded-t-[24px] p-5 pb-[max(1.75rem,env(safe-area-inset-bottom,0px))] sm:rounded-[18px] sm:p-6"
+        className={`overlay-surface animate-sheet-up sm:animate-fade-up flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-[24px] p-5 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] sm:max-h-[min(88dvh,36rem)] sm:rounded-[18px] sm:p-6 ${
+          showSplit ? "max-w-[42rem]" : "max-w-[32rem]"
+        }`}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label="Select dialect"
+        aria-label={hasMultipleLanguages ? "Select language or dialect" : "Select dialect"}
       >
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/15 sm:hidden" />
+        <div className="mx-auto mb-3 h-1 w-10 shrink-0 rounded-full bg-white/15 sm:hidden" />
 
-        <div className="mb-4 flex items-start justify-between gap-4">
+        <div className="mb-4 flex shrink-0 items-start justify-between gap-4">
           <div>
             <p className="m-0 text-[10.5px] font-medium uppercase tracking-[0.14em] text-[var(--accent)]">
               Separate Progress
             </p>
-            <h2 className="font-display-serif m-0 mt-0.5 text-[1.5rem] font-normal text-[var(--text)]">
-              Select dialect
+            <h2 className="font-display-serif m-0 mt-0.5 text-[1.45rem] font-normal text-[var(--text)]">
+              {hasMultipleLanguages ? "Select language" : "Select dialect"}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="icon-button min-h-[44px] min-w-[44px]"
+            className="icon-button min-h-[40px] min-w-[40px]"
             aria-label="Close"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex flex-col gap-2.5">
-          {list.map((id) => {
-            const m = DIALECT_META[id];
-            const b = DIALECT_BRAND[id];
-            const active = id === activeDialect;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => {
-                  onSelect(id);
-                  onClose();
-                }}
-                className="nateq-card flex min-h-[96px] flex-col gap-1.5 rounded-[14px] p-4 text-left transition-colors"
-                style={
-                  active
-                    ? {
-                        borderColor: `color-mix(in srgb, ${b.color} 55%, transparent)`,
-                        background: `color-mix(in srgb, ${b.color} 11%, var(--panel))`,
-                      }
-                    : undefined
-                }
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className="h-3 w-3 shrink-0 rounded-full"
-                      style={{
-                        background: b.color,
-                        boxShadow: active ? `0 0 12px ${b.color}` : "none",
+        <div
+          className={`min-h-0 flex-1 overflow-y-auto pr-0.5 ${
+            showSplit
+              ? "flex flex-col gap-4 sm:grid sm:grid-cols-[12.5rem_minmax(0,1fr)] sm:items-start sm:gap-5"
+              : "flex flex-col gap-3"
+          }`}
+        >
+          {showSplit && (
+            <nav
+              aria-label="Languages"
+              className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-col sm:gap-1"
+            >
+              <div className="col-span-2 mb-0.5 px-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)] sm:mb-1">
+                Language
+              </div>
+              {languages.map((lang) => {
+                const isFocused = lang.id === focusedLang.id;
+                const isActiveLang = lang.id === activePack.id;
+                const dotMeta =
+                  lang.tracks.find((t) => t.id === activeDialect) ?? lang.tracks[0]!;
+                const isRtl = lang.dir === "rtl";
+                return (
+                  <button
+                    key={lang.id}
+                    type="button"
+                    aria-pressed={isFocused}
+                    onClick={() => setFocusedLangId(lang.id)}
+                    className={`flex min-h-[44px] items-center justify-between gap-2 rounded-[11px] border px-3 py-2 text-left transition-colors ${
+                      isFocused
+                        ? "border-[var(--border-hover)] bg-white/[0.06] text-[var(--text)]"
+                        : "border-transparent bg-white/[0.015] text-[var(--text-soft)] hover:border-[var(--border)] hover:bg-white/[0.035]"
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <span
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{
+                          background: dotMeta.accent,
+                          boxShadow: isActiveLang ? `0 0 10px ${dotMeta.accent}` : "none",
+                        }}
+                      />
+                      <span className="min-w-0">
+                        <span className="block truncate text-[0.86rem] font-medium leading-tight">
+                          {lang.name}
+                        </span>
+                        <span
+                          dir={lang.dir}
+                          lang={dotMeta.tts.htmlLang}
+                          className={`${isRtl ? "arabic-inline" : ""} block truncate text-[0.72rem] leading-tight text-[var(--muted)]`}
+                        >
+                          {lang.nativeName}
+                        </span>
+                      </span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-1 text-[var(--muted)]">
+                      {lang.tracks.length > 1 && (
+                        <ChevronRight className="h-3.5 w-3.5 opacity-70" />
+                      )}
+                      {lang.tracks.length === 1 && isActiveLang && (
+                        <Check className="h-3.5 w-3.5" style={{ color: dotMeta.accent }} />
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </nav>
+          )}
+
+          <div className="flex min-w-0 flex-col gap-2.5 sm:border-l sm:border-[var(--border)] sm:pl-5">
+            {showSplit && (
+              <div className="px-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
+                {focusedHasDialects
+                  ? `${focusedLang.name} · ${focusedLang.tracks.length} dialects`
+                  : focusedLang.name}
+              </div>
+            )}
+
+            {focusedHasDialects ? (
+              focusedLang.tracks.map((track) => {
+                const m = getTrackMeta(track.id);
+                const markers = TRACK_MARKERS[track.id] ?? [];
+                const active = track.id === activeDialect;
+                const isRtl = focusedLang.dir === "rtl";
+                return (
+                  <button
+                    key={track.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      onSelect(track.id);
+                      onClose();
+                    }}
+                    className={`nateq-card flex flex-col gap-1.5 rounded-[13px] p-3.5 text-left transition-colors ${
+                      active ? "" : "nateq-card-hover"
+                    }`}
+                    style={
+                      active
+                        ? {
+                            borderColor: `color-mix(in srgb, ${m.accent} 55%, transparent)`,
+                            background: `color-mix(in srgb, ${m.accent} 10%, var(--panel))`,
+                          }
+                        : undefined
+                    }
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{
+                            background: m.accent,
+                            boxShadow: active ? `0 0 10px ${m.accent}` : "none",
+                          }}
+                        />
+                        <span className="truncate text-[0.92rem] font-semibold text-[var(--text)]">
+                          {m.name}
+                        </span>
+                        <span
+                          className={`${isRtl ? "arabic-inline" : ""} shrink-0 text-[0.96rem] text-[var(--muted)]`}
+                          lang={m.tts.htmlLang}
+                          dir={focusedLang.dir}
+                        >
+                          {m.nativeName}
+                        </span>
+                      </div>
+                      {active && (
+                        <span
+                          className="shrink-0 rounded-full px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-[var(--ink-on-accent)]"
+                          style={{ background: m.accent }}
+                        >
+                          Active
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-[var(--muted)]">{m.region}</div>
+                    <p className="m-0 text-[0.78rem] leading-snug text-[var(--text-soft)]/85">
+                      {m.description}
+                    </p>
+                    {markers.length > 0 && (
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        {markers.map((mk) => (
+                          <span
+                            key={mk}
+                            dir={focusedLang.dir}
+                            lang={m.tts.htmlLang}
+                            className={`${isRtl ? "arabic-inline" : ""} rounded-full border border-[var(--border)] bg-white/[0.03] px-2.5 py-0.5 text-[0.78rem] font-medium text-[var(--text-soft)]`}
+                          >
+                            {mk}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </button>
+                );
+              })
+            ) : (
+              (() => {
+                const track = focusedLang.tracks[0]!;
+                const m = getTrackMeta(track.id);
+                const markers = TRACK_MARKERS[track.id] ?? [];
+                const active = track.id === activeDialect;
+                const isRtl = focusedLang.dir === "rtl";
+                return (
+                  <div
+                    className="nateq-card flex flex-col gap-2.5 rounded-[13px] p-4"
+                    style={
+                      active
+                        ? {
+                            borderColor: `color-mix(in srgb, ${m.accent} 45%, transparent)`,
+                            background: `color-mix(in srgb, ${m.accent} 8%, var(--panel))`,
+                          }
+                        : undefined
+                    }
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span
+                          className="h-3 w-3 shrink-0 rounded-full"
+                          style={{
+                            background: m.accent,
+                            boxShadow: active ? `0 0 10px ${m.accent}` : "none",
+                          }}
+                        />
+                        <span className="truncate text-[1.02rem] font-semibold text-[var(--text)]">
+                          {m.name}
+                        </span>
+                        <span
+                          className={`${isRtl ? "arabic-inline" : ""} shrink-0 text-[0.95rem] text-[var(--muted)]`}
+                          lang={m.tts.htmlLang}
+                          dir={focusedLang.dir}
+                        >
+                          {m.nativeName}
+                        </span>
+                      </div>
+                      {active && (
+                        <span
+                          className="shrink-0 rounded-full px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-[var(--ink-on-accent)]"
+                          style={{ background: m.accent }}
+                        >
+                          Active
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="text-[11.5px] text-[var(--muted)]">{m.region}</div>
+                    <p className="m-0 text-[0.82rem] leading-relaxed text-[var(--text-soft)]/85">
+                      {m.description}
+                    </p>
+
+                    {markers.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {markers.map((mk) => (
+                          <span
+                            key={mk}
+                            dir={focusedLang.dir}
+                            lang={m.tts.htmlLang}
+                            className={`${isRtl ? "arabic-inline" : ""} rounded-full border border-[var(--border)] bg-white/[0.03] px-2.5 py-0.5 text-[0.8rem] font-medium text-[var(--text-soft)]`}
+                          >
+                            {mk}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!active) onSelect(track.id);
+                        onClose();
                       }}
-                    />
-                    <span className="text-[0.98rem] font-semibold text-[var(--text)]">{m.name}</span>
-                    <span
-                      className="arabic-inline text-[1.05rem] text-[var(--muted)]"
-                      lang="ar"
-                      dir="rtl"
+                      className="mt-1 inline-flex min-h-[40px] w-full items-center justify-center rounded-[10px] px-4 text-[0.84rem] font-semibold transition-opacity hover:opacity-90"
+                      style={{
+                        background: m.accent,
+                        color: m.theme.inkOnAccent,
+                      }}
                     >
-                      {m.nativeName}
-                    </span>
+                      {active ? `Continue ${m.name}` : `Switch to ${m.name}`}
+                    </button>
                   </div>
-                  {active && (
-                    <span
-                      className="rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-on-accent)]"
-                      style={{ background: b.color }}
-                    >
-                      Active
-                    </span>
-                  )}
-                </div>
-                <div className="text-[11.5px] text-[var(--muted)]">
-                  <span>{b.region}</span>
-                </div>
-                <p className="m-0 mt-0.5 text-[0.79rem] leading-relaxed text-[var(--text-soft)]/85">
-                  {b.description}
-                </p>
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  {b.markers.map((mk) => (
-                    <span
-                      key={mk}
-                      dir="rtl"
-                      lang="ar"
-                      className="arabic-inline rounded-full border border-[var(--border)] bg-white/[0.03] px-2.5 py-0.5 text-[0.82rem] font-medium text-[var(--text-soft)]"
-                    >
-                      {mk}
-                    </span>
-                  ))}
-                </div>
-              </button>
-            );
-          })}
+                );
+              })()
+            )}
+          </div>
         </div>
 
-        <div className="mt-4 hidden justify-end gap-3 border-t border-[var(--border)] pt-3 text-[11px] text-[var(--muted)] sm:flex">
+        <div className="mt-4 hidden shrink-0 justify-end gap-3 border-t border-[var(--border)] pt-3 text-[11px] text-[var(--muted)] sm:flex">
           <span>
             <kbd>Alt+D</kbd> switch anytime
           </span>
@@ -449,7 +626,12 @@ export function ReferenceSheet({
 
   if (!open) return null;
 
+  const activePack = getPackForTrack(prefs.activeDialect);
+  const activeMeta = getTrackMeta(prefs.activeDialect);
   const isAlgerian = prefs.activeDialect === "algerian";
+  const hasDisplayFading = activePack.features.hasHarakatFading;
+  const hasArabizi = activePack.features.hasArabizi;
+  const hasNateqSync = activePack.features.hasNateqSync;
 
   const fetchQuota = () => {
     setQuotaLoading(true);
@@ -687,6 +869,7 @@ export function ReferenceSheet({
         <div className="relative flex min-h-0 flex-1 flex-col">
         <div className="flex-1 overflow-y-auto px-5 py-5 pb-[max(2.75rem,env(safe-area-inset-bottom,0px))]">
           {tab === "legend" ? (
+            hasArabizi ? (
             <div className="flex flex-col gap-5 text-[0.82rem]">
               <p className="m-0 leading-relaxed text-[var(--muted)]">
                 Type Arabizi directly (or switch to Arabic keyboard). Press <kbd>?</kbd> in any drill for a hint, <kbd>Alt+F</kbd> for Invisible Ink, <kbd>Alt+D</kbd> to switch dialect.
@@ -785,6 +968,100 @@ export function ReferenceSheet({
                 )}
               </div>
             </div>
+            ) : (
+            <div className="flex flex-col gap-5 text-[0.82rem]">
+              <p className="m-0 leading-relaxed text-[var(--muted)]">
+                Shortcuts for {activeMeta.name}. Type answers directly with your keyboard and listen out loud as you go.
+              </p>
+              {activePack.id === "bulgarian" && (
+                <div className="nateq-card p-3.5">
+                  <h3 className="m-0 mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
+                    2009 Latin Transliteration
+                  </h3>
+                  <div className="grid grid-cols-2 gap-2 font-mono text-[0.78rem]">
+                    {[
+                      ["ъ", "a"],
+                      ["ш / щ", "sh / sht"],
+                      ["ч / ж", "ch / zh"],
+                      ["ц / й", "ts / y"],
+                      ["ю / я", "yu / ya"],
+                    ].map(([bg, lat]) => (
+                      <div
+                        key={bg}
+                        className="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--bg)]/60 px-2.5 py-1.5"
+                      >
+                        <span className="text-[0.95rem] font-medium text-[var(--text)]" lang="bg-BG">
+                          {bg}
+                        </span>
+                        <kbd>{lat}</kbd>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {activePack.id === "german" && (
+                <div className="nateq-card p-3.5">
+                  <h3 className="m-0 mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
+                    Spoken German Quick Notes
+                  </h3>
+                  <ul className="m-0 list-disc space-y-1.5 pl-4 text-[0.78rem] text-[var(--text-soft)]">
+                    <li>
+                      Contractions like <strong>geht&apos;s</strong>, <strong>gibt&apos;s</strong>, and{" "}
+                      <strong>ich hab&apos;</strong> are standard everyday speech.
+                    </li>
+                    <li>
+                      Modal particles (<strong>mal</strong>, <strong>doch</strong>, <strong>halt</strong>) soften tone.
+                    </li>
+                    <li>
+                      Keyboard fallback: <kbd>ss</kbd> for <strong>ß</strong> and{" "}
+                      <kbd>ae / oe / ue</kbd> for <strong>ä / ö / ü</strong> are accepted.
+                    </li>
+                  </ul>
+                </div>
+              )}
+              {activePack.id === "lithuanian" && (
+                <div className="nateq-card p-3.5">
+                  <h3 className="m-0 mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
+                    Lithuanian Diacritics &amp; Cases
+                  </h3>
+                  <ul className="m-0 list-disc space-y-1.5 pl-4 text-[0.78rem] text-[var(--text-soft)]">
+                    <li>
+                      Long vowels: <strong>ą ę į ų ū ė</strong> · Consonants:{" "}
+                      <strong>č</strong> (ch), <strong>š</strong> (sh), <strong>ž</strong> (zh).
+                    </li>
+                    <li>
+                      Use <strong>tu</strong> with friends and <strong>jūs</strong> with strangers or staff.
+                    </li>
+                    <li>
+                      Café requests take the genitive: <em>kava</em> → <strong>Galima kavos?</strong>
+                    </li>
+                  </ul>
+                </div>
+              )}
+              <div className="nateq-card p-3.5">
+                <h3 className="m-0 mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
+                  Keyboard Shortcuts
+                </h3>
+                <div className="flex flex-col gap-1.5 text-[0.78rem]">
+                  {[
+                    ["Switch track", "Alt+D / Ctrl+K"],
+                    ["Progressive hint", "?"],
+                    ["Open cheat sheet", "F1"],
+                    ["Invisible Ink", "Alt+F"],
+                    ["Close panel", "Esc"],
+                  ].map(([label, key]) => (
+                    <div
+                      key={label}
+                      className="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--bg)]/60 px-2.5 py-1.5"
+                    >
+                      <span className="text-[var(--text-soft)]">{label}</span>
+                      <kbd>{key}</kbd>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+            )
           ) : (
             <div className="flex flex-col gap-5 text-[0.82rem]">
               {/* Target CEFR */}
@@ -825,6 +1102,7 @@ export function ReferenceSheet({
               </section>
 
               {/* Arabic Font */}
+              {hasDisplayFading && (
               <section>
                 <div className="mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
                   Arabic Font
@@ -854,8 +1132,10 @@ export function ReferenceSheet({
                   })}
                 </div>
               </section>
+              )}
 
               {/* Arabic Size — single tonal segmented control */}
+              {hasDisplayFading && (
               <section>
                 <div className="mb-2">
                   <span className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
@@ -882,8 +1162,10 @@ export function ReferenceSheet({
                   })}
                 </div>
               </section>
+              )}
 
               {/* Vowel Fading Mode — single tonal segmented control */}
+              {hasDisplayFading && (
               <section>
                 <div className="mb-1 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
                   Vowel Marks
@@ -917,6 +1199,7 @@ export function ReferenceSheet({
                   })}
                 </div>
               </section>
+              )}
 
               {/* Daily Goal — single tonal segmented control */}
               <section>
@@ -998,7 +1281,7 @@ export function ReferenceSheet({
                 </summary>
                 <div className="space-y-3 border-t border-[var(--border)] px-3.5 py-3.5">
                   <p className="m-0 text-[0.74rem] leading-relaxed text-[var(--muted)]">
-                    Core A0–A2 lessons, FSRS reviews, verbs, and passages work with <strong className="font-medium text-[var(--text-soft)]">no key required</strong>. Add your own free Google AI Studio key for HD dialect audio, chat roleplay, and Live Voice calls.
+                    Core A0–A2 lessons, FSRS reviews, verbs, and passages work with <strong className="font-medium text-[var(--text-soft)]">no key required</strong>. Add your own free Google AI Studio key for HD voice audio, chat roleplay, and Live Voice calls.
                   </p>
                   <div className="rounded-[10px] border border-[var(--border)] bg-[var(--bg)]/70 p-2.5 text-[0.72rem] leading-relaxed text-[var(--text-soft)]">
                     <div className="mb-1 flex items-center justify-between gap-2">
@@ -1188,6 +1471,7 @@ export function ReferenceSheet({
               </details>
 
               {/* Calm Collapsed Advanced Nateq Import Bridge */}
+              {hasNateqSync && (
               <details className="group nateq-card rounded-[14px]">
                 <summary className="flex min-h-[50px] cursor-pointer list-none items-center justify-between gap-3 px-3.5 py-2.5 text-[0.84rem] font-medium text-[var(--text)] [&::-webkit-details-marker]:hidden">
                   <span>Advanced · Import from Nateq</span>
@@ -1227,6 +1511,7 @@ export function ReferenceSheet({
                   )}
                 </div>
               </details>
+              )}
 
               {/* Account */}
               <div className="flex items-center justify-between border-t border-[var(--border)] pt-4">

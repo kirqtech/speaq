@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, Loader2, Volume2 } from "lucide-react";
+import dynamic from "next/dynamic";
+import { ArrowRight, Loader2 } from "lucide-react";
 import { Unit00Preview } from "@/components/Unit00Preview";
-import type { DialectId } from "@/db/schema";
-import {
-  canUseWebSpeech,
-  speakWithWebSpeech,
-  stopWebSpeech,
-} from "@/lib/audio/web-speech";
+
+const SpeaqGlobe = dynamic(
+  () => import("@/components/globe/SpeaqGlobe").then((mod) => mod.SpeaqGlobe),
+  { ssr: false }
+);
 import {
   markHasSignedIn,
   parseDialectId,
@@ -16,109 +16,91 @@ import {
   readHasSignedIn,
   type AuthMode,
 } from "@/lib/auth-client";
+import { DEFAULT_TRACK_ID } from "@/lib/languages/registry";
+import type { TrackId } from "@/lib/languages/types";
 import type { AuthUserDTO } from "@/lib/types-client";
 
 interface AuthGateProps {
-  onSuccess: (user: AuthUserDTO, registeredDialect?: DialectId) => void;
+  onSuccess: (user: AuthUserDTO, registeredDialect?: TrackId) => void;
 }
 
 const GITHUB_REPO_URL = "https://github.com/kirqtech/speaq";
 
-const DIALECT_PREVIEW: Record<
-  DialectId,
-  {
-    id: DialectId;
-    pillLabel: string;
-    region: string;
-    voiceLabel: string;
-    dotColor: string;
-    sampleAr: string;
-    sampleTr: string;
-    sampleEn: string;
-    accentNote: string;
-  }
-> = {
-  algerian: {
-    id: "algerian",
-    pillLabel: "Algiers · Darja",
-    region: "Algiers",
-    voiceLabel: "Algiers Darja",
-    dotColor: "#df7d54",
-    sampleAr: "وَاشْ رَاكْ اليُوم؟ كُلْشِي لَابَاسْ؟",
-    sampleTr: "wach rak el-youm? koulchi labas?",
-    sampleEn: "How are you today? Everything good?",
-    accentNote: "Warm Casbah espresso & terracotta",
-  },
-  shami: {
-    id: "shami",
-    pillLabel: "Damascus · Beirut",
-    region: "Levantine",
-    voiceLabel: "Levantine Shami",
-    dotColor: "#1ea67a",
-    sampleAr: "كِيفَكْ اليَوْم؟ كِلّو تَمَام؟",
-    sampleTr: "kifak il-yom? killo tamam?",
-    sampleEn: "How are you today? All good?",
-    accentNote: "Damascus walnut & cedar emerald",
-  },
-};
-
 export function AuthGate({ onSuccess }: AuthGateProps) {
   const [mode, setMode] = useState<AuthMode>("register");
-  const [previewDialect, setPreviewDialect] = useState<DialectId>("algerian");
+  const [previewDialect, setPreviewDialect] = useState<TrackId>(DEFAULT_TRACK_ID);
   const [showUnitPreview, setShowUnitPreview] = useState(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [speechSupported, setSpeechSupported] = useState(false);
-  const [isPlayingPreview, setIsPlayingPreview] = useState(false);
-  const playbackIdRef = useRef(0);
   const previewTriggerRef = useRef<HTMLButtonElement | null>(null);
   const usernameInputRef = useRef<HTMLInputElement | null>(null);
+  const passwordInputRef = useRef<HTMLInputElement | null>(null);
+  const displayNameInputRef = useRef<HTMLInputElement | null>(null);
+  const formRef = useRef<HTMLFormElement | null>(null);
   const returnFocusTargetRef = useRef<"preview" | "username" | null>(null);
-
-  const stopPreviewAudio = useCallback(() => {
-    playbackIdRef.current += 1;
-    stopWebSpeech();
-    setIsPlayingPreview(false);
-  }, []);
 
   useEffect(() => {
     if (readHasSignedIn()) {
       setMode("login");
     }
     const current = parseDialectId(document.documentElement.getAttribute("data-dialect"));
-    const initialDialect: DialectId = current === "shami" ? "shami" : "algerian";
+    const initialDialect: TrackId = current ?? DEFAULT_TRACK_ID;
     setPreviewDialect(initialDialect);
     persistDialectPreference(initialDialect);
-    setSpeechSupported(canUseWebSpeech());
-
-    return () => {
-      playbackIdRef.current += 1;
-      stopWebSpeech();
-    };
   }, []);
 
-  const selectPreviewDialect = (dialect: DialectId) => {
-    stopPreviewAudio();
+  const selectPreviewDialect = (dialect: TrackId) => {
     setPreviewDialect(dialect);
     persistDialectPreference(dialect);
   };
 
   useEffect(() => {
-    if (showUnitPreview || !returnFocusTargetRef.current) return;
-    const target = returnFocusTargetRef.current;
-    returnFocusTargetRef.current = null;
-    if (target === "username") {
-      usernameInputRef.current?.focus();
-    } else {
+    if (showUnitPreview) return;
+    if (returnFocusTargetRef.current === "preview") {
+      returnFocusTargetRef.current = null;
       previewTriggerRef.current?.focus();
+      return;
     }
-  }, [showUnitPreview]);
+    if (returnFocusTargetRef.current === "username") {
+      returnFocusTargetRef.current = null;
+      usernameInputRef.current?.focus();
+      return;
+    }
+    if (window.matchMedia("(min-width: 1024px) and (hover: hover)").matches) {
+      usernameInputRef.current?.focus();
+    }
+  }, [showUnitPreview, mode]);
+
+  useEffect(() => {
+    if (showUnitPreview) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) {
+        return;
+      }
+      if (loading) return;
+      const target = e.target as HTMLElement | null;
+      // Don't hijack links, textareas, or non-submit buttons (e.g. Preview Unit 00 / tab buttons).
+      if (target && (target.tagName === "A" || target.tagName === "TEXTAREA")) {
+        return;
+      }
+      if (target && target.tagName === "BUTTON" && (target as HTMLButtonElement).type !== "submit") {
+        return;
+      }
+      // If inside a form input or anywhere else on the page (e.g. body after browser autofill),
+      // trigger form submit explicitly so Enter works reliably on desktop.
+      if (formRef.current) {
+        e.preventDefault();
+        formRef.current.requestSubmit();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showUnitPreview, loading]);
 
   const openUnitPreview = () => {
-    stopPreviewAudio();
     setShowUnitPreview(true);
   };
 
@@ -134,70 +116,16 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
     setShowUnitPreview(false);
   };
 
-  const sample = DIALECT_PREVIEW[previewDialect];
-
-  const togglePreviewAudio = useCallback(() => {
-    if (isPlayingPreview) {
-      stopPreviewAudio();
-      return;
-    }
-
-    const playbackId = ++playbackIdRef.current;
-    stopWebSpeech();
-    const { started } = speakWithWebSpeech({
-      text: sample.sampleAr,
-      dialectId: sample.id,
-      onStart: () => {
-        if (playbackIdRef.current === playbackId) {
-          setIsPlayingPreview(true);
-        }
-      },
-      onEnd: () => {
-        if (playbackIdRef.current === playbackId) {
-          setIsPlayingPreview(false);
-        }
-      },
-      onError: () => {
-        if (playbackIdRef.current === playbackId) {
-          setIsPlayingPreview(false);
-        }
-      },
-    });
-    if (!started && playbackIdRef.current === playbackId) {
-      setIsPlayingPreview(false);
-    }
-  }, [isPlayingPreview, sample.id, sample.sampleAr, stopPreviewAudio]);
-
-  const previewAudioLabel = isPlayingPreview
-    ? `Stop greeting preview in ${sample.voiceLabel}`
-    : `Listen to greeting preview in ${sample.voiceLabel}`;
-
-  const previewListenButton = speechSupported ? (
-    <button
-      type="button"
-      onClick={togglePreviewAudio}
-      aria-label={previewAudioLabel}
-      aria-pressed={isPlayingPreview}
-      title={previewAudioLabel}
-      data-state={isPlayingPreview ? "playing" : "idle"}
-      className={`relative inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-full border transition-all duration-150 active:scale-95 sm:h-9 sm:w-9 ${
-        isPlayingPreview
-          ? "border-[var(--voice-line)] bg-[var(--voice-soft)] text-[var(--voice)] shadow-[0_0_0_3px_var(--voice-soft)]"
-          : "border-[var(--border)] bg-transparent text-[var(--muted)] hover:border-[var(--voice-line)] hover:bg-[var(--panel-raised)] hover:text-[var(--voice)]"
-      }`}
-    >
-      {isPlayingPreview && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-full border border-[var(--voice)] opacity-45 animate-ping"
-        />
-      )}
-      <Volume2 className="h-4 w-4" />
-    </button>
-  ) : null;
-
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const resolvedUsername = (usernameInputRef.current?.value ?? username).trim();
+    const resolvedPassword = passwordInputRef.current?.value ?? password;
+    const resolvedDisplayName = (displayNameInputRef.current?.value ?? displayName).trim();
+    if (!resolvedUsername || !resolvedPassword) {
+      return;
+    }
+    if (resolvedUsername !== username) setUsername(resolvedUsername);
+    if (resolvedPassword !== password) setPassword(resolvedPassword);
     setError(null);
     setLoading(true);
     try {
@@ -206,9 +134,11 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          username,
-          password,
-          ...(mode === "register" && displayName.trim() ? { displayName: displayName.trim() } : {}),
+          username: resolvedUsername,
+          password: resolvedPassword,
+          ...(mode === "register" && resolvedDisplayName
+            ? { displayName: resolvedDisplayName }
+            : {}),
         }),
       });
       const data = (await res.json()) as { user?: AuthUserDTO; error?: string };
@@ -225,42 +155,6 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
     }
   };
 
-  const dialectPills = (compact?: boolean) => (
-    <div
-      className={`inline-flex flex-wrap items-center gap-2 ${compact ? "justify-center" : ""}`}
-      role="group"
-      aria-label="Preview dialect theme"
-    >
-      {(["algerian", "shami"] as DialectId[]).map((id) => {
-        const d = DIALECT_PREVIEW[id];
-        const active = previewDialect === id;
-        return (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={active}
-            onClick={() => selectPreviewDialect(id)}
-            className={`inline-flex min-h-[42px] items-center gap-2 rounded-full border px-3.5 text-[0.78rem] font-medium transition-all duration-200 ${
-              active
-                ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--text)] shadow-sm"
-                : "border-[var(--border)] bg-transparent text-[var(--muted)] hover:border-[var(--border-hover)] hover:text-[var(--text-soft)]"
-            }`}
-          >
-            <span
-              className="h-2.5 w-2.5 shrink-0 rounded-full transition-transform duration-200"
-              style={{
-                background: d.dotColor,
-                boxShadow: active ? `0 0 10px ${d.dotColor}` : "none",
-                transform: active ? "scale(1.1)" : "scale(1)",
-              }}
-            />
-            <span>{d.pillLabel}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-
   if (showUnitPreview) {
     return (
       <Unit00Preview
@@ -274,157 +168,73 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
 
   return (
     <div
-      className="flex min-h-[100dvh] items-center justify-center overflow-x-clip px-5 py-6 sm:px-8 lg:px-10 lg:py-8"
+      className="auth-gate-shell relative flex min-h-[100dvh] flex-col items-center justify-start overflow-hidden lg:items-start lg:justify-center"
       style={{
-        background:
-          "radial-gradient(ellipse 60% 48% at 18% 20%, rgba(var(--accent-rgb), 0.10) 0%, transparent 70%), radial-gradient(ellipse 46% 40% at 84% 82%, rgba(var(--voice-rgb), 0.05) 0%, transparent 68%), var(--bg)",
+        backgroundColor: "#070606",
       }}
     >
-      <div className="mx-auto grid w-full max-w-[68rem] items-center gap-8 lg:grid-cols-[1.18fr_0.82fr] lg:gap-12">
-        {/* Desktop Editorial Cultural Showcase */}
-        <section className="hero-lattice animate-fade-up relative hidden overflow-hidden rounded-[28px] border border-[var(--border)] bg-[var(--bg-elevated)]/85 p-10 shadow-[0_32px_90px_-28px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(245,241,234,0.06)] lg:flex lg:min-h-[36rem] lg:flex-col lg:justify-between xl:p-12">
-          <div className="relative z-10 flex items-center gap-3">
+      <SpeaqGlobe />
+
+      {/* Whisper-quiet obsidian scrim so AuthGate typography stays razor-sharp over the globe */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-[1] lg:hidden"
+        style={{
+          background:
+            "linear-gradient(180deg, rgba(7, 6, 6, 0.02) 0%, rgba(7, 6, 6, 0.08) 24%, rgba(7, 6, 6, 0.84) 36%, rgba(7, 6, 6, 0.96) 52%, rgba(7, 6, 6, 0.98) 100%)",
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-y-0 left-0 z-[1] hidden w-[48%] lg:block"
+        style={{
+          background:
+            "linear-gradient(90deg, rgba(7, 6, 6, 0.94) 0%, rgba(7, 6, 6, 0.72) 52%, rgba(7, 6, 6, 0) 100%)",
+        }}
+      />
+
+      <main className="animate-fade-up relative z-10 mx-auto flex w-full max-w-[23.5rem] flex-col items-center lg:mx-0">
+        <div className="mb-5 flex flex-col items-center text-center sm:mb-7">
+          <div className="mb-4 flex items-center gap-2.5 sm:mb-5">
             <img
               src="/icons/favicon.svg"
-              alt="Speaq nuqta emblem"
-              width={40}
-              height={40}
-              className="h-10 w-10 rounded-[12px]"
+              alt="Speaq emblem"
+              width={32}
+              height={32}
+              className="h-8 w-8 rounded-[9px]"
             />
-            <div className="flex flex-col">
-              <span className="text-[0.94rem] font-semibold tracking-[0.12em] text-[var(--text)]">
-                speaq
-              </span>
-              <span className="text-[0.7rem] tracking-[0.04em] text-[var(--muted)]">
-                Spoken Levantine &amp; Algerian Arabic
-              </span>
-            </div>
+            <span className="text-[0.95rem] font-semibold tracking-[0.12em] text-[#f5f1ea]">
+              speaq
+            </span>
           </div>
 
-          <div className="relative z-10 my-8 flex flex-col gap-5">
-            <div
-              className="arabic-inline text-[clamp(2.9rem,4.5vw,4.25rem)] font-bold leading-[1.35] text-[var(--accent-strong)] transition-colors duration-300"
-              lang="ar"
-              dir="rtl"
-            >
-              أَهْلًا وَسَهْلًا
-            </div>
+          <h1 className="font-display-serif m-0 text-[2rem] font-normal leading-[1.15] text-[#f5f1ea]">
+            {mode === "register" ? "Create your profile" : "Welcome back"}
+          </h1>
+          <p className="mt-2 text-[0.875rem] leading-relaxed text-[var(--muted)]">
+            {mode === "register"
+              ? "Username and password only."
+              : "Sign in to pick up where you left off."}
+          </p>
+        </div>
 
-            <div className="max-w-[26rem] space-y-2.5">
-              <h1 className="font-display-serif m-0 text-[clamp(2rem,3vw,2.65rem)] font-normal leading-[1.12] text-[var(--text)]">
-                Arabic as it&apos;s actually spoken.
-              </h1>
-              <p className="m-0 text-[0.94rem] leading-relaxed text-[var(--muted)]">
-                Two distinct dialects, one quiet place to listen, type, read without vowels, and talk out loud.
-              </p>
-            </div>
-
-            <div className="pt-1">{dialectPills(false)}</div>
-          </div>
-
-          <div className="relative z-10 flex flex-col gap-3">
-            <div className="rounded-[18px] border border-[var(--border)] bg-[var(--panel)]/85 p-5 shadow-[inset_0_1px_0_rgba(245,241,234,0.05)] transition-colors duration-300">
-              <div className="mb-2 flex items-center justify-between gap-2 text-[0.7rem] text-[var(--muted)]">
-                <span className="inline-flex items-center gap-2 font-medium text-[var(--text-soft)]">
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ background: sample.dotColor }}
-                  />
-                  {sample.region} everyday greeting
-                </span>
-                <span className="text-[var(--faint)]">{sample.accentNote}</span>
-              </div>
-              <div
-                key={sample.id}
-                className="animate-fade-up flex flex-col gap-1"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  {previewListenButton}
-                  <div
-                    className="arabic-inline min-w-0 flex-1 text-[1.75rem] font-semibold leading-[1.55] text-[var(--text)]"
-                    lang="ar"
-                    dir="rtl"
-                  >
-                    {sample.sampleAr}
-                  </div>
-                </div>
-                <div className="font-mono text-[0.78rem] text-[var(--accent-strong)]">
-                  {sample.sampleTr}
-                </div>
-                <div className="text-[0.84rem] text-[var(--text-soft)]">{sample.sampleEn}</div>
-              </div>
-            </div>
-
-            <p className="m-0 px-1 text-[11.5px] leading-relaxed text-[var(--faint)]">
-              Free &amp; open source (MIT) · No API key required ·{" "}
-              <a
-                href={GITHUB_REPO_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="text-[var(--muted)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:text-[var(--text-soft)] hover:decoration-[var(--accent-line)]"
-              >
-                GitHub
-              </a>
-            </p>
-          </div>
-        </section>
-
-        {/* Right Sign-in Column (Open Canvas on Mobile, Calm Soft Panel on Desktop) */}
-        <section className="animate-fade-up mx-auto w-full max-w-[24rem] lg:rounded-[24px] lg:border lg:border-[var(--border)] lg:bg-[var(--panel)]/55 lg:p-8 lg:shadow-[0_24px_64px_-28px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(245,241,234,0.05)]">
-          {/* Mobile Brand Header — open, airy, above the fold */}
-          <div className="mb-6 flex flex-col items-center text-center lg:hidden">
-            <img
-              src="/icons/favicon.svg"
-              alt="Speaq nuqta emblem"
-              width={44}
-              height={44}
-              className="mb-3 h-11 w-11 rounded-[12px]"
-            />
-            <div
-              className="arabic-inline mb-1 text-[1.85rem] font-bold leading-[1.4] text-[var(--accent-strong)]"
-              lang="ar"
-              dir="rtl"
-            >
-              أَهْلًا وَسَهْلًا
-            </div>
-            <h1 className="font-display-serif m-0 text-[1.85rem] font-normal leading-[1.15] text-[var(--text)]">
-              {mode === "register" ? "Create your profile" : "Welcome back"}
-            </h1>
-            <p className="mt-1.5 text-[0.82rem] text-[var(--muted)]">
-              Pick your dialect to preview
-            </p>
-            <div className="mt-3.5">{dialectPills(true)}</div>
-            {previewListenButton && (
-              <div className="mt-3 flex w-full items-center justify-between gap-3 rounded-[14px] border border-[var(--border)] bg-[var(--panel)]/70 px-3.5 py-2 text-left">
-                {previewListenButton}
-                <div key={sample.id} className="animate-fade-up min-w-0 flex-1">
-                  <div
-                    className="arabic-inline text-[1.05rem] font-semibold leading-[1.45] text-[var(--text)]"
-                    lang="ar"
-                    dir="rtl"
-                  >
-                    {sample.sampleAr}
-                  </div>
-                  <div className="truncate font-mono text-[0.7rem] text-[var(--accent-strong)]">
-                    {sample.sampleTr}
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Desktop Right Heading */}
-          <div className="mb-6 hidden lg:block">
-            <div className="font-display-serif m-0 text-[1.75rem] font-normal leading-[1.15] text-[var(--text)]">
-              {mode === "register" ? "Create your profile" : "Welcome back"}
-            </div>
-            <p className="mt-1.5 text-[0.84rem] text-[var(--muted)]">
-              Username and password only — progress syncs everywhere.
-            </p>
-          </div>
-
+        <section
+          className="relative w-full overflow-hidden rounded-[22px] border p-6 backdrop-blur-xl sm:p-7"
+          style={{
+            background:
+              "radial-gradient(ellipse 84% 58% at 50% -22%, rgba(var(--accent-rgb), 0.065) 0%, transparent 72%), linear-gradient(180deg, rgba(21, 20, 19, 0.86) 0%, rgba(12, 11, 11, 0.92) 100%)",
+            borderColor: "rgba(245, 241, 234, 0.095)",
+            boxShadow:
+              "0 28px 72px -18px rgba(0, 0, 0, 0.88), inset 0 1px 0 0 rgba(245, 241, 234, 0.095), inset 0 -1px 0 0 rgba(0, 0, 0, 0.42)",
+          }}
+        >
           <div
-            className="mode-tabs mb-5 grid w-full grid-cols-2 p-1"
+            className="relative z-10 mb-5 grid w-full grid-cols-2 rounded-full border p-1"
+            style={{
+              backgroundColor: "rgba(8, 7, 7, 0.62)",
+              borderColor: "rgba(245, 241, 234, 0.075)",
+              boxShadow: "inset 0 1px 2px rgba(0, 0, 0, 0.45)",
+            }}
             role="tablist"
             aria-label="Account mode"
           >
@@ -436,9 +246,23 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                 setMode("login");
                 setError(null);
               }}
-              className={`mode-tab min-h-[42px] w-full justify-center ${
-                mode === "login" ? "is-active" : ""
-              }`}
+              className="min-h-[38px] w-full rounded-full border text-[0.84rem] font-medium transition-colors"
+              style={
+                mode === "login"
+                  ? {
+                      background:
+                        "linear-gradient(180deg, rgba(245, 241, 234, 0.095) 0%, rgba(245, 241, 234, 0.045) 100%)",
+                      borderColor: "rgba(245, 241, 234, 0.13)",
+                      boxShadow:
+                        "0 2px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(245, 241, 234, 0.12)",
+                      color: "#f5f1ea",
+                    }
+                  : {
+                      backgroundColor: "transparent",
+                      borderColor: "transparent",
+                      color: "rgba(245, 241, 234, 0.56)",
+                    }
+              }
             >
               Sign in
             </button>
@@ -450,21 +274,36 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                 setMode("register");
                 setError(null);
               }}
-              className={`mode-tab min-h-[42px] w-full justify-center ${
-                mode === "register" ? "is-active" : ""
-              }`}
+              className="min-h-[38px] w-full rounded-full border text-[0.84rem] font-medium transition-colors"
+              style={
+                mode === "register"
+                  ? {
+                      background:
+                        "linear-gradient(180deg, rgba(245, 241, 234, 0.095) 0%, rgba(245, 241, 234, 0.045) 100%)",
+                      borderColor: "rgba(245, 241, 234, 0.13)",
+                      boxShadow:
+                        "0 2px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(245, 241, 234, 0.12)",
+                      color: "#f5f1ea",
+                    }
+                  : {
+                      backgroundColor: "transparent",
+                      borderColor: "transparent",
+                      color: "rgba(245, 241, 234, 0.56)",
+                    }
+              }
             >
               New account
             </button>
           </div>
 
-          <form onSubmit={submit} className="flex flex-col gap-3.5">
+          <form ref={formRef} onSubmit={submit} className="relative z-10 flex flex-col gap-3.5">
             <label className="flex flex-col gap-1.5">
-              <span className="text-[0.75rem] font-medium text-[var(--text-soft)]">
+              <span className="text-[0.74rem] font-medium tracking-[0.01em] text-[rgba(245,241,234,0.74)]">
                 Username
               </span>
               <input
                 ref={usernameInputRef}
+                name="username"
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
@@ -474,37 +313,57 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                 autoCorrect="off"
                 spellCheck={false}
                 required
-                className="min-h-[48px] w-full rounded-[12px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)]/65 transition-colors focus:border-[var(--accent)] focus:outline-none"
+                className="min-h-[46px] w-full rounded-[12px] border px-3.5 py-2.5 text-[16px] text-[#f5f1ea] placeholder:text-[rgba(245,241,234,0.28)] transition-colors focus:border-[var(--accent)] focus:outline-none"
+                style={{
+                  backgroundColor: "rgba(8, 7, 7, 0.78)",
+                  borderColor: "rgba(245, 241, 234, 0.095)",
+                  boxShadow: "inset 0 1px 2px rgba(0, 0, 0, 0.55)",
+                }}
               />
             </label>
 
             {mode === "register" && (
               <label className="flex flex-col gap-1.5">
-                <span className="text-[0.75rem] font-medium text-[var(--text-soft)]">
-                  Display name <span className="font-normal text-[var(--faint)]">(optional)</span>
+                <span className="text-[0.74rem] font-medium tracking-[0.01em] text-[rgba(245,241,234,0.74)]">
+                  Display name{" "}
+                  <span className="font-normal text-[rgba(245,241,234,0.38)]">(optional)</span>
                 </span>
                 <input
+                  ref={displayNameInputRef}
+                  name="displayName"
                   type="text"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="Colin"
-                  className="min-h-[48px] w-full rounded-[12px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)]/65 transition-colors focus:border-[var(--accent)] focus:outline-none"
+                  className="min-h-[46px] w-full rounded-[12px] border px-3.5 py-2.5 text-[16px] text-[#f5f1ea] placeholder:text-[rgba(245,241,234,0.28)] transition-colors focus:border-[var(--accent)] focus:outline-none"
+                  style={{
+                    backgroundColor: "rgba(8, 7, 7, 0.78)",
+                    borderColor: "rgba(245, 241, 234, 0.095)",
+                    boxShadow: "inset 0 1px 2px rgba(0, 0, 0, 0.55)",
+                  }}
                 />
               </label>
             )}
 
             <label className="flex flex-col gap-1.5">
-              <span className="text-[0.75rem] font-medium text-[var(--text-soft)]">
+              <span className="text-[0.74rem] font-medium tracking-[0.01em] text-[rgba(245,241,234,0.74)]">
                 Password
               </span>
               <input
+                ref={passwordInputRef}
+                name="password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
                 autoComplete={mode === "register" ? "new-password" : "current-password"}
                 required
-                className="min-h-[48px] w-full rounded-[12px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)]/65 transition-colors focus:border-[var(--accent)] focus:outline-none"
+                className="min-h-[46px] w-full rounded-[12px] border px-3.5 py-2.5 text-[16px] text-[#f5f1ea] placeholder:text-[rgba(245,241,234,0.28)] transition-colors focus:border-[var(--accent)] focus:outline-none"
+                style={{
+                  backgroundColor: "rgba(8, 7, 7, 0.78)",
+                  borderColor: "rgba(245, 241, 234, 0.095)",
+                  boxShadow: "inset 0 1px 2px rgba(0, 0, 0, 0.55)",
+                }}
               />
             </label>
 
@@ -520,7 +379,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
             <button
               type="submit"
               disabled={loading}
-              className="button button--primary touch-target-lg mt-1.5 w-full rounded-[12px] text-[0.94rem]"
+              className="button button--primary touch-target-lg mt-2 w-full rounded-[12px] text-[0.94rem]"
             >
               {loading ? (
                 <Loader2 className="h-[18px] w-[18px] animate-spin" />
@@ -532,21 +391,21 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
               )}
             </button>
           </form>
+        </section>
 
-          <div className="mt-3 flex justify-center">
-            <button
-              ref={previewTriggerRef}
-              type="button"
-              onClick={openUnitPreview}
-              className="inline-flex min-h-[44px] touch-manipulation items-center gap-1.5 rounded-[12px] px-3.5 text-[0.84rem] font-medium text-[var(--muted)] transition-colors hover:bg-[var(--panel-raised)] hover:text-[var(--text-soft)]"
-            >
-              <span>Preview Unit 00</span>
-              <span aria-hidden="true">→</span>
-            </button>
-          </div>
+        <div className="mt-5 flex flex-col items-center gap-3 text-center">
+          <button
+            ref={previewTriggerRef}
+            type="button"
+            onClick={openUnitPreview}
+            className="inline-flex min-h-[40px] touch-manipulation items-center gap-1.5 rounded-[10px] px-3 text-[0.84rem] font-medium text-[var(--muted)] transition-colors hover:text-[var(--text-soft)]"
+          >
+            <span>Preview Unit 00</span>
+            <span aria-hidden="true">→</span>
+          </button>
 
-          <p className="mt-5 text-center text-[11.5px] leading-relaxed text-[var(--faint)] lg:hidden">
-            Free &amp; open source (MIT) · No API key required ·{" "}
+          <p className="m-0 text-[11.5px] leading-relaxed text-[var(--faint)]">
+            Free &amp; open source (MIT) ·{" "}
             <a
               href={GITHUB_REPO_URL}
               target="_blank"
@@ -556,11 +415,8 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
               GitHub
             </a>
           </p>
-          <p className="mt-5 hidden text-center text-[11.5px] text-[var(--faint)] lg:block">
-            Spoken Levantine &amp; Algerian Arabic · No email required
-          </p>
-        </section>
-      </div>
+        </div>
+      </main>
     </div>
   );
 }

@@ -10,8 +10,10 @@ import {
   RotateCcw,
   XCircle,
 } from "lucide-react";
-import type { DialectId, ScenarioTurn, ScenarioTurnChoice } from "@/db/schema";
-import { splitBidiSegments } from "@/lib/bidi";
+import type { ScenarioTurn, ScenarioTurnChoice } from "@/db/schema";
+import { splitScriptSegments } from "@/lib/bidi";
+import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
+import type { TextDirection, TrackId } from "@/lib/languages/types";
 import { ClickableArabic } from "./ClickableArabic";
 import { SpeakButton } from "./SpeakButton";
 
@@ -23,13 +25,21 @@ interface ScenarioData {
   turns: ScenarioTurn[];
 }
 
-function BidiText({ text, className = "" }: { text: string; className?: string }) {
+function BidiText({
+  text,
+  className = "",
+  dir = "rtl",
+}: {
+  text: string;
+  className?: string;
+  dir?: TextDirection;
+}) {
   const cleaned = text.replace(/`([^`]+)`/g, "$1");
-  const segments = splitBidiSegments(cleaned);
+  const segments = splitScriptSegments(cleaned, dir);
   return (
     <span dir="ltr" className={className} style={{ unicodeBidi: "isolate" }}>
       {segments.map((seg, i) =>
-        seg.isArabic ? (
+        seg.isRtl ? (
           <bdi key={i} dir="rtl" lang="ar" className="arabic-inline px-[0.12em]">
             {seg.text}
           </bdi>
@@ -50,10 +60,18 @@ export function ScenarioPlayer({
   onInspectWord,
 }: {
   scenarioId: string;
-  dialectId: DialectId;
+  dialectId: TrackId;
   onExit: () => void;
   onInspectWord?: (word: string) => void;
 }) {
+  const activePack = getPackForTrack(dialectId);
+  const activeMeta = getTrackMeta(dialectId);
+  const textDir = activePack.dir;
+  const htmlLang = activeMeta.tts.htmlLang;
+  const wordCharRegex = activePack.scriptAdapter.wordCharRegex;
+  const hasHarakatFading = activePack.features.hasHarakatFading;
+  const showTranslit =
+    activePack.features.hasArabizi || Boolean(activePack.features.hasTranslitMode);
   const [scenario, setScenario] = useState<ScenarioData | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -215,16 +233,18 @@ export function ScenarioPlayer({
           >
             {showTranslations ? "Hide EN" : "Show EN"}
           </button>
-          <button
-            type="button"
-            onClick={() => setShowPlain((v) => !v)}
-            aria-pressed={showPlain}
-            className={`glass-pill min-h-[40px] ${
-              showPlain ? "border-[var(--accent-line)] text-[var(--accent-strong)]" : ""
-            }`}
-          >
-            {showPlain ? "Plain" : "Voweled"}
-          </button>
+          {hasHarakatFading && (
+            <button
+              type="button"
+              onClick={() => setShowPlain((v) => !v)}
+              aria-pressed={showPlain}
+              className={`glass-pill min-h-[40px] ${
+                showPlain ? "border-[var(--accent-line)] text-[var(--accent-strong)]" : ""
+              }`}
+            >
+              {showPlain ? "Plain" : "Voweled"}
+            </button>
+          )}
         </div>
       </div>
 
@@ -238,17 +258,17 @@ export function ScenarioPlayer({
             {scenario.title}
           </h2>
           <p className="m-0 mt-1.5 text-[0.86rem] leading-relaxed text-[var(--text-soft)]">
-            <BidiText text={scenario.setting} />
+            <BidiText text={scenario.setting} dir={textDir} />
           </p>
           <p className="m-0 mt-1 text-[0.82rem] leading-relaxed text-[var(--muted)]">
-            <BidiText text={scenario.objective} />
+            <BidiText text={scenario.objective} dir={textDir} />
           </p>
         </header>
 
         {/* Calm tonal chat bubbles */}
         <div className="flex flex-col gap-3.5">
           {history.map((msg, i) => {
-            const display = showPlain ? msg.plain : msg.ar;
+            const display = hasHarakatFading && showPlain ? msg.plain : msg.ar;
             return (
               <div
                 key={`${i}-${msg.isUser ? "u" : "n"}`}
@@ -268,19 +288,35 @@ export function ScenarioPlayer({
                   </span>
                   <SpeakButton text={msg.ar} dialectId={dialectId} variant="icon" />
                 </div>
-                <div className="arabic-reading text-[1.42rem] font-semibold leading-[1.82] text-[var(--text)]">
+                <div
+                  className={`${
+                    textDir === "rtl"
+                      ? "arabic-reading text-[1.42rem] leading-[1.82]"
+                      : "text-[1.08rem] leading-[1.55]"
+                  } font-semibold text-[var(--text)]`}
+                  dir={textDir}
+                  lang={htmlLang}
+                >
                   {onInspectWord ? (
-                    <ClickableArabic text={display} onInspect={onInspectWord} />
+                    <ClickableArabic
+                      text={display}
+                      dir={textDir}
+                      lang={htmlLang}
+                      wordCharRegex={wordCharRegex}
+                      onInspect={onInspectWord}
+                    />
                   ) : (
-                    <span className="arabic-inline" lang="ar">
-                      {display}
+                    <span className={textDir === "rtl" ? "arabic-inline" : ""} lang={htmlLang} dir={textDir}>
+                      <bdi dir={textDir}>{display}</bdi>
                     </span>
                   )}
                 </div>
-                <div className="mt-1 text-[12px] text-[var(--text-soft)]">{msg.tr}</div>
+                {showTranslit && msg.tr && msg.tr !== msg.ar && (
+                  <div className="mt-1 text-[12px] text-[var(--text-soft)]">{msg.tr}</div>
+                )}
                 {showTranslations && (
                   <div className="mt-0.5 text-[0.84rem] leading-relaxed text-[var(--muted)]">
-                    <BidiText text={msg.en} />
+                    <BidiText text={msg.en} dir={textDir} />
                   </div>
                 )}
               </div>
@@ -297,7 +333,7 @@ export function ScenarioPlayer({
               Dialogue complete
             </h3>
             <p className="m-0 mt-1.5 text-[0.86rem] text-[var(--muted)]">
-              You finished <BidiText text={scenario.title} /> in natural dialect.
+              You finished <BidiText text={scenario.title} dir={textDir} /> in natural {activeMeta.name}.
             </p>
             <div className="mt-5 flex items-center justify-center gap-2.5">
               <button type="button" onClick={restart} className="button button--ghost min-h-[44px]">
@@ -325,7 +361,7 @@ export function ScenarioPlayer({
               {currentTurn?.hint ? (
                 <>
                   {" — "}
-                  <BidiText text={currentTurn.hint} className="text-[var(--text-soft)]" />
+                  <BidiText text={currentTurn.hint} dir={textDir} className="text-[var(--text-soft)]" />
                 </>
               ) : null}
             </div>
@@ -355,11 +391,13 @@ export function ScenarioPlayer({
                   >
                     <div className="flex w-full items-center justify-between gap-2">
                       <span
-                        className="arabic-reading text-[1.28rem] font-semibold text-[var(--text)]"
-                        dir="rtl"
-                        lang="ar"
+                        className={`${
+                          textDir === "rtl" ? "arabic-reading text-[1.28rem]" : "text-[1.05rem]"
+                        } font-semibold text-[var(--text)]`}
+                        dir={textDir}
+                        lang={htmlLang}
                       >
-                        {showPlain ? ch.plain : ch.ar}
+                        <bdi dir={textDir}>{hasHarakatFading && showPlain ? ch.plain : ch.ar}</bdi>
                       </span>
                       {selectedChoice && ch.isBest && (
                         <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--correct)]" />
@@ -370,15 +408,15 @@ export function ScenarioPlayer({
                     </div>
                     {(selectedChoice || showTranslations) && (
                       <span className="text-[0.82rem] leading-snug text-[var(--muted)]">
-                        <BidiText text={ch.en} />
+                        <BidiText text={ch.en} dir={textDir} />
                       </span>
                     )}
-                    {selectedChoice && (
+                    {selectedChoice && showTranslit && ch.tr && ch.tr !== ch.ar && (
                       <span className="text-[12px] text-[var(--text-soft)]">{ch.tr}</span>
                     )}
                     {selectedChoice && (picked || ch.isBest) && (
                       <span className="mt-1 text-[0.8rem] leading-relaxed text-[var(--text-soft)]">
-                        <BidiText text={ch.feedback} />
+                        <BidiText text={ch.feedback} dir={textDir} />
                       </span>
                     )}
                   </button>

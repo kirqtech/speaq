@@ -1245,6 +1245,168 @@ function checkUnitContiguous(scope: string, unitList: UnitLike[]): void {
   }
 }
 
+function validateStarterTrack(pack: LanguagePack, bundle: DialectBundle): VerbCompletenessStat {
+  const { dialectId: trackId, units, grammarNotes, skills, lexemes, verbs, scenarios } = bundle;
+  const scope = trackId;
+  const trackMeta = pack.tracks.find((t) => t.id === trackId);
+  const idPrefix = trackMeta?.idPrefix ?? "";
+
+  if (units.length === 0) addError(scope, "empty_units", scope, "Starter track has no units");
+  if (grammarNotes.length === 0) {
+    addError(scope, "empty_grammar", scope, "Starter track has no grammar notes");
+  }
+  if (skills.length === 0) addError(scope, "empty_skills", scope, "Starter track has no skills");
+  if (lexemes.length === 0) addError(scope, "empty_lexemes", scope, "Starter track has no lexemes");
+  if (verbs.length === 0) addError(scope, "empty_verbs", scope, "Starter track has no verbs");
+  if (scenarios.length === 0) {
+    addError(scope, "empty_scenarios", scope, "Starter track has no scenarios");
+  }
+
+  const unitIds = checkUniqueIds(scope, "unit", units);
+  const grammarIds = checkUniqueIds(scope, "grammarNote", grammarNotes);
+  const skillIds = checkUniqueIds(scope, "skill", skills);
+  checkUniqueIds(scope, "lexeme", lexemes);
+  checkUniqueIds(scope, "verb", verbs);
+  checkUniqueIds(scope, "scenario", scenarios);
+
+  const checkPrefix = (kind: string, id: string) => {
+    if (idPrefix && !id.startsWith(idPrefix)) {
+      addError(
+        scope,
+        "id_prefix",
+        id,
+        `${kind} id "${id}" must start with track prefix "${idPrefix}"`
+      );
+    }
+  };
+
+  for (const unit of units) {
+    checkPrefix("unit", unit.id);
+    if (unit.dialectId !== trackId) {
+      addError(scope, "dialect_mismatch", unit.id, `Unit dialectId "${unit.dialectId}" != "${trackId}"`);
+    }
+    if (!isNonEmpty(unit.title)) {
+      addError(scope, "empty_title", unit.id, "Unit title is empty");
+    }
+  }
+
+  for (const note of grammarNotes) {
+    checkPrefix("grammarNote", note.id);
+    if (note.dialectId !== trackId) {
+      addError(scope, "dialect_mismatch", note.id, `GrammarNote dialectId "${note.dialectId}" != "${trackId}"`);
+    }
+    if (note.unitId && !unitIds.has(note.unitId)) {
+      addError(scope, "fk_unit", note.id, `GrammarNote references missing unitId "${note.unitId}"`);
+    }
+    if (!isNonEmpty(note.title) || !isNonEmpty(note.summary)) {
+      addError(scope, "empty_grammar_field", note.id, "GrammarNote title or summary is empty");
+    }
+  }
+
+  for (const skill of skills) {
+    checkPrefix("skill", skill.id);
+    if (skill.dialectId !== trackId) {
+      addError(scope, "dialect_mismatch", skill.id, `Skill dialectId "${skill.dialectId}" != "${trackId}"`);
+    }
+    if (!unitIds.has(skill.unitId)) {
+      addError(scope, "fk_unit", skill.id, `Skill references missing unitId "${skill.unitId}"`);
+    }
+    if (skill.grammarNoteId && !grammarIds.has(skill.grammarNoteId)) {
+      addError(scope, "fk_grammar", skill.id, `Skill references missing grammarNoteId "${skill.grammarNoteId}"`);
+    }
+  }
+
+  for (const lex of lexemes) {
+    checkPrefix("lexeme", lex.id);
+    if (lex.dialectId !== trackId) {
+      addError(scope, "dialect_mismatch", lex.id, `Lexeme dialectId "${lex.dialectId}" != "${trackId}"`);
+    }
+    if (lex.unitId && !unitIds.has(lex.unitId)) {
+      addError(scope, "fk_unit", lex.id, `Lexeme references missing unitId "${lex.unitId}"`);
+    }
+    if (lex.skillId && !skillIds.has(lex.skillId)) {
+      addError(scope, "fk_skill", lex.id, `Lexeme references missing skillId "${lex.skillId}"`);
+    }
+    if (!isNonEmpty(lex.arabicVoweled) || !isNonEmpty(lex.arabicPlain)) {
+      addError(scope, "empty_target", lex.id, "Lexeme target text is empty");
+    }
+    if (!isNonEmpty(lex.translationEn)) {
+      addError(scope, "empty_translation", lex.id, "Lexeme translationEn is empty");
+    }
+    if (!Array.isArray(lex.translit) || lex.translit.length === 0 || !lex.translit.every((t) => isNonEmpty(t))) {
+      addError(scope, "empty_translit", lex.id, "Lexeme translit[] must be non-empty");
+    }
+  }
+
+  let completeVerbs = 0;
+  const incompleteVerbIds: string[] = [];
+  for (const verb of verbs) {
+    checkPrefix("verb", verb.id);
+    if (verb.dialectId !== trackId) {
+      addError(scope, "dialect_mismatch", verb.id, `Verb dialectId "${verb.dialectId}" != "${trackId}"`);
+    }
+    if (verb.unitId && !unitIds.has(verb.unitId)) {
+      addError(scope, "fk_unit", verb.id, `Verb references missing unitId "${verb.unitId}"`);
+    }
+    if (!isNonEmpty(verb.lemmaAr) || !isNonEmpty(verb.lemmaPlain)) {
+      addError(scope, "empty_verb_lemma", verb.id, "Verb lemma is empty");
+    }
+    if (!isNonEmpty(verb.meaningEn)) {
+      addError(scope, "empty_translation", verb.id, "Verb meaningEn is empty");
+    }
+    const presentTable = verb.conjugations?.present;
+    if (!presentTable || Object.keys(presentTable).length < 4) {
+      addError(scope, "verb_conjugation", verb.id, "Starter verb must have present tense forms");
+      incompleteVerbIds.push(verb.id);
+    } else {
+      completeVerbs += 1;
+      for (const [pronoun, form] of Object.entries(presentTable)) {
+        if (!form || !isNonEmpty(form.ar) || !isNonEmpty(form.plain) || !isNonEmpty(form.tr)) {
+          addError(scope, "verb_form_empty", verb.id, `Empty ar/plain/tr in present.${pronoun}`);
+        }
+      }
+    }
+  }
+
+  for (const sc of scenarios) {
+    checkPrefix("scenario", sc.id);
+    if (sc.dialectId !== trackId) {
+      addError(scope, "dialect_mismatch", sc.id, `Scenario dialectId "${sc.dialectId}" != "${trackId}"`);
+    }
+    if (sc.unitId && !unitIds.has(sc.unitId)) {
+      addError(scope, "fk_unit", sc.id, `Scenario references missing unitId "${sc.unitId}"`);
+    }
+    const turns = sc.turns ?? [];
+    if (turns.length === 0) {
+      addError(scope, "empty_scenario", sc.id, "Scenario has no turns");
+      continue;
+    }
+    const turnIds = new Set(turns.map((t) => t.id));
+    for (const [tIdx, turn] of turns.entries()) {
+      if (!isNonEmpty(turn.ar) || !isNonEmpty(turn.plain) || !isNonEmpty(turn.en)) {
+        addError(scope, "empty_turn", sc.id, `turns[${tIdx}] missing text or translation`);
+      }
+      for (const [cIdx, choice] of (turn.choices ?? []).entries()) {
+        if (choice.nextTurnId && !turnIds.has(choice.nextTurnId)) {
+          addError(
+            scope,
+            "fk_turn",
+            sc.id,
+            `turns[${tIdx}].choices[${cIdx}].nextTurnId "${choice.nextTurnId}" does not exist`
+          );
+        }
+      }
+    }
+  }
+
+  return {
+    dialectId: trackId,
+    totalVerbs: verbs.length,
+    completePresentAndPast: completeVerbs,
+    incompleteVerbIds,
+  };
+}
+
 async function main(): Promise<void> {
   const jsonOutput = process.argv.includes("--json");
 
@@ -1267,36 +1429,38 @@ async function main(): Promise<void> {
     }
   }
 
-  // Cross-pack ID uniqueness checks for lexemes and skills
-  const globalLexemeOwner = new Map<string, string>();
-  const globalSkillOwner = new Map<string, string>();
+  // Cross-pack ID uniqueness checks across all entity types
+  const globalOwners: Record<string, Map<string, string>> = {
+    unit: new Map<string, string>(),
+    grammarNote: new Map<string, string>(),
+    skill: new Map<string, string>(),
+    lexeme: new Map<string, string>(),
+    verb: new Map<string, string>(),
+    scenario: new Map<string, string>(),
+  };
+  const checkGlobalOwner = (kind: keyof typeof globalOwners, trackId: string, items: Array<{ id: string }>) => {
+    const map = globalOwners[kind]!;
+    for (const item of items) {
+      const prev = map.get(item.id);
+      if (prev && prev !== trackId) {
+        addError(
+          "registry",
+          `cross_pack_${kind}_id`,
+          item.id,
+          `${kind} ID "${item.id}" collides across tracks "${prev}" and "${trackId}"`
+        );
+      } else {
+        map.set(item.id, trackId);
+      }
+    }
+  };
   for (const { bundle } of loadedEntries) {
-    for (const lex of bundle.lexemes) {
-      const prev = globalLexemeOwner.get(lex.id);
-      if (prev && prev !== bundle.dialectId) {
-        addError(
-          "registry",
-          "cross_pack_lexeme_id",
-          lex.id,
-          `Lexeme ID "${lex.id}" collides across tracks "${prev}" and "${bundle.dialectId}"`
-        );
-      } else {
-        globalLexemeOwner.set(lex.id, bundle.dialectId);
-      }
-    }
-    for (const skill of bundle.skills) {
-      const prev = globalSkillOwner.get(skill.id);
-      if (prev && prev !== bundle.dialectId) {
-        addError(
-          "registry",
-          "cross_pack_skill_id",
-          skill.id,
-          `Skill ID "${skill.id}" collides across tracks "${prev}" and "${bundle.dialectId}"`
-        );
-      } else {
-        globalSkillOwner.set(skill.id, bundle.dialectId);
-      }
-    }
+    checkGlobalOwner("unit", bundle.dialectId, bundle.units);
+    checkGlobalOwner("grammarNote", bundle.dialectId, bundle.grammarNotes);
+    checkGlobalOwner("skill", bundle.dialectId, bundle.skills);
+    checkGlobalOwner("lexeme", bundle.dialectId, bundle.lexemes);
+    checkGlobalOwner("verb", bundle.dialectId, bundle.verbs);
+    checkGlobalOwner("scenario", bundle.dialectId, bundle.scenarios);
   }
 
   const bundles = loadedEntries.map((e) => e.bundle);
@@ -1310,16 +1474,7 @@ async function main(): Promise<void> {
     if (pack.id === "arabic") {
       verbStats[bundle.dialectId] = validateDialect(bundle);
     } else {
-      checkUniqueIds(bundle.dialectId, "unit", bundle.units);
-      checkUniqueIds(bundle.dialectId, "grammarNote", bundle.grammarNotes);
-      checkUniqueIds(bundle.dialectId, "skill", bundle.skills);
-      checkUniqueIds(bundle.dialectId, "lexeme", bundle.lexemes);
-      verbStats[bundle.dialectId] = {
-        dialectId: bundle.dialectId,
-        totalVerbs: bundle.verbs.length,
-        completePresentAndPast: 0,
-        incompleteVerbIds: [],
-      };
+      verbStats[bundle.dialectId] = validateStarterTrack(pack, bundle);
     }
   }
 

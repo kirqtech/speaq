@@ -8,12 +8,13 @@ import {
   Loader2,
   Mic,
 } from "lucide-react";
-import type { DialectId } from "@/db/schema";
-import { splitBidiSegments } from "@/lib/bidi";
+import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
+import type { TextDirection, TrackId } from "@/lib/languages/types";
+import { splitScriptSegments } from "@/lib/bidi";
 import { friendlyErrorTag, friendlyErrorTip, friendlyModeName } from "@/lib/copy";
 
 interface StatsPayload {
-  dialectId: DialectId;
+  dialectId: TrackId;
   streak: number;
   retentionPct: number;
   cards: {
@@ -120,17 +121,28 @@ interface StatsPayload {
   }>;
 }
 
-function BidiText({ text, className = "" }: { text: string; className?: string }) {
-  const segments = splitBidiSegments(text);
+function BidiText({
+  text,
+  className = "",
+  dir = "rtl",
+}: {
+  text: string;
+  className?: string;
+  dir?: TextDirection;
+}) {
+  const cleaned = text.replace(/`([^`]+)`/g, "$1");
+  const segments = splitScriptSegments(cleaned, dir);
   return (
-    <span className={className}>
+    <span dir="ltr" className={className} style={{ unicodeBidi: "isolate" }}>
       {segments.map((seg, i) =>
-        seg.isArabic ? (
+        seg.isRtl ? (
           <bdi key={i} dir="rtl" lang="ar" className="arabic-inline px-[0.12em]">
             {seg.text}
           </bdi>
         ) : (
-          <span key={i}>{seg.text}</span>
+          <bdi key={i} dir="ltr">
+            {seg.text}
+          </bdi>
         )
       )}
     </span>
@@ -157,8 +169,10 @@ function formatEtaSummary(days: number | null | undefined, paceText: string): st
 
 function ReadinessRadar({
   axes,
+  trackName,
 }: {
   axes: { listening: number; reading: number; recall: number; grammar: number; speaking: number };
+  trackName: string;
 }) {
   const cx = 200;
   const cy = 164;
@@ -210,7 +224,7 @@ function ReadinessRadar({
         viewBox="0 0 400 320"
         className="h-auto w-full overflow-visible"
         role="img"
-        aria-label="5-axis dialect readiness chart"
+        aria-label={`5-axis ${trackName} skill readiness chart`}
       >
         {[0.25, 0.5, 0.75, 1].map((fraction) => (
           <polygon
@@ -401,7 +415,7 @@ export function StatsView({
   dialectId,
   onStartMistakes,
 }: {
-  dialectId: DialectId;
+  dialectId: TrackId;
   onStartMistakes: () => void;
 }) {
   const [stats, setStats] = useState<StatsPayload | null>(null);
@@ -449,6 +463,12 @@ export function StatsView({
       </div>
     );
   }
+
+  const activePack = getPackForTrack(dialectId);
+  const activeMeta = getTrackMeta(dialectId);
+  const hasHarakatFading = activePack.features.hasHarakatFading;
+  const purityLabel = activeMeta.prompts.dialectPurityLabel ?? "Natural Spoken Fit";
+  const shortPurityLabel = activePack.features.hasDialectContrast ? "Purity" : "Natural";
 
   const axes = stats.axisReadiness ?? {
     listening: 0,
@@ -531,7 +551,9 @@ export function StatsView({
   const trackRows = [
     { label: "Recognition", count: trackMastery.recognition, color: "var(--accent)" },
     { label: "Recall", count: trackMastery.production, color: "var(--note)" },
-    { label: "Plain reading", count: trackMastery.reading_plain, color: "var(--correct)" },
+    ...(hasHarakatFading
+      ? [{ label: "Plain reading", count: trackMastery.reading_plain, color: "var(--correct)" }]
+      : []),
     { label: "Listening", count: trackMastery.listening, color: "#6ac7da" },
   ];
   const trackDenominator = Math.max(
@@ -572,7 +594,7 @@ export function StatsView({
       {/* 1. Hero Readiness */}
       <section className="hero-surface hero-lattice overflow-hidden p-5 sm:p-7">
         <div className="relative z-10 grid grid-cols-1 items-center gap-6 md:grid-cols-[minmax(0,1.02fr)_minmax(0,0.98fr)] md:gap-8">
-          <ReadinessRadar axes={axes} />
+          <ReadinessRadar axes={axes} trackName={activeMeta.name} />
 
           <div className="flex flex-col gap-5">
             <div className="flex items-start justify-between gap-4">
@@ -581,7 +603,7 @@ export function StatsView({
                   Progress Journal
                 </span>
                 <h2 className="font-display-serif m-0 mt-1 text-[1.7rem] font-medium leading-[1.12] text-[var(--text)] sm:text-[1.95rem]">
-                  {dialectId === "algerian" ? "Algerian Darja" : "Shami Arabic"}
+                  {activeMeta.name}
                 </h2>
                 <p className="m-0 mt-1.5 text-[0.84rem] leading-relaxed text-[var(--muted)]">
                   Weighted across active words, grammar, and calls.
@@ -632,10 +654,12 @@ export function StatsView({
             </div>
 
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[0.78rem] text-[var(--muted)]">
-              <span className="inline-flex items-center gap-1.5 tabular-nums">
-                <BookOpen className="h-3.5 w-3.5 text-[var(--correct)]" />
-                {passageStats.completedPlain}/{passageStats.totalPassages} plain passages
-              </span>
+              {hasHarakatFading && passageStats.totalPassages > 0 && (
+                <span className="inline-flex items-center gap-1.5 tabular-nums">
+                  <BookOpen className="h-3.5 w-3.5 text-[var(--correct)]" />
+                  {passageStats.completedPlain}/{passageStats.totalPassages} plain passages
+                </span>
+              )}
               <span className="inline-flex items-center gap-1.5 tabular-nums">
                 <Mic className="h-3.5 w-3.5 text-[var(--voice)]" />
                 {voiceStats.count} live call{voiceStats.count === 1 ? "" : "s"}
@@ -674,12 +698,17 @@ export function StatsView({
         ))}
       </section>
 
-      {/* 3. Your Arabic Progress */}
+      {/* 3. Language Progress */}
+      {(() => {
+        const visibleUnitBands = unitBands.filter((b) => b.totalUnits > 0 && b.totalTier1 > 0);
+        const hasA1Band = visibleUnitBands.some((b) => b.band === "A1");
+        const hasA2Band = visibleUnitBands.some((b) => b.band === "A2");
+        return (
       <section className="surface-card p-5 sm:p-6">
         <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--border)] pb-4">
           <div>
             <h3 className="font-display-serif m-0 text-[1.35rem] font-medium text-[var(--text)]">
-              Your Arabic Progress
+              Your {activeMeta.name} Progress
             </h3>
             <p className="m-0 mt-1 text-[0.82rem] text-[var(--muted)]">
               Core words mastered across listening, reading, and recall.
@@ -690,16 +719,16 @@ export function StatsView({
           </span>
         </div>
 
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-2 md:gap-9">
-          {/* Left: A0/A1/A2 band bars + honest ETA */}
+        <div className={`grid grid-cols-1 gap-8 ${hasHarakatFading ? "md:grid-cols-2 md:gap-9" : ""}`}>
+          {/* Left: Level band bars + honest ETA */}
           <div className="flex flex-col justify-between gap-6">
             <div className="flex flex-col gap-4">
-              {unitBands.length === 0 ? (
+              {visibleUnitBands.length === 0 ? (
                 <p className="m-0 text-[0.84rem] text-[var(--muted)]">
-                  No level bands available for this dialect yet.
+                  No level bands available for {activeMeta.name} yet.
                 </p>
               ) : (
-                unitBands.map((b) => (
+                visibleUnitBands.map((b) => (
                   <div key={b.band} className="flex flex-col gap-2">
                     <div className="flex items-baseline justify-between gap-3 text-[0.84rem]">
                       <span className="flex items-baseline gap-2.5">
@@ -729,8 +758,9 @@ export function StatsView({
               )}
             </div>
 
-            {cefrForecast && (
+            {cefrForecast && (hasA1Band || hasA2Band) && (
               <div className="divide-y divide-[var(--border)] border-t border-[var(--border)] pt-2">
+                {hasA1Band && (
                 <div className="flex items-baseline justify-between gap-4 py-2.5">
                   <div className="min-w-0">
                     <div className="text-[0.84rem] font-medium text-[var(--text-soft)]">
@@ -754,7 +784,9 @@ export function StatsView({
                         : "—"}
                   </span>
                 </div>
+                )}
 
+                {hasA2Band && (
                 <div className="flex items-baseline justify-between gap-4 py-2.5">
                   <div className="min-w-0">
                     <div className="text-[0.84rem] font-medium text-[var(--text-soft)]">
@@ -778,11 +810,13 @@ export function StatsView({
                         : "—"}
                   </span>
                 </div>
+                )}
               </div>
             )}
           </div>
 
-          {/* Right: Harakat Fade bar + 8-week Plain-Script sparkline */}
+          {/* Right: Harakat Fade bar + 8-week Plain-Script sparkline (Arabic only) */}
+          {hasHarakatFading && (
           <div className="flex flex-col gap-6 md:border-l md:border-[var(--border)] md:pl-8">
             <div className="flex flex-col gap-3">
               <div>
@@ -868,8 +902,11 @@ export function StatsView({
               <PlainScriptSparkline points={plainTrend} />
             </div>
           </div>
+          )}
         </div>
       </section>
+        );
+      })()}
 
       {/* 4. Patterns & Recent Activity */}
       <section className="surface-card divide-y divide-[var(--border)] overflow-hidden">
@@ -896,7 +933,9 @@ export function StatsView({
 
           {ruleMatrix.length === 0 ? (
             <p className="m-0 py-4 text-[0.84rem] text-[var(--muted)]">
-              No patterns logged yet — negation, formal slips, gender agreement, and throat sounds are tracked as you practice.
+              {hasHarakatFading
+                ? "No patterns logged yet — negation, formal slips, gender agreement, and throat sounds are tracked as you practice."
+                : `No patterns logged yet — grammar, word order, and spoken phrasing in ${activeMeta.shortName} are tracked as you practice.`}
             </p>
           ) : (
             <div className="grid grid-cols-1 gap-x-8 divide-y divide-[var(--border)] sm:grid-cols-2 sm:divide-y-0">
@@ -914,7 +953,7 @@ export function StatsView({
                     ? "var(--note)"
                     : "var(--error)";
                 const noteText =
-                  rule.sampleExplanation?.trim() || friendlyErrorTip(rule.errorTag);
+                  rule.sampleExplanation?.trim() || friendlyErrorTip(rule.errorTag, dialectId);
 
                 return (
                   <div
@@ -929,7 +968,7 @@ export function StatsView({
                           ) : (
                             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                           )}
-                          <span className="truncate">{friendlyErrorTag(rule.errorTag)}</span>
+                          <span className="truncate">{friendlyErrorTag(rule.errorTag, dialectId)}</span>
                         </div>
                         <div className="mt-0.5 text-[11px] text-[var(--muted)] tabular-nums">
                           {rule.totalMisses} {rule.totalMisses === 1 ? "miss" : "misses"} ·{" "}
@@ -956,7 +995,7 @@ export function StatsView({
                       </div>
                     </div>
                     <p className="m-0 line-clamp-2 text-[0.8rem] leading-relaxed text-[var(--text-soft)]">
-                      <BidiText text={noteText} />
+                      <BidiText text={noteText} dir={activePack.dir} />
                     </p>
                   </div>
                 );
@@ -973,7 +1012,7 @@ export function StatsView({
                 Live Boss Calls
               </h4>
               <p className="m-0 mt-0.5 text-[12px] text-[var(--muted)]">
-                Scored on Fluency, Dialect Purity, and Vocabulary Reuse.
+                Scored on Fluency, {purityLabel}, and Vocabulary Reuse.
               </p>
             </div>
             {voiceStats.count > 0 && (
@@ -982,7 +1021,7 @@ export function StatsView({
                   Fluency {voiceStats.avgFluencyScore ?? "—"}
                 </span>
                 <span className="text-[var(--accent-strong)]">
-                  Purity {voiceStats.avgPurityScore ?? "—"}
+                  {shortPurityLabel} {voiceStats.avgPurityScore ?? "—"}
                 </span>
                 <span className="text-[var(--correct-strong)]">
                   Reuse {voiceStats.avgVocabReuseScore ?? "—"}
@@ -993,14 +1032,14 @@ export function StatsView({
 
           {voiceStats.recent.length === 0 ? (
             <p className="m-0 py-3 text-[0.84rem] leading-relaxed text-[var(--muted)]">
-              No live calls recorded yet. Start a voice session in Talk to unlock Fluency, Purity &amp; Reuse scorecards.
+              No live calls recorded yet. Start a voice session in Talk to unlock Fluency, {shortPurityLabel} &amp; Reuse scorecards.
             </p>
           ) : (
             <div className="grid grid-cols-1 gap-x-8 divide-y divide-[var(--border)] sm:grid-cols-2 sm:divide-y-0">
               {voiceStats.recent.map((call) => {
                 const bars = [
                   { label: "Fluency", val: call.fluencyScore, color: "var(--voice)" },
-                  { label: "Purity", val: call.purityScore, color: "var(--accent)" },
+                  { label: shortPurityLabel, val: call.purityScore, color: "var(--accent)" },
                   { label: "Reuse", val: call.vocabReuseScore, color: "var(--correct)" },
                 ];
                 return (

@@ -26,10 +26,11 @@ import {
   Trophy,
   Volume2,
 } from "lucide-react";
-import { GoogleGenAI, Modality } from "@google/genai";
-import type { DialectId, VoiceScorecard } from "@/db/schema";
+import type { VoiceScorecard } from "@/db/schema";
 import { aiFetch } from "@/lib/ai/client";
 import { friendlyErrorTag } from "@/lib/copy";
+import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
+import type { TrackId } from "@/lib/languages/types";
 import { ClickableArabic } from "./ClickableArabic";
 
 const WORKLET_PROCESSOR_SOURCE = `
@@ -125,10 +126,6 @@ function computeAnalyserRms(analyser: AnalyserNode | null, buffer: Uint8Array<Ar
   return Math.sqrt(sumSq / buffer.length);
 }
 
-function hasArabicScript(text: string): boolean {
-  return /[\u0600-\u06FF]/.test(text);
-}
-
 function clampScore(value: number | null | undefined): number {
   if (typeof value !== "number" || !Number.isFinite(value)) return 0;
   return Math.max(0, Math.min(100, Math.round(value)));
@@ -173,8 +170,8 @@ type ScenarioPreset = {
   label: string;
   subtitle: string;
   mode: CallMode;
-  slugs: Record<DialectId, string>;
-  contexts: Record<DialectId, string>;
+  slugs: Partial<Record<TrackId, string>>;
+  contexts: Partial<Record<TrackId, string>>;
 };
 
 const SCENARIO_PRESETS: ScenarioPreset[] = [
@@ -186,10 +183,16 @@ const SCENARIO_PRESETS: ScenarioPreset[] = [
     slugs: {
       algerian: "algiers-cafe-order",
       shami: "cafe-order-beirut",
+      german: "berlin-corner-cafe",
+      bulgarian: "sofia-cafe-order",
+      lithuanian: "vilnius-cafe-order",
     },
     contexts: {
       algerian: "Ordering coffee or mint tea at a neighborhood café in Algiers and chatting casually with the waiter.",
       shami: "Ordering coffee and pastries at a cozy café in Beirut or Amman and chatting lightly with the barista.",
+      german: "Ordering coffee at a neighborhood café in Berlin and chatting naturally with the barista.",
+      bulgarian: "Ordering coffee at a neighborhood café in Sofia and chatting politely with the barista.",
+      lithuanian: "Ordering coffee at a specialty café in Vilnius Old Town and chatting warmly with the barista.",
     },
   },
   {
@@ -204,6 +207,9 @@ const SCENARIO_PRESETS: ScenarioPreset[] = [
     contexts: {
       algerian: "Taking a taxi across Algiers, giving clear turn-by-turn directions, and confirming the fare.",
       shami: "Riding in a taxi across Damascus or Amman, explaining where to drop you off, and checking the fare.",
+      german: "Taking a cab across Berlin, giving clear directions, and checking the fare.",
+      bulgarian: "Taking a taxi in Sofia, explaining your destination, and confirming the fare.",
+      lithuanian: "Taking a ride across Vilnius, giving directions, and confirming the drop-off.",
     },
   },
   {
@@ -218,22 +224,26 @@ const SCENARIO_PRESETS: ScenarioPreset[] = [
     contexts: {
       algerian: "Visiting an Algiers pharmacy to describe a headache or cold and ask how to take the medicine.",
       shami: "Stopping at a neighborhood pharmacy to describe simple symptoms and ask for medicine.",
+      german: "Visiting a German Apotheke to describe simple cold symptoms and ask how to take the medicine.",
+      bulgarian: "Stopping at a Sofia pharmacy to describe simple symptoms and ask for advice.",
+      lithuanian: "Visiting a Vilnius vaistinė to describe simple symptoms and ask how to take medicine.",
     },
   },
   {
     key: "market",
     label: "Market Haggle",
-    subtitle: "Prices & discounts",
+    subtitle: "Prices & produce",
     mode: "scenario",
     slugs: {
       algerian: "hanout-grocery-run",
-      // No distinct Shami souq/produce scenario exists in src/data/shami/scenarios.ts
-      // (pharmacy-and-market-errands is pharmacy-focused), so use the souq context directly.
       shami: "",
     },
     contexts: {
       algerian: "Buying produce at a local hanout or street market in Algiers, asking prices, and politely bargaining down.",
       shami: "Shopping in a lively souq or produce stand, asking prices, and playfully bargaining for a better deal.",
+      german: "Buying fresh produce at a Berlin Wochenmarkt, asking prices, and chatting with the vendor.",
+      bulgarian: "Buying fresh fruit and vegetables at a Sofia market, asking prices, and choosing quantities.",
+      lithuanian: "Shopping for fresh produce at a Vilnius market, asking prices, and paying politely.",
     },
   },
   {
@@ -248,6 +258,9 @@ const SCENARIO_PRESETS: ScenarioPreset[] = [
     contexts: {
       algerian: "Making relaxed weekend plans with a friend in Algiers — choosing a time, spot, and ride.",
       shami: "Planning a weekend meetup with a friend — suggesting times, cafés, and inviting another friend.",
+      german: "Making relaxed weekend plans with a friend in Berlin — choosing a time and spot.",
+      bulgarian: "Planning a weekend meetup with a friend in Sofia — picking a café and time.",
+      lithuanian: "Making weekend plans with a friend in Vilnius — choosing a time and place to meet.",
     },
   },
   {
@@ -262,6 +275,9 @@ const SCENARIO_PRESETS: ScenarioPreset[] = [
     contexts: {
       algerian: "Unit Boss Call in Algerian Darja: hold a natural everyday street conversation hitting key vocabulary and follow-ups.",
       shami: "Unit Boss Call in Shami: hold a natural everyday street conversation hitting key vocabulary and follow-ups.",
+      german: "Unit Boss Call in spoken German: hold a natural everyday conversation using contractions, particles, and follow-ups.",
+      bulgarian: "Unit Boss Call in spoken Bulgarian: hold a natural everyday conversation using Unit 00 phrases and follow-ups.",
+      lithuanian: "Unit Boss Call in spoken Lithuanian: hold a natural everyday conversation using Unit 00 phrases and follow-ups.",
     },
   },
 ];
@@ -294,7 +310,7 @@ type TargetWord = {
 };
 
 type CallMetadata = {
-  dialectId: DialectId;
+  dialectId: TrackId;
   unitId?: string;
   unitTitle?: string | null;
   scenarioSlug?: string;
@@ -315,7 +331,7 @@ type DebriefState = {
   scorecard: VoiceScorecard | null;
   durationSec: number;
   scenarioTitle: string;
-  dialectId: DialectId;
+  dialectId: TrackId;
 };
 
 type VoiceSessionRecord = {
@@ -397,7 +413,7 @@ function ScorecardView({
   onSaveVocab,
 }: {
   scorecard: VoiceScorecard;
-  dialectId: DialectId;
+  dialectId: TrackId;
   scenarioTitle: string;
   durationSec: number;
   completedAt?: string | null;
@@ -406,6 +422,19 @@ function ScorecardView({
   savedStates: Record<string, "saving" | "saved" | "error">;
   onSaveVocab: (item: { ar: string; plain: string; tr: string; en: string }) => void;
 }) {
+  const pack = getPackForTrack(dialectId);
+  const meta = getTrackMeta(dialectId);
+  const textDir = pack.dir;
+  const htmlLang = meta.tts.htmlLang;
+  const wordCharRegex = pack.scriptAdapter.wordCharRegex;
+  const showTranslit = pack.features.hasArabizi || Boolean(pack.features.hasTranslitMode);
+  const purityLabel = meta.prompts.dialectPurityLabel ?? "Natural Spoken Fit";
+  const registerLabel = meta.prompts.registerComparisonLabel ?? "Textbook phrasing";
+  const otherLabel = meta.prompts.judgeOtherLabel ?? "Other variant";
+  const leaksHeading = pack.features.hasDialectContrast
+    ? "Formal & Other-Dialect Slips"
+    : `${registerLabel} & Slips`;
+
   return (
     <div className="space-y-4 text-left">
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--border)] pb-3">
@@ -446,7 +475,7 @@ function ScorecardView({
           softVar="var(--voice-soft)"
         />
         <ScoreBar
-          label="Dialect Purity"
+          label={purityLabel}
           value={scorecard.purityScore}
           colorVar="var(--correct)"
           softVar="var(--correct-soft)"
@@ -493,24 +522,33 @@ function ScorecardView({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
-                    You said → Natural street form
+                    You said → Natural {meta.shortName}
                   </span>
                   {fix.errorTag && (
                     <span className="rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--note)]">
-                      {friendlyErrorTag(fix.errorTag)}
+                      {friendlyErrorTag(fix.errorTag, dialectId)}
                     </span>
                   )}
                 </div>
                 <div className="space-y-1 text-[0.86rem]">
-                  <div className="text-[var(--muted)] line-through" dir="auto">
+                  <div className="text-[var(--muted)] line-through" dir={textDir}>
                     {fix.said}
                   </div>
                   <div
-                    className="text-[1.08rem] font-semibold leading-[1.7] text-[var(--accent-strong)]"
-                    dir="auto"
+                    className={`${
+                      textDir === "rtl" ? "text-[1.08rem] leading-[1.7]" : "text-[0.98rem] leading-[1.5]"
+                    } font-semibold text-[var(--accent-strong)]`}
+                    dir={textDir}
+                    lang={htmlLang}
                   >
-                    {onInspectWord && hasArabicScript(fix.better) ? (
-                      <ClickableArabic text={fix.better} onInspect={onInspectWord} />
+                    {onInspectWord ? (
+                      <ClickableArabic
+                        text={fix.better}
+                        dir={textDir}
+                        lang={htmlLang}
+                        wordCharRegex={wordCharRegex}
+                        onInspect={onInspectWord}
+                      />
                     ) : (
                       fix.better
                     )}
@@ -527,11 +565,11 @@ function ScorecardView({
         </div>
       )}
 
-      {/* Formal & Other-Dialect Slips */}
+      {/* Register & Variant Slips */}
       {scorecard.leaks?.length > 0 && (
         <div className="space-y-2">
           <h4 className="m-0 font-mono text-[11px] uppercase tracking-wider text-[var(--error-strong)]">
-            Formal &amp; Other-Dialect Slips
+            {leaksHeading}
           </h4>
           <div className="space-y-2">
             {scorecard.leaks.map((leak, idx) => {
@@ -549,15 +587,21 @@ function ScorecardView({
                     <div className="flex flex-wrap items-center gap-1.5">
                       <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                       <span className="font-mono text-[11px] uppercase tracking-wider">
-                        {isFusha ? "Formal Arabic" : "Other dialect"}
+                        {isFusha ? registerLabel : otherLabel}
                       </span>
                     </div>
-                    <div className="text-[0.88rem] text-[var(--text)]" dir="auto">
+                    <div className="text-[0.88rem] text-[var(--text)]" dir={textDir} lang={htmlLang}>
                       <span className="line-through opacity-75">{leak.token}</span>
                       <span className="mx-2 opacity-60">→</span>
-                      <strong className="leading-[1.7]">
-                        {onInspectWord && hasArabicScript(leak.suggestion) ? (
-                          <ClickableArabic text={leak.suggestion} onInspect={onInspectWord} />
+                      <strong className={textDir === "rtl" ? "leading-[1.7]" : "leading-[1.5]"}>
+                        {onInspectWord ? (
+                          <ClickableArabic
+                            text={leak.suggestion}
+                            dir={textDir}
+                            lang={htmlLang}
+                            wordCharRegex={wordCharRegex}
+                            onInspect={onInspectWord}
+                          />
                         ) : (
                           leak.suggestion
                         )}
@@ -599,11 +643,21 @@ function ScorecardView({
                   }`}
                 >
                   <div className="min-w-0">
-                    <div className="text-[1rem] font-semibold leading-[1.65]" dir="rtl" lang="ar">
-                      {item.ar}
+                    <div
+                      className={`${
+                        textDir === "rtl" ? "text-[1rem] leading-[1.65]" : "text-[0.94rem] leading-[1.45]"
+                      } font-semibold`}
+                      dir={textDir}
+                      lang={htmlLang}
+                    >
+                      <bdi dir={textDir}>{item.ar}</bdi>
                     </div>
                     <div className="truncate text-[0.74rem] text-[var(--muted)]">
-                      <span className="font-mono text-[var(--text-soft)]">{item.tr}</span> ·{" "}
+                      {showTranslit && item.tr && item.tr !== item.ar ? (
+                        <>
+                          <span className="font-mono text-[var(--text-soft)]">{item.tr}</span> ·{" "}
+                        </>
+                      ) : null}
                       {item.en}
                     </div>
                   </div>
@@ -640,7 +694,7 @@ export function LiveVoicePanel({
   onInspectWord,
   forceBossCall = false,
 }: {
-  dialectId: DialectId;
+  dialectId: TrackId;
   liveUsed?: number;
   onSessionStarted?: () => void;
   activeUnitId?: string;
@@ -714,7 +768,7 @@ export function LiveVoicePanel({
   const midRingRef = useRef<HTMLDivElement | null>(null);
   const coreOrbRef = useRef<HTMLDivElement | null>(null);
 
-  const prevDialectRef = useRef<DialectId>(dialectId);
+  const prevDialectRef = useRef<TrackId>(dialectId);
   const mountedRef = useRef(true);
   const historyReqIdRef = useRef(0);
   const historyAbortRef = useRef<AbortController | null>(null);
@@ -825,7 +879,7 @@ export function LiveVoicePanel({
     };
   }, [teardownMedia]);
 
-  const loadHistory = useCallback(async (targetDialect: DialectId) => {
+  const loadHistory = useCallback(async (targetDialect: TrackId) => {
     historyAbortRef.current?.abort();
     const controller = new AbortController();
     historyAbortRef.current = controller;
@@ -1208,7 +1262,7 @@ export function LiveVoicePanel({
         : elapsedSec;
     const meta = callMetaRef.current ?? {
       dialectId,
-      scenarioTitle: dialectId === "shami" ? "Shami Voice Chat" : "Darja Voice Chat",
+      scenarioTitle: `${getTrackMeta(dialectId).shortName} Voice Chat`,
       mode: "free" as CallMode,
       targetWords: [],
       activeErrorTags: [],
@@ -1244,7 +1298,7 @@ export function LiveVoicePanel({
 
     try {
       const tokenPayload: {
-        dialectId: DialectId;
+        dialectId: TrackId;
         unitId?: string;
         scenarioSlug?: string;
         scenarioContext?: string;
@@ -1324,6 +1378,13 @@ export function LiveVoicePanel({
       outAnalyserRef.current = outAnalyser;
       nextPlayTimeRef.current = outCtx.currentTime;
 
+      const { GoogleGenAI, Modality } = await import("@google/genai");
+      if (connectGenRef.current !== myGen) {
+        micStream.getTracks().forEach((t) => t.stop());
+        void outCtx.close().catch(() => undefined);
+        return;
+      }
+
       const ai = new GoogleGenAI({
         apiKey: data.token,
         httpOptions: { apiVersion: "v1alpha" },
@@ -1354,8 +1415,7 @@ export function LiveVoicePanel({
               id: lineIdRef.current++,
               speaker: "system",
               text:
-                "Connected — speak naturally in " +
-                (dialectId === "shami" ? "Shami." : "Algerian Darja."),
+                `Connected — speak naturally in ${getTrackMeta(dialectId).shortName}.`,
               tsMs: 0,
               active: false,
             };
@@ -1536,7 +1596,7 @@ export function LiveVoicePanel({
 
   const handleSaveVocab = useCallback(
     async (
-      targetDialect: DialectId,
+      targetDialect: TrackId,
       item: { ar: string; plain: string; tr: string; en: string }
     ) => {
       const key = `${targetDialect}:${item.plain || item.ar}`;
@@ -1561,6 +1621,10 @@ export function LiveVoicePanel({
     []
   );
 
+  const activePack = getPackForTrack(dialectId);
+  const activeMeta = getTrackMeta(dialectId);
+  const purityLabel = activeMeta.prompts.dialectPurityLabel ?? "Natural Spoken Fit";
+
   const rescuePrompt =
     dialectId === "shami"
       ? {
@@ -1568,11 +1632,29 @@ export function LiveVoicePanel({
           phraseAr: "كِيف بِيقُولُو… بِالشَّامِي؟",
           phraseTr: "kif bi2ulu… bi-sh-shami?",
         }
-      : {
-          tip: "Stuck? Say: 'How do you say… in Darja?'",
-          phraseAr: "كِيفَاش نْقُول… بِالدَّارْجَة؟",
-          phraseTr: "kifash ngul… b-darja?",
-        };
+      : dialectId === "algerian"
+        ? {
+            tip: "Stuck? Say: 'How do you say… in Darja?'",
+            phraseAr: "كِيفَاش نْقُول… بِالدَّارْجَة؟",
+            phraseTr: "kifash ngul… b-darja?",
+          }
+        : dialectId === "german"
+          ? {
+              tip: "Stuck? Say: 'How do you say… in German?'",
+              phraseAr: "Wie sagt man … auf Deutsch?",
+              phraseTr: "",
+            }
+          : dialectId === "bulgarian"
+            ? {
+                tip: "Stuck? Say: 'How do you say… in Bulgarian?'",
+                phraseAr: "Как се казва … на български?",
+                phraseTr: "kak se kazva … na balgarski?",
+              }
+            : {
+                tip: "Stuck? Say: 'How do you say… in Lithuanian?'",
+                phraseAr: "Kaip pasakyti … lietuviškai?",
+                phraseTr: "",
+              };
 
   const speakerLabel =
     muted && phase === "active"
@@ -1630,10 +1712,10 @@ export function LiveVoicePanel({
                 </div>
                 <div className="min-w-0 max-w-[28rem]">
                   <h2 className="font-display-serif m-0 text-[1.32rem] font-medium tracking-tight text-[var(--text)] sm:text-[1.5rem]">
-                    {dialectId === "shami" ? "Shami" : "Darja"} Voice Partner
+                    {getTrackMeta(dialectId).shortName} Voice Partner
                   </h2>
                   <p className="m-0 mt-0.5 text-[0.8rem] leading-snug text-[var(--muted)] sm:mt-1 sm:text-[0.84rem] sm:leading-relaxed">
-                    Natural street conversation with live transcript and feedback.
+                    Natural spoken conversation with live transcript and feedback.
                   </p>
                 </div>
               </div>
@@ -1876,7 +1958,13 @@ export function LiveVoicePanel({
                               key={`${w.plain}-${i}`}
                               className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-2.5 py-1 text-[0.76rem]"
                             >
-                              <span className="arabic-inline font-semibold leading-[1.5] text-[var(--text)]" lang="ar">
+                              <span
+                                className={`${
+                                  activePack.dir === "rtl" ? "arabic-inline leading-[1.5]" : ""
+                                } font-semibold text-[var(--text)]`}
+                                lang={activeMeta.tts.htmlLang}
+                                dir={activePack.dir}
+                              >
                                 {w.ar}
                               </span>
                               <span className="text-[var(--muted)]">{w.en}</span>
@@ -1891,7 +1979,7 @@ export function LiveVoicePanel({
                               key={tag}
                               className="rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--note)]"
                             >
-                              Watch: {friendlyErrorTag(tag)}
+                              Watch: {friendlyErrorTag(tag, dialectId)}
                             </span>
                           ))}
                         </div>
@@ -1923,7 +2011,7 @@ export function LiveVoicePanel({
                     );
                   }
                   const isYou = line.speaker === "you";
-                  const showClickable = Boolean(onInspectWord && hasArabicScript(line.text));
+                  const showClickable = Boolean(onInspectWord);
                   return (
                     <div
                       key={line.id}
@@ -1936,9 +2024,15 @@ export function LiveVoicePanel({
                       <div className="mb-0.5 font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
                         {isYou ? "You" : "Partner"}
                       </div>
-                      <div dir="auto" className="break-words">
+                      <div dir={activePack.dir} lang={activeMeta.tts.htmlLang} className="break-words">
                         {showClickable && onInspectWord ? (
-                          <ClickableArabic text={line.text} onInspect={onInspectWord} />
+                          <ClickableArabic
+                            text={line.text}
+                            dir={activePack.dir}
+                            lang={activeMeta.tts.htmlLang}
+                            wordCharRegex={activePack.scriptAdapter.wordCharRegex}
+                            onInspect={onInspectWord}
+                          />
                         ) : (
                           line.text
                         )}
@@ -1955,12 +2049,22 @@ export function LiveVoicePanel({
               <div className="min-w-0 space-y-0.5">
                 <div className="font-medium text-[var(--text)]">{rescuePrompt.tip}</div>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[var(--text-soft)]">
-                  <span className="arabic-inline text-[0.92rem] leading-[1.6]" lang="ar">
+                  <span
+                    className={
+                      activePack.dir === "rtl"
+                        ? "arabic-inline text-[0.92rem] leading-[1.6]"
+                        : "text-[0.86rem] font-medium"
+                    }
+                    lang={activeMeta.tts.htmlLang}
+                    dir={activePack.dir}
+                  >
                     {rescuePrompt.phraseAr}
                   </span>
-                  <span className="font-mono text-[11px] text-[var(--muted)]">
-                    {rescuePrompt.phraseTr}
-                  </span>
+                  {rescuePrompt.phraseTr && (
+                    <span className="font-mono text-[11px] text-[var(--muted)]">
+                      {rescuePrompt.phraseTr}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -2004,7 +2108,7 @@ export function LiveVoicePanel({
                     Scoring your call…
                   </h3>
                   <p className="m-0 mt-1 text-[0.82rem] text-[var(--muted)]">
-                    Checking fluency, dialect purity, and vocab reuse.
+                    Checking fluency, {purityLabel.toLowerCase()}, and vocab reuse.
                   </p>
                 </div>
               </div>
@@ -2129,7 +2233,7 @@ export function LiveVoicePanel({
               </div>
             ) : historySessions.length === 0 ? (
               <p className="m-0 py-4 text-center text-[0.82rem] text-[var(--muted)]">
-                No debriefed calls yet in {dialectId === "shami" ? "Shami" : "Darja"}. Finish your first call above!
+                No debriefed calls yet in {getTrackMeta(dialectId).shortName}. Finish your first call above!
               </p>
             ) : (
               historySessions.map((sess) => {
@@ -2166,7 +2270,7 @@ export function LiveVoicePanel({
                           F {clampScore(sess.fluencyScore)}
                         </span>
                         <span className="rounded-md bg-[var(--correct-soft)] px-1.5 py-0.5 text-[var(--correct-strong)]">
-                          P {clampScore(sess.purityScore)}
+                          {activePack.features.hasDialectContrast ? "P" : "N"} {clampScore(sess.purityScore)}
                         </span>
                         <span className="rounded-md bg-[var(--accent-soft)] px-1.5 py-0.5 text-[var(--accent-strong)]">
                           V {clampScore(sess.vocabReuseScore)}

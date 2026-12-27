@@ -1,5 +1,6 @@
 "use client";
 
+import type { TextDirection, TrackId } from "@/lib/languages/types";
 import { useEffect, useRef } from "react";
 
 interface Particle {
@@ -26,20 +27,24 @@ interface InvisibleInkProps {
   text: string;
   enabled: boolean;
   concealed: boolean;
-  dialect?: "shami" | "algerian";
+  dialect?: TrackId;
+  dir?: TextDirection;
+  lang?: string;
   className?: string;
   children: React.ReactNode;
 }
 
 /**
  * Faithful React/TS port of Nateq's InvisibleInkOverlay canvas particle veil.
- * Dissolves the Arabic word into shimmering particles so you recall from memory/ear first.
+ * Dissolves the target word into shimmering particles so you recall from memory/ear first.
  */
 export function InvisibleInk({
   text,
   enabled,
   concealed,
   dialect = "shami",
+  dir = "rtl",
+  lang = "ar",
   className = "",
   children,
 }: InvisibleInkProps) {
@@ -218,7 +223,12 @@ export function InvisibleInk({
 
   return (
     <div ref={hostRef} className={`relative flex w-full justify-center ${className}`}>
-      <div ref={textRef} className={`arabic-display ${isVeiled ? "is-ink-hidden" : ""}`} lang="ar" dir="rtl">
+      <div
+        ref={textRef}
+        className={`${dir === "rtl" ? "arabic-display" : "target-display"} ${isVeiled ? "is-ink-hidden" : ""}`}
+        lang={lang}
+        dir={dir}
+      >
         {children}
       </div>
       <canvas

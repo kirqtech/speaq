@@ -40,11 +40,14 @@ export function stripLatinDiacritics(text: string): string {
   return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 
+const TILE_EDGE_PUNCT_RE =
+  /^[.,!?;:"'()[\]{}…„“”«»—–،؛؟]+|[.,!?;:"'()[\]{}…„“”«»—–،؛؟]+$/g;
+
 export function normalizeLatinForComparison(text: string): string {
   return text
     .trim()
     .toLowerCase()
-    .replace(/[.,!?;:"'()[\]{}…]/g, "")
+    .replace(/[.,!?;:"'()[\]{}…„“”«»—–]/g, "")
     .replace(/\s+/g, " ");
 }
 
@@ -53,6 +56,12 @@ export function tokenizeWhitespace(text: string): string[] {
     .trim()
     .split(/\s+/)
     .map((t) => t.trim())
+    .filter(Boolean);
+}
+
+export function tokenizeTiles(text: string): string[] {
+  return tokenizeWhitespace(text)
+    .map((t) => t.replace(TILE_EDGE_PUNCT_RE, ""))
     .filter(Boolean);
 }
 
@@ -145,6 +154,13 @@ export function createGenericScriptAdapter(
   script: ScriptKind,
   dir: TextDirection
 ): ScriptAdapter {
+  const wordCharRegex =
+    script === "cyrillic"
+      ? /[\u0400-\u04FF]/
+      : script === "arabic"
+        ? /[\u0600-\u06FF]/
+        : /[\p{L}\p{M}]/u;
+
   return {
     script,
     dir,
@@ -155,5 +171,7 @@ export function createGenericScriptAdapter(
     stripDiacritics: stripLatinDiacritics,
     normalizeForComparison: normalizeLatinForComparison,
     tokenizeSentence: tokenizeWhitespace,
+    tokenizeTiles,
+    wordCharRegex,
   };
 }
