@@ -1,4 +1,4 @@
-const SHELL_CACHE = "speaq-shell-v2";
+const SHELL_CACHE = "speaq-shell-v3";
 const TTS_CACHE = "speaq-tts-v1";
 const MAX_TTS_ENTRIES = 250;
 const KEEP_CACHES = new Set([SHELL_CACHE, TTS_CACHE]);
@@ -14,6 +14,9 @@ const PRECACHE_URLS = [
 const DEFAULT_TTS_VOICE = {
   shami: "Kore",
   algerian: "Puck",
+  german: "Charon",
+  bulgarian: "Aoede",
+  lithuanian: "Leda",
 };
 
 function normalizeTtsText(raw) {
@@ -28,7 +31,12 @@ function normalizeTtsText(raw) {
 function buildTtsCacheUrl(body) {
   if (!body || typeof body !== "object") return null;
   const dialectId = body.dialectId;
-  if (dialectId !== "shami" && dialectId !== "algerian") return null;
+  if (
+    typeof dialectId !== "string" ||
+    !Object.prototype.hasOwnProperty.call(DEFAULT_TTS_VOICE, dialectId)
+  ) {
+    return null;
+  }
   const normalized = normalizeTtsText(body.textArabic);
   if (!normalized) return null;
   const voiceName =
@@ -91,7 +99,7 @@ function staleWhileRevalidate(request) {
           }
           return res;
         })
-        .catch(() => cached);
+        .catch(() => cached || new Response("Offline", { status: 503, statusText: "Offline" }));
       return cached || networkFetch;
     })
   );

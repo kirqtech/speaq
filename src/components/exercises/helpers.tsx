@@ -401,16 +401,20 @@ export function useAudioCue(text: string | undefined, dialectId: TrackId): Audio
           return;
         }
         const isAutoplayBlock =
-          isAutoPlay ||
-          (err instanceof DOMException && err.name === "NotAllowedError");
+          err instanceof DOMException && err.name === "NotAllowedError";
         if (isAutoplayBlock) {
           setStatus("blocked");
           setError(null);
         } else {
           const fallbackStarted = playSpeechFallback(slow, "error");
           if (!fallbackStarted) {
-            setStatus("error");
-            setError("Audio is unavailable right now.");
+            if (isAutoPlay) {
+              setStatus("blocked");
+              setError(null);
+            } else {
+              setStatus("error");
+              setError("Audio is unavailable right now.");
+            }
           }
         }
       }
