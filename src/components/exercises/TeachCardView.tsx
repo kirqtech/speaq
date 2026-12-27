@@ -112,7 +112,7 @@ export function TeachCardView({
       {/* Transliteration + meaning cleanly below */}
       <div className="flex flex-col items-center gap-0.5">
         {showPromptTranslit && (
-          <div className="font-mono text-[0.98rem] tracking-[0.04em] text-[var(--accent-strong)] sm:text-[1.06rem]">
+          <div className="text-[0.98rem] font-medium tracking-[0.01em] text-[var(--accent-strong)] sm:text-[1.06rem]">
             {current.promptTranslit}
           </div>
         )}
@@ -158,22 +158,17 @@ export function TeachCardView({
           {matchedInlineRule && !current.arabiziLegend?.length && (
             <div
               dir="ltr"
-              className="flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[0.76rem]"
+              className="flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[0.8rem] text-[var(--text-soft)]"
             >
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--note)]">
-                {matchedInlineRule.label}
+              <span className="font-medium text-[var(--note)]">
+                {matchedInlineRule.label}:
               </span>
-              <div className="flex flex-wrap items-center justify-center gap-1">
-                {matchedInlineRule.pattern.split(/\s*·\s*/).map((chunk, i) => (
-                  <span
-                    key={i}
-                    dir="ltr"
-                    className="whitespace-nowrap rounded-full border border-[var(--border)] bg-white/[0.025] px-2 py-0.5 font-mono text-[11px] text-[var(--text-soft)]"
-                  >
-                    <BidiText text={chunk} dir={dir} />
-                  </span>
-                ))}
-              </div>
+              <span className="text-[var(--text-soft)]">
+                <BidiText
+                  text={matchedInlineRule.pattern.replace(/\s*·\s*/g, ", ")}
+                  dir={dir}
+                />
+              </span>
             </div>
           )}
 
@@ -210,7 +205,7 @@ export function TeachCardView({
                 />
               </div>
               {showExampleTranslit && (
-                <div className="font-mono text-[11.5px] text-[var(--text-soft)]">
+                <div className="text-[0.82rem] text-[var(--text-soft)]">
                   {current.exampleTr}
                 </div>
               )}

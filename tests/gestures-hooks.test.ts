@@ -8,7 +8,10 @@ import {
   diffActiveLayers,
   resolveTopBackLayer,
 } from "../src/hooks/useBackGestureStack";
-import { computeKeyboardOffset } from "../src/hooks/useKeyboardOffset";
+import {
+  computeKeyboardOffset,
+  computeViewportMetrics,
+} from "../src/hooks/useKeyboardOffset";
 
 describe("useSheetDragDismiss helpers", () => {
   it("passes downward drag offset through 1:1", () => {
@@ -108,5 +111,92 @@ describe("useKeyboardOffset helpers", () => {
 
   it("never returns negative offsets", () => {
     expect(computeKeyboardOffset(700, 740, 0)).toEqual({ offset: 0, isOpen: false });
+  });
+
+  it("handles resizes-visual with visualViewport.offsetTop without double counting", () => {
+    expect(
+      computeViewportMetrics({
+        innerHeight: 915,
+        baselineInnerHeight: 915,
+        visualHeight: 560,
+        visualOffsetTop: 80,
+        isEditableFocused: true,
+        isMobileViewport: true,
+      })
+    ).toEqual({
+      offset: 275,
+      isOpen: true,
+      vvHeight: 560,
+      vvOffsetTop: 80,
+    });
+  });
+
+  it("handles resizes-content shrink without double-counting bottom offset", () => {
+    expect(
+      computeViewportMetrics({
+        innerHeight: 560,
+        baselineInnerHeight: 915,
+        visualHeight: 560,
+        visualOffsetTop: 0,
+        isEditableFocused: true,
+        isMobileViewport: true,
+      })
+    ).toEqual({
+      offset: 0,
+      isOpen: true,
+      vvHeight: 560,
+      vvOffsetTop: 0,
+    });
+  });
+
+  it("ignores layout shrink when unfocused or on desktop", () => {
+    expect(
+      computeViewportMetrics({
+        innerHeight: 560,
+        baselineInnerHeight: 915,
+        visualHeight: 560,
+        visualOffsetTop: 0,
+        isEditableFocused: false,
+        isMobileViewport: true,
+      })
+    ).toEqual({
+      offset: 0,
+      isOpen: false,
+      vvHeight: 560,
+      vvOffsetTop: 0,
+    });
+    expect(
+      computeViewportMetrics({
+        innerHeight: 560,
+        baselineInnerHeight: 915,
+        visualHeight: 560,
+        visualOffsetTop: 0,
+        isEditableFocused: true,
+        isMobileViewport: false,
+      })
+    ).toEqual({
+      offset: 0,
+      isOpen: false,
+      vvHeight: 560,
+      vvOffsetTop: 0,
+    });
+  });
+
+  it("clamps negative visualViewport.offsetTop on iOS bounce", () => {
+    expect(
+      computeViewportMetrics({
+        innerHeight: 915,
+        baselineInnerHeight: 915,
+        visualHeight: 560,
+        visualOffsetTop: -12,
+        isEditableFocused: true,
+        isMobileViewport: true,
+      })
+    ).toEqual({
+      offset: 355,
+      isOpen: true,
+      vvHeight: 560,
+      vvOffsetTop: 0,
+    });
   });
 });

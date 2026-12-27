@@ -103,11 +103,12 @@ html[data-dialect="shami"] {
   --font-arabic-classical: var(--font-arabic-classical-loaded), "Amiri", "Noto Naskh Arabic", "Traditional Arabic", serif;
   --font-arabic-display: var(--font-arabic-display-loaded), "Readex Pro", -apple-system, sans-serif;
   --font-arabic: var(--font-arabic-modern);
-  --font-mono: var(--font-mono-loaded), "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
 
   --arabic-scale: 1;
   --arabic-sample-size: clamp(2.1rem, 1.45rem + 2.8vw, 3.6rem);
   --kb-offset: 0px;
+  --vv-height: 100dvh;
+  --vv-offset-top: 0px;
   --radius-sm: 0.5rem;
   --radius-md: 0.85rem;
   --radius-lg: 1.2rem;
@@ -417,7 +418,7 @@ html.font-display {
     border-radius: 4px;
     background: var(--panel-soft);
     color: var(--muted);
-    font-family: var(--font-mono);
+    font-family: var(--font-ui);
     font-size: 0.68rem;
     line-height: 1.3;
     text-align: center;
@@ -863,6 +864,104 @@ html[data-dir="rtl"] .hero-lattice::before {
 
 html[data-kb-open="true"] .thumb-dock {
   padding-bottom: 0.65rem;
+}
+
+/* Mobile soft-keyboard safe flex shell for SessionPlayer:
+   pins the session cleanly to the live visualViewport so Check sits in normal
+   flex flow directly above the keyboard — zero input overlap and zero gap. */
+@media (max-width: 639px) {
+  html[data-kb-open="true"] .session-player-shell {
+    position: fixed;
+    top: var(--vv-offset-top, 0px);
+    right: 0;
+    left: 0;
+    z-index: 45;
+    display: flex;
+    height: var(--vv-height, 100dvh);
+    max-height: var(--vv-height, 100dvh);
+    flex-direction: column;
+    gap: 0.4rem;
+    overflow: hidden;
+    padding: max(0.4rem, env(safe-area-inset-top, 0px)) 0.75rem 0.5rem;
+    background: var(--bg);
+  }
+
+  html[data-kb-open="true"] .session-player-scroll {
+    display: flex;
+    min-height: 0;
+    flex: 1 1 0%;
+    flex-direction: column;
+    gap: 0.4rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  html[data-kb-open="true"] .session-player-shell .kb-hide {
+    display: none;
+  }
+
+  html[data-kb-open="true"] .session-player-shell .kb-slim-progress {
+    display: block;
+  }
+
+  html[data-kb-open="true"] .session-player-shell .lesson-stage {
+    display: flex;
+    min-height: 0;
+    flex: 1 0 auto;
+    flex-direction: column;
+    justify-content: flex-start;
+    padding: 0.65rem 0.85rem 0.8rem;
+    border-radius: 16px;
+  }
+
+  html[data-kb-open="true"] .session-player-shell .lesson-stage-inner {
+    margin-block: auto;
+  }
+
+  html[data-kb-open="true"] .session-player-shell .arabic-display-slot {
+    min-height: 2.75rem;
+  }
+
+  html[data-kb-open="true"] .session-player-shell .arabic-display {
+    font-size: calc(clamp(1.75rem, 1.35rem + 1.8vw, 2.35rem) * var(--arabic-scale));
+    line-height: 1.35;
+  }
+
+  html[data-kb-open="true"] .session-player-shell .kb-compact-orb {
+    gap: 0.35rem;
+    padding-block: 0.25rem;
+  }
+
+  html[data-kb-open="true"] .session-player-shell .kb-compact-orb .voice-orb {
+    width: 3.35rem;
+    height: 3.35rem;
+  }
+
+  html[data-kb-open="true"] .session-player-shell .kb-compact-gap {
+    margin-block: 0.2rem;
+    gap: 0.5rem;
+  }
+
+  html[data-kb-open="true"] .session-player-shell .kb-compact-form {
+    margin-top: 0.6rem;
+    gap: 0.4rem;
+  }
+
+  html[data-kb-open="true"] .session-player-shell .thumb-dock {
+    position: static;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    flex-shrink: 0;
+    padding: 0.5rem 0 0;
+    border-top: 1px solid var(--border);
+    background: var(--bg);
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    transition: none;
+  }
 }
 
 @media (min-width: 640px) {
@@ -1527,7 +1626,7 @@ html[data-kb-open="true"] .main-pb-mobile {
   border-radius: 0.45rem;
   background: var(--top-surface);
   color: var(--text-soft);
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   font-size: 0.78rem;
   letter-spacing: 0.05em;
   line-height: 1.35;
@@ -1638,7 +1737,7 @@ html[data-kb-open="true"] .main-pb-mobile {
 
 .review-line code {
   color: var(--text);
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   font-size: 0.82rem;
 }
 
@@ -1716,4 +1815,12 @@ html.reduced-motion *::after {
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
 }
+}
+
+/* Unlayered override so Tailwind's @layer utilities (.pb-44) cannot add a
+   176px void below .thumb-dock while the mobile soft keyboard is open. */
+@media (max-width: 639px) {
+  html[data-kb-open="true"] .session-player-shell {
+    padding-bottom: 0;
+  }
 }

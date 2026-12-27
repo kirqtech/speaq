@@ -6,8 +6,9 @@ import {
   BookOpen,
   CheckCircle2,
   ChevronDown,
-  ChevronUp,
+  Eye,
   HelpCircle,
+  Lightbulb,
   Loader2,
   Snail,
   Sparkles,
@@ -451,7 +452,7 @@ export function VoiceOrbControls({
   const isError = audioCue.status === "error";
 
   return (
-    <div className="flex w-full max-w-[28rem] flex-col items-center gap-3 py-3 text-center">
+    <div className="kb-compact-orb flex w-full max-w-[28rem] flex-col items-center gap-3 py-2 text-center">
       <div className="flex items-center justify-center gap-3.5">
         <button
           type="button"
@@ -489,7 +490,7 @@ export function VoiceOrbControls({
             void audioCue.play(true, false);
           }}
           aria-label="Play slowly at 0.78x"
-          className="voice-pill inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-full border border-[var(--voice-line)] bg-[var(--panel-raised)] px-4 py-2 font-mono text-[0.78rem] font-medium text-[var(--text-soft)] transition hover:border-[var(--voice)] hover:text-[var(--voice)] active:scale-95"
+          className="voice-pill inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-full border border-[var(--voice-line)] bg-[var(--panel-raised)] px-4 py-2 text-[0.8rem] font-medium text-[var(--text-soft)] transition hover:border-[var(--voice)] hover:text-[var(--voice)] active:scale-95"
         >
           <Snail className="h-4 w-4 text-[var(--voice)]" />
           <span>Slow</span>
@@ -497,7 +498,7 @@ export function VoiceOrbControls({
       </div>
 
       <div className="flex flex-col gap-0.5">
-        <span className="text-[0.82rem] font-medium text-[var(--text)]">
+        <span className="text-[0.86rem] font-medium text-[var(--text)]">
           {isBlocked
             ? "Tap the speaker to play"
             : isError
@@ -506,8 +507,8 @@ export function VoiceOrbControls({
                 ? "Listening…"
                 : promptLabel ?? "Listen carefully"}
         </span>
-        <span className="font-mono text-[10.5px] text-[var(--muted)]">
-          {subLabel ?? "Space replay · Shift+Space slow"}
+        <span className="hidden text-[11px] text-[var(--muted)] sm:inline">
+          {subLabel ?? "Space to replay · Shift+Space for slow"}
         </span>
       </div>
 
@@ -518,7 +519,7 @@ export function VoiceOrbControls({
             onTapCue?.();
             audioCue.playSpeechFallback(false);
           }}
-          className="inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--panel-raised)] px-4 py-1.5 font-mono text-[0.74rem] text-[var(--text-soft)] transition hover:border-[var(--voice-line)] hover:text-[var(--voice)]"
+          className="inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--panel-raised)] px-4 py-1.5 text-[0.78rem] font-medium text-[var(--text-soft)] transition hover:border-[var(--voice-line)] hover:text-[var(--voice)]"
         >
           <Volume2 className="h-3.5 w-3.5 text-[var(--voice)]" />
           <span>Try device voice</span>
@@ -553,7 +554,7 @@ export function ArabiziLegendStrip({
               : "note-pill border border-[var(--note-line)] bg-[var(--note-soft)] px-2.5 py-1"
           }`}
         >
-          <span className="font-mono font-semibold text-[var(--note)]">{entry.symbol}</span>
+          <span className="font-semibold text-[var(--note)]">{entry.symbol}</span>
           <span className="text-[var(--faint)]">=</span>
           <bdi className="arabic-inline text-[0.95rem] text-[var(--text)]" dir="rtl" lang="ar">
             {entry.arabic}
@@ -568,28 +569,36 @@ export function ArabiziLegendStrip({
 export function HintLadderBar({
   hintLevel,
   hintText,
+  dir = "rtl",
 }: {
   hintLevel: 0 | 1 | 2 | 3;
   hintText: string | null;
+  dir?: TextDirection;
 }) {
   if (hintLevel <= 0 || !hintText) return null;
   const isReveal = hintLevel === 3;
+  const formatted = hintText
+    .replace(/\s*·\s*/g, ", ")
+    .replace(/\.\.\./g, "…")
+    .trim();
+
   return (
     <div
-      className={`mb-3 flex max-w-full flex-wrap items-center justify-center gap-2 rounded-full border px-3.5 py-1.5 font-mono text-[0.78rem] animate-fade-up ${
+      role="status"
+      className={`mb-3 flex w-full max-w-[32rem] items-start gap-2.5 rounded-[12px] border border-white/[0.07] border-l-2 bg-white/[0.03] px-3.5 py-2.5 text-left text-[0.86rem] leading-snug animate-fade-up ${
         isReveal
-          ? "border-[var(--warn-line)] bg-[var(--warn-soft)] text-[var(--text)]"
-          : "border-[var(--note-line)] bg-[var(--note-soft)] text-[var(--text-soft)]"
+          ? "border-l-[var(--warn)] text-[var(--text)]"
+          : "border-l-[var(--accent)] text-[var(--text-soft)]"
       }`}
     >
-      <span
-        className={`text-[10px] font-semibold uppercase tracking-wider ${
-          isReveal ? "text-[var(--warn)]" : "text-[var(--note)]"
-        }`}
-      >
-        {hintLevel === 1 ? "nudge · free" : hintLevel === 2 ? "shape · free" : "reveal · hard"}
+      {isReveal ? (
+        <Eye className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warn)]" />
+      ) : (
+        <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-strong)]" />
+      )}
+      <span className="min-w-0 flex-1 break-words">
+        <BidiText text={formatted} dir={dir} />
       </span>
-      <span className="break-words text-center text-[var(--text)]">{hintText}</span>
     </div>
   );
 }
@@ -615,16 +624,16 @@ export function RuleIntroBanner({
     : Boolean(intro.exampleTr);
 
   return (
-    <div className="note-card mb-3 flex w-full max-w-[38rem] flex-wrap items-center justify-between gap-2.5 rounded-[14px] border border-[var(--note-line)] bg-[var(--note-soft)] px-3.5 py-2.5 text-[0.78rem] sm:mb-4 sm:gap-3 sm:px-4 sm:py-3 sm:text-[0.8rem]">
+    <div className="mb-3 flex w-full max-w-[38rem] flex-wrap items-center justify-between gap-2.5 rounded-[12px] border border-white/[0.07] border-l-2 border-l-[var(--note)] bg-white/[0.03] px-3.5 py-2.5 text-[0.82rem] sm:mb-4 sm:gap-3 sm:px-4 sm:py-3">
       <div className="min-w-0 flex-1 basis-[11rem]">
-        <div className="break-words font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--note)] sm:tracking-[0.12em]">
-          New · {intro.title}
+        <div className="break-words text-[0.76rem] font-semibold text-[var(--note)]">
+          {intro.title}
         </div>
         <div className="mt-0.5 break-words text-[var(--text-soft)]">
           <BidiText text={intro.summary} dir={dir} />
         </div>
       </div>
-      <div className="min-w-0 shrink-0 text-right max-w-full">
+      <div className="min-w-0 max-w-full shrink-0 text-right">
         <div
           className={`${dir === "rtl" ? "arabic-inline text-[1.05rem] sm:text-[1.1rem]" : "target-inline text-[0.95rem] sm:text-[1rem]"} break-words font-semibold text-[var(--text)]`}
           lang={htmlLang}
@@ -633,7 +642,7 @@ export function RuleIntroBanner({
           {intro.exampleAr}
         </div>
         {showTr && (
-          <div className="break-words font-mono text-[10.5px] text-[var(--muted)]">{intro.exampleTr}</div>
+          <div className="break-words text-[0.76rem] text-[var(--muted)]">{intro.exampleTr}</div>
         )}
       </div>
     </div>
@@ -641,9 +650,7 @@ export function RuleIntroBanner({
 }
 
 export function StageMetaHeader({
-  promptBadge,
   statusTag,
-  hideBadge = false,
   canToggleVowels,
   showFullHarakatPeek,
   onToggleVowels,
@@ -651,7 +658,7 @@ export function StageMetaHeader({
   hintLevel,
   onAdvanceHint,
 }: {
-  promptBadge: string;
+  promptBadge?: string;
   statusTag: string | null;
   hideBadge?: boolean;
   canToggleVowels: boolean;
@@ -661,47 +668,49 @@ export function StageMetaHeader({
   hintLevel: 0 | 1 | 2 | 3;
   onAdvanceHint: () => void;
 }) {
-  const showStatusTag = Boolean(
-    statusTag && !promptBadge.toLowerCase().includes(statusTag.toLowerCase())
-  );
-  if (hideBadge && !showStatusTag && !canToggleVowels && !canHint) {
+  if (!statusTag && !canToggleVowels && !canHint) {
     return null;
   }
 
   return (
-    <div className="mb-3 flex w-full max-w-[44rem] flex-wrap items-center justify-between gap-x-2 gap-y-1.5 font-mono text-[0.68rem] text-[var(--muted)] sm:mb-4 sm:gap-2">
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 sm:gap-2">
-        {!hideBadge && (
-          <span className="max-w-full truncate rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--accent-strong)] sm:tracking-[0.1em]">
-            {promptBadge}
-          </span>
-        )}
-        {showStatusTag && (
-          <span className="shrink-0 text-[10px] uppercase tracking-[0.08em] text-[var(--muted)] sm:tracking-[0.1em]">
+    <div className="mb-2 flex w-full max-w-[44rem] flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[0.76rem] text-[var(--muted)] sm:mb-3">
+      <div className="flex min-w-0 flex-1 items-center">
+        {statusTag && (
+          <span className="text-[0.74rem] font-medium capitalize text-[var(--accent-strong)]">
             {statusTag}
           </span>
         )}
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+      <div className="flex shrink-0 items-center gap-1.5">
         {canToggleVowels && (
           <button
             type="button"
             onClick={onToggleVowels}
-            className="inline-flex min-h-[2.5rem] items-center rounded-full border border-[var(--border)] px-2.5 py-1 text-[10px] uppercase tracking-wider text-[var(--text-soft)] hover:border-[var(--border-hover)] sm:min-h-[1.85rem]"
+            className={`inline-flex min-h-[34px] items-center rounded-[10px] border px-3 text-[0.76rem] font-medium transition-colors sm:min-h-[32px] ${
+              showFullHarakatPeek
+                ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
+                : "border-white/[0.08] bg-white/[0.03] text-[var(--text-soft)] hover:border-white/[0.15] hover:bg-white/[0.06] hover:text-[var(--text)]"
+            }`}
             title="Toggle vowel marks (V)"
           >
-            {showFullHarakatPeek ? "hide" : "vowels"}
+            {showFullHarakatPeek ? "Hide vowels" : "Vowels"}
           </button>
         )}
         {canHint && (
           <button
             type="button"
             onClick={onAdvanceHint}
-            className="inline-flex min-h-[2.5rem] items-center gap-1 rounded-full border border-[var(--border)] px-2.5 py-1 text-[10px] uppercase tracking-wider text-[var(--muted)] hover:border-[var(--border-hover)] hover:text-white sm:min-h-[1.85rem]"
-            title="Progressive hint (Tab)"
+            className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-[10px] border px-3 text-[0.76rem] font-medium transition-colors sm:min-h-[32px] ${
+              hintLevel > 0
+                ? "border-white/[0.14] bg-white/[0.06] text-[var(--text)]"
+                : "border-white/[0.08] bg-white/[0.03] text-[var(--muted)] hover:border-white/[0.15] hover:bg-white/[0.06] hover:text-[var(--text-soft)]"
+            }`}
+            title="Show hint (Tab)"
           >
-            <HelpCircle className="h-3 w-3 shrink-0" />
-            {hintLevel === 0 ? "hint" : hintLevel === 1 ? "more" : hintLevel === 2 ? "reveal" : "shown"}
+            <HelpCircle className="h-3.5 w-3.5 shrink-0" />
+            <span>
+              {hintLevel === 0 ? "Hint" : hintLevel === 1 ? "More" : hintLevel === 2 ? "Reveal" : "Shown"}
+            </span>
           </button>
         )}
       </div>
@@ -799,19 +808,19 @@ export function AnswerFeedbackBanner({
       coachError
   );
 
-  const scheduleBadge = feedback.syncing
-    ? "…"
+  const scheduleLabel = feedback.syncing
+    ? "Saving…"
     : feedback.nextDueDays > 0
-      ? `+${feedback.nextDueDays}d`
+      ? `Next in ${feedback.nextDueDays}d`
       : !feedback.wasCorrect
-        ? "retry"
-        : "soon";
+        ? "Retry queued"
+        : "Due soon";
 
   return (
     <div
-      className={`w-full max-w-[44rem] rounded-[16px] px-3.5 py-3 sm:px-4 sm:py-3.5 ${
+      className={`w-full max-w-[44rem] rounded-[18px] px-4 py-3.5 sm:px-5 sm:py-4 ${
         reducedMotion ? "" : "animate-fade-up"
-      } max-h-[70dvh] overflow-y-auto ${
+      } max-h-[68dvh] overflow-y-auto ${
         feedback.wasCorrect
           ? "feedback-panel-ok"
           : isIntroStage
@@ -819,8 +828,8 @@ export function AnswerFeedbackBanner({
             : "feedback-panel-err"
       }`}
     >
-      {/* Clean primary row: verdict + target + audio + Continue */}
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      {/* Clean primary row: verdict + target + audio + matched Details / Continue */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="flex min-w-0 flex-1 items-start gap-2.5">
           {feedback.wasCorrect ? (
             <CheckCircle2
@@ -835,25 +844,25 @@ export function AnswerFeedbackBanner({
           )}
 
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-              <span className="text-[0.94rem] font-semibold leading-tight text-[var(--text)]">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span className="text-[0.98rem] font-semibold leading-tight text-[var(--text)]">
                 {shortTitle}
               </span>
-              <span className="rounded-full border border-white/10 bg-black/30 px-2 py-0.5 font-mono text-[10px] leading-none text-[var(--muted)]">
-                {scheduleBadge}
+              <span className="text-[0.76rem] font-medium tabular-nums text-[var(--muted)]">
+                {scheduleLabel}
               </span>
               {remedialAdded && (
-                <span className="font-mono text-[10px] text-[var(--warn)]">
-                  ↳ repair next
+                <span className="text-[0.74rem] font-medium text-[var(--warn)]">
+                  · repair next
                 </span>
               )}
             </div>
 
             {/* Target word + 1-tap audio + translit/meaning on one crisp line */}
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.82rem]">
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.86rem]">
               <span
                 className={`${
-                  dir === "rtl" ? "arabic-inline text-[1.12rem]" : "target-inline text-[1rem]"
+                  dir === "rtl" ? "arabic-inline text-[1.16rem]" : "target-inline text-[1.02rem]"
                 } font-semibold leading-tight text-[var(--text)]`}
                 lang={htmlLang}
                 dir={dir}
@@ -869,7 +878,7 @@ export function AnswerFeedbackBanner({
               <span className="min-w-0 truncate text-[var(--muted)]">
                 {showTranslit ? (
                   <>
-                    <span className="font-mono text-[11.5px] text-[var(--text-soft)]">
+                    <span className="font-medium text-[var(--text-soft)]">
                       {current.expectedTranslit[0]}
                     </span>
                     {" · "}
@@ -881,35 +890,35 @@ export function AnswerFeedbackBanner({
 
             {/* At most 1 concise explanation line on misses / soft notes */}
             {oneLineExplanation && (
-              <p className="m-0 mt-1 line-clamp-2 text-[0.78rem] leading-snug text-[var(--text-soft)]">
+              <p className="m-0 mt-1 line-clamp-2 text-[0.82rem] leading-snug text-[var(--text-soft)]">
                 <BidiText text={oneLineExplanation} dir={dir} />
               </p>
             )}
           </div>
         </div>
 
-        {/* Right/bottom actions: compact Details toggle + integrated Continue */}
-        <div className="flex shrink-0 items-center justify-end gap-2">
+        {/* Actions: Details matched to Continue height, radius, and polish */}
+        <div className="flex shrink-0 items-center gap-2.5">
           {hasSecondaryDetails && (
             <button
               type="button"
               onClick={() => setDetailsOpen((v) => !v)}
               aria-expanded={detailsOpen}
-              className="inline-flex min-h-[2.6rem] items-center gap-1 rounded-[10px] border border-white/10 bg-black/20 px-2.5 font-mono text-[11px] font-medium text-[var(--text-soft)] transition hover:border-white/20 hover:text-[var(--text)] sm:min-h-[2.5rem]"
+              className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 rounded-[12px] border border-[var(--border-strong)] bg-[rgba(245,241,234,0.045)] px-4 text-[0.88rem] font-medium text-[var(--text-soft)] shadow-[inset_0_1px_0_rgba(245,241,234,0.08)] transition-colors hover:border-[var(--border-hover)] hover:bg-[rgba(245,241,234,0.08)] hover:text-[var(--text)] active:scale-[0.985]"
             >
               <span>Details</span>
-              {detailsOpen ? (
-                <ChevronUp className="h-3.5 w-3.5" />
-              ) : (
-                <ChevronDown className="h-3.5 w-3.5" />
-              )}
+              <ChevronDown
+                className={`h-4 w-4 transition-transform duration-200 ${
+                  detailsOpen ? "rotate-180" : ""
+                }`}
+              />
             </button>
           )}
           {onContinue && (
             <button
               type="button"
               onClick={onContinue}
-              className="button button--primary min-h-[2.85rem] flex-1 sm:min-h-[2.55rem] sm:flex-none sm:min-w-[8.75rem]"
+              className="button button--primary min-h-[48px] flex-1 rounded-[12px] px-5 text-[0.9rem] font-semibold sm:flex-none sm:min-w-[9.5rem]"
             >
               {continueLabel}
               <ArrowRight className="h-4 w-4" />
@@ -920,10 +929,10 @@ export function AnswerFeedbackBanner({
 
       {/* Expandable secondary details drawer */}
       {detailsOpen && hasSecondaryDetails && (
-        <div className="mt-3 space-y-2.5 border-t border-white/[0.08] pt-2.5 text-[0.78rem]">
+        <div className="mt-3.5 space-y-2.5 border-t border-white/[0.08] pt-3 text-[0.82rem]">
           {!feedback.wasCorrect && feedback.diagnosis?.tag && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full border border-[var(--border-strong)] bg-black/25 px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--text-soft)]">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="font-medium text-[var(--text-soft)]">
                 {friendlyErrorTag(feedback.diagnosis.tag, dialectId)}
               </span>
               {feedback.diagnosis.title && (
@@ -933,23 +942,23 @@ export function AnswerFeedbackBanner({
           )}
 
           {current.memoryTip && !feedback.wasCorrect && (
-            <p className="m-0 font-mono text-[11px] text-[var(--note)]">
+            <p className="m-0 text-[0.8rem] text-[var(--note)]">
               Tip: <BidiText text={current.memoryTip} dir={dir} />
             </p>
           )}
 
           {feedback.coachingQuotaBlocked && (
-            <p className="m-0 font-mono text-[11px] text-[var(--muted)]">
+            <p className="m-0 text-[0.78rem] text-[var(--muted)]">
               Extra coaching is paused for today — here&apos;s the quick rule note instead.
             </p>
           )}
 
           {current.exampleAr && (
-            <div className="rounded-[10px] border border-white/[0.06] bg-black/20 px-3 py-2">
+            <div className="rounded-[12px] border border-white/[0.07] bg-white/[0.03] px-3.5 py-2.5">
               <div className="flex items-start justify-between gap-2">
                 <div
                   className={`${
-                    dir === "rtl" ? "arabic-reading text-[1.05rem]" : "target-reading text-[0.95rem]"
+                    dir === "rtl" ? "arabic-reading text-[1.08rem]" : "target-reading text-[0.98rem]"
                   } min-w-0 text-[var(--text)]`}
                   dir={dir}
                 >
@@ -983,11 +992,11 @@ export function AnswerFeedbackBanner({
           )}
 
           {deepCoach && (
-            <div className="rounded-[10px] border border-[var(--accent-line)] bg-[var(--bg)]/60 p-3 text-[0.8rem]">
+            <div className="rounded-[12px] border border-white/[0.07] border-l-2 border-l-[var(--accent)] bg-white/[0.03] p-3.5 text-[0.82rem]">
               <div className="font-semibold text-[var(--text)]">{deepCoach.ruleTitle}</div>
               <p className="m-0 mt-1 text-[var(--text-soft)]">{deepCoach.whyWrong}</p>
               {deepCoach.memoryHook && (
-                <p className="m-0 mt-1 font-mono text-[11px] text-[var(--note)]">
+                <p className="m-0 mt-1 text-[0.78rem] text-[var(--note)]">
                   Hook: {deepCoach.memoryHook}
                 </p>
               )}
@@ -995,7 +1004,7 @@ export function AnswerFeedbackBanner({
           )}
 
           {coachError && (
-            <p className="m-0 font-mono text-[11px] text-[var(--warn)]">{coachError}</p>
+            <p className="m-0 text-[0.78rem] text-[var(--warn)]">{coachError}</p>
           )}
 
           {!feedback.wasCorrect && (
@@ -1005,7 +1014,7 @@ export function AnswerFeedbackBanner({
                   type="button"
                   disabled={coachLoading}
                   onClick={onExplainRule}
-                  className="button button--accent button--small min-h-[2.5rem] sm:min-h-[2.05rem]"
+                  className="button button--accent button--small min-h-[2.5rem] rounded-[10px] sm:min-h-[2.15rem]"
                 >
                   {coachLoading ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1020,7 +1029,7 @@ export function AnswerFeedbackBanner({
                   type="button"
                   disabled={aiChecking}
                   onClick={onOverride}
-                  className="button button--ghost button--small min-h-[2.5rem] sm:min-h-[2.05rem]"
+                  className="button button--ghost button--small min-h-[2.5rem] rounded-[10px] sm:min-h-[2.15rem]"
                 >
                   {aiChecking ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
