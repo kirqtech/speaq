@@ -987,9 +987,14 @@ export function ProductionAndMorphViews({
             autoCapitalize="none"
             spellCheck={false}
             enterKeyHint="done"
+            style={
+              current.kind === "type_arabic"
+                ? { fontFamily: "var(--font-arabic)" }
+                : undefined
+            }
             className={`w-full rounded-[14px] border bg-black/70 px-4 py-3 text-center text-[1.1875rem] focus:outline-none ${
               current.kind === "type_arabic"
-                ? "font-[var(--font-arabic)]"
+                ? ""
                 : current.kind === "type_target" ||
                     (current.kind === "free_translate" && !pack.features.hasArabizi)
                   ? "tracking-normal"
