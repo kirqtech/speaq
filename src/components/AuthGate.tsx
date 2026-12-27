@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, Loader2, Volume2 } from "lucide-react";
+import { Unit00Preview } from "@/components/Unit00Preview";
 import type { DialectId } from "@/db/schema";
 import {
   canUseWebSpeech,
@@ -64,6 +65,7 @@ const DIALECT_PREVIEW: Record<
 export function AuthGate({ onSuccess }: AuthGateProps) {
   const [mode, setMode] = useState<AuthMode>("register");
   const [previewDialect, setPreviewDialect] = useState<DialectId>("algerian");
+  const [showUnitPreview, setShowUnitPreview] = useState(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -72,6 +74,9 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
   const [speechSupported, setSpeechSupported] = useState(false);
   const [isPlayingPreview, setIsPlayingPreview] = useState(false);
   const playbackIdRef = useRef(0);
+  const previewTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const usernameInputRef = useRef<HTMLInputElement | null>(null);
+  const returnFocusTargetRef = useRef<"preview" | "username" | null>(null);
 
   const stopPreviewAudio = useCallback(() => {
     playbackIdRef.current += 1;
@@ -99,6 +104,34 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
     stopPreviewAudio();
     setPreviewDialect(dialect);
     persistDialectPreference(dialect);
+  };
+
+  useEffect(() => {
+    if (showUnitPreview || !returnFocusTargetRef.current) return;
+    const target = returnFocusTargetRef.current;
+    returnFocusTargetRef.current = null;
+    if (target === "username") {
+      usernameInputRef.current?.focus();
+    } else {
+      previewTriggerRef.current?.focus();
+    }
+  }, [showUnitPreview]);
+
+  const openUnitPreview = () => {
+    stopPreviewAudio();
+    setShowUnitPreview(true);
+  };
+
+  const closeUnitPreview = useCallback(() => {
+    returnFocusTargetRef.current = "preview";
+    setShowUnitPreview(false);
+  }, []);
+
+  const createAccountFromPreview = () => {
+    setMode("register");
+    setError(null);
+    returnFocusTargetRef.current = "username";
+    setShowUnitPreview(false);
   };
 
   const sample = DIALECT_PREVIEW[previewDialect];
@@ -227,6 +260,17 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
       })}
     </div>
   );
+
+  if (showUnitPreview) {
+    return (
+      <Unit00Preview
+        dialect={previewDialect}
+        onSelectDialect={selectPreviewDialect}
+        onBack={closeUnitPreview}
+        onCreateAccount={createAccountFromPreview}
+      />
+    );
+  }
 
   return (
     <div
@@ -420,6 +464,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                 Username
               </span>
               <input
+                ref={usernameInputRef}
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
@@ -487,6 +532,18 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
               )}
             </button>
           </form>
+
+          <div className="mt-3 flex justify-center">
+            <button
+              ref={previewTriggerRef}
+              type="button"
+              onClick={openUnitPreview}
+              className="inline-flex min-h-[44px] touch-manipulation items-center gap-1.5 rounded-[12px] px-3.5 text-[0.84rem] font-medium text-[var(--muted)] transition-colors hover:bg-[var(--panel-raised)] hover:text-[var(--text-soft)]"
+            >
+              <span>Preview Unit 00</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
 
           <p className="mt-5 text-center text-[11.5px] leading-relaxed text-[var(--faint)] lg:hidden">
             Free &amp; open source (MIT) · No API key required ·{" "}
