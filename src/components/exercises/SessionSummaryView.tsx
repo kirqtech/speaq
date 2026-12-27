@@ -304,17 +304,17 @@ export function SessionSummaryView({
             <button
               type="button"
               onClick={() => onPracticeMissed(firstTryMistakes)}
-              className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-[12px] border border-[var(--border-strong)] bg-[rgba(245,241,234,0.045)] px-4 text-[0.88rem] font-medium text-[var(--text-soft)] shadow-[inset_0_1px_0_rgba(245,241,234,0.08)] transition-colors hover:border-[var(--border-hover)] hover:bg-[rgba(245,241,234,0.08)] hover:text-[var(--text)] active:scale-[0.985] sm:flex-none sm:min-w-[11.5rem]"
+              className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[12px] border border-[var(--border-strong)] bg-[rgba(245,241,234,0.045)] px-3.5 text-[0.88rem] font-medium text-[var(--text-soft)] shadow-[inset_0_1px_0_rgba(245,241,234,0.08)] transition-colors hover:border-[var(--border-hover)] hover:bg-[rgba(245,241,234,0.08)] hover:text-[var(--text)] active:scale-[0.985] sm:flex-none sm:min-w-[11.5rem] sm:px-4"
             >
-              <RotateCcw className="h-4 w-4" /> Practice missed
+              <RotateCcw className="h-4 w-4 shrink-0" /> Retry missed
             </button>
           )}
           <button
             type="button"
             onClick={onExit}
-            className="button button--primary min-h-[48px] flex-1 rounded-[12px] px-5 text-[0.9rem] font-semibold sm:flex-none sm:min-w-[11.5rem]"
+            className="button button--primary min-h-[48px] flex-1 whitespace-nowrap rounded-[12px] px-5 text-[0.9rem] font-semibold sm:flex-none sm:min-w-[11.5rem]"
           >
-            Continue <ArrowRight className="h-4 w-4" />
+            Continue <ArrowRight className="h-4 w-4 shrink-0" />
           </button>
         </div>
       </div>

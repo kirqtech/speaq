@@ -858,6 +858,11 @@ export function LibraryView({
               value={contrastQuery}
               onChange={(e) => setContrastQuery(e.target.value)}
               placeholder="Filter dialect traps & false friends..."
+              inputMode="search"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="search"
               className="min-h-[44px] w-full max-w-[24rem] rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-4 py-2 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)] focus:border-[var(--accent)] focus:outline-none sm:text-[0.88rem]"
             />
             <span className="text-[12px] text-[var(--muted)] tabular-nums">

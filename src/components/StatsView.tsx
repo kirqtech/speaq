@@ -1281,7 +1281,7 @@ export function StatsView({
                     <button
                       type="button"
                       onClick={onStartMistakes}
-                      className="inline-flex min-h-[38px] w-fit items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 text-[0.78rem] font-medium text-[var(--accent-strong)] transition-colors hover:bg-white/[0.08]"
+                      className="inline-flex min-h-[44px] w-fit items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 text-[0.78rem] font-medium text-[var(--accent-strong)] transition-colors hover:bg-white/[0.08]"
                     >
                       <span>{rec.actionLabel}</span>
                       <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />

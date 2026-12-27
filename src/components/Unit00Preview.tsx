@@ -138,7 +138,7 @@ export function Unit00Preview({
             ref={backButtonRef}
             type="button"
             onClick={handleBack}
-            className="inline-flex min-h-[40px] touch-manipulation items-center gap-1.5 rounded-full border border-transparent px-2.5 text-[0.82rem] font-medium text-[var(--muted)] transition-colors hover:border-[var(--border)] hover:bg-[var(--panel)] hover:text-[var(--text-soft)]"
+            className="inline-flex min-h-[44px] touch-manipulation items-center gap-1.5 rounded-full border border-transparent px-2.5 text-[0.82rem] font-medium text-[var(--muted)] transition-colors hover:border-[var(--border)] hover:bg-[var(--panel)] hover:text-[var(--text-soft)]"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>Back</span>
@@ -179,7 +179,7 @@ export function Unit00Preview({
                       type="button"
                       aria-pressed={active}
                       onClick={() => handleDialectChange(firstTrack.id)}
-                      className={`inline-flex min-h-[38px] touch-manipulation items-center gap-1.5 rounded-full border px-3 text-[0.74rem] font-medium transition-all duration-200 ${
+                      className={`inline-flex min-h-[44px] touch-manipulation items-center gap-1.5 rounded-full border px-3 text-[0.74rem] font-medium transition-all duration-200 ${
                         active
                           ? "border-[var(--border-strong)] bg-[var(--panel-raised)] text-[var(--text)]"
                           : "border-[var(--border)] bg-transparent text-[var(--muted)] hover:border-[var(--border-hover)] hover:text-[var(--text-soft)]"
@@ -207,7 +207,7 @@ export function Unit00Preview({
                       type="button"
                       aria-pressed={active}
                       onClick={() => handleDialectChange(track.id)}
-                      className={`inline-flex min-h-[42px] touch-manipulation items-center gap-2 rounded-full border px-3.5 text-[0.78rem] font-medium transition-all duration-200 ${
+                      className={`inline-flex min-h-[44px] touch-manipulation items-center gap-2 rounded-full border px-3.5 text-[0.78rem] font-medium transition-all duration-200 ${
                         active
                           ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--text)] shadow-sm"
                           : "border-[var(--border)] bg-transparent text-[var(--muted)] hover:border-[var(--border-hover)] hover:text-[var(--text-soft)]"
@@ -234,7 +234,7 @@ export function Unit00Preview({
               type="button"
               aria-pressed={showHarakat}
               onClick={() => setShowHarakat((prev) => !prev)}
-              className={`inline-flex min-h-[42px] touch-manipulation items-center gap-2 rounded-full border px-3.5 text-[0.78rem] font-medium transition-all duration-200 ${
+              className={`inline-flex min-h-[44px] touch-manipulation items-center gap-2 rounded-full border px-3.5 text-[0.78rem] font-medium transition-all duration-200 ${
                 showHarakat
                   ? "border-[var(--border-strong)] bg-[var(--panel-raised)] text-[var(--text-soft)]"
                   : "border-[var(--border)] bg-transparent text-[var(--muted)] hover:border-[var(--border-hover)] hover:text-[var(--text-soft)]"
