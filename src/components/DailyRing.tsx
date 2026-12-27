@@ -50,7 +50,7 @@ export function DailyRing({
 
   const labelEl = showLabel ? (
     <span
-      className={`font-mono text-[11px] font-medium tabular-nums tracking-tight ${
+      className={`text-[11px] font-medium tabular-nums tracking-tight ${
         reached ? "text-[var(--correct-strong)]" : "text-[var(--text-soft)]"
       }`}
     >
@@ -95,7 +95,7 @@ export function DailyRing({
       {ringSvg}
       {labelEl}
       {!showLabel && (
-        <span className="pointer-events-none absolute top-[calc(100%+6px)] left-1/2 z-40 -translate-x-1/2 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--bg-elevated)]/95 px-2.5 py-0.5 font-mono text-[10px] tabular-nums text-[var(--text)] opacity-0 shadow-lg transition-opacity group-hover:opacity-100">
+        <span className="pointer-events-none absolute top-[calc(100%+6px)] left-1/2 z-40 -translate-x-1/2 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--bg-elevated)]/95 px-2.5 py-0.5 text-[10px] tabular-nums text-[var(--text)] opacity-0 shadow-lg transition-opacity group-hover:opacity-100">
           {clampedCount} / {safeGoal}
         </span>
       )}

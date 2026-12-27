@@ -294,20 +294,20 @@ export function TodayView({
   ];
 
   return (
-    <div className="animate-fade-up flex flex-col gap-6 lg:gap-7">
+    <div className="animate-fade-up flex flex-col gap-4 sm:gap-6 lg:gap-7">
       {/* Open Canvas Editorial Greeting (no box) */}
-      <header className="flex items-end justify-between gap-3 px-0.5 pt-1 sm:gap-4">
-        <div className="min-w-0">
-          <h1 className="font-display-serif m-0 truncate text-[1.75rem] font-medium leading-[1.08] text-[var(--text)] min-[375px]:text-[2rem] sm:text-[2.45rem]">
+      <header className="flex flex-col gap-2 px-0.5 pt-1 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+        <div className="min-w-0 sm:flex-1">
+          <h1 className="font-display-serif m-0 text-balance break-words text-[clamp(1.85rem,7.5vw,2.45rem)] font-medium leading-[1.08] text-[var(--text)]">
             {greetingName ? `${heroGreeting}, ${greetingName}` : heroGreeting}
           </h1>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2.5 pb-0.5 sm:gap-3">
+        <div className="flex shrink-0 items-center justify-between gap-2.5 sm:justify-end sm:gap-3 sm:pb-0.5">
           <button
             type="button"
             onClick={onOpenTabProgress}
-            className="inline-flex min-h-[40px] items-center px-1 text-[12px] font-medium tabular-nums text-[var(--muted)] transition-colors hover:text-[var(--text-soft)]"
+            className="inline-flex min-h-[40px] items-center px-0.5 text-[12px] font-medium tabular-nums text-[var(--muted)] transition-colors hover:text-[var(--text-soft)] sm:px-1"
           >
             {milestone.level} {readinessPct}%
           </button>
@@ -343,7 +343,7 @@ export function TodayView({
 
           <div className="relative z-[1] flex flex-col gap-5">
             <div className="flex max-w-[24rem] flex-col gap-2">
-              <div className="flex items-center justify-between text-[11.5px] text-[var(--muted)]">
+              <div className="flex items-center justify-between text-[11.5px] tabular-nums text-[var(--muted)]">
                 <span>{hero.progressLabel}</span>
                 <span
                   className="font-medium tabular-nums"
@@ -440,7 +440,7 @@ export function TodayView({
                   type="button"
                   disabled={disabled}
                   onClick={item.onClick}
-                  className="group relative flex min-h-[112px] flex-col justify-between gap-4 overflow-hidden rounded-[16px] bg-white/[0.028] p-4 text-left transition-colors hover:bg-white/[0.05] active:scale-[0.985] disabled:opacity-60 lg:min-h-[64px] lg:flex-row lg:items-center lg:justify-start lg:gap-3.5 lg:rounded-none lg:bg-transparent lg:px-2 lg:py-3 lg:hover:bg-white/[0.028] lg:active:scale-100"
+                  className="group relative flex min-h-[112px] min-w-0 flex-col justify-between gap-4 overflow-hidden rounded-[16px] bg-white/[0.028] p-3.5 text-left transition-colors hover:bg-white/[0.05] active:scale-[0.985] disabled:opacity-60 min-[375px]:p-4 lg:min-h-[64px] lg:flex-row lg:items-center lg:justify-start lg:gap-3.5 lg:rounded-none lg:bg-transparent lg:px-2 lg:py-3 lg:hover:bg-white/[0.028] lg:active:scale-100"
                 >
                   {item.washBg && (
                     <span
@@ -459,11 +459,11 @@ export function TodayView({
                       <Icon className="h-[18px] w-[18px]" strokeWidth={1.8} />
                     )}
                   </span>
-                  <div className="relative z-[1] min-w-0 flex-1">
-                    <div className="truncate text-[0.94rem] font-semibold leading-tight text-[var(--text)]">
+                  <div className="relative z-[1] w-full min-w-0 lg:flex-1">
+                    <div className="truncate text-[0.875rem] font-semibold leading-tight text-[var(--text)] min-[375px]:text-[0.94rem]">
                       {item.title}
                     </div>
-                    <div className="mt-1 truncate text-[12px] leading-snug text-[var(--muted)]">
+                    <div className="mt-1 truncate text-[12px] leading-snug tabular-nums text-[var(--muted)]">
                       {item.subtitle}
                     </div>
                   </div>
@@ -484,7 +484,7 @@ export function TodayView({
               className="group flex min-h-[72px] w-full items-center justify-between gap-4 px-1 py-3.5 text-left transition-colors hover:bg-white/[0.02] lg:px-2"
             >
               <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2 text-[11.5px] text-[var(--muted)]">
+                <div className="flex items-center justify-between gap-2 text-[11.5px] tabular-nums text-[var(--muted)]">
                   <span>
                     {activeUnit
                       ? `Unit ${String(activeUnit.unitNumber).padStart(2, "0")} · ${activeUnit.cefrBand}`
