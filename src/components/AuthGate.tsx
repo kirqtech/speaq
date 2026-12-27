@@ -37,6 +37,8 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
   const [error, setError] = useState<string | null>(null);
   const previewTriggerRef = useRef<HTMLButtonElement | null>(null);
   const usernameInputRef = useRef<HTMLInputElement | null>(null);
+  const passwordInputRef = useRef<HTMLInputElement | null>(null);
+  const displayNameInputRef = useRef<HTMLInputElement | null>(null);
   const formRef = useRef<HTMLFormElement | null>(null);
   const returnFocusTargetRef = useRef<"preview" | "username" | null>(null);
 
@@ -80,18 +82,23 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
       }
       if (loading) return;
       const target = e.target as HTMLElement | null;
-      // Inputs already submit natively inside the form; don't double-submit buttons or links.
-      if (target && (target.tagName === "BUTTON" || target.tagName === "A" || target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
+      // Don't hijack links, textareas, or non-submit buttons (e.g. Preview Unit 00 / tab buttons).
+      if (target && (target.tagName === "A" || target.tagName === "TEXTAREA")) {
         return;
       }
-      if (formRef.current && username.trim() && password) {
+      if (target && target.tagName === "BUTTON" && (target as HTMLButtonElement).type !== "submit") {
+        return;
+      }
+      // If inside a form input or anywhere else on the page (e.g. body after browser autofill),
+      // trigger form submit explicitly so Enter works reliably on desktop.
+      if (formRef.current) {
         e.preventDefault();
         formRef.current.requestSubmit();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [showUnitPreview, loading, username, password]);
+  }, [showUnitPreview, loading]);
 
   const openUnitPreview = () => {
     setShowUnitPreview(true);
@@ -111,6 +118,14 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const resolvedUsername = (usernameInputRef.current?.value ?? username).trim();
+    const resolvedPassword = passwordInputRef.current?.value ?? password;
+    const resolvedDisplayName = (displayNameInputRef.current?.value ?? displayName).trim();
+    if (!resolvedUsername || !resolvedPassword) {
+      return;
+    }
+    if (resolvedUsername !== username) setUsername(resolvedUsername);
+    if (resolvedPassword !== password) setPassword(resolvedPassword);
     setError(null);
     setLoading(true);
     try {
@@ -119,10 +134,10 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          username,
-          password,
-          ...(mode === "register" && displayName.trim()
-            ? { displayName: displayName.trim() }
+          username: resolvedUsername,
+          password: resolvedPassword,
+          ...(mode === "register" && resolvedDisplayName
+            ? { displayName: resolvedDisplayName }
             : {}),
         }),
       });
@@ -288,6 +303,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
               </span>
               <input
                 ref={usernameInputRef}
+                name="username"
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
@@ -313,6 +329,8 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                   <span className="font-normal text-[rgba(245,241,234,0.38)]">(optional)</span>
                 </span>
                 <input
+                  ref={displayNameInputRef}
+                  name="displayName"
                   type="text"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
@@ -332,6 +350,8 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                 Password
               </span>
               <input
+                ref={passwordInputRef}
+                name="password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
