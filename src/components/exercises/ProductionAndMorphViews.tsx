@@ -96,6 +96,7 @@ export function ProductionAndMorphViews({
 
   const [peekDictationArabic, setPeekDictationArabic] = useState(false);
   const [activeSlotIdx, setActiveSlotIdx] = useState<number>(0);
+  const [revealedNpcEn, setRevealedNpcEn] = useState<Record<number, boolean>>({});
 
   // Dialogue Sprint multi-turn state
   const turns = current.dialogueTurns ?? [];
@@ -115,6 +116,7 @@ export function ProductionAndMorphViews({
   useEffect(() => {
     setPeekDictationArabic(false);
     setActiveSlotIdx(0);
+    setRevealedNpcEn({});
     setDialogueStep(0);
     setDialogueChosen({});
     setDialogueAllCorrect(true);
@@ -352,6 +354,7 @@ export function ProductionAndMorphViews({
                   pack.scriptAdapter.normalizeForComparison(turn.tr) !==
                     pack.scriptAdapter.normalizeForComparison(turn.ar)
               );
+              const isEnVisible = Boolean(feedback || revealedNpcEn[idx]);
               return (
                 <div key={idx} className="flex flex-col items-start gap-1">
                   <span className="px-1 text-[11px] font-medium text-[var(--muted)]">
@@ -378,13 +381,28 @@ export function ProductionAndMorphViews({
                         )}
                       </div>
                     </div>
-                    {(showTurnTr || turn.en) && (
-                      <div className="mt-1 flex flex-wrap items-center gap-x-2 text-[0.76rem] text-[var(--muted)]">
+                    {(showTurnTr || (turn.en && isEnVisible)) && (
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.76rem] text-[var(--muted)]">
                         {showTurnTr && <span className="text-[0.76rem]">{turn.tr}</span>}
-                        {turn.en && <span>{showTurnTr ? `· ${turn.en}` : turn.en}</span>}
+                        {turn.en && isEnVisible && (
+                          <span>{showTurnTr ? `· ${turn.en}` : turn.en}</span>
+                        )}
                       </div>
                     )}
                   </div>
+                  {turn.en && !feedback && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onTapCue?.();
+                        setRevealedNpcEn((prev) => ({ ...prev, [idx]: !prev[idx] }));
+                      }}
+                      aria-expanded={Boolean(revealedNpcEn[idx])}
+                      className="px-1 text-[11px] font-medium text-[var(--muted)]/85 transition hover:text-[var(--text-soft)]"
+                    >
+                      {revealedNpcEn[idx] ? "Hide" : "Show English"}
+                    </button>
+                  )}
                 </div>
               );
             }
@@ -627,6 +645,7 @@ export function ProductionAndMorphViews({
             type="text"
             dir={isArabiziDictation ? "ltr" : dir}
             lang={isArabiziDictation ? "en" : htmlLang}
+            inputMode="text"
             value={typedInput}
             disabled={feedback}
             onChange={(e) => onChangeTypedInput(e.target.value)}
@@ -637,8 +656,9 @@ export function ProductionAndMorphViews({
             }
             autoComplete="off"
             autoCorrect="off"
-            autoCapitalize="off"
+            autoCapitalize="none"
             spellCheck={false}
+            enterKeyHint="done"
             className={`w-full rounded-[14px] border bg-black/70 px-4 py-3 text-center text-[1.125rem] focus:outline-none ${
               isArabiziDictation ? "tracking-[0.02em]" : "tracking-normal"
             } ${
@@ -947,6 +967,7 @@ export function ProductionAndMorphViews({
                   ? htmlLang
                   : "en"
             }
+            inputMode="text"
             value={typedInput}
             disabled={feedback}
             onChange={(e) => onChangeTypedInput(e.target.value)}
@@ -963,8 +984,9 @@ export function ProductionAndMorphViews({
             }
             autoComplete="off"
             autoCorrect="off"
-            autoCapitalize="off"
+            autoCapitalize="none"
             spellCheck={false}
+            enterKeyHint="done"
             className={`w-full rounded-[14px] border bg-black/70 px-4 py-3 text-center text-[1.1875rem] focus:outline-none ${
               current.kind === "type_arabic"
                 ? "font-[var(--font-arabic)]"
