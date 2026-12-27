@@ -4,7 +4,6 @@ import path from "node:path";
 import { eq, sql } from "drizzle-orm";
 import { GoogleGenAI } from "@google/genai";
 import { getDb, schema } from "@/db";
-import type { DialectId } from "@/db/schema";
 import { getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 import {
@@ -46,7 +45,7 @@ export function normalizeTtsText(raw: string): string {
 }
 
 export function buildTtsCacheKey(
-  dialectId: DialectId,
+  dialectId: TrackId,
   voiceName: string,
   normalizedArabic: string
 ): string {
@@ -301,7 +300,7 @@ async function synthesizeAndCacheWithSlot(params: {
   ai: GoogleGenAI;
   model: AllowedGeminiModel;
   slotId: string | null;
-  dialectId: DialectId;
+  dialectId: TrackId;
   cleaned: string;
   voiceName: string;
   cacheKey: string;
@@ -355,7 +354,7 @@ async function synthesizeAndCacheWithSlot(params: {
 
 async function synthesizeUncachedTts(params: {
   userId: string | null;
-  dialectId: DialectId;
+  dialectId: TrackId;
   cleaned: string;
   voiceName: string;
   cacheKey: string;
@@ -520,7 +519,7 @@ async function synthesizeUncachedTts(params: {
  */
 export async function synthesizeArabicSpeech(params: {
   userId: string | null;
-  dialectId: DialectId;
+  dialectId: TrackId;
   textArabic: string;
   voiceName?: string;
   apiKey?: string | null;

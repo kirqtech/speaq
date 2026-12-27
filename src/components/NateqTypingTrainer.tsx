@@ -450,7 +450,7 @@ export function NateqTypingTrainer({
     setFeedbackPill({
       arabic: item.expectedArabic,
       en: item.expectedEn || item.promptEn || "",
-      dialectId: item.dialectId,
+      dialectId: item.dialectId === "shami" ? "shami" : "algerian",
       notes: item.regionNote ?? item.grammarNote ?? null,
     });
     setFeedbackVisible(true);

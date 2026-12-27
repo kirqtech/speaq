@@ -3,11 +3,14 @@ import { z } from "zod";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
-import { getPackForTrack, trackIdSchema } from "@/lib/languages/registry";
+import {
+  getDiagnosticsForTrack,
+  getPackForTrack,
+  trackIdSchema,
+} from "@/lib/languages/registry";
 import {
   normalizeArabicForComparison,
 } from "@/lib/arabic/translit";
-import { classifyAnswerError, errorTagsForGrammarTag } from "@/lib/arabic/diagnostics";
 import {
   createIntroducedCardSnapshot,
   ratingFromOutcome,
@@ -234,10 +237,10 @@ export async function POST(req: Request) {
                       : "Coach feedback",
               explanation: aiExplanation,
             }
-          : classifyAnswerError({
-              dialectId: p.dialectId,
+          : getDiagnosticsForTrack(p.dialectId).classifyAnswerError({
+              trackId: p.dialectId,
               userAnswer: p.userInput,
-              expectedArabic: p.expectedArabic,
+              expectedTarget: p.expectedArabic,
               expectedTranslit: p.expectedTranslit[0],
               scriptMode,
             });
@@ -294,7 +297,7 @@ export async function POST(req: Request) {
     } else if (wasCorrect && p.exerciseKind !== "teach_card") {
       const cureTags = new Set<string>();
       if (p.errorTagTarget) cureTags.add(p.errorTagTarget);
-      for (const t of errorTagsForGrammarTag(lexRow?.grammarTag)) cureTags.add(t);
+      for (const t of getDiagnosticsForTrack(p.dialectId).errorTagsForGrammarTag(lexRow?.grammarTag)) cureTags.add(t);
       if (cureTags.size > 0) {
         await db
           .update(schema.userErrorMastery)

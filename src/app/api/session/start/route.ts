@@ -169,6 +169,7 @@ export async function POST(req: Request) {
 
     const prefs = await ensureUserPreferences(user.id);
     const dialectId = resolveTrackId(parsed.data.dialectId, prefs.activeDialect);
+    const arDialect = dialectId === "shami" ? "shami" : "algerian";
     const harakatMode =
       parsed.data.harakatMode ?? (prefs.harakatMode as "adaptive" | "full" | "plain");
     const mode = parsed.data.mode;
@@ -485,13 +486,13 @@ export async function POST(req: Request) {
       const pairItems: MinimalPairItem[] = [];
       const usedPairIds = new Set<string>();
       for (let i = 0; i < activePhonoTags.length; i += 1) {
-        const picked = pickMinimalPairForError(dialectId, activePhonoTags[i]!, i);
+        const picked = pickMinimalPairForError(arDialect, activePhonoTags[i]!, i);
         if (picked && !usedPairIds.has(picked.id)) {
           usedPairIds.add(picked.id);
           pairItems.push(picked);
         }
       }
-      for (const mp of shuffle(getMinimalPairsForDialect(dialectId))) {
+      for (const mp of shuffle(getMinimalPairsForDialect(arDialect))) {
         if (pairItems.length >= targetCount) break;
         if (!usedPairIds.has(mp.id)) {
           usedPairIds.add(mp.id);
@@ -730,7 +731,7 @@ export async function POST(req: Request) {
             })
           : null;
 
-        const cliticTemplates = getCliticTemplatesForDialect(dialectId, {
+        const cliticTemplates = getCliticTemplatesForDialect(arDialect, {
           maxUnit: currentUnitNumber,
         });
         const cliticIdx =
@@ -868,8 +869,8 @@ export async function POST(req: Request) {
         }
         const phonoTag = Array.from(activeErrorTags).find((t) => PHONOLOGICAL_ERROR_TAGS.has(t));
         const stage3Pair = phonoTag
-          ? pickMinimalPairForError(dialectId, phonoTag, currentUnitNumber)
-          : getMinimalPairsForDialect(dialectId)[currentUnitNumber % Math.max(1, getMinimalPairsForDialect(dialectId).length)];
+          ? pickMinimalPairForError(arDialect, phonoTag, currentUnitNumber)
+          : getMinimalPairsForDialect(arDialect)[currentUnitNumber % Math.max(1, getMinimalPairsForDialect(arDialect).length)];
         if (stage3Pair) {
           stage3Items.push(
             buildMinimalPairExercise({
@@ -920,7 +921,7 @@ export async function POST(req: Request) {
             })
           );
         }
-        const stage4Clitics = getCliticTemplatesForDialect(dialectId, {
+        const stage4Clitics = getCliticTemplatesForDialect(arDialect, {
           maxUnit: currentUnitNumber,
         });
         if (stage4Clitics.length > 0) {
@@ -1135,7 +1136,7 @@ export async function POST(req: Request) {
         PHONOLOGICAL_ERROR_TAGS.has(t)
       );
       for (let i = 0; i < Math.min(2, activePhonoTags.length); i += 1) {
-        const pair = pickMinimalPairForError(dialectId, activePhonoTags[i]!, i);
+        const pair = pickMinimalPairForError(arDialect, activePhonoTags[i]!, i);
         if (!pair) continue;
         targetedExtras.push(
           buildMinimalPairExercise({
@@ -1151,7 +1152,7 @@ export async function POST(req: Request) {
         CLITIC_ERROR_TAGS.has(t)
       );
       if (activeCliticTags.length > 0) {
-        const cliticPool = getCliticTemplatesForDialect(dialectId, {
+        const cliticPool = getCliticTemplatesForDialect(arDialect, {
           maxUnit: Math.max(3, maxStartedUnitNumber + 1),
         });
         const matchingClitics = cliticPool.filter((c) => activeErrorTags.has(c.errorTagTarget));

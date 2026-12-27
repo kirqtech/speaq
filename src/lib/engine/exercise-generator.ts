@@ -1,6 +1,7 @@
 import type { DialectId } from "@/db/schema";
 import { genericAllowedVerbTensesForUnit } from "@/lib/languages/defaults";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
+import type { TrackId } from "@/lib/languages/types";
 import {
   getMinimalPairsForDialect,
   pickMinimalPairForError,
@@ -210,12 +211,13 @@ function makeDisplayArabic(
   return applyHarakatStage(item.arabicVoweled, item.arabicPlain, harakatStage, harakatMode);
 }
 
-function makeHintMeta(arabicVoweled: string, translit: string | undefined, dialectId: DialectId) {
+function makeHintMeta(arabicVoweled: string, translit: string | undefined, dialectId: TrackId) {
   if (!translit) return {};
+  const arDialect: DialectId = dialectId === "shami" ? "shami" : "algerian";
   const legend = getArabiziLegend(arabicVoweled, translit);
   return {
     arabiziLegend: legend.length > 0 ? legend : undefined,
-    hintLevels: buildProgressiveHints({ arabicVoweled, translit, dialectId }),
+    hintLevels: buildProgressiveHints({ arabicVoweled, translit, dialectId: arDialect }),
   };
 }
 
@@ -259,7 +261,7 @@ export function isExerciseKindSupported(
 export function buildLexemeExercise(params: {
   item: LexemeRow;
   pool: LexemeRow[];
-  dialectId: DialectId;
+  dialectId: TrackId;
   stageNumber?: number;
   harakatStage: number;
   harakatMode: "adaptive" | "full" | "plain";
@@ -474,8 +476,9 @@ export function buildLexemeExercise(params: {
       .join(" ");
 
     const blankPlain = stripArabicDiacritics(blankWordFull);
+    const arDialect: DialectId = dialectId === "shami" ? "shami" : "algerian";
     const blankTrFallback =
-      item.translit[0] ?? generateTokenSolutions(buildTokens(blankWordFull, {}, dialectId), 1)[0] ?? "";
+      item.translit[0] ?? generateTokenSolutions(buildTokens(blankWordFull, {}, arDialect), 1)[0] ?? "";
     const distractors = pickDistractors(
       pool,
       item.id,
@@ -595,7 +598,7 @@ export function buildLexemeExercise(params: {
 export function buildVerbDrillExercise(params: {
   verb: VerbRow;
   allVerbs: VerbRow[];
-  dialectId: DialectId;
+  dialectId: TrackId;
   index: number;
   harakatMode: "adaptive" | "full" | "plain";
   allowedTenses?: Array<"present" | "past" | "negatedPresent" | "negatedPast" | "imperative" | "participle">;
@@ -686,7 +689,7 @@ export function buildVerbDrillExercise(params: {
  */
 export function buildMorphologyExercise(params: {
   drill: MorphologyRow;
-  dialectId: DialectId;
+  dialectId: TrackId;
   index: number;
   reinforcementSource?: ExerciseItem["reinforcementSource"];
   includeRuleIntro?: boolean;
@@ -763,7 +766,7 @@ export function buildMorphologyExercise(params: {
  */
 export function buildFreeTranslateExercise(params: {
   item: LexemeRow;
-  dialectId: DialectId;
+  dialectId: TrackId;
   index: number;
   unitNumber?: number;
 }): ExerciseItem {
@@ -812,7 +815,7 @@ export function buildFreeTranslateExercise(params: {
  */
 export function buildTeachCard(params: {
   item: LexemeRow;
-  dialectId: DialectId;
+  dialectId: TrackId;
   index: number;
   waveInfo?: ExerciseItem["waveInfo"];
 }): ExerciseItem {
@@ -863,7 +866,7 @@ export function buildTeachCard(params: {
 export function buildGuidedZeroStage1Sequence(params: {
   items: LexemeRow[];
   pool: LexemeRow[];
-  dialectId: DialectId;
+  dialectId: TrackId;
   alreadySeenIds: Set<string>;
   harakatMode: "adaptive" | "full" | "plain";
   unitNumber?: number;
@@ -987,7 +990,7 @@ export function buildGuidedZeroStage1Sequence(params: {
 export function buildAudioFirstExercise(params: {
   item: LexemeRow;
   pool: LexemeRow[];
-  dialectId: DialectId;
+  dialectId: TrackId;
   harakatStage?: number;
   harakatMode?: "adaptive" | "full" | "plain";
   index: number;
@@ -1062,7 +1065,7 @@ export function buildAudioFirstExercise(params: {
  */
 export function buildMinimalPairExercise(params: {
   pair: MinimalPairItem;
-  dialectId: DialectId;
+  dialectId: TrackId;
   index: number;
   pickTarget?: "a" | "b";
   reinforcementSource?: ExerciseItem["reinforcementSource"];
@@ -1133,7 +1136,7 @@ export function buildMinimalPairExercise(params: {
  */
 export function buildDictationExercise(params: {
   item: LexemeRow;
-  dialectId: DialectId;
+  dialectId: TrackId;
   index: number;
   harakatStage?: number;
   reinforcementSource?: ExerciseItem["reinforcementSource"];
@@ -1186,7 +1189,7 @@ export function buildDictationExercise(params: {
  */
 export function buildCliticSurgeryExercise(params: {
   template: CliticSurgeryTemplate;
-  dialectId: DialectId;
+  dialectId: TrackId;
   index: number;
   reinforcementSource?: ExerciseItem["reinforcementSource"];
   includeRuleIntro?: boolean;
@@ -1268,7 +1271,7 @@ export function buildCliticSurgeryExercise(params: {
  */
 export function buildDialogueSprintExercise(params: {
   scenario: ScenarioRow;
-  dialectId: DialectId;
+  dialectId: TrackId;
   index: number;
   maxUserTurns?: number;
   reinforcementSource?: ExerciseItem["reinforcementSource"];
@@ -1360,7 +1363,7 @@ export function buildDialogueSprintExercise(params: {
 export function buildRegisterSwapExercise(params: {
   pair: ContrastPairRow;
   distractorPairs: ContrastPairRow[];
-  dialectId: DialectId;
+  dialectId: TrackId;
   index: number;
   sourceOverride?: {
     sourceRegister: "fusha" | "other_dialect" | "formal";

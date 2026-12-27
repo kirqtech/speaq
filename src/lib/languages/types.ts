@@ -43,7 +43,7 @@ export interface ScriptMatchResult {
   complete: boolean;
   matchedCount?: number;
   totalCount?: number;
-  softNote?: string;
+  softNote?: string | null;
 }
 
 export interface ErrorDiagnosis {

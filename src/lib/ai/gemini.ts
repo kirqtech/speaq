@@ -2,7 +2,7 @@ import { GoogleGenAI, Modality, Type } from "@google/genai";
 import { z } from "zod";
 import { getDiagnosticsForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
-import type { ChatFeedback, DialectId, VoiceScorecard } from "@/db/schema";
+import type { ChatFeedback, VoiceScorecard } from "@/db/schema";
 import {
   ALLOWED_GEMINI_MODELS,
   finalizeQuotaSlot,
@@ -143,7 +143,7 @@ export type LiveRegisterMode = "street" | "polite" | "natural";
 export type LivePace = "slow" | "natural" | "brisk";
 
 export interface LiveBossPromptParams {
-  dialectId: DialectId;
+  dialectId: TrackId;
   unitTitle?: string | null;
   unitGoal?: string | null;
   knownWords?: string[];
@@ -324,7 +324,7 @@ export type RoleplayReply = {
 
 export async function generateRoleplayTurn(params: {
   userId: string;
-  dialectId: DialectId;
+  dialectId: TrackId;
   scenarioContext: string;
   history: Array<{ role: "user" | "assistant"; text: string }>;
   userMessage: string;
@@ -485,7 +485,7 @@ export type DecisionGradeResult = {
  */
 export async function judgeAnswerWithDecisionModel(params: {
   userId: string;
-  dialectId: DialectId;
+  dialectId: TrackId;
   promptEn: string;
   expectedArabic: string;
   userAnswer: string;
@@ -616,7 +616,7 @@ export type GeneratedStory = {
  */
 export async function generateMiniStory(params: {
   userId: string;
-  dialectId: DialectId;
+  dialectId: TrackId;
   knownWords: string[];
   targetWords: string[];
   topic: string;
@@ -751,7 +751,7 @@ export async function generateMiniStory(params: {
  */
 export async function createLiveVoiceToken(params: {
   userId: string;
-  dialectId: DialectId;
+  dialectId: TrackId;
   scenarioContext: string;
   showGermanHints?: boolean;
   unitTitle?: string | null;
@@ -854,7 +854,7 @@ export type VoiceCallDebriefResult = {
 };
 
 function buildFallbackVoiceScorecard(params: {
-  dialectId: DialectId;
+  dialectId: TrackId;
   transcript: VoiceDebriefTranscriptTurn[];
   targetWords?: string[];
   reason?: string;
@@ -893,7 +893,7 @@ function buildFallbackVoiceScorecard(params: {
  */
 export async function generateVoiceCallDebrief(params: {
   userId: string;
-  dialectId: DialectId;
+  dialectId: TrackId;
   unitTitle?: string | null;
   scenarioTitle?: string | null;
   targetWords?: string[];
@@ -1124,7 +1124,7 @@ export type DeepExplanation = {
  */
 export async function generateDeepExplanation(params: {
   userId: string;
-  dialectId: DialectId;
+  dialectId: TrackId;
   userAnswer: string;
   expectedArabic: string;
   expectedTranslit: string;
@@ -1257,7 +1257,7 @@ export type FreeTranslationEval = {
  */
 export async function evaluateFreeTranslation(params: {
   userId: string;
-  dialectId: DialectId;
+  dialectId: TrackId;
   promptEn: string;
   referenceAr: string;
   referenceTr: string;
@@ -1364,7 +1364,7 @@ export type AdaptiveLessonDrill = {
  */
 export async function generateAdaptiveReinforcementLesson(params: {
   userId: string;
-  dialectId: DialectId;
+  dialectId: TrackId;
   weakWords: string[];
   activeErrorTags: string[];
   showGermanHints?: boolean;

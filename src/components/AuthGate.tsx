@@ -89,7 +89,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
       setMode("login");
     }
     const current = parseDialectId(document.documentElement.getAttribute("data-dialect"));
-    const initialDialect = current ?? "algerian";
+    const initialDialect: DialectId = current === "shami" ? "shami" : "algerian";
     setPreviewDialect(initialDialect);
     persistDialectPreference(initialDialect);
     setSpeechSupported(canUseWebSpeech());
