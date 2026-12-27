@@ -16,23 +16,20 @@ interface CountryStyle {
   locale: string;
   hex: string;
   rgb: string;
-  strongRgb: string;
-  /** Center point for ambient regional light pool & bounding radius. */
-  centerLat: number;
-  centerLon: number;
-  glowRadiusFactor: number;
-  fillTop: number;
-  fillBottom: number;
+  /** Matte fill alpha over the dark obsidian base (solid, flat, zero fake-glass gradient). */
+  fillAlpha: number;
+  /** Quiet hairline border alpha. */
   edgeAlpha: number;
 }
 
 /**
  * Exact WCAG-verified speaq palette mapped to ISO 3166-1 numeric country IDs.
- * - Algerian Darja (#df7d54 / #f2a482 Casbah Terracotta): Algeria (012)
- * - Levantine Shami (#1ea67a / #68d4ae Damascus Emerald): Syria (760), Lebanon (422), Jordan (400), Palestine (275)
- * - German (#cfae62 / #e6cc8c Muted Slate-Brass): Germany (276), Austria (040), Switzerland (756)
- * - Bulgarian (#5ca37e / #8ec7a8 Dusty Sage / Pine): Bulgaria (100)
- * - Lithuanian (#d89c46 / #ecc07a Baltic Amber-Gold): Lithuania (440)
+ * Rendered as rich, slightly darker matte ink fills — zero glossy gradients or neon glow.
+ * - Algerian Darja (#df7d54 Casbah Terracotta): Algeria (012)
+ * - Levantine Shami (#1ea67a Damascus Emerald): Syria (760), Lebanon (422), Jordan (400), Palestine (275)
+ * - German (#cfae62 Muted Slate-Brass): Germany (276), Austria (040), Switzerland (756)
+ * - Bulgarian (#5ca37e Dusty Sage / Pine): Bulgaria (100)
+ * - Lithuanian (#d89c46 Baltic Amber-Gold): Lithuania (440)
  */
 const SUPPORTED_COUNTRY_STYLES: Readonly<Record<string, CountryStyle>> = {
   // Algerian Darja
@@ -45,13 +42,8 @@ const SUPPORTED_COUNTRY_STYLES: Readonly<Record<string, CountryStyle>> = {
     locale: "ar-DZ",
     hex: "#df7d54",
     rgb: "223, 125, 84",
-    strongRgb: "242, 164, 130",
-    centerLat: 28.0,
-    centerLon: 2.6,
-    glowRadiusFactor: 0.42,
-    fillTop: 0.34,
-    fillBottom: 0.11,
-    edgeAlpha: 0.56,
+    fillAlpha: 0.34,
+    edgeAlpha: 0.62,
   },
   // Levantine Shami
   "760": {
@@ -63,13 +55,8 @@ const SUPPORTED_COUNTRY_STYLES: Readonly<Record<string, CountryStyle>> = {
     locale: "ar-LB",
     hex: "#1ea67a",
     rgb: "30, 166, 122",
-    strongRgb: "104, 212, 174",
-    centerLat: 34.8,
-    centerLon: 38.6,
-    glowRadiusFactor: 0.24,
-    fillTop: 0.34,
-    fillBottom: 0.12,
-    edgeAlpha: 0.56,
+    fillAlpha: 0.36,
+    edgeAlpha: 0.64,
   },
   "422": {
     id: "422",
@@ -80,13 +67,8 @@ const SUPPORTED_COUNTRY_STYLES: Readonly<Record<string, CountryStyle>> = {
     locale: "ar-LB",
     hex: "#1ea67a",
     rgb: "30, 166, 122",
-    strongRgb: "104, 212, 174",
-    centerLat: 33.9,
-    centerLon: 35.85,
-    glowRadiusFactor: 0.16,
-    fillTop: 0.4,
-    fillBottom: 0.16,
-    edgeAlpha: 0.62,
+    fillAlpha: 0.42,
+    edgeAlpha: 0.7,
   },
   "400": {
     id: "400",
@@ -97,13 +79,8 @@ const SUPPORTED_COUNTRY_STYLES: Readonly<Record<string, CountryStyle>> = {
     locale: "ar-LB",
     hex: "#1ea67a",
     rgb: "30, 166, 122",
-    strongRgb: "104, 212, 174",
-    centerLat: 31.2,
-    centerLon: 36.5,
-    glowRadiusFactor: 0.2,
-    fillTop: 0.33,
-    fillBottom: 0.11,
-    edgeAlpha: 0.55,
+    fillAlpha: 0.35,
+    edgeAlpha: 0.64,
   },
   "275": {
     id: "275",
@@ -114,13 +91,8 @@ const SUPPORTED_COUNTRY_STYLES: Readonly<Record<string, CountryStyle>> = {
     locale: "ar-LB",
     hex: "#1ea67a",
     rgb: "30, 166, 122",
-    strongRgb: "104, 212, 174",
-    centerLat: 31.95,
-    centerLon: 35.25,
-    glowRadiusFactor: 0.16,
-    fillTop: 0.42,
-    fillBottom: 0.18,
-    edgeAlpha: 0.64,
+    fillAlpha: 0.44,
+    edgeAlpha: 0.72,
   },
   // German (DACH)
   "276": {
@@ -132,13 +104,8 @@ const SUPPORTED_COUNTRY_STYLES: Readonly<Record<string, CountryStyle>> = {
     locale: "de-DE",
     hex: "#cfae62",
     rgb: "207, 174, 98",
-    strongRgb: "230, 204, 140",
-    centerLat: 51.1,
-    centerLon: 10.4,
-    glowRadiusFactor: 0.26,
-    fillTop: 0.35,
-    fillBottom: 0.12,
-    edgeAlpha: 0.56,
+    fillAlpha: 0.35,
+    edgeAlpha: 0.64,
   },
   "040": {
     id: "040",
@@ -149,13 +116,8 @@ const SUPPORTED_COUNTRY_STYLES: Readonly<Record<string, CountryStyle>> = {
     locale: "de-DE",
     hex: "#cfae62",
     rgb: "207, 174, 98",
-    strongRgb: "230, 204, 140",
-    centerLat: 47.6,
-    centerLon: 14.1,
-    glowRadiusFactor: 0.18,
-    fillTop: 0.37,
-    fillBottom: 0.13,
-    edgeAlpha: 0.58,
+    fillAlpha: 0.37,
+    edgeAlpha: 0.66,
   },
   "756": {
     id: "756",
@@ -166,13 +128,8 @@ const SUPPORTED_COUNTRY_STYLES: Readonly<Record<string, CountryStyle>> = {
     locale: "de-DE",
     hex: "#cfae62",
     rgb: "207, 174, 98",
-    strongRgb: "230, 204, 140",
-    centerLat: 46.8,
-    centerLon: 8.2,
-    glowRadiusFactor: 0.16,
-    fillTop: 0.38,
-    fillBottom: 0.14,
-    edgeAlpha: 0.6,
+    fillAlpha: 0.38,
+    edgeAlpha: 0.68,
   },
   // Bulgarian
   "100": {
@@ -184,13 +141,8 @@ const SUPPORTED_COUNTRY_STYLES: Readonly<Record<string, CountryStyle>> = {
     locale: "bg-BG",
     hex: "#5ca37e",
     rgb: "92, 163, 126",
-    strongRgb: "142, 199, 168",
-    centerLat: 42.73,
-    centerLon: 25.49,
-    glowRadiusFactor: 0.22,
-    fillTop: 0.38,
-    fillBottom: 0.13,
-    edgeAlpha: 0.6,
+    fillAlpha: 0.38,
+    edgeAlpha: 0.66,
   },
   // Lithuanian
   "440": {
@@ -202,13 +154,8 @@ const SUPPORTED_COUNTRY_STYLES: Readonly<Record<string, CountryStyle>> = {
     locale: "lt-LT",
     hex: "#d89c46",
     rgb: "216, 156, 70",
-    strongRgb: "236, 192, 122",
-    centerLat: 55.3,
-    centerLon: 23.9,
-    glowRadiusFactor: 0.2,
-    fillTop: 0.4,
-    fillBottom: 0.14,
-    edgeAlpha: 0.62,
+    fillAlpha: 0.4,
+    edgeAlpha: 0.68,
   },
 };
 
@@ -318,8 +265,6 @@ interface DecodedRing {
 interface DecodedCountry {
   id: string;
   style: CountryStyle | null;
-  /** Unit-sphere centroid for soft ambient regional lighting */
-  centerXyz: [number, number, number] | null;
   /** Array of polygons; each polygon is [outerRing, ...holeRings] */
   polygons: DecodedRing[][];
 }
@@ -469,10 +414,14 @@ function decodeGlobeData(raw: RawGlobeData): {
     const polygons: DecodedRing[][] = [];
     for (const rawRings of rawPolys) {
       const rings: DecodedRing[] = [];
-      for (const enc of rawRings) {
+      for (let ri = 0; ri < rawRings.length; ri++) {
+        const enc = rawRings[ri];
+        if (!enc) continue;
         const count = enc.length >> 1;
         if (count < 3) continue;
-        const xyz = new Float32Array(count * 3);
+
+        const lons = new Float64Array(count);
+        const lats = new Float64Array(count);
         let qLon = 0;
         let qLat = 0;
         for (let i = 0; i < count; i++) {
@@ -484,8 +433,29 @@ function decodeGlobeData(raw: RawGlobeData): {
             qLon += enc[idx] ?? 0;
             qLat += enc[idx + 1] ?? 0;
           }
-          const lon = qLon * invQ * DEG2RAD;
-          const lat = qLat * invQ * DEG2RAD;
+          lons[i] = qLon * invQ * DEG2RAD;
+          lats[i] = qLat * invQ * DEG2RAD;
+        }
+
+        // Compute exact spherical signed area (negative = CCW on outward sphere, positive = CW).
+        // Normalize outer rings to CCW and hole rings to CW so horizon-limb arc stitching
+        // never wraps 350° around the globe and inverts fills.
+        let areaSum = 0;
+        for (let i = 0; i < count; i++) {
+          const j = i + 1 === count ? 0 : i + 1;
+          let dLon = (lons[j] ?? 0) - (lons[i] ?? 0);
+          if (dLon > Math.PI) dLon -= TWO_PI;
+          if (dLon < -Math.PI) dLon += TWO_PI;
+          areaSum += dLon * (2 + Math.sin(lats[i] ?? 0) + Math.sin(lats[j] ?? 0));
+        }
+        const isHole = ri > 0;
+        const shouldReverse = isHole ? areaSum < 0 : areaSum > 0;
+
+        const xyz = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) {
+          const src = shouldReverse ? count - 1 - i : i;
+          const lon = lons[src] ?? 0;
+          const lat = lats[src] ?? 0;
           const cosLat = Math.cos(lat);
           const o = i * 3;
           xyz[o] = cosLat * Math.cos(lon);
@@ -500,8 +470,7 @@ function decodeGlobeData(raw: RawGlobeData): {
     }
     if (polygons.length === 0) continue;
     const style = SUPPORTED_COUNTRY_STYLES[id] ?? null;
-    const centerXyz = style ? latLonToXyz(style.centerLat, style.centerLon) : null;
-    const entry: DecodedCountry = { id, style, centerXyz, polygons };
+    const entry: DecodedCountry = { id, style, polygons };
     if (style) {
       supportedCountries.push(entry);
     } else {
@@ -580,6 +549,12 @@ function ccwDelta(fromAngle: number, toAngle: number): number {
   return d;
 }
 
+function cwDelta(fromAngle: number, toAngle: number): number {
+  let d = (toAngle - fromAngle) % TWO_PI;
+  if (d < 0) d += TWO_PI;
+  return d;
+}
+
 interface ProjScratch {
   vx: Float32Array;
   vy: Float32Array;
@@ -595,11 +570,6 @@ function ensureScratch(scratch: ProjScratch, count: number): void {
   }
 }
 
-interface ScreenBounds {
-  minY: number;
-  maxY: number;
-}
-
 function traceRing(
   ctx: CanvasRenderingContext2D,
   ring: DecodedRing,
@@ -612,7 +582,7 @@ function traceRing(
   sinLat: number,
   scratch: ProjScratch,
   forFill: boolean,
-  bounds?: ScreenBounds
+  isHole = false
 ): boolean {
   const { xyz, count } = ring;
   ensureScratch(scratch, count);
@@ -634,11 +604,6 @@ function traceRing(
     vz[i] = zv;
     if (zv >= 0) {
       visCount++;
-      if (bounds) {
-        const sy = cy - r * (vy[i] ?? 0);
-        if (sy < bounds.minY) bounds.minY = sy;
-        if (sy > bounds.maxY) bounds.maxY = sy;
-      }
     }
   }
 
@@ -677,25 +642,15 @@ function traceRing(
     if (visI && !visJ) {
       const [hx, hy, ang] = horizonPoint(xi, yi, zi, xj, yj, zj);
       if (current) {
-        const sy = cy - r * hy;
-        if (bounds) {
-          if (sy < bounds.minY) bounds.minY = sy;
-          if (sy > bounds.maxY) bounds.maxY = sy;
-        }
-        current.pts.push(cx + r * hx, sy);
+        current.pts.push(cx + r * hx, cy - r * hy);
         current.exitAngle = ang;
         chains.push(current);
         current = null;
       }
     } else if (!visI && visJ) {
       const [hx, hy, ang] = horizonPoint(xi, yi, zi, xj, yj, zj);
-      const sy = cy - r * hy;
-      if (bounds) {
-        if (sy < bounds.minY) bounds.minY = sy;
-        if (sy > bounds.maxY) bounds.maxY = sy;
-      }
       current = {
-        pts: [cx + r * hx, sy],
+        pts: [cx + r * hx, cy - r * hy],
         enterAngle: ang,
         exitAngle: null,
       };
@@ -758,7 +713,9 @@ function traceRing(
         const candidate = chains[k];
         if (!candidate || candidate.enterAngle === null) continue;
         if (k !== startIdx && visited[k]) continue;
-        const d = ccwDelta(chain.exitAngle, candidate.enterAngle);
+        const d = isHole
+          ? cwDelta(chain.exitAngle, candidate.enterAngle)
+          : ccwDelta(chain.exitAngle, candidate.enterAngle);
         if (d < bestDelta) {
           bestDelta = d;
           bestIdx = k;
@@ -768,7 +725,10 @@ function traceRing(
       if (bestIdx === -1) break;
       const targetEnter = chains[bestIdx]?.enterAngle;
       if (targetEnter === null || targetEnter === undefined) break;
-      ctx.arc(cx, cy, r, chain.exitAngle, targetEnter, true);
+      // Skip degenerate grazing tangents (~0° or ~360°) that would sweep the full limb.
+      if (bestDelta >= 1e-4 && bestDelta <= TWO_PI - 1e-2) {
+        ctx.arc(cx, cy, r, chain.exitAngle, targetEnter, !isHole);
+      }
 
       if (bestIdx === startIdx) break;
       idx = bestIdx;
@@ -1006,16 +966,15 @@ export function SpeaqGlobe() {
 
       if (lastTooltipId !== activeStyle.id) {
         lastTooltipId = activeStyle.id;
-        tooltipEl.style.borderColor = `rgba(${activeStyle.rgb}, 0.34)`;
-        tooltipEl.style.background = `radial-gradient(ellipse 90% 90% at 50% -25%, rgba(${activeStyle.rgb}, 0.16) 0%, transparent 72%), linear-gradient(180deg, rgba(22, 20, 19, 0.92) 0%, rgba(12, 11, 10, 0.95) 100%)`;
+        tooltipEl.style.borderColor = "rgba(245, 241, 234, 0.12)";
+        tooltipEl.style.background = "#121110";
 
         if (tooltipDotRef.current) {
           tooltipDotRef.current.style.backgroundColor = activeStyle.hex;
-          tooltipDotRef.current.style.boxShadow = `0 0 8px rgba(${activeStyle.rgb}, 0.75)`;
         }
         if (tooltipEyebrowRef.current) {
           tooltipEyebrowRef.current.textContent = activeStyle.trackLabel;
-          tooltipEyebrowRef.current.style.color = `rgb(${activeStyle.strongRgb})`;
+          tooltipEyebrowRef.current.style.color = activeStyle.hex;
         }
         if (tooltipTitleRef.current) {
           tooltipTitleRef.current.textContent = activeStyle.name;
@@ -1061,68 +1020,48 @@ export function SpeaqGlobe() {
 
       ctx.clearRect(0, 0, width, height);
 
-      // 1. Soft atmospheric Fresnel outer bloom (warm-neutral obsidian ivory)
-      const halo = ctx.createRadialGradient(cx, cy, r * 0.96, cx, cy, r * 1.16);
-      halo.addColorStop(0, "rgba(245, 241, 234, 0.055)");
-      halo.addColorStop(0.32, "rgba(245, 241, 234, 0.018)");
-      halo.addColorStop(1, "rgba(245, 241, 234, 0)");
-      ctx.fillStyle = halo;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r * 1.16, 0, TWO_PI);
-      ctx.fill();
-
-      // 2. Sphere ocean base — rich warm-neutral obsidian with upper-right studio key light
+      // 1. Sphere ocean base — clean matte dark obsidian with gentle spherical shading
       const ocean = ctx.createRadialGradient(
-        cx + r * 0.18,
-        cy - r * 0.36,
-        r * 0.05,
+        cx - r * 0.18,
+        cy - r * 0.24,
+        r * 0.08,
         cx,
         cy,
         r
       );
-      ocean.addColorStop(0, "#151312");
-      ocean.addColorStop(0.42, "#0d0c0b");
-      ocean.addColorStop(0.82, "#070606");
-      ocean.addColorStop(1, "#040404");
+      ocean.addColorStop(0, "#121110");
+      ocean.addColorStop(0.55, "#0a0909");
+      ocean.addColorStop(1, "#050505");
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, TWO_PI);
       ctx.fillStyle = ocean;
       ctx.fill();
 
-      // 3. Clip everything inside the sphere limb
+      // 2. Clip everything inside the sphere limb
       ctx.save();
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, TWO_PI);
       ctx.clip();
 
-      // 4. Ultra-fine lat/lon graticule (editorial atlas restraint)
+      // 3. Ultra-fine lat/lon graticule
       drawGraticule(ctx, graticule, cx, cy, r, cosLon, sinLon, cosLat, sinLat);
 
       if (dataReady) {
-        // 5. Unsupported landmasses — quiet carved obsidian relief, minimal internal border noise
+        // 4. Unsupported landmasses — clean flat matte obsidian-charcoal
         ctx.beginPath();
         for (const country of baseCountries) {
           for (const rings of country.polygons) {
-            for (const ring of rings) {
-              traceRing(ctx, ring, cx, cy, r, cosLon, sinLon, cosLat, sinLat, scratch, true);
+            for (let ri = 0; ri < rings.length; ri++) {
+              const ring = rings[ri];
+              if (!ring) continue;
+              traceRing(ctx, ring, cx, cy, r, cosLon, sinLon, cosLat, sinLat, scratch, true, ri > 0);
             }
           }
         }
-        const landGrad = ctx.createRadialGradient(
-          cx + r * 0.22,
-          cy - r * 0.34,
-          r * 0.08,
-          cx,
-          cy,
-          r * 1.05
-        );
-        landGrad.addColorStop(0, "#1d1b19");
-        landGrad.addColorStop(0.48, "#131211");
-        landGrad.addColorStop(1, "#0a0909");
-        ctx.fillStyle = landGrad;
+        ctx.fillStyle = "#151413";
         ctx.fill("evenodd");
 
-        // Whisper-quiet continent/border hairlines (no noisy Risk-board puzzle lines)
+        // Quiet continent & country hairlines
         ctx.beginPath();
         for (const country of baseCountries) {
           for (const rings of country.polygons) {
@@ -1131,92 +1070,37 @@ export function SpeaqGlobe() {
             }
           }
         }
-        ctx.strokeStyle = "rgba(245, 241, 234, 0.045)";
+        ctx.strokeStyle = "rgba(245, 241, 234, 0.055)";
         ctx.lineWidth = 0.55;
         ctx.lineJoin = "round";
         ctx.stroke();
 
-        // 6. Diffused ambient color pools floating over the surrounding atlas (mirrors TodayView card glow)
-        for (const country of supportedCountries) {
-          const style = country.style;
-          const centerXyz = country.centerXyz;
-          if (!style || !centerXyz) continue;
-          const pt = projectPoint(
-            centerXyz[0],
-            centerXyz[1],
-            centerXyz[2],
-            cx,
-            cy,
-            r,
-            cosLon,
-            sinLon,
-            cosLat,
-            sinLat
-          );
-          if (pt.z < -0.1) continue;
-          const h = hoverAmount.get(country.id) ?? 0;
-          const frontFade = clamp((pt.z + 0.08) / 0.42, 0, 1);
-          const poolR = r * style.glowRadiusFactor * (1 + h * 0.22);
-          const pool = ctx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, poolR);
-          pool.addColorStop(0, `rgba(${style.rgb}, ${((0.095 + h * 0.075) * frontFade).toFixed(3)})`);
-          pool.addColorStop(0.45, `rgba(${style.rgb}, ${((0.032 + h * 0.028) * frontFade).toFixed(3)})`);
-          pool.addColorStop(1, `rgba(${style.rgb}, 0)`);
-          ctx.fillStyle = pool;
-          ctx.beginPath();
-          ctx.arc(pt.x, pt.y, poolR, 0, TWO_PI);
-          ctx.fill();
-        }
-
-        // 7. Supported countries — velvety directional obsidian gradients (matches .hero-surface craft)
+        // 5. Supported countries — clean, rich matte ink fills (no fake-glass gradients, no neon glow)
         for (const country of supportedCountries) {
           const style = country.style;
           if (!style) continue;
           const h = hoverAmount.get(country.id) ?? 0;
-          const bounds: ScreenBounds = { minY: Infinity, maxY: -Infinity };
 
           ctx.beginPath();
           let any = false;
           for (const rings of country.polygons) {
             for (const ring of rings) {
-              if (
-                traceRing(ctx, ring, cx, cy, r, cosLon, sinLon, cosLat, sinLat, scratch, true, bounds)
-              ) {
+              if (traceRing(ctx, ring, cx, cy, r, cosLon, sinLon, cosLat, sinLat, scratch, true)) {
                 any = true;
               }
             }
           }
           if (!any) continue;
 
-          // Deep obsidian backing so each supported region feels like a jewel-tinted recessed inlay
-          ctx.save();
-          ctx.fillStyle = "rgba(10, 9, 9, 0.72)";
+          // Solid dark backing so matte tint reads rich and uniform
+          ctx.fillStyle = "#0e0d0c";
           ctx.fill("evenodd");
 
-          // Subtle top-lit tonal gradient (matches top specular light on TodayView cards/buttons)
-          const gradTop = Number.isFinite(bounds.minY) ? bounds.minY : cy - 80;
-          const gradBot = Number.isFinite(bounds.maxY) ? Math.max(bounds.maxY, gradTop + 12) : cy + 80;
-          const fillGrad = ctx.createLinearGradient(0, gradTop, 0, gradBot);
-          fillGrad.addColorStop(
-            0,
-            `rgba(${style.strongRgb}, ${Math.min(0.62, style.fillTop + h * 0.16).toFixed(3)})`
-          );
-          fillGrad.addColorStop(
-            0.48,
-            `rgba(${style.rgb}, ${Math.min(0.5, style.fillTop * 0.64 + h * 0.12).toFixed(3)})`
-          );
-          fillGrad.addColorStop(
-            1,
-            `rgba(${style.rgb}, ${Math.min(0.36, style.fillBottom + h * 0.08).toFixed(3)})`
-          );
-
-          ctx.shadowColor = `rgba(${style.rgb}, ${(0.16 + h * 0.24).toFixed(3)})`;
-          ctx.shadowBlur = 12 + h * 10;
-          ctx.fillStyle = fillGrad;
+          ctx.fillStyle = `rgba(${style.rgb}, ${Math.min(0.62, style.fillAlpha + h * 0.16).toFixed(3)})`;
           ctx.fill("evenodd");
-          ctx.restore();
         }
 
-        // 8. Razor-thin precision borders (dark contact seam + luminous accent-strong hairline)
+        // 6. Clean matte borders (dark seam separates adjacent DACH & Levant countries)
         for (const country of supportedCountries) {
           const style = country.style;
           if (!style) continue;
@@ -1233,73 +1117,38 @@ export function SpeaqGlobe() {
           }
           if (!any) continue;
 
-          // Subtle dark outer seam separates Levant & DACH neighbors crisply
-          ctx.strokeStyle = "rgba(6, 5, 5, 0.72)";
-          ctx.lineWidth = 1.4;
+          ctx.strokeStyle = "rgba(7, 6, 6, 0.8)";
+          ctx.lineWidth = 1.5;
           ctx.lineJoin = "round";
           ctx.stroke();
 
-          // Luminous hairline rim tinted with accent-strong (no chunky saturated crayon border)
-          ctx.strokeStyle = `rgba(${style.strongRgb}, ${Math.min(0.95, style.edgeAlpha + h * 0.32).toFixed(3)})`;
-          ctx.lineWidth = 0.72 + h * 0.28;
+          ctx.strokeStyle = `rgba(${style.rgb}, ${Math.min(0.95, style.edgeAlpha + h * 0.28).toFixed(3)})`;
+          ctx.lineWidth = 0.8 + h * 0.25;
           ctx.lineJoin = "round";
           ctx.stroke();
         }
       }
 
-      // 9. Soft spherical limb vignette for museum-print depth
-      const vignette = ctx.createRadialGradient(cx, cy, r * 0.56, cx, cy, r);
-      vignette.addColorStop(0, "rgba(4, 4, 4, 0)");
-      vignette.addColorStop(0.72, "rgba(4, 4, 4, 0.2)");
-      vignette.addColorStop(1, "rgba(4, 4, 4, 0.78)");
+      // 7. Gentle spherical limb vignette
+      const vignette = ctx.createRadialGradient(cx, cy, r * 0.58, cx, cy, r);
+      vignette.addColorStop(0, "rgba(5, 5, 5, 0)");
+      vignette.addColorStop(0.75, "rgba(5, 5, 5, 0.18)");
+      vignette.addColorStop(1, "rgba(5, 5, 5, 0.72)");
       ctx.fillStyle = vignette;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, TWO_PI);
-      ctx.fill();
-
-      // 10. Subtle warm ivory inner top-right sheen across the glass hemisphere edge
-      const limbLight = ctx.createRadialGradient(
-        cx + r * 0.48,
-        cy - r * 0.62,
-        r * 0.08,
-        cx,
-        cy,
-        r * 1.02
-      );
-      limbLight.addColorStop(0, "rgba(245, 241, 234, 0.045)");
-      limbLight.addColorStop(0.55, "rgba(245, 241, 234, 0)");
-      limbLight.addColorStop(1, "rgba(245, 241, 234, 0)");
-      ctx.fillStyle = limbLight;
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, TWO_PI);
       ctx.fill();
 
       ctx.restore();
 
-      // 11. Base hairline sphere rim + directional studio specular arc (matches .hero-surface rim)
+      // 8. Quiet obsidian hairline rim
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, TWO_PI);
-      ctx.strokeStyle = "rgba(245, 241, 234, 0.065)";
-      ctx.lineWidth = 0.85;
+      ctx.strokeStyle = "rgba(245, 241, 234, 0.08)";
+      ctx.lineWidth = 0.9;
       ctx.stroke();
 
-      const rimGrad = ctx.createLinearGradient(
-        cx + r * 0.65,
-        cy - r * 0.85,
-        cx - r * 0.7,
-        cy + r * 0.7
-      );
-      rimGrad.addColorStop(0, "rgba(245, 241, 234, 0.22)");
-      rimGrad.addColorStop(0.32, "rgba(245, 241, 234, 0.08)");
-      rimGrad.addColorStop(0.65, "rgba(245, 241, 234, 0)");
-      rimGrad.addColorStop(1, "rgba(245, 241, 234, 0)");
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, TWO_PI);
-      ctx.strokeStyle = rimGrad;
-      ctx.lineWidth = 1.05;
-      ctx.stroke();
-
-      // 12. Sync crisp webfont editorial beacons & hover pill
+      // 9. Sync crisp webfont editorial labels & hover card
       updateOverlays(cx, cy, r, cosLon, sinLon, cosLat, sinLat);
     };
 
@@ -1481,8 +1330,8 @@ export function SpeaqGlobe() {
         }}
       />
 
-      {/* Real-webfont editorial atlas beacons (Fraunces + Sofia Sans + IBM Plex Mono + Arabic) */}
-      <div className="absolute inset-0 overflow-hidden">
+      {/* Real-webfont editorial atlas labels (desktop only — zero glowing radar pins) */}
+      <div className="hidden lg:block absolute inset-0 overflow-hidden">
         {TRACK_BEACONS.map((beacon, i) => (
           <div
             key={beacon.key}
@@ -1495,29 +1344,11 @@ export function SpeaqGlobe() {
               transition: "opacity 220ms ease",
             }}
           >
-            {/* Outer delicate halo ring */}
-            <span
-              className="absolute -left-[5px] -top-[5px] block h-[10px] w-[10px] rounded-full"
-              style={{
-                border: `1px solid rgba(${beacon.rgb}, 0.5)`,
-                backgroundColor: `rgba(${beacon.rgb}, 0.14)`,
-                boxShadow: `0 0 12px rgba(${beacon.rgb}, 0.42)`,
-              }}
-            />
-            {/* Crisp luminous city pin dot */}
-            <span
-              className="absolute -left-[2px] -top-[2px] block h-[4px] w-[4px] rounded-full"
-              style={{
-                backgroundColor: beacon.strongHex,
-              }}
-            />
-
-            {/* Editorial label (desktop only for calm mobile framing) */}
             <div
               ref={(el) => {
                 beaconLabelRefs.current[i] = el;
               }}
-              className="hidden lg:flex absolute items-center gap-2 whitespace-nowrap"
+              className="absolute flex items-center gap-2 whitespace-nowrap"
               style={{
                 top: beacon.offsetY - 12,
                 ...(beacon.align === "right"
@@ -1527,25 +1358,20 @@ export function SpeaqGlobe() {
               }}
             >
               <span
-                className="block h-px w-4"
-                style={{
-                  background:
-                    beacon.align === "right"
-                      ? `linear-gradient(90deg, rgba(${beacon.rgb}, 0.65), rgba(${beacon.rgb}, 0.1))`
-                      : `linear-gradient(270deg, rgba(${beacon.rgb}, 0.65), rgba(${beacon.rgb}, 0.1))`,
-                }}
+                className="h-[5px] w-[5px] shrink-0 rounded-full"
+                style={{ backgroundColor: beacon.hex }}
               />
               <div
                 className="flex flex-col leading-none"
                 style={{
                   textAlign: beacon.align === "right" ? "left" : "right",
-                  textShadow: "0 1px 12px rgba(0, 0, 0, 0.96)",
+                  textShadow: "0 1px 10px rgba(0, 0, 0, 0.92)",
                 }}
               >
                 <span
                   className={beacon.isCyrillic ? "text-[12.5px] font-medium tracking-[0.01em]" : "font-display-serif text-[13.5px] font-normal tracking-[-0.01em]"}
                   style={{
-                    color: "rgba(245, 241, 234, 0.94)",
+                    color: "rgba(245, 241, 234, 0.92)",
                     ...(beacon.isCyrillic ? { fontFamily: "var(--font-cyrillic)", fontFeatureSettings: "\"locl\" 1" } : {}),
                   }}
                 >
@@ -1556,7 +1382,7 @@ export function SpeaqGlobe() {
                   className="mt-[3px] text-[9.5px] tracking-[0.09em]"
                   style={{
                     fontFamily: "var(--font-mono)",
-                    color: "rgba(245, 241, 234, 0.56)",
+                    color: "rgba(245, 241, 234, 0.52)",
                   }}
                 >
                   {beacon.meta}
@@ -1567,17 +1393,17 @@ export function SpeaqGlobe() {
         ))}
       </div>
 
-      {/* Editorial hover pill matching the logged-in obsidian glass design language */}
+      {/* Matte obsidian hover card matching the logged-in surface grammar */}
       <div
         ref={tooltipRef}
-        className="hidden lg:block absolute left-0 top-0 min-w-[176px] rounded-[14px] border px-3.5 py-2.5 backdrop-blur-md will-change-transform"
+        className="hidden lg:block absolute left-0 top-0 min-w-[176px] rounded-[12px] border px-3.5 py-2.5 will-change-transform"
         style={{
           opacity: 0,
           transform: "translate3d(-9999px, -9999px, 0) scale(0.97)",
+          backgroundColor: "#121110",
           borderColor: "rgba(245, 241, 234, 0.12)",
-          boxShadow:
-            "inset 0 1px 0 0 rgba(245, 241, 234, 0.11), 0 18px 44px -14px rgba(0, 0, 0, 0.9)",
-          transition: "opacity 160ms ease, border-color 180ms ease",
+          boxShadow: "0 16px 40px -12px rgba(0, 0, 0, 0.88)",
+          transition: "opacity 140ms ease",
         }}
       >
         <div className="flex items-center gap-1.5">
