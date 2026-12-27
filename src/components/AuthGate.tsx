@@ -1,8 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ArrowRight, Loader2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowRight, Loader2, Volume2 } from "lucide-react";
 import type { DialectId } from "@/db/schema";
+import {
+  canUseWebSpeech,
+  speakWithWebSpeech,
+  stopWebSpeech,
+} from "@/lib/audio/web-speech";
 import {
   markHasSignedIn,
   parseDialectId,
@@ -24,6 +29,7 @@ const DIALECT_PREVIEW: Record<
     id: DialectId;
     pillLabel: string;
     region: string;
+    voiceLabel: string;
     dotColor: string;
     sampleAr: string;
     sampleTr: string;
@@ -35,6 +41,7 @@ const DIALECT_PREVIEW: Record<
     id: "algerian",
     pillLabel: "Algiers · Darja",
     region: "Algiers",
+    voiceLabel: "Algiers Darja",
     dotColor: "#df7d54",
     sampleAr: "وَاشْ رَاكْ اليُوم؟ كُلْشِي لَابَاسْ؟",
     sampleTr: "wach rak el-youm? koulchi labas?",
@@ -45,6 +52,7 @@ const DIALECT_PREVIEW: Record<
     id: "shami",
     pillLabel: "Damascus · Beirut",
     region: "Levantine",
+    voiceLabel: "Levantine Shami",
     dotColor: "#1ea67a",
     sampleAr: "كِيفَكْ اليَوْم؟ كِلّو تَمَام؟",
     sampleTr: "kifak il-yom? killo tamam?",
@@ -61,6 +69,15 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
   const [displayName, setDisplayName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [speechSupported, setSpeechSupported] = useState(false);
+  const [isPlayingPreview, setIsPlayingPreview] = useState(false);
+  const playbackIdRef = useRef(0);
+
+  const stopPreviewAudio = useCallback(() => {
+    playbackIdRef.current += 1;
+    stopWebSpeech();
+    setIsPlayingPreview(false);
+  }, []);
 
   useEffect(() => {
     if (readHasSignedIn()) {
@@ -70,14 +87,81 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
     const initialDialect = current ?? "algerian";
     setPreviewDialect(initialDialect);
     persistDialectPreference(initialDialect);
+    setSpeechSupported(canUseWebSpeech());
+
+    return () => {
+      playbackIdRef.current += 1;
+      stopWebSpeech();
+    };
   }, []);
 
   const selectPreviewDialect = (dialect: DialectId) => {
+    stopPreviewAudio();
     setPreviewDialect(dialect);
     persistDialectPreference(dialect);
   };
 
   const sample = DIALECT_PREVIEW[previewDialect];
+
+  const togglePreviewAudio = useCallback(() => {
+    if (isPlayingPreview) {
+      stopPreviewAudio();
+      return;
+    }
+
+    const playbackId = ++playbackIdRef.current;
+    stopWebSpeech();
+    const { started } = speakWithWebSpeech({
+      text: sample.sampleAr,
+      dialectId: sample.id,
+      onStart: () => {
+        if (playbackIdRef.current === playbackId) {
+          setIsPlayingPreview(true);
+        }
+      },
+      onEnd: () => {
+        if (playbackIdRef.current === playbackId) {
+          setIsPlayingPreview(false);
+        }
+      },
+      onError: () => {
+        if (playbackIdRef.current === playbackId) {
+          setIsPlayingPreview(false);
+        }
+      },
+    });
+    if (!started && playbackIdRef.current === playbackId) {
+      setIsPlayingPreview(false);
+    }
+  }, [isPlayingPreview, sample.id, sample.sampleAr, stopPreviewAudio]);
+
+  const previewAudioLabel = isPlayingPreview
+    ? `Stop greeting preview in ${sample.voiceLabel}`
+    : `Listen to greeting preview in ${sample.voiceLabel}`;
+
+  const previewListenButton = speechSupported ? (
+    <button
+      type="button"
+      onClick={togglePreviewAudio}
+      aria-label={previewAudioLabel}
+      aria-pressed={isPlayingPreview}
+      title={previewAudioLabel}
+      data-state={isPlayingPreview ? "playing" : "idle"}
+      className={`relative inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-full border transition-all duration-150 active:scale-95 sm:h-9 sm:w-9 ${
+        isPlayingPreview
+          ? "border-[var(--voice-line)] bg-[var(--voice-soft)] text-[var(--voice)] shadow-[0_0_0_3px_var(--voice-soft)]"
+          : "border-[var(--border)] bg-transparent text-[var(--muted)] hover:border-[var(--voice-line)] hover:bg-[var(--panel-raised)] hover:text-[var(--voice)]"
+      }`}
+    >
+      {isPlayingPreview && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-full border border-[var(--voice)] opacity-45 animate-ping"
+        />
+      )}
+      <Volume2 className="h-4 w-4" />
+    </button>
+  ) : null;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -210,12 +294,15 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                 key={sample.id}
                 className="animate-fade-up flex flex-col gap-1"
               >
-                <div
-                  className="arabic-inline text-[1.75rem] font-semibold leading-[1.55] text-[var(--text)]"
-                  lang="ar"
-                  dir="rtl"
-                >
-                  {sample.sampleAr}
+                <div className="flex items-center justify-between gap-3">
+                  {previewListenButton}
+                  <div
+                    className="arabic-inline min-w-0 flex-1 text-[1.75rem] font-semibold leading-[1.55] text-[var(--text)]"
+                    lang="ar"
+                    dir="rtl"
+                  >
+                    {sample.sampleAr}
+                  </div>
                 </div>
                 <div className="font-mono text-[0.78rem] text-[var(--accent-strong)]">
                   {sample.sampleTr}
@@ -263,6 +350,23 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
               Pick your dialect to preview
             </p>
             <div className="mt-3.5">{dialectPills(true)}</div>
+            {previewListenButton && (
+              <div className="mt-3 flex w-full items-center justify-between gap-3 rounded-[14px] border border-[var(--border)] bg-[var(--panel)]/70 px-3.5 py-2 text-left">
+                {previewListenButton}
+                <div key={sample.id} className="animate-fade-up min-w-0 flex-1">
+                  <div
+                    className="arabic-inline text-[1.05rem] font-semibold leading-[1.45] text-[var(--text)]"
+                    lang="ar"
+                    dir="rtl"
+                  >
+                    {sample.sampleAr}
+                  </div>
+                  <div className="truncate font-mono text-[0.7rem] text-[var(--accent-strong)]">
+                    {sample.sampleTr}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Desktop Right Heading */}
