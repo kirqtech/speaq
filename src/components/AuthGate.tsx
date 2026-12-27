@@ -246,7 +246,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                 setMode("login");
                 setError(null);
               }}
-              className="min-h-[38px] w-full rounded-full border text-[0.84rem] font-medium transition-colors"
+              className="min-h-[44px] w-full rounded-full border text-[0.84rem] font-medium transition-colors"
               style={
                 mode === "login"
                   ? {
@@ -274,7 +274,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                 setMode("register");
                 setError(null);
               }}
-              className="min-h-[38px] w-full rounded-full border text-[0.84rem] font-medium transition-colors"
+              className="min-h-[44px] w-full rounded-full border text-[0.84rem] font-medium transition-colors"
               style={
                 mode === "register"
                   ? {
@@ -335,6 +335,9 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="Colin"
+                  autoComplete="name"
+                  inputMode="text"
+                  enterKeyHint="next"
                   className="min-h-[46px] w-full rounded-[12px] border px-3.5 py-2.5 text-[16px] text-[#f5f1ea] placeholder:text-[rgba(245,241,234,0.28)] transition-colors focus:border-[var(--accent)] focus:outline-none"
                   style={{
                     backgroundColor: "rgba(8, 7, 7, 0.78)",
@@ -357,6 +360,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
                 autoComplete={mode === "register" ? "new-password" : "current-password"}
+                enterKeyHint="done"
                 required
                 className="min-h-[46px] w-full rounded-[12px] border px-3.5 py-2.5 text-[16px] text-[#f5f1ea] placeholder:text-[rgba(245,241,234,0.28)] transition-colors focus:border-[var(--accent)] focus:outline-none"
                 style={{
@@ -398,7 +402,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
             ref={previewTriggerRef}
             type="button"
             onClick={openUnitPreview}
-            className="inline-flex min-h-[40px] touch-manipulation items-center gap-1.5 rounded-[10px] px-3 text-[0.84rem] font-medium text-[var(--muted)] transition-colors hover:text-[var(--text-soft)]"
+            className="inline-flex min-h-[44px] touch-manipulation items-center gap-1.5 rounded-[10px] px-3 text-[0.84rem] font-medium text-[var(--muted)] transition-colors hover:text-[var(--text-soft)]"
           >
             <span>Preview Unit 00</span>
             <span aria-hidden="true">→</span>

@@ -2306,7 +2306,7 @@ export function LiveVoicePanel({
                     <button
                       type="button"
                       onClick={openByokSettings}
-                      className="inline-flex min-h-[40px] w-full items-center justify-center rounded-[10px] border border-[var(--error-line)] bg-black/30 px-3.5 text-[0.8rem] font-semibold text-[var(--text)] transition hover:bg-black/45 sm:w-auto sm:self-start"
+                      className="inline-flex min-h-[40px] w-full items-center justify-center rounded-[10px] border border-[var(--error-line)] bg-white/[0.03] px-3.5 text-[0.8rem] font-semibold text-[var(--text)] transition hover:bg-white/[0.07] sm:w-auto sm:self-start"
                     >
                       Open Gemini key settings
                     </button>
@@ -2379,7 +2379,7 @@ export function LiveVoicePanel({
                   </button>
                 )}
 
-                <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--voice-line)] bg-black/45 px-2.5 text-[12px] font-semibold tabular-nums text-[var(--voice)]">
+                <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--voice-line)] bg-white/[0.03] px-2.5 text-[12px] font-semibold tabular-nums text-[var(--voice)]">
                   <span
                     className={`h-1.5 w-1.5 rounded-full bg-[var(--voice)] ${
                       phase === "active" ? "motion-safe:animate-pulse" : "opacity-60"
@@ -2492,7 +2492,7 @@ export function LiveVoicePanel({
             {/* Scrollable Live Transcript Region */}
             <div
               ref={transcriptScrollRef}
-              className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain rounded-[16px] border border-white/[0.06] bg-black/35 p-3"
+              className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain rounded-[16px] border border-white/[0.06] bg-white/[0.03] p-3"
             >
               {phase === "connecting" ? (
                 <div className="flex flex-1 items-center justify-center text-center text-[0.84rem] text-[var(--muted)]">
@@ -2818,7 +2818,7 @@ export function LiveVoicePanel({
                 return (
                   <div
                     key={sess.id}
-                    className="overflow-hidden rounded-[14px] border border-[var(--border)] bg-black/35"
+                    className="overflow-hidden rounded-[14px] border border-[var(--border)] bg-white/[0.03]"
                   >
                     <button
                       type="button"

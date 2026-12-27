@@ -429,7 +429,7 @@ export function ChatView({
                         {m.arabicPlain}
                       </div>
                       {m.feedback && (
-                        <div className="mt-1.5 space-y-2 border-t border-white/10 pt-2.5 text-[0.8rem]">
+                        <div className="mt-1.5 space-y-2 border-t border-white/[0.07] pt-2.5 text-[0.8rem]">
                           <div className="flex flex-wrap gap-1.5">
                             {typeof m.feedback.naturalnessScore === "number" && (
                               <span className="rounded-full bg-[var(--correct-soft)] px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-[var(--correct-strong)]">
@@ -473,7 +473,7 @@ export function ChatView({
                                     className={`inline-flex min-h-[44px] max-w-full flex-wrap items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] transition ${
                                       isSaved
                                         ? "bg-[var(--correct-soft)] text-[var(--correct-strong)]"
-                                        : "bg-black/45 text-[var(--text)] ring-1 ring-[var(--accent-line)] hover:bg-[var(--accent-soft)]"
+                                        : "bg-white/[0.03] text-[var(--text)] ring-1 ring-[var(--accent-line)] hover:bg-[var(--accent-soft)]"
                                     }`}
                                   >
                                     {isSaved ? (
@@ -526,7 +526,13 @@ export function ChatView({
               placeholder={
                 activeMeta.prompts.typingPlaceholder ?? `Type in ${activeMeta.shortName}...`
               }
-              dir={textDir}
+              dir={input.trim() ? textDir : "auto"}
+              lang={htmlLang}
+              inputMode="text"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="send"
               className="min-h-[48px] min-w-0 flex-1 rounded-[14px] border border-[var(--border)] bg-white/[0.04] px-3.5 py-2.5 text-[1rem] text-[var(--text)] placeholder:text-[var(--muted)]/60 focus:border-[var(--accent-line)] focus:outline-none"
             />
             <button
@@ -583,6 +589,12 @@ export function ChatView({
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
               placeholder="Describe a moment or everyday scene you want to practice…"
+              lang="en"
+              inputMode="text"
+              autoCapitalize="sentences"
+              autoCorrect="on"
+              spellCheck
+              enterKeyHint="done"
               className="min-h-[76px] w-full resize-none rounded-[14px] border border-[var(--border)] bg-white/[0.04] px-3.5 py-3 text-[1rem] leading-snug text-[var(--text)] placeholder:text-[var(--muted)]/60 focus:border-[var(--accent-line)] focus:outline-none"
             />
             <button
@@ -689,7 +701,7 @@ export function ChatView({
                   <button
                     type="button"
                     onClick={() => setShowStoryAnswer((v) => !v)}
-                    className="min-h-[44px] w-full rounded-[12px] bg-black/40 px-3.5 py-2 text-left text-[0.82rem] font-medium text-[var(--note)] transition hover:bg-black/55 sm:w-auto"
+                    className="min-h-[44px] w-full rounded-[12px] bg-white/[0.03] px-3.5 py-2 text-left text-[0.82rem] font-medium text-[var(--note)] transition hover:bg-white/[0.07] sm:w-auto"
                   >
                     {showStoryAnswer ? story.question.answerEn : "Reveal answer"}
                   </button>

@@ -161,7 +161,9 @@ export function LabView({
       title: "Dialogue Sprint",
       desc: "Quick spoken replies from everyday scenes.",
       countLabel:
-        curriculum.scenarios.length > 0 ? `${curriculum.scenarios.length} scenes` : "10 rounds",
+        curriculum.scenarios.length > 0
+          ? `${curriculum.scenarios.length} ${curriculum.scenarios.length === 1 ? "scene" : "scenes"}`
+          : "10 rounds",
       icon: MessageSquare,
       iconColor: "var(--accent-strong)",
       action: () => onStartSession({ mode: "dialogue_sprint", count: 10 }),
