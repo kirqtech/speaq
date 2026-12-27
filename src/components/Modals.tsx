@@ -33,6 +33,9 @@ import {
 const TRACK_MARKERS: Record<string, string[]> = {
   algerian: ["رَانِي", "تْعَيِّش", "تَاع", "وَاش"],
   shami: ["بِدِّي", "عَم", "مُش", "هَلَّق"],
+  german: ["geht's", "mal", "doch", "passt schon"],
+  bulgarian: ["Здравей", "да", "няма", "моля"],
+  lithuanian: ["Labas", "kavos", "Ačiū", "tai"],
 };
 
 interface QuotaUsageCounts {
@@ -799,6 +802,71 @@ export function ReferenceSheet({
               <p className="m-0 leading-relaxed text-[var(--muted)]">
                 Shortcuts for {activeMeta.name}. Type answers directly with your keyboard and listen out loud as you go.
               </p>
+              {activePack.id === "bulgarian" && (
+                <div className="nateq-card p-3.5">
+                  <h3 className="m-0 mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
+                    2009 Latin Transliteration
+                  </h3>
+                  <div className="grid grid-cols-2 gap-2 font-mono text-[0.78rem]">
+                    {[
+                      ["ъ", "a"],
+                      ["ш / щ", "sh / sht"],
+                      ["ч / ж", "ch / zh"],
+                      ["ц / й", "ts / y"],
+                      ["ю / я", "yu / ya"],
+                    ].map(([bg, lat]) => (
+                      <div
+                        key={bg}
+                        className="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--bg)]/60 px-2.5 py-1.5"
+                      >
+                        <span className="text-[0.95rem] font-medium text-[var(--text)]" lang="bg-BG">
+                          {bg}
+                        </span>
+                        <kbd>{lat}</kbd>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {activePack.id === "german" && (
+                <div className="nateq-card p-3.5">
+                  <h3 className="m-0 mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
+                    Spoken German Quick Notes
+                  </h3>
+                  <ul className="m-0 list-disc space-y-1.5 pl-4 text-[0.78rem] text-[var(--text-soft)]">
+                    <li>
+                      Contractions like <strong>geht&apos;s</strong>, <strong>gibt&apos;s</strong>, and{" "}
+                      <strong>ich hab&apos;</strong> are standard everyday speech.
+                    </li>
+                    <li>
+                      Modal particles (<strong>mal</strong>, <strong>doch</strong>, <strong>halt</strong>) soften tone.
+                    </li>
+                    <li>
+                      Keyboard fallback: <kbd>ss</kbd> for <strong>ß</strong> and{" "}
+                      <kbd>ae / oe / ue</kbd> for <strong>ä / ö / ü</strong> are accepted.
+                    </li>
+                  </ul>
+                </div>
+              )}
+              {activePack.id === "lithuanian" && (
+                <div className="nateq-card p-3.5">
+                  <h3 className="m-0 mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
+                    Lithuanian Diacritics &amp; Cases
+                  </h3>
+                  <ul className="m-0 list-disc space-y-1.5 pl-4 text-[0.78rem] text-[var(--text-soft)]">
+                    <li>
+                      Long vowels: <strong>ą ę į ų ū ė</strong> · Consonants:{" "}
+                      <strong>č</strong> (ch), <strong>š</strong> (sh), <strong>ž</strong> (zh).
+                    </li>
+                    <li>
+                      Use <strong>tu</strong> with friends and <strong>jūs</strong> with strangers or staff.
+                    </li>
+                    <li>
+                      Café requests take the genitive: <em>kava</em> → <strong>Galima kavos?</strong>
+                    </li>
+                  </ul>
+                </div>
+              )}
               <div className="nateq-card p-3.5">
                 <h3 className="m-0 mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
                   Keyboard Shortcuts
@@ -1042,7 +1110,7 @@ export function ReferenceSheet({
                 </summary>
                 <div className="space-y-3 border-t border-[var(--border)] px-3.5 py-3.5">
                   <p className="m-0 text-[0.74rem] leading-relaxed text-[var(--muted)]">
-                    Core A0–A2 lessons, FSRS reviews, verbs, and passages work with <strong className="font-medium text-[var(--text-soft)]">no key required</strong>. Add your own free Google AI Studio key for HD dialect audio, chat roleplay, and Live Voice calls.
+                    Core A0–A2 lessons, FSRS reviews, verbs, and passages work with <strong className="font-medium text-[var(--text-soft)]">no key required</strong>. Add your own free Google AI Studio key for HD voice audio, chat roleplay, and Live Voice calls.
                   </p>
                   <div className="rounded-[10px] border border-[var(--border)] bg-[var(--bg)]/70 p-2.5 text-[0.72rem] leading-relaxed text-[var(--text-soft)]">
                     <div className="mb-1 flex items-center justify-between gap-2">

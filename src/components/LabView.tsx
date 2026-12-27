@@ -18,8 +18,8 @@ import {
   Swords,
   Zap,
 } from "lucide-react";
-import { getPackForTrack } from "@/lib/languages/registry";
-import type { TrackId } from "@/lib/languages/types";
+import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
+import type { TextDirection, TrackId } from "@/lib/languages/types";
 import { LibraryView } from "./LibraryView";
 import {
   BidiText,
@@ -52,10 +52,12 @@ function LabGroupedList({
   heading,
   items,
   startingMode,
+  packDir = "rtl",
 }: {
   heading: string;
   items: LabListItem[];
   startingMode: string | null;
+  packDir?: TextDirection;
 }) {
   return (
     <section aria-label={heading} className="flex flex-col gap-2">
@@ -90,7 +92,7 @@ function LabGroupedList({
                   {item.title}
                 </div>
                 <div className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-[var(--muted)]">
-                  <BidiText text={item.desc} />
+                  <BidiText text={item.desc} dir={packDir} />
                 </div>
               </div>
 
@@ -141,6 +143,7 @@ export function LabView({
   }, [section]);
 
   const activePack = getPackForTrack(dialectId);
+  const activeMeta = getTrackMeta(dialectId);
   const {
     hasMorphologyLab,
     hasDialectContrast,
@@ -268,7 +271,7 @@ export function LabView({
     section === "library" &&
     (initialTool === "verbs" || initialTool === "roots" || initialTool === "contrast")
       ? initialTool
-      : "passages";
+      : undefined;
 
   return (
     <div className="animate-fade-up flex flex-col gap-5 sm:gap-6">
@@ -408,11 +411,13 @@ export function LabView({
               heading="Build Fluency"
               items={buildFluencyItems}
               startingMode={startingMode}
+              packDir={activePack.dir}
             />
             <LabGroupedList
               heading="Ear & Repair"
               items={earAndRepairItems}
               startingMode={startingMode}
+              packDir={activePack.dir}
             />
           </div>
         </div>
@@ -432,7 +437,7 @@ export function LabView({
 
           {curriculum.scenarios.length === 0 ? (
             <p className="m-0 py-10 text-center text-[0.88rem] text-[var(--muted)]">
-              No scenarios seeded for this dialect yet.
+              No scenarios seeded for {activeMeta.name} yet.
             </p>
           ) : (
             <div className="divide-y divide-[var(--border)] overflow-hidden rounded-[16px] bg-white/[0.022]">
@@ -451,7 +456,7 @@ export function LabView({
                       {sc.title}
                     </div>
                     <div className="mt-1 line-clamp-2 text-[12.5px] leading-snug text-[var(--muted)]">
-                      <BidiText text={sc.objective || sc.setting} />
+                      <BidiText text={sc.objective || sc.setting} dir={activePack.dir} />
                     </div>
                   </div>
                   <ChevronRight className="h-4 w-4 shrink-0 text-[var(--faint)] transition-transform group-hover:translate-x-0.5" />

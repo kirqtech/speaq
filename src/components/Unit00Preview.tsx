@@ -42,7 +42,7 @@ export function Unit00Preview({
   const languages = listLanguages();
   const hasDisplayFading = activePack.features.hasHarakatFading;
   const showTranslit =
-    activePack.id === "arabic" || Boolean(activePack.features.hasTranslitMode);
+    activePack.features.hasArabizi || Boolean(activePack.features.hasTranslitMode);
   const isArabic = activePack.script === "arabic";
 
   const stopAudio = useCallback(() => {
@@ -255,8 +255,8 @@ export function Unit00Preview({
             const panelId = `unit00-meaning-${phrase.id}`;
             const arabicText = getPreviewArabicText(phrase, showHarakat);
             const audioLabel = isPlaying
-              ? `Stop audio for ${phrase.translit}`
-              : `Listen to ${phrase.translit} in ${meta.label}`;
+              ? `Stop audio for ${showTranslit ? phrase.translit : phrase.arabicVoweled}`
+              : `Listen to ${showTranslit ? phrase.translit : phrase.arabicVoweled} in ${meta.label}`;
 
             return (
               <li
@@ -308,7 +308,7 @@ export function Unit00Preview({
                           lang={activeTrackMeta.tts.htmlLang}
                           dir={activePack.dir}
                         >
-                          {phrase.arabicVoweled}
+                          <bdi dir={activePack.dir}>{phrase.arabicVoweled}</bdi>
                         </span>
                       )}
                       <span className="inline-flex items-center gap-1.5 text-[0.72rem] text-[var(--faint)]">
@@ -331,7 +331,9 @@ export function Unit00Preview({
                         dir={activePack.dir}
                         lang={activeTrackMeta.tts.htmlLang}
                       >
-                        {isArabic ? arabicText : phrase.arabicVoweled}
+                        <bdi dir={activePack.dir}>
+                          {isArabic ? arabicText : phrase.arabicVoweled}
+                        </bdi>
                       </div>
                     )}
                   </button>

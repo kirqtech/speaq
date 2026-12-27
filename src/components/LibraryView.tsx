@@ -6,7 +6,7 @@ import type { PassageLine, PassageQuestion } from "@/db/schema";
 import { applyHarakatStage } from "@/lib/arabic/translit";
 import { splitScriptSegments } from "@/lib/bidi";
 import { friendlyPassageFormat, friendlyVerbTense, splitCulturalNote } from "@/lib/copy";
-import { getPackForTrack } from "@/lib/languages/registry";
+import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TextDirection, TrackId } from "@/lib/languages/types";
 import { ClickableArabic } from "./ClickableArabic";
 import { SpeakButton } from "./SpeakButton";
@@ -91,6 +91,30 @@ const HARAKAT_SHORT_LABELS: Record<0 | 1 | 2, string> = {
   2: "Vowels Off",
 };
 
+function resolveValidSubTab(
+  candidate: LibrarySubTab | undefined,
+  hasPassages: boolean,
+  features: {
+    hasVerbLab: boolean;
+    hasMorphologyLab: boolean;
+    hasDialectContrast: boolean;
+  }
+): LibrarySubTab {
+  const isAvailable = (tab: LibrarySubTab) => {
+    if (tab === "passages") return hasPassages;
+    if (tab === "verbs") return features.hasVerbLab;
+    if (tab === "roots") return features.hasMorphologyLab;
+    if (tab === "contrast") return features.hasDialectContrast;
+    return false;
+  };
+  if (candidate && isAvailable(candidate)) return candidate;
+  if (hasPassages) return "passages";
+  if (features.hasVerbLab) return "verbs";
+  if (features.hasMorphologyLab) return "roots";
+  if (features.hasDialectContrast) return "contrast";
+  return "verbs";
+}
+
 export function LibraryView({
   dialectId,
   onInspectWord,
@@ -103,8 +127,20 @@ export function LibraryView({
   onReadingChange?: (reading: boolean) => void;
 }) {
   const activePack = getPackForTrack(dialectId);
+  const activeMeta = getTrackMeta(dialectId);
   const textDir = activePack.dir;
-  const [subTab, setSubTab] = useState<LibrarySubTab>(initialSubTab ?? "passages");
+  const isRtl = textDir === "rtl";
+  const htmlLang = activeMeta.tts.htmlLang;
+  const wordCharRegex = activePack.scriptAdapter.wordCharRegex;
+  const hasHarakatFading = activePack.features.hasHarakatFading;
+  const showTranslit =
+    activePack.features.hasArabizi || Boolean(activePack.features.hasTranslitMode);
+  const translitLabel = activePack.features.hasArabizi
+    ? "Arabizi"
+    : (activePack.features.translitLabel ?? "Latin");
+  const nativeScriptLabel = activePack.features.nativeScriptLabel ?? activeMeta.shortName;
+
+  const [subTab, setSubTab] = useState<LibrarySubTab>(initialSubTab ?? "verbs");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [passages, setPassages] = useState<PassageDTO[]>([]);
@@ -140,11 +176,28 @@ export function LibraryView({
   }, []);
 
   useEffect(() => {
+    if (loading) return;
     if (initialSubTab) {
-      setSubTab(initialSubTab);
-      if (initialSubTab !== "passages") setActivePassage(null);
+      const next = resolveValidSubTab(
+        initialSubTab,
+        passages.length > 0,
+        activePack.features
+      );
+      setSubTab(next);
+      if (next !== "passages") setActivePassage(null);
+    } else {
+      setSubTab((curr) =>
+        resolveValidSubTab(curr, passages.length > 0, activePack.features)
+      );
     }
-  }, [initialSubTab]);
+  }, [
+    initialSubTab,
+    passages.length,
+    loading,
+    activePack.features.hasVerbLab,
+    activePack.features.hasMorphologyLab,
+    activePack.features.hasDialectContrast,
+  ]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -161,12 +214,20 @@ export function LibraryView({
         return d;
       })
       .then((d) => {
+        const nextPassages: PassageDTO[] = d.passages ?? [];
         const nextVerbs: VerbDTO[] = d.verbs ?? [];
-        setPassages(d.passages ?? []);
+        setPassages(nextPassages);
         setVerbs(nextVerbs);
         setRoots(d.rootFamilies ?? []);
         setContrasts(d.contrasts ?? []);
         setSelectedVerbId(nextVerbs[0]?.id ?? null);
+        setSubTab((curr) =>
+          resolveValidSubTab(
+            initialSubTab ?? curr,
+            nextPassages.length > 0,
+            activePack.features
+          )
+        );
         const firstConjugations = nextVerbs[0]?.conjugations;
         if (firstConjugations && !firstConjugations.present) {
           const firstKey = Object.keys(firstConjugations).find((k) => Boolean(firstConjugations[k]));
@@ -259,32 +320,40 @@ export function LibraryView({
           </button>
 
           <div className="flex min-w-0 items-center gap-0.5 sm:gap-1">
-            <button
-              type="button"
-              onClick={cycleHarakat}
-              aria-label={`Change vowel marks (currently ${HARAKAT_LABELS[harakatStage]})`}
-              className={`min-h-[40px] whitespace-nowrap rounded-full px-2.5 text-[12px] font-medium transition-colors sm:px-3.5 ${
-                harakatStage === 2
-                  ? "bg-[var(--accent-soft)] text-[var(--accent-strong)]"
-                  : "text-[var(--text-soft)] hover:bg-[var(--panel-soft)] hover:text-[var(--text)]"
-              }`}
-            >
-              {HARAKAT_SHORT_LABELS[harakatStage]}
-            </button>
-            <span aria-hidden="true" className="h-4 w-px bg-[var(--border)]" />
-            <button
-              type="button"
-              onClick={() => setShowTr((v) => !v)}
-              aria-pressed={showTr}
-              className={`min-h-[40px] whitespace-nowrap rounded-full px-2.5 text-[12px] font-medium transition-colors sm:px-3.5 ${
-                showTr
-                  ? "bg-[var(--accent-soft)] text-[var(--accent-strong)]"
-                  : "text-[var(--text-soft)] hover:bg-[var(--panel-soft)] hover:text-[var(--text)]"
-              }`}
-            >
-              Arabizi
-            </button>
-            <span aria-hidden="true" className="h-4 w-px bg-[var(--border)]" />
+            {hasHarakatFading && (
+              <>
+                <button
+                  type="button"
+                  onClick={cycleHarakat}
+                  aria-label={`Change vowel marks (currently ${HARAKAT_LABELS[harakatStage]})`}
+                  className={`min-h-[40px] whitespace-nowrap rounded-full px-2.5 text-[12px] font-medium transition-colors sm:px-3.5 ${
+                    harakatStage === 2
+                      ? "bg-[var(--accent-soft)] text-[var(--accent-strong)]"
+                      : "text-[var(--text-soft)] hover:bg-[var(--panel-soft)] hover:text-[var(--text)]"
+                  }`}
+                >
+                  {HARAKAT_SHORT_LABELS[harakatStage]}
+                </button>
+                <span aria-hidden="true" className="h-4 w-px bg-[var(--border)]" />
+              </>
+            )}
+            {showTranslit && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowTr((v) => !v)}
+                  aria-pressed={showTr}
+                  className={`min-h-[40px] whitespace-nowrap rounded-full px-2.5 text-[12px] font-medium transition-colors sm:px-3.5 ${
+                    showTr
+                      ? "bg-[var(--accent-soft)] text-[var(--accent-strong)]"
+                      : "text-[var(--text-soft)] hover:bg-[var(--panel-soft)] hover:text-[var(--text)]"
+                  }`}
+                >
+                  {translitLabel}
+                </button>
+                <span aria-hidden="true" className="h-4 w-px bg-[var(--border)]" />
+              </>
+            )}
             <button
               type="button"
               onClick={() => setShowEn((v) => !v)}
@@ -344,7 +413,11 @@ export function LibraryView({
                           className="flex min-h-[40px] w-full items-center justify-between gap-3 py-2 text-left text-[12.5px] transition-colors hover:text-[var(--text)] sm:border-b sm:border-[var(--border)]"
                         >
                           <span className="min-w-0 truncate text-[var(--muted)]">{kw.en}</span>
-                          <bdi dir="rtl" lang="ar" className="arabic-inline shrink-0 text-[1.02rem] font-semibold text-[var(--text)]">
+                          <bdi
+                            dir={textDir}
+                            lang={htmlLang}
+                            className={`${isRtl ? "arabic-inline text-[1.02rem]" : "text-[0.95rem]"} shrink-0 font-semibold text-[var(--text)]`}
+                          >
                             {kw.ar}
                           </bdi>
                         </button>
@@ -355,7 +428,7 @@ export function LibraryView({
               </div>
             )}
             <p className="m-0 mt-3 text-[11px] uppercase tracking-[0.12em] text-[var(--faint)]">
-              Tap any Arabic word to inspect
+              Tap any {nativeScriptLabel} word to inspect
             </p>
           </header>
 
@@ -369,11 +442,23 @@ export function LibraryView({
                 )}
                 <div className="flex items-start justify-between gap-3">
                   <div
-                    className="arabic-reading min-w-0 flex-1 text-[1.5rem] font-medium leading-[1.88] text-[var(--text)] sm:text-[1.65rem]"
-                    dir="rtl"
+                    className={`${
+                      isRtl
+                        ? "arabic-reading text-[1.5rem] leading-[1.88] sm:text-[1.65rem]"
+                        : "text-[1.18rem] leading-[1.6] sm:text-[1.28rem]"
+                    } min-w-0 flex-1 font-medium text-[var(--text)]`}
+                    dir={textDir}
+                    lang={htmlLang}
                   >
                     <ClickableArabic
-                      text={applyHarakatStage(line.ar, line.plain, harakatStage, "adaptive")}
+                      text={
+                        hasHarakatFading
+                          ? applyHarakatStage(line.ar, line.plain, harakatStage, "adaptive")
+                          : line.ar
+                      }
+                      dir={textDir}
+                      lang={htmlLang}
+                      wordCharRegex={wordCharRegex}
                       onInspect={onInspectWord}
                     />
                   </div>
@@ -384,7 +469,7 @@ export function LibraryView({
                     className="mt-1 shrink-0"
                   />
                 </div>
-                {showTr && (
+                {showTr && showTranslit && line.tr && line.tr !== line.ar && (
                   <div className="mt-1.5 text-[0.84rem] font-medium text-[var(--accent-strong)]">
                     {line.tr}
                   </div>
@@ -491,11 +576,16 @@ export function LibraryView({
   });
 
   const subTabs: Array<[LibrarySubTab, string, typeof BookOpen]> = [
-    ["passages", "Passages", BookOpen],
+    ...(passages.length > 0 ? ([["passages", "Passages", BookOpen]] as Array<[LibrarySubTab, string, typeof BookOpen]>) : []),
     ...(activePack.features.hasVerbLab ? ([["verbs", "Verbs", Swords]] as Array<[LibrarySubTab, string, typeof BookOpen]>) : []),
     ...(activePack.features.hasMorphologyLab ? ([["roots", "Roots", Network]] as Array<[LibrarySubTab, string, typeof BookOpen]>) : []),
     ...(activePack.features.hasDialectContrast ? ([["contrast", "Traps", GitCompare]] as Array<[LibrarySubTab, string, typeof BookOpen]>) : []),
   ];
+  const effectiveSubTab = resolveValidSubTab(
+    subTab,
+    passages.length > 0,
+    activePack.features
+  );
 
   const selectVerb = (verb: VerbDTO) => {
     setSelectedVerbId(verb.id);
@@ -518,7 +608,7 @@ export function LibraryView({
         aria-label="Library sections"
       >
         {subTabs.map(([id, label, Icon]) => {
-          const active = subTab === id;
+          const active = effectiveSubTab === id;
           return (
             <button
               key={id}
@@ -540,7 +630,7 @@ export function LibraryView({
       </div>
       )}
 
-      {subTab === "passages" && (
+      {effectiveSubTab === "passages" && (
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
           {passages.map((p) => (
             <button
@@ -592,7 +682,15 @@ export function LibraryView({
         </div>
       )}
 
-      {subTab === "verbs" && activeVerb && (
+      {effectiveSubTab === "verbs" && !activeVerb && (
+        <div className="surface-card p-6 text-center">
+          <p className="m-0 text-[0.88rem] text-[var(--muted)]">
+            No verbs available for {activeMeta.name} yet.
+          </p>
+        </div>
+      )}
+
+      {effectiveSubTab === "verbs" && activeVerb && (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-[15.5rem_1fr]">
           <div className="flex max-h-[34rem] flex-row gap-2 overflow-x-auto pb-1 md:flex-col md:overflow-y-auto md:pb-0">
             {verbs.map((v) => (
@@ -605,8 +703,12 @@ export function LibraryView({
                 }`}
               >
                 <div className="flex items-baseline justify-between gap-2.5">
-                  <span className="arabic-inline text-[1.2rem] font-semibold" lang="ar">
-                    {v.lemmaAr}
+                  <span
+                    className={`${isRtl ? "arabic-inline text-[1.2rem]" : "text-[1.02rem]"} font-semibold`}
+                    lang={htmlLang}
+                    dir={textDir}
+                  >
+                    <bdi dir={textDir}>{v.lemmaAr}</bdi>
                   </span>
                   <span className="text-[11px] text-[var(--muted)]">{v.verbClass}</span>
                 </div>
@@ -620,8 +722,12 @@ export function LibraryView({
           <div className="surface-card p-5 sm:p-6">
             <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border)] pb-4">
               <div>
-                <div className="arabic-inline text-[2.1rem] font-bold text-[var(--accent-strong)]" lang="ar">
-                  {activeVerb.lemmaAr}
+                <div
+                  className={`${isRtl ? "arabic-inline text-[2.1rem]" : "text-[1.65rem]"} font-bold text-[var(--accent-strong)]`}
+                  lang={htmlLang}
+                  dir={textDir}
+                >
+                  <bdi dir={textDir}>{activeVerb.lemmaAr}</bdi>
                 </div>
                 <div className="text-[0.98rem] font-medium text-[var(--text)]">
                   <BidiText text={activeVerb.meaningEn} dir={textDir} />
@@ -630,7 +736,11 @@ export function LibraryView({
               {activeVerb.root && (
                 <span className="rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-3 py-1.5 text-[12px] text-[var(--text-soft)]">
                   Root{" "}
-                  <span className="arabic-inline ml-1 text-[0.95rem] font-semibold text-[var(--text)]" lang="ar">
+                  <span
+                    className={`${isRtl ? "arabic-inline text-[0.95rem]" : "text-[0.92rem]"} ml-1 font-semibold text-[var(--text)]`}
+                    lang={htmlLang}
+                    dir={textDir}
+                  >
                     {activeVerb.root}
                   </span>
                 </span>
@@ -657,26 +767,44 @@ export function LibraryView({
             </div>
 
             <div className="grid grid-cols-1 gap-x-8 divide-y divide-[var(--border)] sm:grid-cols-2 sm:divide-y-0">
-              {Object.entries(activeVerb.conjugations[activeTense] ?? {}).map(([pronoun, form]) => (
-                <div
-                  key={pronoun}
-                  className="flex items-center justify-between gap-3 py-3 sm:border-b sm:border-[var(--border)]"
-                >
-                  <div>
-                    <div className="text-[11px] font-medium uppercase tracking-[0.1em] text-[var(--muted)]">
-                      {pronoun}
+              {Object.entries(activeVerb.conjugations[activeTense] ?? {}).map(([pronoun, form]) => {
+                const pronounLabel = activePack.morphology?.pronounLabels?.[pronoun];
+                const showFormTr =
+                  Boolean(form.tr) &&
+                  form.tr.trim().toLowerCase() !== form.ar.trim().toLowerCase() &&
+                  (showTranslit || !isRtl);
+                return (
+                  <div
+                    key={pronoun}
+                    className="flex items-center justify-between gap-3 py-3 sm:border-b sm:border-[var(--border)]"
+                  >
+                    <div>
+                      <div
+                        className={
+                          pronounLabel
+                            ? "text-[12px] font-medium text-[var(--muted)]"
+                            : "text-[11px] font-medium uppercase tracking-[0.1em] text-[var(--muted)]"
+                        }
+                      >
+                        {pronounLabel ?? pronoun}
+                      </div>
+                      {showFormTr && (
+                        <div className="mt-0.5 text-[0.82rem] text-[var(--accent-strong)]">
+                          {form.tr}
+                        </div>
+                      )}
                     </div>
-                    <div className="mt-0.5 text-[0.82rem] text-[var(--accent-strong)]">
-                      {form.tr}
-                    </div>
+                    <ClickableArabic
+                      text={form.ar}
+                      dir={textDir}
+                      lang={htmlLang}
+                      wordCharRegex={wordCharRegex}
+                      onInspect={onInspectWord}
+                      className={`${isRtl ? "text-[1.4rem]" : "text-[1.12rem]"} font-semibold text-[var(--text)]`}
+                    />
                   </div>
-                  <ClickableArabic
-                    text={form.ar}
-                    onInspect={onInspectWord}
-                    className="text-[1.4rem] font-semibold text-[var(--text)]"
-                  />
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             {activeVerb.notes && (
@@ -688,7 +816,7 @@ export function LibraryView({
         </div>
       )}
 
-      {subTab === "roots" && (
+      {effectiveSubTab === "roots" && (
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
           {roots.map((rf) => (
             <div key={rf.root} className="surface-card p-4.5">
@@ -722,7 +850,7 @@ export function LibraryView({
         </div>
       )}
 
-      {subTab === "contrast" && (
+      {effectiveSubTab === "contrast" && (
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <input

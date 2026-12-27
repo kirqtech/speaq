@@ -15,7 +15,8 @@ import {
 } from "lucide-react";
 import { splitScriptSegments } from "@/lib/bidi";
 import { friendlyErrorTag } from "@/lib/copy";
-import { STAGE_LABELS } from "@/lib/engine/adaptive-policy";
+import { getStageLabel } from "@/lib/engine/adaptive-policy";
+import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TextDirection, TrackId } from "@/lib/languages/types";
 import { resolveReadinessMilestone, type UserPrefsDTO } from "@/lib/types-client";
 export { resolveReadinessMilestone };
@@ -185,9 +186,13 @@ function matchesCefrFilter(band: string, filter: CefrFilter): boolean {
 function CollapsibleGrammarCard({
   note,
   onClose,
+  packDir = "rtl",
+  htmlLang = "ar",
 }: {
   note: GrammarNoteDTO;
   onClose: () => void;
+  packDir?: TextDirection;
+  htmlLang?: string;
 }) {
   return (
     <div
@@ -220,7 +225,7 @@ function CollapsibleGrammarCard({
       </div>
 
       <p className="m-0 text-[0.86rem] leading-relaxed text-[var(--text-soft)]">
-        <BidiText text={note.summary} />
+        <BidiText text={note.summary} dir={packDir} />
       </p>
 
       {note.englishHook && (
@@ -234,7 +239,7 @@ function CollapsibleGrammarCard({
           >
             Think of it:
           </span>
-          <BidiText text={note.englishHook} />
+          <BidiText text={note.englishHook} dir={packDir} />
         </p>
       )}
 
@@ -247,20 +252,22 @@ function CollapsibleGrammarCard({
                 {r.pattern}
               </code>
             </div>
-            <div className="mt-0.5 flex items-baseline justify-between gap-3">
+            <div className="mt-0.5 flex flex-wrap items-baseline justify-between gap-3">
               <span
-                className="arabic-inline text-[1.24rem] font-semibold text-[var(--text)]"
-                lang="ar"
-                dir="rtl"
+                className={`${packDir === "rtl" ? "arabic-inline text-[1.24rem]" : "text-[1.04rem]"} font-semibold text-[var(--text)]`}
+                lang={htmlLang}
+                dir={packDir}
               >
-                {r.exampleAr}
+                <bdi dir={packDir}>{r.exampleAr}</bdi>
               </span>
-              <span className="text-[12px] text-[var(--muted)]">{r.exampleTr}</span>
+              {r.exampleTr && r.exampleTr !== r.exampleAr && (
+                <span className="text-[12px] text-[var(--muted)]">{r.exampleTr}</span>
+              )}
             </div>
             <div className="text-[0.8rem] text-[var(--text-soft)]">{r.exampleEn}</div>
             {r.note && (
               <div className="text-[12px] text-[var(--muted)]">
-                <BidiText text={r.note} />
+                <BidiText text={r.note} dir={packDir} />
               </div>
             )}
           </div>
@@ -278,7 +285,7 @@ function CollapsibleGrammarCard({
           <ul className="m-0 list-disc space-y-1 pl-4 text-[var(--text-soft)]">
             {note.pitfalls.map((pit, i) => (
               <li key={i}>
-                <BidiText text={pit} />
+                <BidiText text={pit} dir={packDir} />
               </li>
             ))}
           </ul>
@@ -310,6 +317,8 @@ export function PathView({
   const [cefrFilter, setCefrFilter] = useState<CefrFilter>("ALL");
   const [openGrammarUnitIds, setOpenGrammarUnitIds] = useState<Record<string, boolean>>({});
 
+  const activePack = getPackForTrack(curriculum.dialectId);
+  const activeMeta = getTrackMeta(curriculum.dialectId);
   const summary = curriculum.summary;
   const milestone = resolveReadinessMilestone(targetCefr, summary);
   const readinessPct = milestone.pct;
@@ -416,7 +425,7 @@ export function PathView({
             <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[var(--text-soft)]">
               {curriculum.activeErrors.slice(0, 3).map((e) => (
                 <span key={e.errorTag} dir="ltr" className="inline-flex items-center gap-1 whitespace-nowrap">
-                  <BidiText text={friendlyErrorTag(e.errorTag)} />
+                  <BidiText text={friendlyErrorTag(e.errorTag, curriculum.dialectId)} dir={activePack.dir} />
                   <span className="tabular-nums text-[var(--muted)]">
                     ({e.totalMisses}× · {e.recoveryStreak}/3)
                   </span>
@@ -447,13 +456,13 @@ export function PathView({
           <p className="m-0 text-[0.9rem] text-[var(--text-soft)]">
             Curriculum tables are ready — run{" "}
             <code className="font-mono text-[var(--accent-strong)]">npm run curriculum:seed</code>{" "}
-            to populate Shami &amp; Algerian Darja.
+            to populate {activeMeta.name}.
           </p>
         </div>
       ) : filteredUnits.length === 0 ? (
         <div className="py-12 text-center">
           <p className="m-0 text-[0.9rem] text-[var(--muted)]">
-            No {cefrFilter} units in this dialect yet.
+            No {cefrFilter} units in {activeMeta.name} yet.
           </p>
           <button
             type="button"
@@ -567,10 +576,10 @@ export function PathView({
                       </div>
 
                       <h2 className="font-display-serif m-0 mt-1 text-[1.18rem] font-medium leading-snug text-[var(--text)] sm:text-[1.32rem]">
-                        <BidiText text={unit.title} />
+                        <BidiText text={unit.title} dir={activePack.dir} />
                       </h2>
                       <p className="m-0 mt-0.5 text-[12.5px] leading-snug text-[var(--muted)]">
-                        <BidiText text={unit.subtitle} />
+                        <BidiText text={unit.subtitle} dir={activePack.dir} />
                       </p>
 
                       <div className="mt-2.5 flex items-center gap-2.5 sm:hidden">
@@ -629,7 +638,7 @@ export function PathView({
                         {/* Goal & Unit Actions */}
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                           <p className="m-0 max-w-[36rem] text-[0.84rem] leading-relaxed text-[var(--text-soft)]">
-                            <BidiText text={unit.goalSummary} />
+                            <BidiText text={unit.goalSummary} dir={activePack.dir} />
                           </p>
 
                           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -689,6 +698,8 @@ export function PathView({
                             <div>
                               <CollapsibleGrammarCard
                                 note={unit.grammarNote}
+                                packDir={activePack.dir}
+                                htmlLang={activeMeta.tts.htmlLang}
                                 onClose={() => toggleGrammar(unit.id)}
                               />
                             </div>
@@ -706,13 +717,14 @@ export function PathView({
                               (skill.tier1Count ?? 0) > 0 &&
                               (skill.introducedCount ?? 0) < (skill.tier1Count ?? 0);
 
+                            const stageInfo = getStageLabel(nextStage, activePack.features);
                             const metaText = done
                               ? skill.bestAccuracy > 0
                                 ? `Completed · ${Math.round(skill.bestAccuracy)}%`
                                 : "Completed"
                               : hasMoreWaves && (skill.introducedCount ?? 0) > 0
-                                ? `${STAGE_LABELS[nextStage]?.short ?? "Learn"} · ${skill.introducedCount}/${skill.tier1Count} words`
-                                : `${STAGE_LABELS[nextStage]?.short ?? `Stage ${nextStage}`} · ${skill.stageCompleted}/${skill.stageCount}${skill.bestAccuracy > 0 ? ` · ${Math.round(skill.bestAccuracy)}%` : ""}`;
+                                ? `${stageInfo.short} · ${skill.introducedCount}/${skill.tier1Count} words`
+                                : `${stageInfo.short} · ${skill.stageCompleted}/${skill.stageCount}${skill.bestAccuracy > 0 ? ` · ${Math.round(skill.bestAccuracy)}%` : ""}`;
 
                             return (
                               <div
@@ -767,13 +779,14 @@ export function PathView({
                                       skill.stageCompleted === 0 &&
                                       (skill.introducedCount ?? 0) === 0;
                                     const clickable = !locked && st <= skill.stageCompleted + 1;
+                                    const stLabel = getStageLabel(st, activePack.features);
                                     return (
                                       <button
                                         key={st}
                                         type="button"
                                         disabled={!clickable || Boolean(startingMode)}
-                                        title={`Stage ${st}: ${STAGE_LABELS[st]?.name ?? ""}`}
-                                        aria-label={`${skill.title}, Stage ${st}: ${STAGE_LABELS[st]?.name ?? ""}`}
+                                        title={`Stage ${st}: ${stLabel.name}`}
+                                        aria-label={`${skill.title}, Stage ${st}: ${stLabel.name}`}
                                         onClick={() =>
                                           onStartSession({
                                             mode: "lesson",
