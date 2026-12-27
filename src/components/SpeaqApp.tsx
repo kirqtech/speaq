@@ -378,6 +378,29 @@ export function SpeaqApp() {
     }
   };
 
+  const updateDisplayName = async (next: string | null): Promise<boolean> => {
+    if (!user) return false;
+    try {
+      const res = await fetch("/api/preferences", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ displayName: next }),
+      });
+      if (!res.ok) {
+        showToast("Couldn't update display name.");
+        return false;
+      }
+      const data = (await res.json()) as { displayName?: string };
+      setUser((prev) =>
+        prev ? { ...prev, displayName: data.displayName ?? prev.username } : prev
+      );
+      return true;
+    } catch {
+      showToast("Network error updating display name.");
+      return false;
+    }
+  };
+
   const handleLogout = async () => {
     try {
       const res = await fetch("/api/auth/logout", { method: "POST" });
@@ -693,6 +716,8 @@ export function SpeaqApp() {
             activeDialect={prefs.activeDialect}
             expandedUnitId={expandedUnitId}
             targetCefr={targetCefr}
+            displayName={user.displayName}
+            username={user.username}
             startingMode={startingMode}
             onStartSession={(p) => void startSession(p)}
             onStartBossCall={handleStartBossCall}
@@ -810,7 +835,9 @@ export function SpeaqApp() {
           initialTab={sheetTab}
           prefs={prefs}
           username={user.username}
+          displayName={user.displayName}
           onUpdatePrefs={updatePrefs}
+          onUpdateDisplayName={updateDisplayName}
           onLogout={handleLogout}
           onClose={() => setSheetOpen(false)}
         />

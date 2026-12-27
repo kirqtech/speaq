@@ -28,6 +28,24 @@ export interface AuthUserDTO {
   displayName: string;
 }
 
+export const DISPLAY_NAME_MAX_LENGTH = 40;
+
+export function formatGreetingName(
+  displayName?: string | null,
+  username?: string | null
+): string {
+  const custom = displayName?.trim() ?? "";
+  const handle = username?.trim() ?? "";
+  if (custom && custom.toLowerCase() !== handle.toLowerCase()) {
+    return custom;
+  }
+  const raw = custom || handle;
+  if (!raw) return "";
+  return raw === raw.toLowerCase()
+    ? raw.charAt(0).toUpperCase() + raw.slice(1)
+    : raw;
+}
+
 export const ARABIC_SIZE_MAP: Record<string, string> = {
   S: "clamp(1.6rem, 4.2vw, 2.2rem)",
   M: "clamp(1.9rem, 5vw, 2.75rem)",

@@ -15,7 +15,7 @@ import {
 import { getPackForTrack, getSiblingTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 import { getStageLabel } from "@/lib/engine/adaptive-policy";
-import { resolveReadinessMilestone } from "@/lib/types-client";
+import { formatGreetingName, resolveReadinessMilestone } from "@/lib/types-client";
 import { DailyRing } from "./DailyRing";
 import {
   BidiText,
@@ -64,6 +64,8 @@ export function TodayView({
   activeDialect,
   expandedUnitId,
   targetCefr,
+  displayName,
+  username,
   startingMode,
   onStartSession,
   onStartBossCall,
@@ -75,6 +77,8 @@ export function TodayView({
   activeDialect: TrackId;
   expandedUnitId: string | null;
   targetCefr: "A1" | "A2";
+  displayName?: string | null;
+  username?: string;
   startingMode: string | null;
   onStartSession: (params: StartSessionParams) => void;
   onStartBossCall: (unitId?: string) => void;
@@ -87,6 +91,8 @@ export function TodayView({
   useEffect(() => {
     setGreeting(getGreetingForHour(new Date().getHours()));
   }, []);
+
+  const greetingName = formatGreetingName(displayName, username);
 
   const summary = curriculum.summary;
   const activeUnit = getActiveUnit(curriculum, expandedUnitId);
@@ -295,8 +301,8 @@ export function TodayView({
       {/* Open Canvas Editorial Greeting (no box) */}
       <header className="flex items-end justify-between gap-4 px-0.5 pt-1">
         <div className="min-w-0">
-          <p className="m-0 text-[12px] font-medium text-[var(--muted)]">
-            {greeting} · {dialectMeta.shortName}
+          <p className="m-0 truncate text-[12px] font-medium text-[var(--muted)]">
+            {greetingName ? `${greeting}, ${greetingName}` : greeting} · {dialectMeta.shortName}
           </p>
           <h1 className="font-display-serif m-0 mt-0.5 text-[2rem] font-medium leading-[1.05] text-[var(--text)] sm:text-[2.45rem]">
             {heroGreetingLabel}
