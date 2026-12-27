@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BookmarkPlus, Check, Loader2, Network, X } from "lucide-react";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 import { friendlyMasteryLabel } from "@/lib/copy";
+import { useSheetDragDismiss } from "@/hooks/useSheetDragDismiss";
 import { SpeakButton } from "./SpeakButton";
 
 interface InspectData {
@@ -82,6 +83,13 @@ export function WordInspector({
   const [loading, setLoading] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  const drag = useSheetDragDismiss({
+    open: Boolean(word),
+    onClose,
+    scrollRef,
+  });
 
   useEffect(() => {
     if (!word) return;
@@ -163,18 +171,30 @@ export function WordInspector({
   return (
     <div
       className="overlay-backdrop fixed inset-0 z-50 flex items-end justify-center sm:items-stretch sm:justify-end"
+      style={drag.backdropStyle}
       onClick={onClose}
     >
       <div
         className="overlay-surface animate-sheet-up sm:animate-drawer-in flex max-h-[88dvh] w-full flex-col rounded-t-[24px] border-t border-[var(--top-border)] sm:h-full sm:max-h-none sm:max-w-[27rem] sm:rounded-none sm:border-t-0 sm:border-l"
+        style={drag.sheetStyle}
+        {...drag.sheetProps}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-label="Word Inspector"
       >
-        <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-white/15 sm:hidden" />
+        <div
+          {...drag.handleProps}
+          className="flex cursor-grab items-center justify-center pb-1 pt-2.5 active:cursor-grabbing sm:hidden"
+          aria-hidden="true"
+        >
+          <div className="h-1 w-10 rounded-full bg-white/20" />
+        </div>
 
-        <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-3.5 sm:py-4">
+        <div
+          {...drag.handleProps}
+          className="flex items-center justify-between border-b border-[var(--border)] px-5 py-3 sm:py-4"
+        >
           <div className="flex items-center gap-2">
             <Network className="h-4 w-4 text-[var(--accent)]" />
             <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
@@ -191,7 +211,10 @@ export function WordInspector({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-5 pb-[max(1.75rem,env(safe-area-inset-bottom,0px))]">
+        <div
+          ref={scrollRef}
+          className="flex-1 overflow-y-auto px-5 py-5 pb-[max(1.75rem,env(safe-area-inset-bottom,0px))]"
+        >
           {loading ? (
             <div className="flex min-h-[12rem] items-center justify-center">
               <Loader2 className="h-5 w-5 animate-spin text-[var(--accent)]" />

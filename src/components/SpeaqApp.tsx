@@ -26,6 +26,8 @@ import { aiFetch, clearStoredByokKey } from "@/lib/ai/client";
 import { persistDialectPreference } from "@/lib/auth-client";
 import { TTS_FALLBACK_EVENT, type TtsFallbackNoticeDetail } from "@/lib/audio/web-speech";
 import { DailyRing } from "./DailyRing";
+import { useBackGestureStack } from "@/hooks/useBackGestureStack";
+import { useKeyboardOffset } from "@/hooks/useKeyboardOffset";
 import {
   PathView,
   type CurriculumPayload,
@@ -164,8 +166,49 @@ export function SpeaqApp() {
   const [fontModalOpen, setFontModalOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetTab, setSheetTab] = useState<"legend" | "settings">("legend");
+  const [sheetSection, setSheetSection] = useState<"byok" | undefined>(undefined);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Track visualViewport for soft-keyboard offset (--kb-offset / data-kb-open)
+  useKeyboardOffset();
+
+  // Manage LIFO history stack so Android/iOS swipe-back closes overlays cleanly
+  useBackGestureStack([
+    {
+      id: "session",
+      active: activeSession !== null,
+      onClose: () => setActiveSession(null),
+    },
+    {
+      id: "scenario",
+      active: activeScenarioId !== null,
+      onClose: () => setActiveScenarioId(null),
+    },
+    {
+      id: "dialect",
+      active: dialectModalOpen,
+      onClose: () => setDialectModalOpen(false),
+    },
+    {
+      id: "font",
+      active: fontModalOpen,
+      onClose: () => setFontModalOpen(false),
+    },
+    {
+      id: "sheet",
+      active: sheetOpen,
+      onClose: () => {
+        setSheetOpen(false);
+        setSheetSection(undefined);
+      },
+    },
+    {
+      id: "inspector",
+      active: inspectWord !== null,
+      onClose: () => setInspectWord(null),
+    },
+  ]);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -234,7 +277,33 @@ export function SpeaqApp() {
       html.removeAttribute("data-reduced-motion");
       html.classList.remove("reduced-motion");
     }
+
+    // Keep browser/PWA status bar color synced to the active dialect's --bg
+    const raf = window.requestAnimationFrame(() => {
+      const bg = window.getComputedStyle(html).getPropertyValue("--bg").trim();
+      if (!bg) return;
+      let metaTheme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+      if (!metaTheme) {
+        metaTheme = document.createElement("meta");
+        metaTheme.name = "theme-color";
+        document.head.appendChild(metaTheme);
+      }
+      metaTheme.content = bg;
+    });
+    return () => window.cancelAnimationFrame(raf);
   }, [authChecked, user, prefsSynced, prefs.activeDialect, prefs.arabicFont, prefs.arabicSize, prefs.reducedMotion]);
+
+  // Allow decoupled components (e.g. LiveVoicePanel) to open Settings straight to a section
+  useEffect(() => {
+    const onOpenSettings = (event: Event) => {
+      const detail = (event as CustomEvent<{ section?: "byok" }>).detail;
+      setSheetTab("settings");
+      setSheetSection(detail?.section);
+      setSheetOpen(true);
+    };
+    window.addEventListener("speaq:open-settings", onOpenSettings);
+    return () => window.removeEventListener("speaq:open-settings", onOpenSettings);
+  }, []);
 
   // Show a calm one-time toast when TTS falls back to device voice (429 / unconfigured / error)
   useEffect(() => {
@@ -514,7 +583,7 @@ export function SpeaqApp() {
             setActiveScenarioId(null);
             navigateTab("today");
           }}
-          className="brand min-h-[40px] shrink-0 border-0 bg-transparent p-0 text-left"
+          className="brand min-h-[40px] min-w-0 shrink-0 border-0 bg-transparent p-0 text-left"
           aria-label="Speaq home"
         >
           <img
@@ -522,10 +591,10 @@ export function SpeaqApp() {
             alt=""
             width={30}
             height={30}
-            className="h-[30px] w-[30px] shrink-0 rounded-[9px] md:h-8 md:w-8"
+            className="h-[28px] w-[28px] shrink-0 rounded-[9px] min-[375px]:h-[30px] min-[375px]:w-[30px] md:h-8 md:w-8"
           />
           <span className="brand-text border-l-0 pl-0 sm:border-l sm:pl-[0.72rem]">
-            <span className="brand-name">speaq</span>
+            <span className="brand-name text-[0.82rem] min-[375px]:text-[0.88rem]">speaq</span>
             <span className="brand-subtitle hidden sm:block">
               {meta.shortName.toLowerCase()} · {headerCefrLabel.toLowerCase()}
             </span>
@@ -569,22 +638,24 @@ export function SpeaqApp() {
           <button
             type="button"
             onClick={() => setDialectModalOpen(true)}
-            className="glass-pill min-h-[40px] px-3"
+            className="glass-pill min-h-[38px] gap-1.5 px-2.5 min-[375px]:min-h-[40px] min-[375px]:gap-[0.46rem] min-[375px]:px-3"
             title={hasMultipleLanguages ? "Switch language (Alt+D)" : "Switch dialect (Alt+D)"}
           >
             <span
               className="h-2.5 w-2.5 shrink-0 rounded-full"
               style={{ background: meta.accent }}
             />
-            <span className="max-w-[5.4rem] truncate sm:max-w-[7rem]">{meta.shortName}</span>
+            <span className="max-w-[4.2rem] truncate min-[375px]:max-w-[5.4rem] sm:max-w-[7rem]">
+              {meta.shortName}
+            </span>
           </button>
 
-          <span className={activeTab === "today" ? "hidden lg:inline-flex" : "inline-flex"}>
+          <span className={activeTab === "today" ? "hidden lg:inline-flex" : "inline-flex shrink-0"}>
             <DailyRing
               count={summary?.todayCards ?? 0}
               goal={summary?.todayGoal ?? prefs.dailyGoalCards}
-              size={21}
-              className="h-10 w-10"
+              size={20}
+              className="h-9 w-9 min-[375px]:h-10 min-[375px]:w-10"
               onClick={() => navigateTab("progress")}
             />
           </span>
@@ -605,6 +676,7 @@ export function SpeaqApp() {
             type="button"
             onClick={() => {
               setSheetTab("legend");
+              setSheetSection(undefined);
               setSheetOpen(true);
             }}
             className="icon-button hidden lg:inline-grid"
@@ -618,9 +690,10 @@ export function SpeaqApp() {
             type="button"
             onClick={() => {
               setSheetTab("settings");
+              setSheetSection(undefined);
               setSheetOpen(true);
             }}
-            className="icon-button h-10 w-10"
+            className="icon-button h-9 w-9 shrink-0 min-[375px]:h-10 min-[375px]:w-10"
             title="Settings"
             aria-label="Settings"
           >
@@ -779,7 +852,7 @@ export function SpeaqApp() {
                       </span>
                     )}
                   </span>
-                  <span>{mobileLabel}</span>
+                  <span className="max-w-full truncate px-0.5">{mobileLabel}</span>
                 </button>
               );
             })}
@@ -808,11 +881,15 @@ export function SpeaqApp() {
         <ReferenceSheet
           open={sheetOpen}
           initialTab={sheetTab}
+          initialSection={sheetSection}
           prefs={prefs}
           username={user.username}
           onUpdatePrefs={updatePrefs}
           onLogout={handleLogout}
-          onClose={() => setSheetOpen(false)}
+          onClose={() => {
+            setSheetOpen(false);
+            setSheetSection(undefined);
+          }}
         />
       )}
 
