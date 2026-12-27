@@ -6,6 +6,7 @@ import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 import { aiFetch } from "@/lib/ai/client";
 import { playTactile } from "@/lib/audio/tactile";
+import { getVisiblePromptQuestion } from "@/lib/engine/exercise-generator";
 import {
   gradeDeterministicAnswer,
   isDeterministicExerciseKind,
@@ -991,36 +992,7 @@ export function SessionPlayer({
       : null;
 
   // Strip redundant instruction sentences where the prompt/options already explain the task
-  const visiblePromptQuestion = (() => {
-    switch (current.kind) {
-      case "teach_card":
-      case "meaning_choice":
-      case "arabic_choice":
-      case "contrast_pick":
-      case "verb_drill":
-      case "audio_first_pick":
-      case "minimal_pair_snipe":
-      case "dictation_arabizi":
-      case "dictation":
-      case "tile_build":
-      case "clitic_surgery":
-      case "register_swap":
-        return null;
-      case "type_arabizi":
-        return "Type how it sounds";
-      case "type_arabic":
-        return "Type in Arabic";
-      default:
-        return (
-          current.promptQuestion
-            ?.replace(/\s*\(press \? for a nudge\)/gi, "")
-            .replace(/\s*\(hint:\s*Tab\)/gi, "")
-            .replace(/\s*\(harakat optional\)/gi, "")
-            .replace(/:\s*$/, "")
-            .trim() || null
-        );
-    }
-  })();
+  const visiblePromptQuestion = getVisiblePromptQuestion(current);
 
   const hintText =
     hintLevel === 1

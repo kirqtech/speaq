@@ -111,14 +111,14 @@ export function SessionSummaryView({
 
   return (
     <div
-      className={`mx-auto flex w-full max-w-[44rem] flex-col gap-5 pb-36 pt-2 sm:py-4 ${
+      className={`mx-auto flex w-full max-w-[44rem] flex-col gap-3 pb-24 pt-1 sm:gap-4 sm:py-4 sm:pb-28 ${
         reducedMotion ? "" : "animate-fade-up"
       }`}
     >
       {/* Hero Summary Card — recycled from Today / Path / Lab */}
-      <section className="hero-surface hero-lattice overflow-hidden p-5 sm:p-8">
-        <div className="relative z-[1] flex flex-col gap-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
+      <section className="hero-surface hero-lattice overflow-hidden p-4 sm:p-6">
+        <div className="relative z-[1] flex flex-col gap-3.5 sm:gap-5">
+          <div className="flex flex-wrap items-start justify-between gap-3 sm:gap-4">
             <div className="min-w-0 flex-1">
               <p
                 className="m-0 text-[12px] font-medium tracking-[0.02em]"
@@ -128,31 +128,31 @@ export function SessionSummaryView({
               >
                 {eyebrow}
               </p>
-              <h2 className="font-display-serif m-0 mt-2 text-balance text-[1.85rem] font-medium leading-[1.1] text-[var(--text)] sm:text-[2.35rem]">
+              <h2 className="font-display-serif m-0 mt-1 text-balance text-[1.6rem] font-medium leading-[1.1] text-[var(--text)] sm:mt-2 sm:text-[2.25rem]">
                 {headline}
               </h2>
-              <p className="m-0 mt-2.5 max-w-[30rem] text-[0.9rem] leading-relaxed text-[var(--text-soft)]">
+              <p className="m-0 mt-1.5 max-w-[30rem] text-[0.84rem] leading-snug text-[var(--text-soft)] sm:mt-2 sm:text-[0.9rem] sm:leading-relaxed">
                 {subline}
               </p>
             </div>
 
             <div className="shrink-0 text-right">
               <div
-                className="font-display-serif text-[2.65rem] font-medium leading-none tabular-nums sm:text-[3.1rem]"
+                className="font-display-serif text-[2.25rem] font-medium leading-none tabular-nums sm:text-[3rem]"
                 style={{
                   color: isSuccess ? "var(--text)" : "var(--accent-strong)",
                 }}
               >
                 {clampedPct}%
               </div>
-              <div className="mt-1.5 text-[11px] font-medium text-[var(--muted)]">
+              <div className="mt-1 text-[11px] font-medium text-[var(--muted)] sm:mt-1.5">
                 First-try
               </div>
             </div>
           </div>
 
           {/* Calm hairline progress bar */}
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-1.5 sm:gap-2">
             <div className="flex items-center justify-between text-[11.5px] text-[var(--muted)]">
               <span>{progressLabel}</span>
               <span
@@ -180,19 +180,19 @@ export function SessionSummaryView({
           </div>
 
           {/* Clean tonal stat cells */}
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5">
             {stats.map((stat) => (
               <div
                 key={stat.label}
-                className="rounded-[14px] border border-white/[0.06] bg-white/[0.03] px-3.5 py-3 text-left"
+                className="rounded-[12px] border border-white/[0.06] bg-white/[0.03] px-2 py-2 text-left sm:rounded-[14px] sm:px-3.5 sm:py-2.5"
               >
-                <div className="text-[11px] font-medium text-[var(--muted)]">
+                <div className="truncate text-[10px] font-medium text-[var(--muted)] sm:text-[11px]">
                   {stat.label}
                 </div>
-                <div className="mt-1 flex items-baseline gap-1 font-display-serif text-[1.45rem] font-medium leading-none tabular-nums text-[var(--text)]">
+                <div className="mt-0.5 flex items-baseline gap-0.5 font-display-serif text-[1.15rem] font-medium leading-none tabular-nums text-[var(--text)] sm:mt-1 sm:gap-1 sm:text-[1.4rem]">
                   <span>{stat.value}</span>
                   {stat.unit && (
-                    <span className="text-[11.5px] font-normal text-[var(--muted)]" style={{ fontFamily: "var(--font-ui)" }}>
+                    <span className="text-[10px] font-normal text-[var(--muted)] sm:text-[11.5px]" style={{ fontFamily: "var(--font-ui)" }}>
                       {stat.unit}
                     </span>
                   )}
@@ -204,7 +204,7 @@ export function SessionSummaryView({
       </section>
 
       {/* Round Review Card */}
-      <section className="surface-card flex flex-col gap-3.5 rounded-[18px] p-4 sm:p-5">
+      <section className="surface-card flex flex-col gap-2.5 rounded-[18px] p-3 sm:gap-3.5 sm:p-5">
         <div
           role="tablist"
           aria-label="Round review filter"
@@ -216,7 +216,7 @@ export function SessionSummaryView({
             aria-selected={reviewTab === "mistakes"}
             onClick={() => onChangeReviewTab("mistakes")}
             style={reviewTab === "mistakes" ? ACTIVE_TAB_STYLE : undefined}
-            className={`inline-flex min-h-[40px] items-center justify-center rounded-[9px] px-4 text-[0.82rem] font-medium transition-colors ${
+            className={`inline-flex min-h-[36px] items-center justify-center rounded-[9px] px-4 text-[0.82rem] font-medium transition-colors sm:min-h-[40px] ${
               reviewTab === "mistakes"
                 ? "text-[var(--text)]"
                 : "text-[var(--muted)] hover:text-[var(--text-soft)]"
@@ -230,7 +230,7 @@ export function SessionSummaryView({
             aria-selected={reviewTab === "all"}
             onClick={() => onChangeReviewTab("all")}
             style={reviewTab === "all" ? ACTIVE_TAB_STYLE : undefined}
-            className={`inline-flex min-h-[40px] items-center justify-center rounded-[9px] px-4 text-[0.82rem] font-medium transition-colors ${
+            className={`inline-flex min-h-[36px] items-center justify-center rounded-[9px] px-4 text-[0.82rem] font-medium transition-colors sm:min-h-[40px] ${
               reviewTab === "all"
                 ? "text-[var(--text)]"
                 : "text-[var(--muted)] hover:text-[var(--text-soft)]"
@@ -241,11 +241,11 @@ export function SessionSummaryView({
         </div>
 
         {list.length === 0 ? (
-          <p className="m-0 py-6 text-center text-[0.86rem] text-[var(--muted)]">
+          <p className="m-0 py-4 text-center text-[0.86rem] text-[var(--muted)] sm:py-6">
             Clean round — nothing missed on the first try.
           </p>
         ) : (
-          <ul className="m-0 flex max-h-[18rem] list-none flex-col gap-2 overflow-y-auto p-0">
+          <ul className="m-0 flex max-h-[11rem] list-none flex-col gap-1.5 overflow-y-auto p-0 sm:max-h-[16rem] sm:gap-2">
             {list.map((entry, idx) => {
               const tr = entry.exercise.expectedTranslit[0];
               const showEntryTr = Boolean(
@@ -258,7 +258,7 @@ export function SessionSummaryView({
               return (
                 <li
                   key={idx}
-                  className={`rounded-[12px] border border-white/[0.06] border-l-2 bg-white/[0.025] px-3.5 py-2.5 ${
+                  className={`rounded-[12px] border border-white/[0.06] border-l-2 bg-white/[0.025] px-3 py-2 sm:px-3.5 sm:py-2.5 ${
                     entry.wasCorrect
                       ? "border-l-[var(--correct)]"
                       : "border-l-[var(--error)]"

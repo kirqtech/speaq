@@ -455,8 +455,10 @@ export function ChoiceAndListenViews({
           <input
             ref={inputRef}
             type="text"
+            inputMode="text"
+            enterKeyHint="done"
             dir={dir === "rtl" ? (/[\u0600-\u06FF]/.test(typedInput) ? "rtl" : "ltr") : dir}
-            lang={dir === "ltr" ? htmlLang : undefined}
+            lang={dir === "rtl" ? (/[\u0600-\u06FF]/.test(typedInput) ? htmlLang : "en") : htmlLang}
             value={typedInput}
             disabled={feedback}
             onChange={(e) => onChangeTypedInput(e.target.value)}
@@ -465,7 +467,7 @@ export function ChoiceAndListenViews({
             }
             autoComplete="off"
             autoCorrect="off"
-            autoCapitalize="off"
+            autoCapitalize="none"
             spellCheck={false}
             className={`w-full rounded-[14px] border bg-black/70 px-4 py-3 text-center text-[1.125rem] tracking-[0.01em] focus:outline-none ${
               !typedInput

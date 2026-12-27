@@ -1824,3 +1824,18 @@ html.reduced-motion *::after {
     padding-bottom: 0;
   }
 }
+
+/* Hide native scrollbar chrome on mobile and coarse-pointer devices while
+   keeping thin dark scrollbars intact on desktop. */
+@media (max-width: 639px), (pointer: coarse) {
+  * {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  *::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+}
