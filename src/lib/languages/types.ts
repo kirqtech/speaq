@@ -137,7 +137,11 @@ export interface DialectVariantMeta {
 
 export interface PackFeatures {
   hasHarakatFading: boolean;
+  hasDisplayFading?: boolean;
   hasArabizi: boolean;
+  hasTranslitMode?: boolean;
+  nativeScriptLabel?: string;
+  translitLabel?: string;
   hasMorphologyLab: boolean;
   hasCliticSurgery: boolean;
   hasMinimalPairs: boolean;
