@@ -3,20 +3,22 @@ import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { createSession, hashPassword, normalizeUsername } from "@/lib/auth";
+import { getTrackMeta, resolveTrackId } from "@/lib/languages/registry";
+import type { TrackId } from "@/lib/languages/types";
 import { checkRateLimit, extractClientIp } from "@/lib/rate-limit";
 
 const REGISTER_WINDOW_MS = 60 * 60 * 1000;
 const REGISTER_IP_MAX = 10;
 
-function readDialectCookie(req: Request): "algerian" | "shami" {
+function readDialectCookie(req: Request): TrackId {
   const cookieHeader = req.headers.get("cookie") ?? "";
   for (const part of cookieHeader.split(";")) {
     const trimmed = part.trim();
     if (!trimmed.startsWith("speaq_dialect=")) continue;
     const raw = trimmed.slice("speaq_dialect=".length).trim();
-    return raw === "shami" ? "shami" : "algerian";
+    return resolveTrackId(raw);
   }
-  return "algerian";
+  return resolveTrackId(null);
 }
 
 const registerSchema = z.object({
@@ -107,9 +109,10 @@ export async function POST(req: Request) {
     }
 
     const activeDialect = readDialectCookie(req);
+    const activeLanguage = getTrackMeta(activeDialect).languageId;
     await db
       .insert(schema.userPreferences)
-      .values({ userId: user.id, activeDialect })
+      .values({ userId: user.id, activeDialect, activeLanguage })
       .onConflictDoNothing();
     await createSession(user.id, req.headers.get("user-agent"));
 

@@ -4,10 +4,11 @@ import { eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getSessionUser } from "@/lib/auth";
 import { todayIsoDate } from "@/lib/ai/models";
+import { trackIdSchema } from "@/lib/languages/registry";
 
 const bodySchema = z.object({
   passageId: z.string().min(1),
-  dialectId: z.enum(["shami", "algerian"]),
+  dialectId: trackIdSchema,
   scorePct: z.number().min(0).max(100),
   wasPlain: z.boolean().default(false),
 });

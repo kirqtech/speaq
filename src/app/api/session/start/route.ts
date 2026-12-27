@@ -3,6 +3,7 @@ import { z } from "zod";
 import { and, asc, desc, eq, inArray, lte, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
+import { getTrackMeta, resolveTrackId, trackIdSchema } from "@/lib/languages/registry";
 import {
   allowedVerbTensesForUnit,
   buildAudioFirstExercise,
@@ -129,7 +130,7 @@ const startSchema = z.object({
     "ear_pairs",
     "dialogue_sprint",
   ]),
-  dialectId: z.enum(["shami", "algerian"]).optional(),
+  dialectId: trackIdSchema.optional(),
   skillId: z.string().optional(),
   unitId: z.string().optional(),
   stageNumber: z.number().int().min(1).max(5).optional(),
@@ -167,8 +168,7 @@ export async function POST(req: Request) {
     }
 
     const prefs = await ensureUserPreferences(user.id);
-    const dialectId =
-      parsed.data.dialectId ?? (prefs.activeDialect === "algerian" ? "algerian" : "shami");
+    const dialectId = resolveTrackId(parsed.data.dialectId, prefs.activeDialect);
     const harakatMode =
       parsed.data.harakatMode ?? (prefs.harakatMode as "adaptive" | "full" | "plain");
     const mode = parsed.data.mode;
@@ -346,7 +346,7 @@ export async function POST(req: Request) {
           includeRuleIntro,
         });
       });
-      sessionTitle = `${dialectId === "shami" ? "Shami" : "Darja"} Morphology Lab`;
+      sessionTitle = `${getTrackMeta(dialectId).shortName} Morphology Lab`;
     } else if (mode === "verbs") {
       const allowedUnitIds = allowedUnitIdsUpTo(Math.max(3, maxStartedUnitNumber));
       const allVerbs = (await db
@@ -376,7 +376,7 @@ export async function POST(req: Request) {
         });
         if (ex) exercises.push(ex);
       }
-      sessionTitle = `${dialectId === "shami" ? "Shami" : "Darja"} Verb Lab`;
+      sessionTitle = `${getTrackMeta(dialectId).shortName} Verb Lab`;
     } else if (mode === "contrast") {
       const pairs = shuffle(await db.select().from(schema.contrastPairs)) as ContrastPairRow[];
       const selected = pairs.slice(0, targetCount);
@@ -444,7 +444,7 @@ export async function POST(req: Request) {
       });
       sessionTitle = "Shami ↔ Darja Contrast Trainer";
     } else if (mode === "dialogue_sprint") {
-      const dialectLabel = dialectId === "shami" ? "Shami" : "Darja";
+      const dialectLabel = getTrackMeta(dialectId).shortName;
       const allScenarios = (await db
         .select()
         .from(schema.scenarios)
@@ -478,7 +478,7 @@ export async function POST(req: Request) {
 
       sessionTitle = `${dialectLabel} Dialogue Sprint`;
     } else if (mode === "listening" || mode === "ear_pairs") {
-      const dialectLabel = dialectId === "shami" ? "Shami" : "Darja";
+      const dialectLabel = getTrackMeta(dialectId).shortName;
       const activePhonoTags = Array.from(activeErrorTags).filter((t) =>
         PHONOLOGICAL_ERROR_TAGS.has(t)
       );
@@ -1375,7 +1375,7 @@ export async function POST(req: Request) {
           ? [ex]
           : [buildTeachCard({ item, dialectId, index: idx }), ex];
       });
-      sessionTitle = `Adaptive Mixed ${dialectId === "shami" ? "Shami" : "Darja"}`;
+      sessionTitle = `Adaptive Mixed ${getTrackMeta(dialectId).shortName}`;
     }
 
     if (exercises.length === 0) {

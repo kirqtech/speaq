@@ -5,6 +5,7 @@ import { getDb, schema } from "@/db";
 import type { VoiceTranscriptEntry } from "@/db/schema";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
 import { BYOK_REQUIRED_CODE, resolveGeminiKey } from "@/lib/ai/byok";
+import { resolveTrackId, trackIdSchema } from "@/lib/languages/registry";
 import { generateVoiceCallDebrief, type VoiceDebriefTranscriptTurn } from "@/lib/ai/gemini";
 
 const transcriptItemSchema = z.union([
@@ -21,7 +22,7 @@ const transcriptItemSchema = z.union([
 ]);
 
 const liveDebriefSchema = z.object({
-  dialectId: z.enum(["shami", "algerian"]).optional(),
+  dialectId: trackIdSchema.optional(),
   unitId: z.string().trim().min(1).max(100).nullable().optional(),
   scenarioSlug: z.string().trim().min(1).max(120).nullable().optional(),
   scenarioTitle: z.string().trim().min(1).max(160).nullable().optional(),
@@ -48,8 +49,7 @@ export async function POST(req: Request) {
     }
 
     const prefs = await ensureUserPreferences(user.id);
-    const dialectId =
-      parsed.data.dialectId ?? (prefs.activeDialect === "algerian" ? "algerian" : "shami");
+    const dialectId = resolveTrackId(parsed.data.dialectId, prefs.activeDialect);
     const db = getDb();
 
     const [unitRows, unitLexemeRows, scenarioRows, activeErrorRows] = await Promise.all([

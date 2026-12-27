@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { and, desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
+import { isValidTrackId, resolveTrackId } from "@/lib/languages/registry";
 
 export async function GET(req: Request) {
   try {
@@ -10,12 +11,12 @@ export async function GET(req: Request) {
 
     const { searchParams } = new URL(req.url);
     const dialectParam = searchParams.get("dialect");
-    let dialectId: "shami" | "algerian";
-    if (dialectParam === "algerian" || dialectParam === "shami") {
+    let dialectId;
+    if (isValidTrackId(dialectParam)) {
       dialectId = dialectParam;
     } else {
       const prefs = await ensureUserPreferences(user.id);
-      dialectId = prefs.activeDialect === "algerian" ? "algerian" : "shami";
+      dialectId = resolveTrackId(null, prefs.activeDialect);
     }
 
     const rawLimit = Number(searchParams.get("limit") ?? "20");

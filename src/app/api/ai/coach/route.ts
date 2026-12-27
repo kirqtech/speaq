@@ -6,10 +6,11 @@ import {
   BYOK_REQUIRED_MESSAGE,
   resolveGeminiKey,
 } from "@/lib/ai/byok";
+import { trackIdSchema } from "@/lib/languages/registry";
 import { generateDeepExplanation } from "@/lib/ai/gemini";
 
 const coachSchema = z.object({
-  dialectId: z.enum(["shami", "algerian"]),
+  dialectId: trackIdSchema,
   userAnswer: z.string().min(1).max(300),
   expectedArabic: z.string().min(1).max(300),
   expectedTranslit: z.string().max(200).default(""),

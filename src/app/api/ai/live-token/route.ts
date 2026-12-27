@@ -8,10 +8,11 @@ import {
   BYOK_REQUIRED_MESSAGE,
   resolveGeminiKey,
 } from "@/lib/ai/byok";
+import { resolveTrackId, trackIdSchema } from "@/lib/languages/registry";
 import { createLiveVoiceToken } from "@/lib/ai/gemini";
 
 const liveSchema = z.object({
-  dialectId: z.enum(["shami", "algerian"]).optional(),
+  dialectId: trackIdSchema.optional(),
   unitId: z.string().trim().min(1).max(100).optional(),
   scenarioSlug: z.string().trim().min(1).max(120).optional(),
   scenarioContext: z.string().trim().max(400).optional(),
@@ -36,8 +37,7 @@ export async function POST(req: Request) {
     }
 
     const prefs = await ensureUserPreferences(user.id);
-    const dialectId =
-      parsed.data.dialectId ?? (prefs.activeDialect === "algerian" ? "algerian" : "shami");
+    const dialectId = resolveTrackId(parsed.data.dialectId, prefs.activeDialect);
     const db = getDb();
 
     const [unitRows, unitLexemeRows, scenarioRows, seenLexemeRows, activeErrorRows] =
