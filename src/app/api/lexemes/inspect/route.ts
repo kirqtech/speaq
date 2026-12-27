@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { and, eq, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getSessionUser } from "@/lib/auth";
+import { resolveTrackId } from "@/lib/languages/registry";
 import { stripArabicDiacritics } from "@/lib/arabic/translit";
 
 function candidateStems(word: string): string[] {
@@ -56,7 +57,7 @@ export async function GET(req: Request) {
 
     const { searchParams } = new URL(req.url);
     const rawWord = searchParams.get("q") ?? "";
-    const dialectId = searchParams.get("dialect") === "algerian" ? "algerian" : "shami";
+    const dialectId = resolveTrackId(searchParams.get("dialect"));
     const stems = candidateStems(rawWord);
 
     if (!stems.length) {

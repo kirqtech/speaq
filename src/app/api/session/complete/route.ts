@@ -3,13 +3,14 @@ import { z } from "zod";
 import { and, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getSessionUser } from "@/lib/auth";
+import { trackIdSchema } from "@/lib/languages/registry";
 import { todayIsoDate } from "@/lib/ai/models";
 import { getStagePassThreshold } from "@/lib/engine/adaptive-policy";
 import { Rating, scheduleFsrsReview } from "@/lib/fsrs/scheduler";
 
 const completeSchema = z.object({
   sessionId: z.string().uuid().nullable().optional(),
-  dialectId: z.enum(["shami", "algerian"]),
+  dialectId: trackIdSchema,
   mode: z.string(),
   skillId: z.string().nullable().optional(),
   unitId: z.string().nullable().optional(),

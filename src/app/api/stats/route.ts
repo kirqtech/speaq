@@ -4,27 +4,13 @@ import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
 import { resolveGeminiKey } from "@/lib/ai/byok";
 import { getQuotaStatus } from "@/lib/ai/models";
+import { friendlyErrorTag } from "@/lib/copy";
+import { resolveTrackId } from "@/lib/languages/registry";
 import {
   computeAxisReadiness,
   getLexemeTrackStatus,
   type FsrsSnapshot,
 } from "@/lib/engine/adaptive-policy";
-
-const ERROR_TAG_LABELS: Record<string, string> = {
-  negation_sh_drop: "Negation Wrap (-ش)",
-  dialect_leak: "Cross-Dialect Leak",
-  fusha_leak: "Fusha / Formal Leak",
-  gender_flip: "Gender / Pronoun Suffix",
-  guttural_mix: "Throat Consonants (ع / ح / خ)",
-  emphatic_mix: "Emphatic Letters (ص / ط / ض)",
-  vowel_length: "Vowel Length & Color",
-  shadda_miss: "Shadda (Doubled Letter)",
-  prefix_verb: "Verb Prefix (b- / n-)",
-  suffix_pronoun: "Attached Pronoun Suffix",
-  word_order: "Word Order (RTL)",
-  vocab_recall: "Vocabulary Recall",
-  other: "Other Pattern",
-};
 
 const GRAMMAR_EXERCISE_TYPES = [
   "verb_drill",
@@ -35,17 +21,6 @@ const GRAMMAR_EXERCISE_TYPES = [
   "cloze",
   "tile_build",
 ];
-
-function labelForErrorTag(tag: string): string {
-  return (
-    ERROR_TAG_LABELS[tag] ??
-    tag
-      .split("_")
-      .filter(Boolean)
-      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-      .join(" ")
-  );
-}
 
 function mapCefrBand(band: string): "A0" | "A1" | "A2" | null {
   const upper = band.trim().toUpperCase();
@@ -70,13 +45,7 @@ export async function GET(req: Request) {
 
     const { searchParams } = new URL(req.url);
     const prefs = await ensureUserPreferences(user.id);
-    const dialectParam = searchParams.get("dialect");
-    const dialectId =
-      dialectParam === "algerian" || dialectParam === "shami"
-        ? dialectParam
-        : prefs.activeDialect === "algerian"
-          ? "algerian"
-          : "shami";
+    const dialectId = resolveTrackId(searchParams.get("dialect"), prefs.activeDialect);
 
     const db = getDb();
     const today = new Date();
@@ -512,7 +481,7 @@ export async function GET(req: Request) {
         const lastSeenDate = mastery?.lastSeenAt ?? eventMeta?.lastSeenAt ?? null;
         return {
           errorTag,
-          label: labelForErrorTag(errorTag),
+          label: friendlyErrorTag(errorTag, dialectId),
           totalMisses,
           recoveryStreak,
           cured,

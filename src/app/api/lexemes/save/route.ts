@@ -3,10 +3,11 @@ import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { getSessionUser } from "@/lib/auth";
 import { stripArabicDiacritics } from "@/lib/arabic/translit";
+import { trackIdSchema } from "@/lib/languages/registry";
 import { scheduleFsrsReview, Rating } from "@/lib/fsrs/scheduler";
 
 const saveSchema = z.object({
-  dialectId: z.enum(["shami", "algerian"]),
+  dialectId: trackIdSchema,
   arabic: z.string().trim().min(1).max(160),
   plain: z.string().trim().optional(),
   translit: z.string().trim().min(1).max(160),

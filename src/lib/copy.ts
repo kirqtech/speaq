@@ -2,6 +2,12 @@
  * Human Copy Dictionary — zero internal error codes, schema keys, or FSRS jargon in the UI.
  */
 
+import {
+  GENERIC_ERROR_TAG_LABELS,
+  GENERIC_ERROR_TAG_TIPS,
+} from "@/lib/languages/defaults";
+import { getDiagnosticsForTrack } from "@/lib/languages/registry";
+
 export const ERROR_TAG_LABELS = {
   negation_sh_drop: "Missing final -sh",
   guttural_mix: "Throat sounds (ح / ع)",
@@ -75,16 +81,38 @@ function humanizeFallback(raw: string): string {
   return spaced.charAt(0).toUpperCase() + spaced.slice(1).toLowerCase();
 }
 
-export function friendlyErrorTag(tag: string | null | undefined): string {
+export function friendlyErrorTag(
+  tag: string | null | undefined,
+  trackId?: string | null
+): string {
   if (!tag) return ERROR_TAG_LABELS.other;
+  if (trackId) {
+    const diag = getDiagnosticsForTrack(trackId);
+    if (tag in diag.errorTagLabels) return diag.errorTagLabels[tag]!;
+    if (tag in GENERIC_ERROR_TAG_LABELS) return GENERIC_ERROR_TAG_LABELS[tag]!;
+    return humanizeFallback(tag);
+  }
   const labels: Record<string, string> = ERROR_TAG_LABELS;
-  return labels[tag] ?? humanizeFallback(tag);
+  return labels[tag] ?? GENERIC_ERROR_TAG_LABELS[tag] ?? humanizeFallback(tag);
 }
 
-export function friendlyErrorTip(tag: string | null | undefined): string {
+export function friendlyErrorTip(
+  tag: string | null | undefined,
+  trackId?: string | null
+): string {
   if (!tag) return ERROR_TAG_TIPS.other;
+  if (trackId) {
+    const diag = getDiagnosticsForTrack(trackId);
+    if (tag in diag.errorTagTips) return diag.errorTagTips[tag]!;
+    if (tag in GENERIC_ERROR_TAG_TIPS) return GENERIC_ERROR_TAG_TIPS[tag]!;
+    return "Slow down on this pattern and say it out loud once before moving on.";
+  }
   const tips: Record<string, string> = ERROR_TAG_TIPS;
-  return tips[tag] ?? "Slow down on this pattern and say it out loud once before moving on.";
+  return (
+    tips[tag] ??
+    GENERIC_ERROR_TAG_TIPS[tag] ??
+    "Slow down on this pattern and say it out loud once before moving on."
+  );
 }
 
 export function friendlyModeName(mode: string | null | undefined): string {

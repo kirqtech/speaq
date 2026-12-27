@@ -1,4 +1,4 @@
-import type { DialectId } from "@/db/schema";
+import type { TrackId } from "@/lib/languages/types";
 import type { FSRSCardSkill } from "@/lib/fsrs/scheduler";
 
 export type { FSRSCardSkill };
@@ -36,7 +36,7 @@ export interface ExerciseItem {
   id: string;
   kind: ExerciseKind;
   skill: FSRSCardSkill;
-  dialectId: DialectId;
+  dialectId: TrackId;
   lexemeId: string;
   promptBadge: string;
   promptQuestion: string;
@@ -138,7 +138,7 @@ export interface SessionConfig {
     | "mistakes"
     | "morphology"
     | "ai_custom";
-  dialectId: DialectId;
+  dialectId: TrackId;
   skillId?: string;
   unitId?: string;
   stageNumber?: number;

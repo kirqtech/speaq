@@ -4,11 +4,13 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
 import {
-  matchArabiziInput,
-  matchArabicScript,
+  getDiagnosticsForTrack,
+  getPackForTrack,
+  trackIdSchema,
+} from "@/lib/languages/registry";
+import {
   normalizeArabicForComparison,
 } from "@/lib/arabic/translit";
-import { classifyAnswerError, errorTagsForGrammarTag } from "@/lib/arabic/diagnostics";
 import {
   createIntroducedCardSnapshot,
   ratingFromOutcome,
@@ -22,7 +24,7 @@ import { buildMorphologyExercise } from "@/lib/engine/exercise-generator";
 import type { MorphologyRow } from "@/lib/engine/types";
 
 const answerSchema = z.object({
-  dialectId: z.enum(["shami", "algerian"]),
+  dialectId: trackIdSchema,
   lexemeId: z.string(),
   exerciseKind: z.enum([
     "teach_card",
@@ -75,6 +77,7 @@ export async function POST(req: Request) {
 
     const p = parsed.data;
     const prefs = await ensureUserPreferences(user.id);
+    const pack = getPackForTrack(p.dialectId);
 
     let wasCorrect = false;
     let verdict: "correct" | "almost" | "wrong" | "fusha_leak" | "dialect_leak" = "wrong";
@@ -120,24 +123,17 @@ export async function POST(req: Request) {
         normalizeArabicForComparison(p.expectedArabic);
       verdict = wasCorrect ? "correct" : "wrong";
     } else if (p.exerciseKind === "free_translate") {
-      const hasArabic = /[\u0600-\u06FF]/.test(p.userInput);
-      if (hasArabic) {
-        const res = matchArabicScript(p.expectedArabic, p.userInput);
-        wasCorrect = res.complete;
-        verdict = wasCorrect ? "correct" : "wrong";
-      } else {
-        const res = matchArabiziInput(
-          p.expectedArabic,
-          p.expectedTranslit,
-          p.userInput,
-          p.dialectId,
-          prefs.arabiziSettings,
-          true
-        );
-        wasCorrect = res.complete;
-        verdict = wasCorrect ? "correct" : "wrong";
-        softNote = res.softNote ?? null;
-      }
+      const graded = pack.matcher.gradeTextInput({
+        trackId: p.dialectId,
+        expectedTarget: p.expectedArabic,
+        expectedTranslit: p.expectedTranslit,
+        userInput: p.userInput,
+        arabiziSettings: prefs.arabiziSettings,
+        fuzzy: true,
+      });
+      wasCorrect = graded.complete;
+      verdict = wasCorrect ? "correct" : "wrong";
+      softNote = graded.softNote ?? null;
       if (!wasCorrect) {
         const resolvedKey = await resolveGeminiKey({ userId: user.id, req });
         if (resolvedKey.apiKey && resolvedKey.source === "byok") {
@@ -164,26 +160,20 @@ export async function POST(req: Request) {
       }
     } else if (p.exerciseKind === "type_arabic") {
       scriptMode = "arabic";
-      wasCorrect = matchArabicScript(p.expectedArabic, p.userInput).complete;
+      wasCorrect = pack.matcher.matchNativeScript(p.expectedArabic, p.userInput).complete;
       verdict = wasCorrect ? "correct" : "wrong";
     } else {
-      const hasArabicChars = /[\u0600-\u06FF]/.test(p.userInput);
-      if (hasArabicChars) {
-        scriptMode = "arabic";
-        wasCorrect = matchArabicScript(p.expectedArabic, p.userInput).complete;
-      } else {
-        scriptMode = "latin";
-        const res = matchArabiziInput(
-          p.expectedArabic,
-          p.expectedTranslit,
-          p.userInput,
-          p.dialectId,
-          prefs.arabiziSettings,
-          true
-        );
-        wasCorrect = res.complete;
-        softNote = res.softNote ?? null;
-      }
+      const graded = pack.matcher.gradeTextInput({
+        trackId: p.dialectId,
+        expectedTarget: p.expectedArabic,
+        expectedTranslit: p.expectedTranslit,
+        userInput: p.userInput,
+        arabiziSettings: prefs.arabiziSettings,
+        fuzzy: true,
+      });
+      scriptMode = graded.scriptMode;
+      wasCorrect = graded.complete;
+      softNote = graded.softNote ?? null;
       verdict = wasCorrect ? "correct" : "wrong";
     }
 
@@ -247,10 +237,10 @@ export async function POST(req: Request) {
                       : "Coach feedback",
               explanation: aiExplanation,
             }
-          : classifyAnswerError({
-              dialectId: p.dialectId,
+          : getDiagnosticsForTrack(p.dialectId).classifyAnswerError({
+              trackId: p.dialectId,
               userAnswer: p.userInput,
-              expectedArabic: p.expectedArabic,
+              expectedTarget: p.expectedArabic,
               expectedTranslit: p.expectedTranslit[0],
               scriptMode,
             });
@@ -307,7 +297,7 @@ export async function POST(req: Request) {
     } else if (wasCorrect && p.exerciseKind !== "teach_card") {
       const cureTags = new Set<string>();
       if (p.errorTagTarget) cureTags.add(p.errorTagTarget);
-      for (const t of errorTagsForGrammarTag(lexRow?.grammarTag)) cureTags.add(t);
+      for (const t of getDiagnosticsForTrack(p.dialectId).errorTagsForGrammarTag(lexRow?.grammarTag)) cureTags.add(t);
       if (cureTags.size > 0) {
         await db
           .update(schema.userErrorMastery)

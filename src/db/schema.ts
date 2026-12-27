@@ -11,6 +11,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+export type { LanguageId, TextDirection, TrackId } from "@/lib/languages/types";
 export type DialectId = "shami" | "algerian";
 export type ArabiziSettings = {
   gh: "gh" | "3'";
@@ -139,7 +140,8 @@ export const userPreferences = pgTable("user_preferences", {
   userId: uuid("user_id")
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),
-  activeDialect: text("active_dialect").notNull().default("shami"),
+  activeLanguage: text("active_language").notNull().default("arabic"),
+  activeDialect: text("active_dialect").notNull().default("algerian"),
   arabicFont: text("arabic_font").notNull().default("modern"),
   arabicSize: text("arabic_size").notNull().default("M"),
   harakatMode: text("harakat_mode").notNull().default("adaptive"),
@@ -164,7 +166,9 @@ export const userPreferences = pgTable("user_preferences", {
 // ---------------------------------------------------------------------------
 
 export const dialects = pgTable("dialects", {
-  id: text("id").primaryKey(),
+  id: text("id").primaryKey(), // flat TrackId (e.g., "shami", "algerian", future "german" / "bulgarian" / "lithuanian")
+  languageId: text("language_id").notNull().default("arabic"),
+  dir: text("dir").notNull().default("rtl"), // "rtl" | "ltr"
   name: text("name").notNull(),
   nativeName: text("native_name").notNull(),
   shortName: text("short_name").notNull(),
@@ -259,6 +263,7 @@ export const lexemes = pgTable(
     unitId: text("unit_id").references(() => units.id, { onDelete: "set null" }),
     skillId: text("skill_id").references(() => skills.id, { onDelete: "set null" }),
     kind: text("kind").notNull().default("word"), // word | chunk | phrase | sentence
+    // Legacy column names retained for zero-downtime migration; hold primary target script text (with/without diacritics).
     arabicVoweled: text("arabic_voweled").notNull(),
     arabicPlain: text("arabic_plain").notNull(),
     translit: jsonb("translit").$type<string[]>().notNull().default([]),

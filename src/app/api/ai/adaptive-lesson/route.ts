@@ -8,11 +8,12 @@ import {
   BYOK_REQUIRED_MESSAGE,
   resolveGeminiKey,
 } from "@/lib/ai/byok";
+import { getTrackMeta, resolveTrackId, trackIdSchema } from "@/lib/languages/registry";
 import { generateAdaptiveReinforcementLesson } from "@/lib/ai/gemini";
 import type { ExerciseItem } from "@/lib/engine/types";
 
 const reqSchema = z.object({
-  dialectId: z.enum(["shami", "algerian"]).optional(),
+  dialectId: trackIdSchema.optional(),
 });
 
 function shuffle<T>(arr: T[]): T[] {
@@ -32,12 +33,10 @@ export async function POST(req: Request) {
     const body = await req.json().catch(() => ({}));
     const parsed = reqSchema.safeParse(body);
     const prefs = await ensureUserPreferences(user.id);
-    const dialectId =
-      parsed.success && parsed.data.dialectId
-        ? parsed.data.dialectId
-        : prefs.activeDialect === "algerian"
-          ? "algerian"
-          : "shami";
+    const dialectId = resolveTrackId(
+      parsed.success ? parsed.data.dialectId : undefined,
+      prefs.activeDialect
+    );
 
     const db = getDb();
 
@@ -115,7 +114,7 @@ export async function POST(req: Request) {
           dialectId,
           lexemeId: `ai-custom-${idx}`,
           promptBadge: "AI Targeted · Synthesis",
-          promptQuestion: `Translate into natural ${dialectId === "shami" ? "Shami" : "Algerian Darja"}:`,
+          promptQuestion: `Translate into natural ${getTrackMeta(dialectId).prompts.displayLabel}:`,
           promptEn: d.englishPrompt,
           grammarNote: d.grammarNote,
           harakatStage: 0,

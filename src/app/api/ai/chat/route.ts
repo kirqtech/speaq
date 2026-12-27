@@ -8,6 +8,7 @@ import {
   BYOK_REQUIRED_MESSAGE,
   resolveGeminiKey,
 } from "@/lib/ai/byok";
+import { resolveTrackId, trackIdSchema } from "@/lib/languages/registry";
 import { generateRoleplayTurn } from "@/lib/ai/gemini";
 import { todayIsoDate } from "@/lib/ai/models";
 
@@ -15,7 +16,7 @@ const uuidSchema = z.string().uuid();
 
 const chatSchema = z.object({
   sessionId: z.string().uuid().optional(),
-  dialectId: z.enum(["shami", "algerian"]).optional(),
+  dialectId: trackIdSchema.optional(),
   scenarioId: z.string().optional(),
   message: z.string().trim().min(1).max(600),
 });
@@ -56,7 +57,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ messages });
   }
 
-  const dialectId = searchParams.get("dialect") === "algerian" ? "algerian" : "shami";
+  const dialectId = resolveTrackId(searchParams.get("dialect"));
   const sessions = await db
     .select()
     .from(schema.aiChatSessions)
@@ -84,7 +85,7 @@ export async function POST(req: Request) {
     }
 
     const prefs = await ensureUserPreferences(user.id);
-    const dialectId = parsed.data.dialectId ?? (prefs.activeDialect === "algerian" ? "algerian" : "shami");
+    const dialectId = resolveTrackId(parsed.data.dialectId, prefs.activeDialect);
     const db = getDb();
 
     let sessionId = parsed.data.sessionId;

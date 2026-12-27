@@ -1,4 +1,5 @@
 import type { ArabiziSettings, DialectId } from "@/db/schema";
+import { getTrackMeta } from "@/lib/languages/registry";
 
 export type ArabicFont = "modern" | "classical" | "display";
 export type HarakatMode = "adaptive" | "full" | "plain";
@@ -48,6 +49,9 @@ export const DEFAULT_PREFS: UserPrefsDTO = {
   arabiziSettings: { gh: "gh", kh: "kh", qaf: "q", haa: "7" },
 };
 
+const shamiMeta = getTrackMeta("shami");
+const algerianMeta = getTrackMeta("algerian");
+
 export const DIALECT_META: Record<
   DialectId,
   {
@@ -62,20 +66,20 @@ export const DIALECT_META: Record<
 > = {
   shami: {
     id: "shami",
-    name: "Shami (Levantine)",
-    shortName: "Shami",
-    nativeName: "شامي",
-    region: "Damascus · Beirut · Amman",
-    description: "Urban Levantine spoken Arabic — connected to your Nateq corpus (2,500+ entries).",
-    accent: "#10b981",
+    name: shamiMeta.name,
+    shortName: shamiMeta.shortName,
+    nativeName: shamiMeta.nativeName,
+    region: shamiMeta.region,
+    description: shamiMeta.description,
+    accent: shamiMeta.accent,
   },
   algerian: {
     id: "algerian",
-    name: "Algerian Darja",
-    shortName: "Darja",
-    nativeName: "دارجة",
-    region: "Algiers · Central",
-    description: "Authentic everyday Algiers Darja — راني, ن- prefix, ما...ش negation, تاع possessive.",
-    accent: "#de7d55",
+    name: algerianMeta.name,
+    shortName: algerianMeta.shortName,
+    nativeName: algerianMeta.nativeName,
+    region: algerianMeta.region,
+    description: algerianMeta.description,
+    accent: algerianMeta.accent,
   },
 };

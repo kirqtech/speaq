@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { and, asc, desc, eq, lte, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
+import { resolveTrackId } from "@/lib/languages/registry";
 import { todayIsoDate } from "@/lib/ai/models";
 import {
   computeUnitUnlockMap,
@@ -16,13 +17,7 @@ export async function GET(req: Request) {
 
     const { searchParams } = new URL(req.url);
     const prefs = await ensureUserPreferences(user.id);
-    const dialectParam = searchParams.get("dialect");
-    const dialectId =
-      dialectParam === "algerian" || dialectParam === "shami"
-        ? dialectParam
-        : prefs.activeDialect === "algerian"
-          ? "algerian"
-          : "shami";
+    const dialectId = resolveTrackId(searchParams.get("dialect"), prefs.activeDialect);
 
     const db = getDb();
     const now = new Date();

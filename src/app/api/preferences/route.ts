@@ -3,9 +3,10 @@ import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
+import { getTrackMeta, trackIdSchema } from "@/lib/languages/registry";
 
 const prefsSchema = z.object({
-  activeDialect: z.enum(["shami", "algerian"]).optional(),
+  activeDialect: trackIdSchema.optional(),
   arabicFont: z.enum(["modern", "classical", "display"]).optional(),
   arabicSize: z.string().min(1).max(16).optional(),
   harakatMode: z.enum(["adaptive", "full", "plain"]).optional(),
@@ -46,12 +47,19 @@ export async function PATCH(req: Request) {
 
   await ensureUserPreferences(user.id);
   const db = getDb();
+  const updatePayload = parsed.data.activeDialect
+    ? {
+        ...parsed.data,
+        activeLanguage: getTrackMeta(parsed.data.activeDialect).languageId,
+        updatedAt: new Date(),
+      }
+    : {
+        ...parsed.data,
+        updatedAt: new Date(),
+      };
   const [updated] = await db
     .update(schema.userPreferences)
-    .set({
-      ...parsed.data,
-      updatedAt: new Date(),
-    })
+    .set(updatePayload)
     .where(eq(schema.userPreferences.userId, user.id))
     .returning();
 

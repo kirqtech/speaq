@@ -9,10 +9,11 @@ import {
   BYOK_REQUIRED_MESSAGE,
   resolveGeminiKey,
 } from "@/lib/ai/byok";
+import { resolveTrackId, trackIdSchema } from "@/lib/languages/registry";
 import { generateMiniStory } from "@/lib/ai/gemini";
 
 const storySchema = z.object({
-  dialectId: z.enum(["shami", "algerian"]).optional(),
+  dialectId: trackIdSchema.optional(),
   topic: z.string().trim().min(2).max(120).default("ordering coffee and meeting a friend"),
 });
 
@@ -39,7 +40,7 @@ export async function POST(req: Request) {
     }
 
     const prefs = await ensureUserPreferences(user.id);
-    const dialectId = parsed.data.dialectId ?? (prefs.activeDialect === "algerian" ? "algerian" : "shami");
+    const dialectId = resolveTrackId(parsed.data.dialectId, prefs.activeDialect);
     const normalizedTopic = parsed.data.topic.toLowerCase();
     const db = getDb();
 

@@ -1,5 +1,5 @@
 import { estimateRetrievability } from "@/lib/fsrs/scheduler";
-import { errorTagsForGrammarTag } from "@/lib/arabic/diagnostics";
+import { getDiagnosticsForTrack } from "@/lib/languages/registry";
 
 export interface FsrsSnapshot {
   lexemeId: string;
@@ -52,8 +52,9 @@ export function computeAdaptivePriority(params: {
   activeErrorTags: Set<string>;
   avgLatencyMs?: number;
   now?: Date;
+  trackId?: string | null;
 }): number {
-  const { item, cards, activeErrorTags, avgLatencyMs = 0, now = new Date() } = params;
+  const { item, cards, activeErrorTags, avgLatencyMs = 0, now = new Date(), trackId } = params;
 
   // Unseen item gets strong exploration bonus, prioritizing core A1 high frequency first
   if (cards.length === 0) {
@@ -98,9 +99,9 @@ export function computeAdaptivePriority(params: {
   const listeningMissing = seenSkills.has("listening") ? 0 : 1;
   const trackBonus = coreMissing * 0.65 + listeningMissing * 0.45;
 
-  // Active unrecovered error-tag boost (wired via GRAMMAR_TAG_TO_ERROR_TAGS!)
+  // Active unrecovered error-tag boost (delegated via active LanguagePack diagnostics!)
   let errorTagBoost = 0;
-  const mappedTags = errorTagsForGrammarTag(item.grammarTag);
+  const mappedTags = getDiagnosticsForTrack(trackId).errorTagsForGrammarTag(item.grammarTag);
   if (mappedTags.some((t) => activeErrorTags.has(t))) errorTagBoost += 2.2;
   if (item.grammarTag && activeErrorTags.has(item.grammarTag)) errorTagBoost += 2.2;
   if (item.pos === "verb" && activeErrorTags.has("prefix_verb")) errorTagBoost += 1.2;

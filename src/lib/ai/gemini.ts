@@ -1,6 +1,8 @@
 import { GoogleGenAI, Modality, Type } from "@google/genai";
 import { z } from "zod";
-import type { ChatFeedback, DialectId, VoiceScorecard } from "@/db/schema";
+import { getDiagnosticsForTrack, getTrackMeta } from "@/lib/languages/registry";
+import type { TrackId } from "@/lib/languages/types";
+import type { ChatFeedback, VoiceScorecard } from "@/db/schema";
 import {
   ALLOWED_GEMINI_MODELS,
   finalizeQuotaSlot,
@@ -141,7 +143,7 @@ export type LiveRegisterMode = "street" | "polite" | "natural";
 export type LivePace = "slow" | "natural" | "brisk";
 
 export interface LiveBossPromptParams {
-  dialectId: DialectId;
+  dialectId: TrackId;
   unitTitle?: string | null;
   unitGoal?: string | null;
   knownWords?: string[];
@@ -151,38 +153,13 @@ export interface LiveBossPromptParams {
   pace?: LivePace;
 }
 
-const ERROR_TAG_ELICITATION_HINTS: Record<string, string> = {
-  negation_sh_drop:
-    "Ask a natural yes/no question that invites a negated reply so the learner closes مَا...ش or says مَاشِي.",
-  gender_flip:
-    "Include situations mentioning both masculine and feminine people/objects so the learner chooses matching adjectives and suffixes.",
-  prefix_verb:
-    "Ask about daily habits and current plans so the learner conjugates present-tense verbs naturally (ن- / ن-...-و in Darja, ب- / عَم in Shami).",
-  suffix_pronoun:
-    "Bring up belongings, family, or wants/having so the learner attaches possessive/object suffixes naturally.",
-  fusha_leak:
-    "Favor everyday spoken triggers (questions, negation, future, wanting) so the learner avoids formal MSA wording.",
-  dialect_leak:
-    "Steer naturally into high-contrast everyday words where learners often slip into another Arabic dialect.",
-  word_order:
-    "Ask short descriptive or possession questions that naturally elicit everyday spoken word order.",
-  vocab_recall:
-    "Recycle key unit vocabulary naturally in follow-up prompts without giving away the answer immediately.",
-  guttural_mix:
-    "Use high-frequency everyday words with ح / ع / خ / غ clearly in context so the learner hears and mirrors them.",
-  emphatic_mix:
-    "Use everyday words with ص / ض / ط / ظ clearly in context so the learner hears and mirrors them.",
-  vowel_length:
-    "Model clear long vs short vowels in your spoken phrasing at a crisp pace.",
-  shadda_miss:
-    "Use common doubled-consonant words naturally (e.g., بَزَّاف / هَلَّق / شْوِيَّة) with clear articulation.",
-};
-
 export function buildLiveBossSystemPrompt(params: LiveBossPromptParams): string {
-  const dialectLabel =
-    params.dialectId === "shami"
-      ? "urban Levantine Shami (Damascus / Beirut / Amman neutral)"
-      : "authentic Algiers urban Darja (الدارجة الجزائرية)";
+  const meta = getTrackMeta(params.dialectId);
+  const dialectLabel = meta.prompts.liveLabel;
+  const elicitationHints =
+    meta.prompts.errorTagElicitationHints ??
+    getDiagnosticsForTrack(params.dialectId).errorTagElicitationHints ??
+    {};
 
   const registerGuide =
     params.registerMode === "street"
@@ -208,7 +185,7 @@ export function buildLiveBossSystemPrompt(params: LiveBossPromptParams): string 
     .slice(0, 3)
     .map((tag) => {
       const cue =
-        ERROR_TAG_ELICITATION_HINTS[tag] ??
+        elicitationHints[tag] ??
         `Create a natural conversational opening for the learner to practice the pattern "${tag}".`;
       return `- [${tag}] ${cue}`;
     });
@@ -329,26 +306,8 @@ export async function testGeminiApiKey(apiKey: string): Promise<{
   }
 }
 
-export function dialectPersonaPrompt(dialectId: DialectId, _showGermanHints = false): string {
-  const explainRule = "Explain grammar concisely in clear, natural English only.";
-
-  if (dialectId === "shami") {
-    return [
-      "You are an authentic urban Levantine (Shami — Damascus/Beirut/Amman neutral) Arabic conversation partner and coach.",
-      "STRICT DIALECT RULE: Respond ONLY in natural spoken Shami. NEVER use Fusha (MSA) like هل, ماذا, لماذا, سوف, ليس, أريد, أين. NEVER mix Maghrebi/Algerian Darja (like واش, بزاف, راني, ما...ش, تاع, علاش).",
-      "Use Shami features naturally: بِدّ-, عَم progressive, ب- present, رَح future, مِش/مَا negation, شُو/وِين/لِيش/كِيف/إِيمْتَى/أَدِّيش, هَلَّق/هَلَّا.",
-      "Keep replies short (1-2 spoken sentences) suitable for A1-A1+ learners. MANDATORY: put COMPLETE, accurate Arabic harakat (fatha/kasra/damma/shadda/sukun) on every single Arabic word in `arabic`, unvoweled text in `arabicPlain`, natural Arabizi in `translit`, and crisp English translation in `english`.",
-      explainRule,
-    ].join(" ");
-  }
-
-  return [
-    "You are an authentic Algiers/central Algerian Darja (الدارجة الجزائرية) conversation partner and coach.",
-    "STRICT DIALECT RULE: Respond ONLY in natural spoken Algerian Darja. NEVER use Fusha (MSA) like هل, ماذا, لماذا, سوف, ليس, أريد, أين. NEVER slip into Shami (شو, بدي, هلق, عم, منيح, مش) or Egyptian (عايز, ازيك, مش).",
-    "Use authentic Algerian Darja: رَانِي/رَاك/رَاهُو/رَاهِي copula, ن- (sg) / ن-...-و (pl) present prefix, circumfix negation مَا...ش (always close with ش!), مَاشِي, تَاع possessive, وَاش/وِين/كِيفَاش/عْلَاش/شْكُون/وَقْتَاش/شْحَال, بَزَّاف/شْوِيَّة/دُرْك/صَافِي/بَصَّح/خَاطَر.",
-    "Keep replies short (1-2 spoken sentences) suitable for A1-A1+ learners. MANDATORY: put COMPLETE, accurate Arabic harakat (fatha/kasra/damma/shadda/sukun) on every single Arabic word in `arabic`, unvoweled text in `arabicPlain`, Algerian Arabizi in `translit` (using 9 for ق/g, 7 for ح, 3 for ع, ch for ش, ou for و), and crisp English translation in `english`.",
-    explainRule,
-  ].join(" ");
+export function dialectPersonaPrompt(dialectId: TrackId, showGermanHints = false): string {
+  return getTrackMeta(dialectId).prompts.personaSystemPrompt(showGermanHints);
 }
 
 export type RoleplayReply = {
@@ -365,7 +324,7 @@ export type RoleplayReply = {
 
 export async function generateRoleplayTurn(params: {
   userId: string;
-  dialectId: DialectId;
+  dialectId: TrackId;
   scenarioContext: string;
   history: Array<{ role: "user" | "assistant"; text: string }>;
   userMessage: string;
@@ -526,7 +485,7 @@ export type DecisionGradeResult = {
  */
 export async function judgeAnswerWithDecisionModel(params: {
   userId: string;
-  dialectId: DialectId;
+  dialectId: TrackId;
   promptEn: string;
   expectedArabic: string;
   userAnswer: string;
@@ -564,8 +523,9 @@ export async function judgeAnswerWithDecisionModel(params: {
 
   const start = Date.now();
   try {
-    const targetDialect = params.dialectId === "shami" ? "Levantine Shami" : "Algerian Darja";
-    const otherDialect = params.dialectId === "shami" ? "Algerian Darja" : "Levantine Shami";
+    const promptMeta = getTrackMeta(params.dialectId).prompts;
+    const targetDialect = promptMeta.judgeLabel;
+    const judgeSpec = promptMeta.judgeCriteria(params.promptEn);
 
     const response = await ai.decisions.create({
       api_version: "v1beta",
@@ -579,15 +539,8 @@ export async function judgeAnswerWithDecisionModel(params: {
       questions: {
         verdict: {
           type: "choice",
-          instructions:
-            `Classify the learner's answer (Arabic script or Arabizi) for translating "${params.promptEn}" into natural spoken ${targetDialect}.`,
-          criteria: {
-            correct: `Natural, accurate ${targetDialect} conveying the same meaning (even if a valid synonym or alternate Arabizi spelling).`,
-            almost: `Understandable ${targetDialect} with a minor spelling, vowel, gender, or missing particle issue.`,
-            fusha_leak: "Uses stiff Modern Standard Arabic (Fusha) markers instead of spoken dialect.",
-            dialect_leak: `Mixes words or grammar from ${otherDialect} instead of ${targetDialect}.`,
-            wrong: "Wrong meaning, unrelated, or too incomplete.",
-          },
+          instructions: judgeSpec.instructions,
+          criteria: judgeSpec.criteria,
         },
       },
     });
@@ -663,7 +616,7 @@ export type GeneratedStory = {
  */
 export async function generateMiniStory(params: {
   userId: string;
-  dialectId: DialectId;
+  dialectId: TrackId;
   knownWords: string[];
   targetWords: string[];
   topic: string;
@@ -798,7 +751,7 @@ export async function generateMiniStory(params: {
  */
 export async function createLiveVoiceToken(params: {
   userId: string;
-  dialectId: DialectId;
+  dialectId: TrackId;
   scenarioContext: string;
   showGermanHints?: boolean;
   unitTitle?: string | null;
@@ -901,7 +854,7 @@ export type VoiceCallDebriefResult = {
 };
 
 function buildFallbackVoiceScorecard(params: {
-  dialectId: DialectId;
+  dialectId: TrackId;
   transcript: VoiceDebriefTranscriptTurn[];
   targetWords?: string[];
   reason?: string;
@@ -917,7 +870,7 @@ function buildFallbackVoiceScorecard(params: {
       : Math.min(80, userTurns.length * 15);
   const fluencyScore = Math.min(85, Math.max(25, userTurns.length * 14 + Math.min(25, wordCount)));
 
-  const dialectName = params.dialectId === "shami" ? "Shami" : "Algerian Darja";
+  const dialectName = getTrackMeta(params.dialectId).prompts.displayLabel;
   return {
     summary: `Call saved (${userTurns.length} speaking turn${userTurns.length === 1 ? "" : "s"}, ~${wordCount} words in ${dialectName}). ${params.reason ?? "Detailed AI coaching is temporarily unavailable — review your transcript and save new chunks below."}`,
     fluencyScore,
@@ -940,7 +893,7 @@ function buildFallbackVoiceScorecard(params: {
  */
 export async function generateVoiceCallDebrief(params: {
   userId: string;
-  dialectId: DialectId;
+  dialectId: TrackId;
   unitTitle?: string | null;
   scenarioTitle?: string | null;
   targetWords?: string[];
@@ -1040,10 +993,9 @@ export async function generateVoiceCallDebrief(params: {
       .map((t) => `${t.role === "user" ? "Learner" : "Partner"}: ${t.text}`)
       .join("\n");
 
+    const promptMeta = getTrackMeta(params.dialectId).prompts;
     const prompt = [
-      `Evaluate this live spoken ${
-        params.dialectId === "shami" ? "Levantine Shami" : "Algiers Algerian Darja"
-      } voice call transcript and produce a concise coaching scorecard in English.`,
+      promptMeta.debriefPromptFraming,
       params.unitTitle ? `Unit: ${params.unitTitle}` : "",
       params.scenarioTitle ? `Scenario: ${params.scenarioTitle}` : "",
       params.targetWords?.length ? `Target words to check reuse: ${params.targetWords.join(", ")}` : "",
@@ -1051,7 +1003,7 @@ export async function generateVoiceCallDebrief(params: {
         ? `Learner's known error tags to watch: ${params.activeErrorTags.join(", ")}`
         : "",
       `Transcript:\n${transcriptBlock}`,
-      "Scoring rules (0-100 integers): fluencyScore (flow/turn-taking/completeness), purityScore (penalize Fusha or cross-dialect leaks), vocabReuseScore (use of target/natural spoken chunks).",
+      promptMeta.debriefScoringRules,
       "Give 1-4 concise strengths, up to 5 actionable fixes (quote what the learner said, give the natural voweled dialect upgrade, why, and optional errorTag like negation_sh_drop / gender_flip / prefix_verb / suffix_pronoun / fusha_leak / dialect_leak), list any Fusha or other_dialect leaks with natural replacements, and up to 5 high-value saveableVocab chunks with full harakat in `ar`, unvoweled `plain`, natural Arabizi `tr`, and concise English `en`.",
     ]
       .filter(Boolean)
@@ -1172,7 +1124,7 @@ export type DeepExplanation = {
  */
 export async function generateDeepExplanation(params: {
   userId: string;
-  dialectId: DialectId;
+  dialectId: TrackId;
   userAnswer: string;
   expectedArabic: string;
   expectedTranslit: string;
@@ -1223,7 +1175,7 @@ export async function generateDeepExplanation(params: {
     const res = await ai.models.generateContent({
       model,
       contents: [
-        `Target dialect: ${params.dialectId === "shami" ? "Levantine Shami" : "Algerian Darja (Algiers)"}`,
+        `Target dialect: ${getTrackMeta(params.dialectId).prompts.coachLabel}`,
         `Target meaning: ${params.meaningEn}`,
         `Expected: ${params.expectedArabic} (${params.expectedTranslit})`,
         `Learner wrote: ${params.userAnswer}`,
@@ -1305,7 +1257,7 @@ export type FreeTranslationEval = {
  */
 export async function evaluateFreeTranslation(params: {
   userId: string;
-  dialectId: DialectId;
+  dialectId: TrackId;
   promptEn: string;
   referenceAr: string;
   referenceTr: string;
@@ -1412,7 +1364,7 @@ export type AdaptiveLessonDrill = {
  */
 export async function generateAdaptiveReinforcementLesson(params: {
   userId: string;
-  dialectId: DialectId;
+  dialectId: TrackId;
   weakWords: string[];
   activeErrorTags: string[];
   showGermanHints?: boolean;
@@ -1472,7 +1424,7 @@ export async function generateAdaptiveReinforcementLesson(params: {
       model,
       contents: [
         `Design a focused 6-sentence reinforcement mini-lesson in natural spoken ${
-          params.dialectId === "shami" ? "Levantine Shami" : "Algiers Algerian Darja"
+          getTrackMeta(params.dialectId).prompts.coachLabel
         }.`,
         `Learner's weakest words to recycle in NEW contexts: ${params.weakWords.join(", ") || "everyday A1 greetings, wants, negation"}.`,
         `Active recurring error patterns to specifically test & repair: ${params.activeErrorTags.join(", ") || "negation, gender agreement, present prefix"}.`,

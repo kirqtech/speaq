@@ -1,4 +1,5 @@
-import type { DialectId } from "@/db/schema";
+import { parseTrackId } from "@/lib/languages/registry";
+import type { TrackId } from "@/lib/languages/types";
 
 export type AuthMode = "login" | "register";
 
@@ -6,27 +7,26 @@ export const DIALECT_STORAGE_KEY = "speaq_dialect";
 export const HAS_SIGNED_IN_STORAGE_KEY = "speaq_has_signed_in";
 export const DIALECT_COOKIE_MAX_AGE_SECONDS = 31536000;
 
-export function parseDialectId(value: string | null | undefined): DialectId | null {
-  if (value === "shami" || value === "algerian") return value;
-  return null;
+export function parseDialectId(value: string | null | undefined): TrackId | null {
+  return parseTrackId(value);
 }
 
 export function resolveInitialAuthMode(hasSignedInValue: string | null | undefined): AuthMode {
   return hasSignedInValue === "1" ? "login" : "register";
 }
 
-export function buildDialectCookieHeader(dialect: DialectId): string {
+export function buildDialectCookieHeader(dialect: TrackId): string {
   return `${DIALECT_STORAGE_KEY}=${dialect}; max-age=${DIALECT_COOKIE_MAX_AGE_SECONDS}; path=/; samesite=lax`;
 }
 
 export interface PersistDialectTargets {
   storage?: Pick<Storage, "setItem"> | null;
   writeCookie?: (cookie: string) => void;
-  setDocumentDialect?: (dialect: DialectId) => void;
+  setDocumentDialect?: (dialect: TrackId) => void;
 }
 
 export function persistDialectPreference(
-  dialect: DialectId,
+  dialect: TrackId,
   targets?: PersistDialectTargets
 ): void {
   const hasWindow = typeof window !== "undefined";
@@ -35,7 +35,7 @@ export function persistDialectPreference(
   const setDocumentDialect =
     targets?.setDocumentDialect ??
     (hasDocument
-      ? (value: DialectId) => {
+      ? (value: TrackId) => {
           document.documentElement.setAttribute("data-dialect", value);
         }
       : undefined);
