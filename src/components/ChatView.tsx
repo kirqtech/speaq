@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
   BookmarkCheck,
@@ -77,6 +77,16 @@ export function ChatView({
   const [storyLoading, setStoryLoading] = useState(false);
   const [showPlainStory, setShowPlainStory] = useState(false);
   const [showStoryAnswer, setShowStoryAnswer] = useState(false);
+
+  const messageScrollRef = useRef<HTMLDivElement | null>(null);
+  const composerInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const el = messageScrollRef.current;
+    if (el && messages.length > 0) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [messages.length, sending]);
 
   useEffect(() => {
     setMessages([]);
@@ -219,10 +229,10 @@ export function ChatView({
 
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-[54rem] flex-col gap-4 animate-fade-up">
-      {/* Unified 3-mode switcher under one crisp neutral raised capsule */}
+      {/* Unified 3-mode switcher under one calm tonal track */}
       <div className="flex flex-col items-center gap-2.5">
         <div
-          className="grid w-full grid-cols-3 gap-1 rounded-[16px] border border-[var(--border)] bg-[var(--bg-elevated)] p-1 sm:mx-auto sm:inline-grid sm:w-auto"
+          className="grid w-full grid-cols-3 gap-1 rounded-[16px] bg-white/[0.035] p-1 sm:mx-auto sm:inline-grid sm:w-auto"
           role="tablist"
           aria-label="Conversation modes"
         >
@@ -232,10 +242,10 @@ export function ChatView({
             aria-selected={subTab === "live"}
             onClick={() => setSubTab("live")}
             style={subTab === "live" ? activeTabStyle : undefined}
-            className={`inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-[12px] px-2 text-[0.82rem] font-semibold transition sm:px-4 ${
+            className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[12px] px-2 text-[0.82rem] font-semibold transition sm:min-h-[46px] sm:px-5 ${
               subTab === "live"
-                ? "border border-[var(--border-strong)] text-[var(--text)]"
-                : "border border-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
+                ? "text-[var(--text)]"
+                : "text-[var(--muted)] hover:text-[var(--text-soft)]"
             }`}
           >
             <Mic className="h-4 w-4 shrink-0" />
@@ -247,10 +257,10 @@ export function ChatView({
             aria-selected={subTab === "roleplay"}
             onClick={() => setSubTab("roleplay")}
             style={subTab === "roleplay" ? activeTabStyle : undefined}
-            className={`inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-[12px] px-2 text-[0.82rem] font-semibold transition sm:px-4 ${
+            className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[12px] px-2 text-[0.82rem] font-semibold transition sm:min-h-[46px] sm:px-5 ${
               subTab === "roleplay"
-                ? "border border-[var(--border-strong)] text-[var(--text)]"
-                : "border border-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
+                ? "text-[var(--text)]"
+                : "text-[var(--muted)] hover:text-[var(--text-soft)]"
             }`}
           >
             <MessageSquare className="h-4 w-4 shrink-0" />
@@ -262,10 +272,10 @@ export function ChatView({
             aria-selected={subTab === "story"}
             onClick={() => setSubTab("story")}
             style={subTab === "story" ? activeTabStyle : undefined}
-            className={`inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-[12px] px-2 text-[0.82rem] font-semibold transition sm:px-4 ${
+            className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[12px] px-2 text-[0.82rem] font-semibold transition sm:min-h-[46px] sm:px-5 ${
               subTab === "story"
-                ? "border border-[var(--border-strong)] text-[var(--text)]"
-                : "border border-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
+                ? "text-[var(--text)]"
+                : "text-[var(--muted)] hover:text-[var(--text-soft)]"
             }`}
           >
             <BookOpen className="h-4 w-4 shrink-0" />
@@ -303,13 +313,19 @@ export function ChatView({
       )}
 
       {subTab === "roleplay" && (
-        <div className="surface-card flex flex-col gap-4 rounded-[20px] border border-[var(--border)] bg-[var(--panel)] p-4 sm:p-6">
-          <div className="flex flex-col gap-3 border-b border-[var(--border)] pb-3.5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <h2 className="font-display-serif m-0 text-[1.24rem] font-semibold text-[var(--text)]">
+        <div
+          className="hero-surface hero-lattice relative flex min-w-0 flex-col gap-4 overflow-hidden rounded-[22px] p-4 sm:p-6"
+          style={{ paddingBottom: "calc(1rem + var(--kb-offset, 0px))" }}
+        >
+          <div className="relative z-[1] flex flex-col gap-3 border-b border-[var(--border)] pb-3.5 sm:flex-row sm:items-end sm:justify-between">
+            <div className="min-w-0 space-y-1">
+              <span className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--accent-strong)]">
+                Roleplay Studio
+              </span>
+              <h2 className="font-display-serif m-0 text-[1.32rem] font-medium tracking-tight text-[var(--text)] sm:text-[1.48rem]">
                 {getTrackMeta(dialectId).shortName} Tutor Chat
               </h2>
-              <p className="m-0 mt-0.5 text-[0.82rem] text-[var(--muted)]">
+              <p className="m-0 text-[0.82rem] leading-relaxed text-[var(--muted)]">
                 Instant spoken-register feedback — natural everyday speech, never textbook.
               </p>
             </div>
@@ -321,7 +337,7 @@ export function ChatView({
                 setMessages([]);
                 setSessionId(undefined);
               }}
-              className="min-h-[48px] w-full rounded-[12px] border border-[var(--border-strong)] bg-black/70 px-3.5 text-[1rem] text-[var(--text-soft)] focus:border-[var(--accent)] focus:outline-none sm:w-auto sm:min-w-[12rem]"
+              className="min-h-[46px] w-full rounded-[12px] border border-[var(--border)] bg-white/[0.04] px-3.5 text-[0.94rem] text-[var(--text-soft)] focus:border-[var(--accent-line)] focus:outline-none sm:w-auto sm:min-w-[12.5rem]"
             >
               <option value="">Free café chat</option>
               {scenarios.map((sc) => (
@@ -332,11 +348,14 @@ export function ChatView({
             </select>
           </div>
 
-          <div className="flex min-h-[16rem] max-h-[28rem] flex-col gap-3 overflow-y-auto pr-1">
+          <div
+            ref={messageScrollRef}
+            className="relative z-[1] flex min-h-[16rem] max-h-[28rem] flex-col gap-3 overflow-y-auto pr-0.5"
+          >
             {messages.length === 0 ? (
-              <div className="flex flex-1 flex-col items-center justify-center py-8 text-center">
+              <div className="flex flex-1 flex-col items-center justify-center px-2 py-8 text-center">
                 <span
-                  className={`${getPackForTrack(dialectId).dir === "rtl" ? "arabic-inline" : "font-display-serif"} mb-2 text-[2rem] leading-[1.75] text-[var(--accent)]`}
+                  className={`${getPackForTrack(dialectId).dir === "rtl" ? "arabic-inline" : "font-display-serif"} mb-2.5 text-[1.85rem] leading-[1.7] text-[var(--accent-strong)] sm:text-[2.1rem]`}
                   lang={getTrackMeta(dialectId).tts.htmlLang}
                   dir={getPackForTrack(dialectId).dir}
                 >
@@ -346,7 +365,7 @@ export function ChatView({
                       ? "وَاش رَاك، لَابَاس؟"
                       : getTrackMeta(dialectId).nativeName}
                 </span>
-                <p className="m-0 max-w-[26rem] text-[0.84rem] leading-relaxed text-[var(--muted)]">
+                <p className="m-0 max-w-[26rem] text-[0.83rem] leading-relaxed text-[var(--muted)]">
                   {getPackForTrack(dialectId).features.hasArabizi
                     ? "Reply in Arabic or Arabizi — even broken. Get instant street-dialect feedback and save useful words for review."
                     : `Reply naturally in ${getTrackMeta(dialectId).shortName} — even broken. Get instant coaching and save useful words for review.`}
@@ -356,17 +375,17 @@ export function ChatView({
               messages.map((m, idx) => (
                 <div
                   key={idx}
-                  className={`flex max-w-[92%] flex-col gap-1.5 rounded-[16px] border p-3.5 ${
+                  className={`flex min-w-0 max-w-[94%] flex-col gap-1.5 rounded-[18px] p-3.5 sm:max-w-[88%] sm:p-4 ${
                     m.role === "user"
-                      ? "ml-auto border-[var(--accent-line)] bg-[var(--accent-soft)]"
-                      : "mr-auto border-[var(--border-glass)] bg-white/[0.035]"
+                      ? "ml-auto bg-[var(--accent-soft)] ring-1 ring-[var(--accent-line)]"
+                      : "mr-auto bg-white/[0.04]"
                   }`}
                 >
                   {m.role === "assistant" ? (
                     <>
                       <div className="flex items-start justify-between gap-2.5">
                         <div
-                          className={`min-w-0 flex-1 ${
+                          className={`min-w-0 flex-1 break-words ${
                             textDir === "rtl"
                               ? "text-[1.32rem] leading-[1.75]"
                               : "text-[1.06rem] leading-[1.55]"
@@ -387,7 +406,7 @@ export function ChatView({
                             text={m.arabic}
                             dialectId={dialectId}
                             variant="icon"
-                            className="h-11 w-11"
+                            className="h-11 w-11 shrink-0"
                           />
                         )}
                       </div>
@@ -396,14 +415,14 @@ export function ChatView({
                           {m.translit}
                         </div>
                       )}
-                      <div className="text-[0.82rem] leading-relaxed text-[var(--text-soft)]">
+                      <div className="text-[0.83rem] leading-relaxed text-[var(--text-soft)]">
                         {m.english}
                       </div>
                     </>
                   ) : (
                     <>
                       <div
-                        className="break-words text-[0.95rem] leading-[1.75] text-[var(--text)]"
+                        className="break-words text-[0.95rem] leading-[1.7] text-[var(--text)]"
                         dir={textDir}
                         lang={htmlLang}
                       >
@@ -413,23 +432,23 @@ export function ChatView({
                         <div className="mt-1.5 space-y-2 border-t border-white/10 pt-2.5 text-[0.8rem]">
                           <div className="flex flex-wrap gap-1.5">
                             {typeof m.feedback.naturalnessScore === "number" && (
-                              <span className="rounded-full border border-[var(--correct-line)] bg-[var(--correct-soft)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--correct-strong)]">
+                              <span className="rounded-full bg-[var(--correct-soft)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--correct-strong)]">
                                 Naturalness {m.feedback.naturalnessScore}/10
                               </span>
                             )}
                             {m.feedback.fushaLeaks?.length ? (
-                              <span className="rounded-full border border-[var(--error-line)] bg-[var(--error-soft)] px-2.5 py-0.5 text-[11px] text-[var(--error-strong)]">
+                              <span className="rounded-full bg-[var(--error-soft)] px-2.5 py-0.5 text-[11px] text-[var(--error-strong)]">
                                 {registerLabel}: {m.feedback.fushaLeaks.join(", ")}
                               </span>
                             ) : null}
                             {activePack.features.hasDialectContrast && m.feedback.dialectLeaks?.length ? (
-                              <span className="rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-2.5 py-0.5 text-[11px] text-[var(--note)]">
+                              <span className="rounded-full bg-[var(--note-soft)] px-2.5 py-0.5 text-[11px] text-[var(--note)]">
                                 {otherDialectLabel ?? "Other dialect"}: {m.feedback.dialectLeaks.join(", ")}
                               </span>
                             ) : null}
                           </div>
                           {m.feedback.corrections?.map((c, ci) => (
-                            <div key={ci} className="leading-[1.75] text-[var(--text-soft)]" dir={textDir}>
+                            <div key={ci} className="break-words leading-[1.7] text-[var(--text-soft)]" dir={textDir}>
                               <span className="line-through opacity-65">{c.original}</span> →{" "}
                               <strong className="text-[var(--accent-strong)]">{c.better}</strong>{" "}
                               <span className="text-[var(--muted)]">({c.reason})</span>
@@ -451,10 +470,10 @@ export function ChatView({
                                         ? `Saved for review: ${v.en}`
                                         : `Save word: ${v.en}`
                                     }
-                                    className={`inline-flex min-h-[42px] flex-wrap items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] transition ${
+                                    className={`inline-flex min-h-[44px] max-w-full flex-wrap items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] transition ${
                                       isSaved
-                                        ? "border-[var(--correct-line)] bg-[var(--correct-soft)] text-[var(--correct-strong)]"
-                                        : "border-[var(--accent-line)] bg-black/50 text-[var(--text)] hover:bg-[var(--accent-soft)]"
+                                        ? "bg-[var(--correct-soft)] text-[var(--correct-strong)]"
+                                        : "bg-black/45 text-[var(--text)] ring-1 ring-[var(--accent-line)] hover:bg-[var(--accent-soft)]"
                                     }`}
                                   >
                                     {isSaved ? (
@@ -471,7 +490,7 @@ export function ChatView({
                                     </span>
                                     <span className="text-[var(--muted)]">{v.en}</span>
                                     <span className="font-mono text-[11px] opacity-85">
-                                      {isSaved ? "· Saved for review" : "· Save word"}
+                                      {isSaved ? "· Saved" : "· Save"}
                                     </span>
                                   </button>
                                 );
@@ -487,22 +506,34 @@ export function ChatView({
             )}
           </div>
 
-          <form onSubmit={sendTurn} className="flex items-stretch gap-2">
+          <form
+            onSubmit={sendTurn}
+            className="relative z-[1] flex items-stretch gap-2 pt-1"
+          >
             <input
+              ref={composerInputRef}
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
+              onFocus={() => {
+                window.setTimeout(() => {
+                  composerInputRef.current?.scrollIntoView({
+                    block: "nearest",
+                    behavior: "smooth",
+                  });
+                }, 120);
+              }}
               placeholder={
                 activeMeta.prompts.typingPlaceholder ?? `Type in ${activeMeta.shortName}...`
               }
               dir={textDir}
-              className="min-h-[48px] min-w-0 flex-1 rounded-[12px] border border-[var(--border-strong)] bg-black/70 px-3.5 py-2.5 text-[1rem] text-[var(--text)] placeholder:text-[var(--muted)]/60 focus:border-[var(--accent)] focus:outline-none"
+              className="min-h-[48px] min-w-0 flex-1 rounded-[14px] border border-[var(--border)] bg-white/[0.04] px-3.5 py-2.5 text-[1rem] text-[var(--text)] placeholder:text-[var(--muted)]/60 focus:border-[var(--accent-line)] focus:outline-none"
             />
             <button
               type="submit"
               disabled={sending || !input.trim()}
               aria-label="Send message"
-              className="button button--primary min-h-[48px] min-w-[48px] shrink-0 px-4"
+              className="button button--primary min-h-[48px] min-w-[48px] shrink-0 rounded-[14px] px-4"
             >
               {sending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
             </button>
@@ -511,20 +542,20 @@ export function ChatView({
       )}
 
       {subTab === "story" && (
-        <div className="surface-card flex flex-col gap-4 rounded-[20px] border border-[var(--border)] bg-[var(--panel)] p-4 sm:p-6">
-          <div className="space-y-1">
-            <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--note)]">
+        <div className="hero-surface hero-lattice relative flex min-w-0 flex-col gap-4 overflow-hidden rounded-[22px] p-4 sm:p-6">
+          <div className="relative z-[1] space-y-1">
+            <span className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--note)]">
               Stories at Your Level
             </span>
-            <h2 className="font-display-serif m-0 text-[1.28rem] font-semibold text-[var(--text)]">
+            <h2 className="font-display-serif m-0 text-[1.32rem] font-medium tracking-tight text-[var(--text)] sm:text-[1.48rem]">
               Story Maker
             </h2>
-            <p className="m-0 text-[0.84rem] leading-relaxed text-[var(--muted)]">
+            <p className="m-0 text-[0.83rem] leading-relaxed text-[var(--muted)]">
               Creates a 6-line spoken dialogue built around words you know plus a few fresh expressions.
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Story topic presets">
+          <div className="relative z-[1] flex flex-wrap gap-2" role="group" aria-label="Story topic presets">
             {STORY_TOPIC_PRESETS.map((preset) => {
               const active = topic.trim().toLowerCase() === preset.topic.toLowerCase();
               return (
@@ -532,10 +563,10 @@ export function ChatView({
                   key={preset.label}
                   type="button"
                   onClick={() => setTopic(preset.topic)}
-                  className={`inline-flex min-h-[40px] items-center rounded-full border px-3.5 py-1.5 text-[0.82rem] font-medium transition ${
+                  className={`inline-flex min-h-[42px] items-center rounded-full px-3.5 py-1.5 text-[0.82rem] font-medium transition ${
                     active
-                      ? "border-[var(--border-strong)] bg-[var(--panel-raised)] text-[var(--text)]"
-                      : "border-[var(--border)] bg-white/[0.025] text-[var(--text-soft)] hover:border-[var(--border-hover)] hover:bg-white/[0.05]"
+                      ? "bg-[var(--accent-soft)] text-[var(--text)] ring-1 ring-[var(--accent-line)]"
+                      : "bg-white/[0.035] text-[var(--text-soft)] hover:bg-white/[0.06]"
                   }`}
                 >
                   {preset.label}
@@ -544,7 +575,7 @@ export function ChatView({
             })}
           </div>
 
-          <div className="flex flex-col gap-2.5">
+          <div className="relative z-[1] flex flex-col gap-2.5">
             <textarea
               aria-label="Story topic"
               rows={2}
@@ -552,13 +583,13 @@ export function ChatView({
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
               placeholder="Describe a moment or everyday scene you want to practice…"
-              className="min-h-[76px] w-full resize-none rounded-[14px] border border-[var(--border-strong)] bg-black/70 px-3.5 py-3 text-[1rem] leading-snug text-[var(--text)] placeholder:text-[var(--muted)]/60 focus:border-[var(--accent)] focus:outline-none"
+              className="min-h-[76px] w-full resize-none rounded-[14px] border border-[var(--border)] bg-white/[0.04] px-3.5 py-3 text-[1rem] leading-snug text-[var(--text)] placeholder:text-[var(--muted)]/60 focus:border-[var(--accent-line)] focus:outline-none"
             />
             <button
               type="button"
               disabled={storyLoading || topic.trim().length < 2}
               onClick={() => void generateStory()}
-              className="button button--primary min-h-[50px] w-full justify-center px-5 sm:w-auto sm:self-end"
+              className="button button--primary min-h-[50px] w-full justify-center rounded-[14px] px-5 sm:w-auto sm:self-end"
             >
               {storyLoading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -570,16 +601,16 @@ export function ChatView({
           </div>
 
           {story && (
-            <div className="flex flex-col gap-3.5 animate-fade-up">
+            <div className="relative z-[1] flex flex-col gap-3.5 animate-fade-up">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
-                <h3 className="font-display-serif m-0 text-[1.12rem] font-semibold text-[var(--text)]">
+                <h3 className="font-display-serif m-0 break-words text-[1.16rem] font-medium text-[var(--text)]">
                   {story.title}
                 </h3>
                 {hasHarakatFading && (
                   <button
                     type="button"
                     onClick={() => setShowPlainStory((v) => !v)}
-                    className="min-h-[40px] rounded-full border border-[var(--border-strong)] bg-white/[0.04] px-3.5 text-[0.78rem] font-medium text-[var(--text-soft)] hover:text-[var(--text)]"
+                    className="min-h-[42px] rounded-full bg-white/[0.05] px-3.5 text-[0.78rem] font-medium text-[var(--text-soft)] transition hover:bg-white/[0.09] hover:text-[var(--text)]"
                   >
                     {showPlainStory ? "Show vowels" : "Plain script"}
                   </button>
@@ -590,7 +621,7 @@ export function ChatView({
                 {story.lines.map((line, i) => (
                   <div
                     key={i}
-                    className="surface-card rounded-[14px] border border-[var(--border)] bg-black/40 px-3.5 py-3"
+                    className="rounded-[16px] bg-white/[0.032] px-3.5 py-3 sm:px-4"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-strong)]">
@@ -600,11 +631,11 @@ export function ChatView({
                         text={line.ar}
                         dialectId={dialectId}
                         variant="icon"
-                        className="h-11 w-11"
+                        className="h-11 w-11 shrink-0"
                       />
                     </div>
                     <div
-                      className={`mt-1 ${
+                      className={`mt-1 break-words ${
                         textDir === "rtl"
                           ? "text-[1.28rem] leading-[1.75]"
                           : "text-[1.06rem] leading-[1.55]"
@@ -625,7 +656,7 @@ export function ChatView({
                         {line.tr}
                       </div>
                     )}
-                    <div className="mt-0.5 text-[0.82rem] leading-relaxed text-[var(--text-soft)]">
+                    <div className="mt-0.5 text-[0.83rem] leading-relaxed text-[var(--text-soft)]">
                       {line.en}
                     </div>
                   </div>
@@ -633,7 +664,7 @@ export function ChatView({
               </div>
 
               {story.keyNotes?.length > 0 && (
-                <div className="note-card space-y-1.5 rounded-[14px] border border-[var(--note-line)] bg-[var(--note-soft)] p-3.5 text-[0.82rem]">
+                <div className="space-y-1.5 rounded-[16px] bg-[var(--note-soft)] p-3.5 text-[0.82rem] sm:p-4">
                   <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--note)]">
                     Street Notes
                   </div>
@@ -647,7 +678,7 @@ export function ChatView({
                 </div>
               )}
 
-              <div className="note-card rounded-[14px] border border-[var(--note-line)] bg-[var(--note-soft)] p-3.5 text-[0.84rem]">
+              <div className="rounded-[16px] bg-[var(--note-soft)] p-3.5 text-[0.84rem] sm:p-4">
                 <div className="font-semibold text-[var(--text)]">
                   Quick check:{" "}
                   <span className="font-normal text-[var(--text-soft)]">
@@ -658,7 +689,7 @@ export function ChatView({
                   <button
                     type="button"
                     onClick={() => setShowStoryAnswer((v) => !v)}
-                    className="min-h-[44px] w-full rounded-[12px] border border-[var(--note-line)] bg-black/45 px-3.5 py-2 text-left text-[0.82rem] font-medium text-[var(--note)] transition hover:bg-black/60 sm:w-auto"
+                    className="min-h-[44px] w-full rounded-[12px] bg-black/40 px-3.5 py-2 text-left text-[0.82rem] font-medium text-[var(--note)] transition hover:bg-black/55 sm:w-auto"
                   >
                     {showStoryAnswer ? story.question.answerEn : "Reveal answer"}
                   </button>

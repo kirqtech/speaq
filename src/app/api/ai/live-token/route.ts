@@ -202,6 +202,42 @@ export async function POST(req: Request) {
     return NextResponse.json(payload);
   } catch (err) {
     console.error("ai/live-token error:", err);
-    return NextResponse.json({ error: "Could not start live voice session." }, { status: 500 });
+    const status =
+      err && typeof err === "object" ? Number((err as { status?: unknown }).status ?? 0) : 0;
+    const rawMsg =
+      err && typeof err === "object" ? String((err as { message?: unknown }).message ?? "") : "";
+
+    if (status === 429 || /429|RESOURCE_EXHAUSTED|rate[- ]?limit|quota/i.test(rawMsg)) {
+      return NextResponse.json(
+        {
+          error:
+            "Your Gemini API key is temporarily rate-limited. Wait a moment and try starting the call again.",
+          code: "RATE_LIMITED",
+        },
+        { status: 429 }
+      );
+    }
+
+    if (
+      status === 400 ||
+      status === 401 ||
+      status === 403 ||
+      /API_KEY_INVALID|invalid api key|expired|PERMISSION_DENIED|UNAUTHENTICATED/i.test(rawMsg)
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Google AI Studio rejected your Gemini API key. Check that it is valid and active in Settings.",
+          code: "BYOK_INVALID",
+          configError: true,
+        },
+        { status: 403 }
+      );
+    }
+
+    return NextResponse.json(
+      { error: "Could not start live voice session. Please try again in a moment." },
+      { status: 500 }
+    );
   }
 }

@@ -18,6 +18,7 @@ import { resolveGeminiKey } from "@/lib/ai/byok";
 import { evaluateFreeTranslation, judgeAnswerWithDecisionModel } from "@/lib/ai/gemini";
 import { todayIsoDate } from "@/lib/ai/models";
 import { buildMorphologyExercise } from "@/lib/engine/exercise-generator";
+import { gradeDeterministicAnswer } from "@/lib/engine/grading";
 import type { MorphologyRow } from "@/lib/engine/types";
 
 const answerSchema = z.object({
@@ -86,42 +87,7 @@ export async function POST(req: Request) {
     let softNote: string | null = null;
     let scriptMode: "arabic" | "latin" | "tiles" = "latin";
 
-    if (p.exerciseKind === "teach_card") {
-      wasCorrect = true;
-      verdict = "correct";
-    } else if (
-      p.exerciseKind === "meaning_choice" ||
-      p.exerciseKind === "arabic_choice" ||
-      p.exerciseKind === "cloze" ||
-      p.exerciseKind === "verb_drill" ||
-      p.exerciseKind === "contrast_pick" ||
-      p.exerciseKind === "audio_first_pick" ||
-      p.exerciseKind === "minimal_pair_snipe" ||
-      p.exerciseKind === "dialogue_sprint"
-    ) {
-      wasCorrect = Boolean(p.selectedOptionCorrect);
-      verdict = wasCorrect ? "correct" : "wrong";
-    } else if (p.exerciseKind === "register_swap" && p.selectedOptionCorrect !== undefined) {
-      wasCorrect = Boolean(p.selectedOptionCorrect);
-      verdict = wasCorrect ? "correct" : "wrong";
-    } else if (
-      p.exerciseKind === "morphology_snap" ||
-      p.exerciseKind === "clitic_surgery"
-    ) {
-      scriptMode = "tiles";
-      const expectedSeq = (p.expectedTileOrder ?? []).join("|");
-      wasCorrect = expectedSeq
-        ? p.userInput === expectedSeq
-        : pack.scriptAdapter.normalizeForComparison(p.userInput) ===
-          pack.scriptAdapter.normalizeForComparison(p.expectedArabic);
-      verdict = wasCorrect ? "correct" : "wrong";
-    } else if (p.exerciseKind === "tile_build") {
-      scriptMode = "tiles";
-      wasCorrect =
-        pack.scriptAdapter.normalizeForComparison(p.userInput) ===
-        pack.scriptAdapter.normalizeForComparison(p.expectedArabic);
-      verdict = wasCorrect ? "correct" : "wrong";
-    } else if (p.exerciseKind === "free_translate") {
+    if (p.exerciseKind === "free_translate") {
       const graded = pack.matcher.gradeTextInput({
         trackId: p.dialectId,
         expectedTarget: p.expectedArabic,
@@ -157,23 +123,23 @@ export async function POST(req: Request) {
           aiExplanation = evalRes.explanation;
         }
       }
-    } else if (p.exerciseKind === "type_arabic") {
-      scriptMode = "arabic";
-      wasCorrect = pack.matcher.matchNativeScript(p.expectedArabic, p.userInput).complete;
-      verdict = wasCorrect ? "correct" : "wrong";
     } else {
-      const graded = pack.matcher.gradeTextInput({
-        trackId: p.dialectId,
-        expectedTarget: p.expectedArabic,
-        expectedTranslit: p.expectedTranslit,
+      const graded = gradeDeterministicAnswer({
+        dialectId: p.dialectId,
+        exerciseKind: p.exerciseKind,
         userInput: p.userInput,
+        selectedOptionCorrect: p.selectedOptionCorrect,
+        selectedTrapReason: p.selectedTrapReason,
+        expectedArabic: p.expectedArabic,
+        expectedTranslit: p.expectedTranslit,
+        expectedTileOrder: p.expectedTileOrder,
+        errorTagTarget: p.errorTagTarget,
         arabiziSettings: prefs.arabiziSettings,
-        fuzzy: true,
       });
+      wasCorrect = graded.wasCorrect;
+      verdict = graded.verdict;
       scriptMode = graded.scriptMode;
-      wasCorrect = graded.complete;
-      softNote = graded.softNote ?? null;
-      verdict = wasCorrect ? "correct" : "wrong";
+      softNote = graded.softNote;
     }
 
     // Optional Decision-2 second opinion on free-text misses

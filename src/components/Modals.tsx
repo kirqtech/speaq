@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Check,
   ChevronDown,
@@ -16,6 +16,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { useSheetDragDismiss } from "@/hooks/useSheetDragDismiss";
 import {
   aiFetch,
   clearStoredByokKey,
@@ -104,6 +105,8 @@ export function DialectModal({
   const hasMultipleLanguages = languages.length > 1;
   const activePack = getPackForTrack(activeDialect);
   const [focusedLangId, setFocusedLangId] = useState<LanguageId>(activePack.id);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const drag = useSheetDragDismiss({ open, onClose, scrollRef });
 
   useEffect(() => {
     if (open) {
@@ -120,20 +123,32 @@ export function DialectModal({
   return (
     <div
       className="overlay-backdrop fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
+      style={drag.backdropStyle}
       onClick={onClose}
     >
       <div
         className={`overlay-surface animate-sheet-up sm:animate-fade-up flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-[24px] p-5 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] sm:max-h-[min(88dvh,36rem)] sm:rounded-[18px] sm:p-6 ${
           showSplit ? "max-w-[42rem]" : "max-w-[32rem]"
         }`}
+        style={drag.sheetStyle}
+        {...drag.sheetProps}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-label={hasMultipleLanguages ? "Select language or dialect" : "Select dialect"}
       >
-        <div className="mx-auto mb-3 h-1 w-10 shrink-0 rounded-full bg-white/15 sm:hidden" />
+        <div
+          {...drag.handleProps}
+          className="-mt-2 mb-2 flex cursor-grab items-center justify-center py-2 active:cursor-grabbing sm:hidden"
+          aria-hidden="true"
+        >
+          <div className="h-1 w-10 rounded-full bg-white/20" />
+        </div>
 
-        <div className="mb-4 flex shrink-0 items-start justify-between gap-4">
+        <div
+          {...drag.handleProps}
+          className="mb-4 flex shrink-0 items-start justify-between gap-4"
+        >
           <div>
             <p className="m-0 text-[10.5px] font-medium uppercase tracking-[0.14em] text-[var(--accent)]">
               Separate Progress
@@ -153,6 +168,7 @@ export function DialectModal({
         </div>
 
         <div
+          ref={scrollRef}
           className={`min-h-0 flex-1 overflow-y-auto pr-0.5 ${
             showSplit
               ? "flex flex-col gap-4 sm:grid sm:grid-cols-[12.5rem_minmax(0,1fr)] sm:items-start sm:gap-5"
@@ -412,24 +428,31 @@ export function DialectModal({
 /* --------------------------------------------------------------------------
    Arabic Typeface Switcher Modal
    -------------------------------------------------------------------------- */
-const FONT_OPTIONS: Array<{ id: ArabicFont; name: string; desc: string; previewClass: string }> = [
+const FONT_OPTIONS: Array<{
+  id: ArabicFont;
+  name: string;
+  desc: string;
+  fontFamily: string;
+  previewClass?: string;
+}> = [
   {
     id: "modern",
     name: "Modern",
     desc: "IBM Plex Sans Arabic — crisp vowels for fast reading",
-    previewClass: "font-[var(--font-arabic-modern)]",
+    fontFamily: 'var(--font-arabic-modern), "IBM Plex Sans Arabic", sans-serif',
   },
   {
     id: "classical",
     name: "Classical",
     desc: "Amiri Naskh — bookish serif, clear diacritics",
-    previewClass: "font-[var(--font-arabic-classical)] text-[1.6rem] sm:text-[1.75rem]",
+    fontFamily: 'var(--font-arabic-classical), "Amiri", serif',
+    previewClass: "text-[1.6rem] sm:text-[1.75rem]",
   },
   {
     id: "display",
     name: "Display",
     desc: "Readex Pro — bold geometric UI shapes",
-    previewClass: "font-[var(--font-arabic-display)]",
+    fontFamily: 'var(--font-arabic-display), "Readex Pro", sans-serif',
   },
 ];
 
@@ -444,6 +467,8 @@ export function FontModal({
   onSelect: (f: ArabicFont) => void;
   onClose: () => void;
 }) {
+  const drag = useSheetDragDismiss({ open, onClose });
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -458,18 +483,30 @@ export function FontModal({
   return (
     <div
       className="overlay-backdrop fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
+      style={drag.backdropStyle}
       onClick={onClose}
     >
       <div
         className="overlay-surface animate-sheet-up sm:animate-fade-up w-full max-w-[33rem] rounded-t-[24px] p-5 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] sm:rounded-[18px] sm:p-6"
+        style={drag.sheetStyle}
+        {...drag.sheetProps}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-label="Choose Arabic typeface"
       >
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/15 sm:hidden" />
+        <div
+          {...drag.handleProps}
+          className="-mt-2 mb-2 flex cursor-grab items-center justify-center py-2 active:cursor-grabbing sm:hidden"
+          aria-hidden="true"
+        >
+          <div className="h-1 w-10 rounded-full bg-white/20" />
+        </div>
 
-        <div className="mb-3 flex items-start justify-between gap-4">
+        <div
+          {...drag.handleProps}
+          className="mb-3 flex items-start justify-between gap-4"
+        >
           <div>
             <p className="m-0 text-[10.5px] font-medium uppercase tracking-[0.14em] text-[var(--accent)]">
               Arabic Typography
@@ -505,7 +542,8 @@ export function FontModal({
                 }`}
               >
                 <div
-                  className={`grid h-[3.2rem] w-[4.6rem] place-items-center rounded-[10px] border border-[var(--border)] bg-[var(--bg)] text-[1.7rem] font-semibold text-[var(--text)] ${opt.previewClass}`}
+                  className={`grid h-[3.2rem] w-[4.6rem] place-items-center rounded-[10px] border border-[var(--border)] bg-[var(--bg)] text-[1.7rem] font-semibold text-[var(--text)] ${opt.previewClass ?? ""}`}
+                  style={{ fontFamily: opt.fontFamily }}
                   lang="ar"
                   dir="rtl"
                 >
@@ -579,6 +617,7 @@ function SettingSwitchRow({
 export function ReferenceSheet({
   open,
   initialTab,
+  initialSection,
   prefs,
   username,
   displayName,
@@ -589,6 +628,7 @@ export function ReferenceSheet({
 }: {
   open: boolean;
   initialTab: "legend" | "settings";
+  initialSection?: "byok";
   prefs: UserPrefsDTO;
   username: string;
   displayName?: string | null;
@@ -620,14 +660,29 @@ export function ReferenceSheet({
   } | null>(null);
   const [keyBusy, setKeyBusy] = useState<"save" | "test" | "remove" | null>(null);
 
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const byokDetailsRef = useRef<HTMLDetailsElement | null>(null);
+  const drag = useSheetDragDismiss({ open, onClose, scrollRef });
+
   useEffect(() => {
     if (open) {
-      setTab(initialTab);
+      setTab(initialSection === "byok" ? "settings" : initialTab);
       setLocalByokLast4(maskApiKey(getStoredByokKey()));
       setDisplayNameDraft(displayName ?? "");
       setDisplayNameFeedback(null);
     }
-  }, [open, initialTab, displayName]);
+  }, [open, initialTab, initialSection, displayName]);
+
+  useEffect(() => {
+    if (!open || initialSection !== "byok" || tab !== "settings") return;
+    const timer = window.setTimeout(() => {
+      const details = byokDetailsRef.current;
+      if (!details) return;
+      details.open = true;
+      details.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [open, initialSection, tab]);
 
   useEffect(() => {
     if (!open) return;
@@ -872,18 +927,30 @@ export function ReferenceSheet({
   return (
     <div
       className="overlay-backdrop fixed inset-0 z-50 flex items-end justify-center sm:items-stretch sm:justify-end"
+      style={drag.backdropStyle}
       onClick={onClose}
     >
       <div
         className="overlay-surface animate-sheet-up sm:animate-drawer-in flex max-h-[90dvh] w-full flex-col rounded-t-[24px] border-t border-[var(--top-border)] sm:h-full sm:max-h-none sm:max-w-[29rem] sm:rounded-none sm:border-t-0 sm:border-l"
+        style={drag.sheetStyle}
+        {...drag.sheetProps}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-label="Cheat sheet and settings"
       >
-        <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-white/15 sm:hidden" />
+        <div
+          {...drag.handleProps}
+          className="flex cursor-grab items-center justify-center pb-1 pt-2.5 active:cursor-grabbing sm:hidden"
+          aria-hidden="true"
+        >
+          <div className="h-1 w-10 rounded-full bg-white/20" />
+        </div>
 
-        <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-3.5 sm:py-4">
+        <div
+          {...drag.handleProps}
+          className="flex items-center justify-between border-b border-[var(--border)] px-5 py-3 sm:py-4"
+        >
           <div className="mode-tabs">
             <button
               type="button"
@@ -911,7 +978,10 @@ export function ReferenceSheet({
         </div>
 
         <div className="relative flex min-h-0 flex-1 flex-col">
-        <div className="flex-1 overflow-y-auto px-5 py-5 pb-[max(2.75rem,env(safe-area-inset-bottom,0px))]">
+        <div
+          ref={scrollRef}
+          className="flex-1 overflow-y-auto px-5 py-5 pb-[max(2.75rem,env(safe-area-inset-bottom,0px))]"
+        >
           {tab === "legend" ? (
             hasArabizi ? (
             <div className="flex flex-col gap-5 text-[0.82rem]">
@@ -1108,15 +1178,44 @@ export function ReferenceSheet({
             )
           ) : (
             <div className="flex flex-col gap-5 text-[0.82rem]">
+              {/* Compact Account Card */}
+              <section className="flex items-center justify-between gap-3 rounded-[16px] border border-[var(--border-strong)] bg-[linear-gradient(180deg,rgba(245,241,234,0.045)_0%,rgba(245,241,234,0.015)_100%)] p-3.5 shadow-[inset_0_1px_0_rgba(245,241,234,0.07)]">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border border-[var(--accent-line)] bg-[var(--accent-soft)] font-mono text-[0.95rem] font-semibold uppercase text-[var(--accent-strong)]"
+                    aria-hidden="true"
+                  >
+                    {username.slice(0, 1) || "S"}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="truncate font-mono text-[0.88rem] font-medium text-[var(--text)]">
+                      @{username}
+                    </div>
+                    <div className="mt-0.5 flex items-center gap-1.5 text-[0.72rem] text-[var(--muted)]">
+                      <span
+                        className="h-2 w-2 shrink-0 rounded-full"
+                        style={{ background: activeMeta.accent }}
+                      />
+                      <span className="truncate">{activeMeta.name}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{(prefs.targetCefr ?? "A2")} track</span>
+                    </div>
+                  </div>
+                </div>
+                <span className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--bg)]/60 px-2.5 py-1 text-[10.5px] font-medium uppercase tracking-[0.1em] text-[var(--text-soft)]">
+                  Synced
+                </span>
+              </section>
+
               {/* Target CEFR */}
               <section>
-                <div className="mb-1 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
-                  Target Level
+                <div className="mb-1.5 flex items-center gap-2">
+                  <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
+                    Goal &amp; Pace
+                  </span>
+                  <span className="h-px flex-1 bg-[var(--border)]" aria-hidden="true" />
                 </div>
-                <p className="m-0 mb-2 text-[0.74rem] text-[var(--muted)]">
-                  Shapes your readiness goal across Path and Today.
-                </p>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="mt-2.5 grid grid-cols-2 gap-2">
                   {(
                     [
                       ["A1", "A1 Survival", "Core phrases & errands"],
@@ -1129,7 +1228,7 @@ export function ReferenceSheet({
                         key={level}
                         type="button"
                         onClick={() => void onUpdatePrefs({ targetCefr: level })}
-                        className={`flex min-h-[58px] flex-col items-start justify-center gap-0.5 rounded-[14px] px-3.5 py-2.5 text-left transition-colors ${
+                        className={`flex min-h-[60px] flex-col items-start justify-center gap-0.5 rounded-[14px] px-3.5 py-2.5 text-left transition-all ${
                           active
                             ? "bg-[var(--accent-soft)] ring-1 ring-[var(--accent-line)]"
                             : "bg-white/[0.03] hover:bg-white/[0.055]"
@@ -1143,14 +1242,87 @@ export function ReferenceSheet({
                     );
                   })}
                 </div>
+                <div className="mt-3">
+                  <div className="mb-1.5 text-[11px] font-medium text-[var(--muted)]">
+                    Daily Goal (Cards)
+                  </div>
+                  <div className="grid grid-cols-4 gap-1 rounded-[12px] border border-[var(--border)] bg-white/[0.03] p-1">
+                    {[25, 40, 60, 100].map((g) => {
+                      const active = prefs.dailyGoalCards === g;
+                      return (
+                        <button
+                          key={g}
+                          type="button"
+                          onClick={() => void onUpdatePrefs({ dailyGoalCards: g })}
+                          className={`min-h-[48px] rounded-[9px] font-mono text-[0.84rem] font-medium transition-all ${
+                            active
+                              ? "bg-[var(--panel-raised)] text-[var(--accent-strong)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)]"
+                              : "bg-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
+                          }`}
+                        >
+                          {g}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </section>
 
-              {/* Arabic Font */}
+              {/* Arabic Reading Display — Live Mini-Preview + Font + Size + Vowel Fading */}
               {hasDisplayFading && (
               <section>
-                <div className="mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
-                  Arabic Font
+                <div className="mb-2.5 flex items-center gap-2">
+                  <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
+                    Arabic Reading
+                  </span>
+                  <span className="h-px flex-1 bg-[var(--border)]" aria-hidden="true" />
                 </div>
+
+                {/* Live Mini-Preview */}
+                <div className="mb-3 overflow-hidden rounded-[16px] border border-[var(--border-strong)] bg-[radial-gradient(ellipse_75%_60%_at_50%_0%,rgba(var(--accent-rgb),0.09)_0%,transparent_72%),var(--bg)] px-4 py-3.5 text-center">
+                  <div className="mb-1 flex items-center justify-between text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
+                    <span>Live Preview</span>
+                    <span className="font-mono text-[var(--accent-strong)]">
+                      {FONT_OPTIONS.find((f) => f.id === prefs.arabicFont)?.name ?? "Modern"} ·{" "}
+                      {prefs.arabicSize} · {prefs.harakatMode}
+                    </span>
+                  </div>
+                  <div
+                    dir="rtl"
+                    lang="ar"
+                    className="flex min-h-[3.3rem] items-center justify-center leading-[1.55] text-[var(--text)] transition-all duration-200"
+                    style={{
+                      fontFamily:
+                        FONT_OPTIONS.find((f) => f.id === prefs.arabicFont)?.fontFamily ??
+                        FONT_OPTIONS[0]!.fontFamily,
+                      fontSize:
+                        prefs.arabicSize === "S"
+                          ? "1.35rem"
+                          : prefs.arabicSize === "L"
+                            ? "1.95rem"
+                            : prefs.arabicSize === "XL"
+                              ? "2.25rem"
+                              : "1.65rem",
+                    }}
+                  >
+                    {prefs.harakatMode === "plain"
+                      ? isAlgerian
+                        ? "راني مليح، الحمد لله"
+                        : "كيفك اليوم؟ تمام"
+                      : isAlgerian
+                        ? "رَانِي مْلِيح، الْحَمْدُ لِلّٰه"
+                        : "كِيفَك الْيَوْم؟ تَمَام"}
+                  </div>
+                  <div className="mt-1 text-[11px] text-[var(--muted)]">
+                    {prefs.harakatMode === "adaptive"
+                      ? "Vowels fade out automatically as each word gets familiar."
+                      : prefs.harakatMode === "full"
+                        ? "All vowel marks stay visible on every card."
+                        : "Plain everyday script — no short vowels."}
+                  </div>
+                </div>
+
+                {/* Font selector */}
                 <div className="grid grid-cols-3 gap-2">
                   {FONT_OPTIONS.map((f) => {
                     const active = prefs.arabicFont === f.id;
@@ -1159,13 +1331,17 @@ export function ReferenceSheet({
                         key={f.id}
                         type="button"
                         onClick={() => void onUpdatePrefs({ arabicFont: f.id })}
-                        className={`flex min-h-[66px] flex-col items-center justify-center gap-0.5 rounded-[14px] py-2 text-center transition-colors ${
+                        className={`flex min-h-[68px] flex-col items-center justify-center gap-0.5 rounded-[14px] py-2 text-center transition-all ${
                           active
                             ? "bg-[var(--accent-soft)] ring-1 ring-[var(--accent-line)]"
                             : "bg-white/[0.03] hover:bg-white/[0.055]"
                         }`}
                       >
-                        <span className={`text-[1.2rem] ${f.previewClass}`} lang="ar">
+                        <span
+                          className={`text-[1.2rem] ${f.previewClass ?? ""}`}
+                          style={{ fontFamily: f.fontFamily }}
+                          lang="ar"
+                        >
                           أَهْلًا
                         </span>
                         <span className="text-[11px] font-medium text-[var(--text-soft)]">
@@ -1175,139 +1351,112 @@ export function ReferenceSheet({
                     );
                   })}
                 </div>
-              </section>
-              )}
 
-              {/* Arabic Size — single tonal segmented control */}
-              {hasDisplayFading && (
-              <section>
-                <div className="mb-2">
-                  <span className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
-                    Arabic Size
-                  </span>
-                </div>
-                <div className="grid grid-cols-4 gap-1 rounded-[12px] bg-white/[0.04] p-1">
-                  {(["S", "M", "L", "XL"] as const).map((sz) => {
-                    const active = prefs.arabicSize === sz;
-                    return (
-                      <button
-                        key={sz}
-                        type="button"
-                        onClick={() => void onUpdatePrefs({ arabicSize: sz })}
-                        className={`min-h-[42px] rounded-[9px] font-mono text-[0.82rem] font-medium transition-all ${
-                          active
-                            ? "bg-[var(--panel-raised)] text-[var(--accent-strong)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)]"
-                            : "bg-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
-                        }`}
-                      >
-                        {sz}
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-              )}
+                {/* Size & Vowel Marks */}
+                <div className="mt-3 grid grid-cols-1 gap-3">
+                  <div>
+                    <div className="mb-1.5 text-[11px] font-medium text-[var(--muted)]">Size</div>
+                    <div className="grid grid-cols-4 gap-1 rounded-[12px] border border-[var(--border)] bg-white/[0.03] p-1">
+                      {(["S", "M", "L", "XL"] as const).map((sz) => {
+                        const active = prefs.arabicSize === sz;
+                        return (
+                          <button
+                            key={sz}
+                            type="button"
+                            onClick={() => void onUpdatePrefs({ arabicSize: sz })}
+                            className={`min-h-[48px] rounded-[9px] font-mono text-[0.84rem] font-medium transition-all ${
+                              active
+                                ? "bg-[var(--panel-raised)] text-[var(--accent-strong)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)]"
+                                : "bg-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
+                            }`}
+                          >
+                            {sz}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
 
-              {/* Vowel Fading Mode — single tonal segmented control */}
-              {hasDisplayFading && (
-              <section>
-                <div className="mb-1 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
-                  Vowel Marks
-                </div>
-                <p className="m-0 mb-2 text-[0.74rem] text-[var(--muted)]">
-                  Adaptive fades vowels off as your memory gets stronger.
-                </p>
-                <div className="grid grid-cols-3 gap-1 rounded-[12px] bg-white/[0.04] p-1">
-                  {(
-                    [
-                      ["adaptive", "Adaptive"],
-                      ["full", "Full"],
-                      ["plain", "Plain"],
-                    ] as Array<[HarakatMode, string]>
-                  ).map(([val, label]) => {
-                    const active = prefs.harakatMode === val;
-                    return (
-                      <button
-                        key={val}
-                        type="button"
-                        onClick={() => void onUpdatePrefs({ harakatMode: val })}
-                        className={`min-h-[42px] rounded-[9px] text-[0.82rem] font-medium transition-all ${
-                          active
-                            ? "bg-[var(--panel-raised)] text-[var(--accent-strong)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)]"
-                            : "bg-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    );
-                  })}
+                  <div>
+                    <div className="mb-1.5 text-[11px] font-medium text-[var(--muted)]">
+                      Vowel Marks
+                    </div>
+                    <div className="grid grid-cols-3 gap-1 rounded-[12px] border border-[var(--border)] bg-white/[0.03] p-1">
+                      {(
+                        [
+                          ["adaptive", "Adaptive"],
+                          ["full", "Full"],
+                          ["plain", "Plain"],
+                        ] as Array<[HarakatMode, string]>
+                      ).map(([val, label]) => {
+                        const active = prefs.harakatMode === val;
+                        return (
+                          <button
+                            key={val}
+                            type="button"
+                            onClick={() => void onUpdatePrefs({ harakatMode: val })}
+                            className={`min-h-[48px] rounded-[9px] text-[0.84rem] font-medium transition-all ${
+                              active
+                                ? "bg-[var(--panel-raised)] text-[var(--accent-strong)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)]"
+                                : "bg-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
               </section>
               )}
-
-              {/* Daily Goal — single tonal segmented control */}
-              <section>
-                <div className="mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
-                  Daily Goal (Cards)
-                </div>
-                <div className="grid grid-cols-4 gap-1 rounded-[12px] bg-white/[0.04] p-1">
-                  {[25, 40, 60, 100].map((g) => {
-                    const active = prefs.dailyGoalCards === g;
-                    return (
-                      <button
-                        key={g}
-                        type="button"
-                        onClick={() => void onUpdatePrefs({ dailyGoalCards: g })}
-                        className={`min-h-[42px] rounded-[9px] font-mono text-[0.82rem] font-medium transition-all ${
-                          active
-                            ? "bg-[var(--panel-raised)] text-[var(--accent-strong)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)]"
-                            : "bg-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
-                        }`}
-                      >
-                        {g}
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
 
               {/* Single Grouped Hairline Switch List (iOS / Things 3 style) */}
-              <section className="divide-y divide-[var(--border)] overflow-hidden rounded-[14px] bg-white/[0.03]">
-                <SettingSwitchRow
-                  id="pref-sound-effects"
-                  title="Sound effects"
-                  description="Subtle chimes for correct recalls and streaks"
-                  checked={Boolean(prefs.soundEffects)}
-                  onToggle={() => void onUpdatePrefs({ soundEffects: !prefs.soundEffects })}
-                />
+              <section>
+                <div className="mb-2 flex items-center gap-2">
+                  <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
+                    Experience
+                  </span>
+                  <span className="h-px flex-1 bg-[var(--border)]" aria-hidden="true" />
+                </div>
+                <div className="divide-y divide-[var(--border)] overflow-hidden rounded-[14px] border border-[var(--border)] bg-white/[0.025]">
+                  <SettingSwitchRow
+                    id="pref-sound-effects"
+                    title="Sound effects"
+                    description="Subtle chimes for correct recalls and streaks"
+                    checked={Boolean(prefs.soundEffects)}
+                    onToggle={() => void onUpdatePrefs({ soundEffects: !prefs.soundEffects })}
+                  />
 
-                <SettingSwitchRow
-                  id="pref-reduced-motion"
-                  title="Reduced motion"
-                  description="Minimize transitions, shakes, and floating effects"
-                  checked={Boolean(prefs.reducedMotion)}
-                  onToggle={() => void onUpdatePrefs({ reducedMotion: !prefs.reducedMotion })}
-                />
+                  <SettingSwitchRow
+                    id="pref-reduced-motion"
+                    title="Reduced motion"
+                    description="Minimize transitions, shakes, and floating effects"
+                    checked={Boolean(prefs.reducedMotion)}
+                    onToggle={() => void onUpdatePrefs({ reducedMotion: !prefs.reducedMotion })}
+                  />
 
-                <SettingSwitchRow
-                  id="pref-invisible-ink"
-                  title="Invisible Ink default"
-                  description="Start eligible prompts veiled until you tap"
-                  checked={Boolean(prefs.invisibleInkDefault)}
-                  onToggle={() =>
-                    void onUpdatePrefs({ invisibleInkDefault: !prefs.invisibleInkDefault })
-                  }
-                />
+                  <SettingSwitchRow
+                    id="pref-invisible-ink"
+                    title="Invisible Ink default"
+                    description="Start eligible prompts veiled until you tap"
+                    checked={Boolean(prefs.invisibleInkDefault)}
+                    onToggle={() =>
+                      void onUpdatePrefs({ invisibleInkDefault: !prefs.invisibleInkDefault })
+                    }
+                  />
+                </div>
               </section>
 
               {/* Optional BYOK Gemini API Key */}
               <details
-                className="group overflow-hidden rounded-[14px] bg-white/[0.03]"
+                ref={byokDetailsRef}
+                className="group overflow-hidden rounded-[14px] border border-[var(--border)] bg-white/[0.025]"
                 onToggle={(e) => {
                   if (e.currentTarget.open) fetchKeyStatus();
                 }}
               >
-                <summary className="flex min-h-[50px] cursor-pointer list-none items-center justify-between gap-3 px-3.5 py-2.5 text-[0.84rem] font-medium text-[var(--text)] [&::-webkit-details-marker]:hidden">
+                <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 text-[0.86rem] font-medium text-[var(--text)] [&::-webkit-details-marker]:hidden">
                   <span className="flex items-center gap-2">
                     <KeyRound className="h-3.5 w-3.5 text-[var(--accent)]" />
                     <span>Gemini API Key</span>

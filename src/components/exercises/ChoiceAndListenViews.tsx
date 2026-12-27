@@ -111,13 +111,13 @@ export function ChoiceAndListenViews({
     <div className="flex w-full max-w-[42rem] flex-col items-center">
       {/* Minimal Pair HVPT Focus Pill */}
       {isMinimalPair && current.minimalPairMeta && (
-        <div className="mb-3 flex flex-col items-center gap-1.5 text-center">
-          <div className="note-pill inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-4 py-1.5 text-[0.82rem] font-semibold text-[var(--note)]">
-            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-soft)]">
+        <div className="mb-3 flex w-full min-w-0 flex-col items-center gap-1.5 text-center">
+          <div className="note-pill inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-3.5 py-1.5 text-[0.8rem] font-semibold text-[var(--note)] sm:px-4 sm:text-[0.82rem]">
+            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-soft)] sm:tracking-[0.12em]">
               Contrast
             </span>
             <span
-              className={`${dir === "rtl" ? "arabic-inline" : "target-inline"} text-[1.02rem] text-[var(--text)]`}
+              className={`${dir === "rtl" ? "arabic-inline" : "target-inline"} break-words text-[1rem] text-[var(--text)] sm:text-[1.02rem]`}
               lang={htmlLang}
               dir={dir}
             >
@@ -134,9 +134,9 @@ export function ChoiceAndListenViews({
 
       {/* Register Swap Source Badge */}
       {isRegisterSwap && current.registerMeta && (
-        <div className="mb-3 flex flex-wrap items-center justify-center gap-2">
+        <div className="mb-3 flex w-full min-w-0 flex-wrap items-center justify-center gap-1.5 sm:gap-2">
           <span
-            className={`rounded-full border px-3 py-1 font-mono text-[0.7rem] font-semibold uppercase tracking-[0.1em] ${
+            className={`max-w-full truncate rounded-full border px-2.5 py-1 font-mono text-[0.66rem] font-semibold uppercase tracking-[0.08em] sm:px-3 sm:text-[0.7rem] sm:tracking-[0.1em] ${
               current.registerMeta.sourceRegister === "fusha"
                 ? "border-[var(--warn-line)] bg-[var(--warn-soft)] text-[var(--warn)]"
                 : "border-[var(--note-line)] bg-[var(--note-soft)] text-[var(--note)]"
@@ -144,8 +144,8 @@ export function ChoiceAndListenViews({
           >
             {current.registerMeta.sourceLabel}
           </span>
-          <ArrowRight className="h-3.5 w-3.5 text-[var(--muted)]" />
-          <span className="rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-3 py-1 font-mono text-[0.7rem] font-semibold uppercase tracking-[0.1em] text-[var(--accent-strong)]">
+          <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" />
+          <span className="max-w-full truncate rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-2.5 py-1 font-mono text-[0.66rem] font-semibold uppercase tracking-[0.08em] text-[var(--accent-strong)] sm:px-3 sm:text-[0.7rem] sm:tracking-[0.1em]">
             {current.registerMeta.targetLabel}
           </span>
         </div>
@@ -334,8 +334,8 @@ export function ChoiceAndListenViews({
 
       {/* Verb drill metadata */}
       {current.kind === "verb_drill" && current.verbMeta && (
-        <div className="my-2 flex flex-wrap items-center justify-center gap-2 text-center">
-          <span className="note-pill rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-3 py-1 font-mono text-[0.74rem] text-[var(--note)]">
+        <div className="my-2 flex w-full min-w-0 flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center">
+          <span className="note-pill max-w-full truncate rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-2.5 py-1 font-mono text-[0.7rem] text-[var(--note)] sm:px-3 sm:text-[0.74rem]">
             {current.verbMeta.pronounLabel} · {current.verbMeta.tenseLabel}
           </span>
           <span

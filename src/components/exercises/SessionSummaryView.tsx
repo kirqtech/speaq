@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, RotateCcw } from "lucide-react";
+import { ArrowRight, RotateCcw, Sparkles } from "lucide-react";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 import type { ReviewEntry, WaveInfoDTO } from "./helpers";
@@ -10,11 +10,13 @@ function MetricRing({
   colorVar,
   label,
   valueText,
+  celebrate = false,
 }: {
   pct: number;
   colorVar: string;
   label: string;
   valueText: string;
+  celebrate?: boolean;
 }) {
   const clamped = Math.max(0, Math.min(100, pct));
   const r = 42;
@@ -23,7 +25,14 @@ function MetricRing({
 
   return (
     <div className="flex flex-col items-center gap-2">
-      <div className="relative h-[6.5rem] w-[6.5rem] sm:h-[7.25rem] sm:w-[7.25rem]">
+      <div
+        className="relative h-[6.25rem] w-[6.25rem] rounded-full sm:h-[7.25rem] sm:w-[7.25rem]"
+        style={
+          celebrate
+            ? { boxShadow: `0 0 28px -8px var(${colorVar})` }
+            : undefined
+        }
+      >
         <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
           <circle
             cx="50"
@@ -75,6 +84,7 @@ export function SessionSummaryView({
   skillUnlocked,
   passedGate,
   waveInfo,
+  reducedMotion = false,
   onChangeReviewTab,
   onPracticeMissed,
   onExit,
@@ -95,6 +105,7 @@ export function SessionSummaryView({
     waveSavedOnly?: boolean;
   } | null;
   waveInfo?: WaveInfoDTO | null;
+  reducedMotion?: boolean;
   onChangeReviewTab: (tab: "mistakes" | "all") => void;
   onPracticeMissed: (mistakes: ReviewEntry[]) => void;
   onExit: () => void;
@@ -136,20 +147,41 @@ export function SessionSummaryView({
     ? `${waveInfo.introducedCount}/${waveInfo.totalInSkill}`
     : `${Math.min(quizTotalCount, firstTryCorrect)}/${Math.max(1, quizTotalCount)}`;
 
+  const celebrateMastery = Boolean(
+    skillUnlocked || passedGate?.passed || accuracyPct >= 85
+  );
+
   return (
-    <div className="mx-auto w-full max-w-[44rem] pb-36 pt-3 animate-fade-up sm:py-4">
-      <div className="lesson-stage px-5 py-6 text-center sm:p-9">
-        <p className="m-0 mb-4 text-[0.7rem] font-semibold uppercase tracking-[0.15em] text-[var(--accent-strong)]">
-          {statusLine}
-        </p>
+    <div
+      className={`mx-auto w-full max-w-[44rem] pb-36 pt-3 sm:py-4 ${
+        reducedMotion ? "" : "animate-fade-up"
+      }`}
+    >
+      <div className="lesson-stage px-4 py-6 text-center sm:p-9">
+        <div className="mb-4 flex flex-wrap items-center justify-center gap-2">
+          {celebrateMastery && (
+            <span
+              className={`inline-flex items-center gap-1 rounded-full border border-[var(--correct-line)] bg-[var(--correct-soft)] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--correct)] ${
+                reducedMotion ? "" : "animate-check-pop"
+              }`}
+            >
+              <Sparkles className="h-3 w-3" />
+              {skillUnlocked ? "Stage unlocked" : accuracyPct >= 95 ? "Sharp round" : "Goal met"}
+            </span>
+          )}
+          <p className="m-0 text-[0.7rem] font-semibold uppercase tracking-[0.12em] text-[var(--accent-strong)] sm:tracking-[0.15em]">
+            {statusLine}
+          </p>
+        </div>
 
         {/* Distinct --correct vs --note (warm brass) rings in both dialects */}
-        <div className="my-4 flex flex-wrap items-center justify-center gap-8 sm:gap-12">
+        <div className="my-4 flex flex-wrap items-center justify-center gap-6 sm:gap-12">
           <MetricRing
             pct={accuracyPct}
             colorVar="--correct"
             label="First-try"
             valueText={`${accuracyPct}%`}
+            celebrate={celebrateMastery && !reducedMotion}
           />
           <MetricRing
             pct={secondRingPct}
@@ -180,8 +212,9 @@ export function SessionSummaryView({
           ))}
         </div>
 
-        <div className="surface-card nateq-card mx-auto mb-4 max-w-[36rem] p-4 text-left sm:mb-6">
-          <div className="mb-3 flex items-center gap-2 border-b border-[var(--border)] pb-2.5">
+        {/* Flat review section directly inside .lesson-stage (no redundant nested card border) */}
+        <div className="mx-auto mb-4 max-w-[36rem] pt-1 text-left sm:mb-6">
+          <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-[var(--border)] pb-2.5">
             <button
               type="button"
               onClick={() => onChangeReviewTab("mistakes")}

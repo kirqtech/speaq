@@ -71,9 +71,9 @@ export function TeachCardView({
       className="my-0.5 flex w-full max-w-[34rem] flex-col items-center gap-2 text-center animate-fade-up sm:gap-2.5"
     >
       {/* Naked hero target directly on .lesson-stage (zero-CLS slot) */}
-      <div className="flex min-h-[3.5rem] w-full items-center justify-center px-2 sm:min-h-[4rem]">
+      <div className="flex min-h-[3.5rem] w-full min-w-0 items-center justify-center px-1 sm:min-h-[4rem] sm:px-2">
         <div
-          className={`${dir === "rtl" ? "arabic-inline" : "target-inline"} font-semibold text-[var(--text)]`}
+          className={`${dir === "rtl" ? "arabic-inline" : "target-inline"} max-w-full break-words font-semibold text-[var(--text)]`}
           style={
             dir === "rtl"
               ? {
@@ -178,10 +178,10 @@ export function TeachCardView({
           )}
 
           {current.exampleAr && (
-            <div className="flex w-full flex-col items-center gap-0.5 pt-0.5">
-              <div className="flex items-center justify-center gap-2">
+            <div className="flex w-full min-w-0 flex-col items-center gap-0.5 pt-0.5">
+              <div className="flex max-w-full flex-wrap items-center justify-center gap-2">
                 <div
-                  className={`${dir === "rtl" ? "arabic-reading" : "target-reading"} text-[1.22rem] font-medium text-[var(--text)] sm:text-[1.34rem]`}
+                  className={`${dir === "rtl" ? "arabic-reading" : "target-reading"} min-w-0 max-w-full break-words text-[1.18rem] font-medium text-[var(--text)] sm:text-[1.34rem]`}
                   dir={dir}
                 >
                   {onInspectWord ? (
