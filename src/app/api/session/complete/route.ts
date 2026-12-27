@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getSessionUser } from "@/lib/auth";
 import { trackIdSchema } from "@/lib/languages/registry";
 import { todayIsoDate } from "@/lib/ai/models";
-import { getStagePassThreshold } from "@/lib/engine/adaptive-policy";
+import {
+  evaluatePlacementSkillResults,
+  getStagePassThreshold,
+  type PlacementAttempt,
+} from "@/lib/engine/adaptive-policy";
 import { Rating, scheduleFsrsReview } from "@/lib/fsrs/scheduler";
 
 const completeSchema = z.object({
@@ -21,6 +25,16 @@ const completeSchema = z.object({
   wpm: z.number().min(0).max(400).nullable().optional(),
   /** False when a Stage 1 micro-wave finished but more waves remain in the skill */
   waveCompletesStage1: z.boolean().optional(),
+  /** Optional explicit per-item attempts for placement / test-out grading */
+  attempts: z
+    .array(
+      z.object({
+        skillId: z.string().nullable().optional(),
+        lexemeId: z.string().nullable().optional(),
+        wasCorrect: z.boolean(),
+      })
+    )
+    .optional(),
 });
 
 export async function POST(req: Request) {
@@ -62,6 +76,22 @@ export async function POST(req: Request) {
 
     let skillUnlocked = false;
     let waveSavedOnly = false;
+    let finalPassed = passed;
+    let placementResult: {
+      allSkillsPassed: boolean;
+      passedSkillIds: string[];
+      failedSkillIds: string[];
+      untestedSkillIds: string[];
+      skillOutcomes: Array<{
+        skillId: string;
+        testedCount: number;
+        correctCount: number;
+        accuracyPct: number;
+        passed: boolean;
+        reason: "passed" | "untested" | "low_coverage" | "low_accuracy";
+      }>;
+      seededLexemeCount: number;
+    } | null = null;
 
     if (p.mode === "lesson" && p.skillId && passed) {
       const completedStage = p.stageNumber ?? 1;
@@ -131,17 +161,108 @@ export async function POST(req: Request) {
       }
     }
 
-    // Strict 85% unvoweled Test-Out gate — also seeds baseline FSRS recognition cards!
-    if (p.mode === "placement" && p.unitId && passed) {
-      const [unitSkills, unitLexemes] = await Promise.all([
+    // Per-skill Test-Out credit & honest FSRS seeding (never mark untested/failed skills done!)
+    if (p.mode === "placement" && p.unitId) {
+      const [unitSkills, unitLexemes, sessionRows] = await Promise.all([
         db.select().from(schema.skills).where(eq(schema.skills.unitId, p.unitId)),
         db
-          .select({ id: schema.lexemes.id })
+          .select({ id: schema.lexemes.id, skillId: schema.lexemes.skillId })
           .from(schema.lexemes)
-          .where(and(eq(schema.lexemes.unitId, p.unitId), eq(schema.lexemes.a1Tier, 1))),
+          .where(eq(schema.lexemes.unitId, p.unitId)),
+        p.sessionId
+          ? db
+              .select({
+                startedAt: schema.learningSessions.startedAt,
+                summary: schema.learningSessions.summary,
+              })
+              .from(schema.learningSessions)
+              .where(
+                and(
+                  eq(schema.learningSessions.id, p.sessionId),
+                  eq(schema.learningSessions.userId, user.id)
+                )
+              )
+              .limit(1)
+          : Promise.resolve([]),
       ]);
 
-      for (const s of unitSkills) {
+      const unitLexemeIds = new Set(unitLexemes.map((l) => l.id));
+      const lexemeToSkillId = new Map(unitLexemes.map((l) => [l.id, l.skillId]));
+
+      const sessionRow = sessionRows[0];
+      const rawPlan = (
+        sessionRow?.summary as
+          | {
+              placementPlan?: {
+                unitId?: string;
+                items?: Array<{ lexemeId?: string; skillId?: string | null }>;
+              };
+            }
+          | null
+          | undefined
+      )?.placementPlan;
+      const planLexemeToSkill = new Map<string, string | null>();
+      if (rawPlan?.items && (!rawPlan.unitId || rawPlan.unitId === p.unitId)) {
+        for (const item of rawPlan.items) {
+          if (item.lexemeId && !planLexemeToSkill.has(item.lexemeId)) {
+            planLexemeToSkill.set(item.lexemeId, item.skillId ?? null);
+          }
+        }
+      }
+
+      let attempts: PlacementAttempt[] = [];
+      if (p.attempts && p.attempts.length > 0) {
+        attempts = p.attempts.map((a) => ({
+          lexemeId: a.lexemeId ?? null,
+          skillId:
+            a.skillId ??
+            (a.lexemeId
+              ? (planLexemeToSkill.get(a.lexemeId) ?? lexemeToSkillId.get(a.lexemeId) ?? null)
+              : null),
+          wasCorrect: a.wasCorrect,
+        }));
+      } else if (sessionRow?.startedAt) {
+        const logs = await db
+          .select({
+            lexemeId: schema.reviewLogs.lexemeId,
+            wasCorrect: schema.reviewLogs.wasCorrect,
+          })
+          .from(schema.reviewLogs)
+          .where(
+            and(
+              eq(schema.reviewLogs.userId, user.id),
+              eq(schema.reviewLogs.dialectId, p.dialectId),
+              gte(schema.reviewLogs.createdAt, sessionRow.startedAt)
+            )
+          );
+
+        attempts = logs
+          .filter(
+            (log) =>
+              planLexemeToSkill.size === 0
+                ? unitLexemeIds.has(log.lexemeId)
+                : planLexemeToSkill.has(log.lexemeId)
+          )
+          .map((log) => ({
+            lexemeId: log.lexemeId,
+            skillId:
+              planLexemeToSkill.get(log.lexemeId) ?? lexemeToSkillId.get(log.lexemeId) ?? null,
+            wasCorrect: log.wasCorrect,
+          }));
+      }
+
+      const evaluation = evaluatePlacementSkillResults({
+        unitSkills: unitSkills.map((s) => ({ id: s.id, stageCount: s.stageCount })),
+        attempts,
+        overallAccuracyPct: accuracyPct,
+        requiredOverallPct: requiredAccuracyPct,
+      });
+
+      const passedSkillSet = new Set(evaluation.passedSkillIds);
+      const passedSkills = unitSkills.filter((s) => passedSkillSet.has(s.id));
+      for (const s of passedSkills) {
+        const skillOutcome = evaluation.skillOutcomes.find((o) => o.skillId === s.id);
+        const skillAccuracy = skillOutcome?.accuracyPct ?? accuracyPct;
         const effectiveStageCount = Math.max(5, s.stageCount);
         await db
           .insert(schema.userSkillProgress)
@@ -150,7 +271,7 @@ export async function POST(req: Request) {
             skillId: s.id,
             dialectId: p.dialectId,
             stageCompleted: effectiveStageCount,
-            bestAccuracy: accuracyPct,
+            bestAccuracy: skillAccuracy,
             crownLevel: 3,
             testedOut: true,
             lastPracticedAt: new Date(),
@@ -159,7 +280,7 @@ export async function POST(req: Request) {
             target: [schema.userSkillProgress.userId, schema.userSkillProgress.skillId],
             set: {
               stageCompleted: effectiveStageCount,
-              bestAccuracy: sql`greatest(${schema.userSkillProgress.bestAccuracy}, ${accuracyPct})`,
+              bestAccuracy: sql`greatest(${schema.userSkillProgress.bestAccuracy}, ${skillAccuracy})`,
               crownLevel: 3,
               testedOut: true,
               lastPracticedAt: new Date(),
@@ -167,40 +288,58 @@ export async function POST(req: Request) {
           });
       }
 
-      if (unitLexemes.length > 0) {
-        const now = new Date();
-        const seeded = await scheduleFsrsReview({ grade: Rating.Good, now });
-        const seededSkills = ["recognition", "production", "reading_plain"] as const;
-        await db
-          .insert(schema.userFsrsCards)
-          .values(
-            unitLexemes.flatMap((lex) =>
-              seededSkills.map((skill) => ({
-                userId: user.id,
-                dialectId: p.dialectId,
-                lexemeId: lex.id,
-                skill,
-                state: seeded.state,
-                dueAt: seeded.dueAt,
-                stability: seeded.stability,
-                difficulty: seeded.difficulty,
-                elapsedDays: seeded.elapsedDays,
-                scheduledDays: seeded.scheduledDays,
-                learningSteps: seeded.learningSteps,
-                reps: seeded.reps,
-                lapses: seeded.lapses,
-                lastReviewAt: seeded.lastReviewAt,
-                harakatStage: seeded.harakatStage,
-                correctStreak: 1,
-                totalCorrect: 1,
-                totalWrong: 0,
-                rawCard: seeded.rawCard,
-              }))
+      const seedLexemeIds = evaluation.correctLexemeIds.filter((id) => unitLexemeIds.has(id));
+      if (seedLexemeIds.length > 0) {
+        const validSeedIds = await db
+          .select({ id: schema.lexemes.id })
+          .from(schema.lexemes)
+          .where(inArray(schema.lexemes.id, seedLexemeIds));
+
+        if (validSeedIds.length > 0) {
+          const now = new Date();
+          const seeded = await scheduleFsrsReview({ grade: Rating.Good, now });
+          const seededSkills = ["recognition", "production", "reading_plain"] as const;
+          await db
+            .insert(schema.userFsrsCards)
+            .values(
+              validSeedIds.flatMap((lex) =>
+                seededSkills.map((skill) => ({
+                  userId: user.id,
+                  dialectId: p.dialectId,
+                  lexemeId: lex.id,
+                  skill,
+                  state: seeded.state,
+                  dueAt: seeded.dueAt,
+                  stability: seeded.stability,
+                  difficulty: seeded.difficulty,
+                  elapsedDays: seeded.elapsedDays,
+                  scheduledDays: seeded.scheduledDays,
+                  learningSteps: seeded.learningSteps,
+                  reps: seeded.reps,
+                  lapses: seeded.lapses,
+                  lastReviewAt: seeded.lastReviewAt,
+                  harakatStage: seeded.harakatStage,
+                  correctStreak: 1,
+                  totalCorrect: 1,
+                  totalWrong: 0,
+                  rawCard: seeded.rawCard,
+                }))
+              )
             )
-          )
-          .onConflictDoNothing();
+            .onConflictDoNothing();
+        }
       }
-      skillUnlocked = true;
+
+      finalPassed = evaluation.overallPassed;
+      skillUnlocked = evaluation.passedSkillIds.length > 0;
+      placementResult = {
+        allSkillsPassed: evaluation.allSkillsPassed,
+        passedSkillIds: evaluation.passedSkillIds,
+        failedSkillIds: evaluation.failedSkillIds,
+        untestedSkillIds: evaluation.untestedSkillIds,
+        skillOutcomes: evaluation.skillOutcomes,
+        seededLexemeCount: seedLexemeIds.length,
+      };
     }
 
     await db
@@ -209,7 +348,7 @@ export async function POST(req: Request) {
         userId: user.id,
         dialectId: p.dialectId,
         date: todayIsoDate(),
-        lessonsCompleted: passed ? 1 : 0,
+        lessonsCompleted: finalPassed ? 1 : 0,
       })
       .onConflictDoUpdate({
         target: [
@@ -218,7 +357,7 @@ export async function POST(req: Request) {
           schema.dailyActivity.date,
         ],
         set: {
-          lessonsCompleted: sql`${schema.dailyActivity.lessonsCompleted} + ${passed ? 1 : 0}`,
+          lessonsCompleted: sql`${schema.dailyActivity.lessonsCompleted} + ${finalPassed ? 1 : 0}`,
         },
       });
 
@@ -226,9 +365,10 @@ export async function POST(req: Request) {
       ok: true,
       accuracyPct,
       requiredAccuracyPct,
-      passed,
+      passed: finalPassed,
       skillUnlocked,
       waveSavedOnly,
+      ...(placementResult ? { placementResult } : {}),
     });
   } catch (err) {
     console.error("session/complete error:", err);

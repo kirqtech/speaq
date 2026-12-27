@@ -355,6 +355,15 @@ export async function POST(req: Request) {
     let exercises: ExerciseItem[] = [];
     let sessionTitle = "";
     let grammarNote: unknown = null;
+    let placementPlan: {
+      unitId: string;
+      unitSkillIds: string[];
+      items: Array<{
+        lexemeId: string;
+        skillId: string | null;
+        exerciseKind: ExerciseItem["kind"];
+      }>;
+    } | null = null;
     let waveInfo: {
       batch: number;
       totalBatches: number;
@@ -1488,25 +1497,239 @@ export async function POST(req: Request) {
       });
       sessionTitle = "Unvoweled Street Reading";
     } else if (mode === "placement" && parsed.data.unitId) {
-      const unitItems = (await db
-        .select()
-        .from(schema.lexemes)
-        .where(and(eq(schema.lexemes.unitId, parsed.data.unitId), eq(schema.lexemes.a1Tier, 1)))
-        .orderBy(sql`random()`)
-        .limit(targetCount)) as LexemeRow[];
+      const unitId = parsed.data.unitId;
+      const unitNum = unitNumberMap.get(unitId) ?? 1;
+      const [unitSkills, unitLexemesAllRows, unitMorphRows, unitScenarioRows, unitVerbRows] =
+        await Promise.all([
+          db
+            .select()
+            .from(schema.skills)
+            .where(eq(schema.skills.unitId, unitId))
+            .orderBy(asc(schema.skills.sortOrder)),
+          db
+            .select()
+            .from(schema.lexemes)
+            .where(eq(schema.lexemes.unitId, unitId))
+            .orderBy(asc(schema.lexemes.a1Tier), asc(schema.lexemes.frequencyRank)),
+          features.hasMorphologyLab
+            ? db
+                .select()
+                .from(schema.morphologyDrills)
+                .where(eq(schema.morphologyDrills.unitId, unitId))
+                .orderBy(asc(schema.morphologyDrills.sortOrder))
+            : Promise.resolve([]),
+          db
+            .select()
+            .from(schema.scenarios)
+            .where(eq(schema.scenarios.unitId, unitId))
+            .orderBy(asc(schema.scenarios.sortOrder)),
+          features.hasVerbLab
+            ? db
+                .select()
+                .from(schema.verbParadigms)
+                .where(eq(schema.verbParadigms.unitId, unitId))
+                .orderBy(asc(schema.verbParadigms.frequencyRank))
+            : Promise.resolve([]),
+        ]);
 
-      const pool = unitItems.length >= 4 ? [...unitItems, ...allTier1.slice(0, 40)] : allTier1;
-      exercises = (unitItems.length ? unitItems : allTier1.slice(0, targetCount)).map((item, idx) =>
-        buildLexemeExercise({
-          item,
-          pool,
-          dialectId,
-          stageNumber: 4,
-          harakatStage: features.hasHarakatFading ? 2 : 0,
-          harakatMode: features.hasHarakatFading ? "plain" : "full",
-          index: idx,
-        })
-      );
+      const unitLexemesAll = unitLexemesAllRows as LexemeRow[];
+      const unitMorphDrills = unitMorphRows as MorphologyRow[];
+      const unitScenarios = unitScenarioRows as ScenarioRow[];
+      const unitVerbs = unitVerbRows as VerbRow[];
+
+      const pool =
+        unitLexemesAll.length >= 4 ? [...unitLexemesAll, ...allTier1.slice(0, 40)] : allTier1;
+      const testOutHarakatStage = features.hasHarakatFading ? 2 : 0;
+      const testOutHarakatMode = features.hasHarakatFading ? "plain" : "full";
+      const typingKind: ExerciseItem["kind"] = features.hasArabizi
+        ? "type_arabizi"
+        : "type_target";
+      const canAudioFirst = isExerciseKindSupported(dialectId, "audio_first_pick");
+
+      const dialogueCandidate = unitScenarios
+        .map((scenario) =>
+          buildDialogueSprintExercise({
+            scenario,
+            dialectId,
+            index: 0,
+            maxUserTurns: 2,
+          })
+        )
+        .find((ex): ex is ExerciseItem => ex !== null);
+
+      const placementExercises: ExerciseItem[] = [];
+      const placementItems: Array<{
+        lexemeId: string;
+        skillId: string | null;
+        exerciseKind: ExerciseItem["kind"];
+      }> = [];
+
+      const pushPlacementExercise = (ex: ExerciseItem, ownerSkillId: string | null) => {
+        placementExercises.push(ex);
+        placementItems.push({
+          lexemeId: ex.lexemeId,
+          skillId: ownerSkillId,
+          exerciseKind: ex.kind,
+        });
+      };
+
+      if (unitSkills.length > 0) {
+        const totalCap = 24;
+        const dialogueReserve = dialogueCandidate ? 1 : 0;
+        const targetBudget = Math.min(
+          totalCap,
+          Math.max(18, parsed.data.count ? Math.max(parsed.data.count, 18) : 20)
+        );
+        const skillBudget = Math.max(unitSkills.length * 2, targetBudget - dialogueReserve);
+        // Aim for 3-4 items per skill when skill count allows; always >= 2 per skill so every skill is honestly graded.
+        const perSkillTarget = Math.max(
+          2,
+          Math.min(4, Math.floor(skillBudget / unitSkills.length))
+        );
+        const usedLexemeIds = new Set<string>();
+        const usedMorphIds = new Set<string>();
+        let verbCursor = 0;
+
+        for (let sIdx = 0; sIdx < unitSkills.length; sIdx += 1) {
+          const skill = unitSkills[sIdx]!;
+          const tier1ForSkill = shuffle(
+            unitLexemesAll.filter((l) => l.skillId === skill.id && l.a1Tier === 1)
+          );
+          const otherForSkill = shuffle(
+            unitLexemesAll.filter((l) => l.skillId === skill.id && l.a1Tier !== 1)
+          );
+          const unitFallback = shuffle(
+            unitLexemesAll.filter((l) => l.skillId !== skill.id && !usedLexemeIds.has(l.id))
+          );
+          const skillCandidates = [
+            ...tier1ForSkill,
+            ...otherForSkill,
+            ...unitFallback,
+            ...allTier1.filter((l) => !usedLexemeIds.has(l.id)),
+          ];
+
+          const morphForSkill =
+            unitMorphDrills.find((d) => d.skillId === skill.id && !usedMorphIds.has(d.id)) ??
+            unitMorphDrills.find((d) => !d.skillId && !usedMorphIds.has(d.id));
+          const willAddVerb =
+            !morphForSkill &&
+            features.hasVerbLab &&
+            unitVerbs.length > 0 &&
+            perSkillTarget >= 3 &&
+            verbCursor < unitVerbs.length;
+
+          // Keep at least 2 real lexeme items per skill so review_logs records >= 2 items per skill.
+          const lexemeSlots = Math.max(
+            2,
+            perSkillTarget - (morphForSkill || willAddVerb ? 1 : 0)
+          );
+          const pickedLexemes: LexemeRow[] = [];
+          for (const candidate of skillCandidates) {
+            if (pickedLexemes.length >= lexemeSlots) break;
+            if (pickedLexemes.some((p) => p.id === candidate.id)) continue;
+            pickedLexemes.push(candidate);
+            usedLexemeIds.add(candidate.id);
+          }
+
+          for (let i = 0; i < pickedLexemes.length; i += 1) {
+            const item = pickedLexemes[i]!;
+            const globalIdx = placementExercises.length;
+            const slotMod = (sIdx + i) % 3;
+            if (slotMod === 1 && canAudioFirst) {
+              pushPlacementExercise(
+                buildAudioFirstExercise({
+                  item,
+                  pool,
+                  dialectId,
+                  harakatStage: testOutHarakatStage,
+                  harakatMode: testOutHarakatMode,
+                  index: globalIdx,
+                }),
+                skill.id
+              );
+            } else {
+              const forceKind: ExerciseItem["kind"] =
+                slotMod === 2
+                  ? typingKind
+                  : slotMod === 0
+                    ? "meaning_choice"
+                    : features.hasHarakatFading
+                      ? "meaning_choice"
+                      : typingKind;
+              pushPlacementExercise(
+                buildLexemeExercise({
+                  item,
+                  pool,
+                  dialectId,
+                  stageNumber: 4,
+                  harakatStage: testOutHarakatStage,
+                  harakatMode: testOutHarakatMode,
+                  forceKind,
+                  index: globalIdx,
+                }),
+                skill.id
+              );
+            }
+          }
+
+          if (morphForSkill && placementExercises.length < totalCap - dialogueReserve) {
+            usedMorphIds.add(morphForSkill.id);
+            pushPlacementExercise(
+              buildMorphologyExercise({
+                drill: morphForSkill,
+                dialectId,
+                index: placementExercises.length,
+              }),
+              skill.id
+            );
+          } else if (willAddVerb && placementExercises.length < totalCap - dialogueReserve) {
+            const verb = unitVerbs[verbCursor % unitVerbs.length]!;
+            verbCursor += 1;
+            const verbEx = buildVerbDrillExercise({
+              verb,
+              allVerbs: unitVerbs,
+              dialectId,
+              index: placementExercises.length,
+              harakatMode: testOutHarakatMode,
+              allowedTenses: allowedVerbTensesForUnit(unitNum),
+            });
+            if (verbEx) {
+              pushPlacementExercise(verbEx, skill.id);
+            }
+          }
+        }
+      } else {
+        const fallbackItems = (
+          unitLexemesAll.length ? shuffle(unitLexemesAll) : allTier1
+        ).slice(0, Math.min(20, Math.max(16, targetCount)));
+        for (let i = 0; i < fallbackItems.length; i += 1) {
+          const item = fallbackItems[i]!;
+          pushPlacementExercise(
+            buildLexemeExercise({
+              item,
+              pool,
+              dialectId,
+              stageNumber: 4,
+              harakatStage: testOutHarakatStage,
+              harakatMode: testOutHarakatMode,
+              forceKind: i % 3 === 2 ? typingKind : "meaning_choice",
+              index: i,
+            }),
+            item.skillId
+          );
+        }
+      }
+
+      if (dialogueCandidate && placementExercises.length < 24) {
+        pushPlacementExercise(dialogueCandidate, null);
+      }
+
+      exercises = placementExercises;
+      placementPlan = {
+        unitId,
+        unitSkillIds: unitSkills.map((s) => s.id),
+        items: placementItems,
+      };
       sessionTitle = features.hasHarakatFading
         ? "Unit Test-Out Exam (85% Plain Arabic Gate)"
         : `Unit Test-Out Exam (85% ${getTrackMeta(dialectId).shortName} Gate)`;
@@ -1555,6 +1778,7 @@ export async function POST(req: Request) {
         mode,
         skillId: parsed.data.skillId ?? null,
         stageNumber: parsed.data.stageNumber ?? 1,
+        summary: placementPlan ? { placementPlan } : null,
       })
       .returning({ id: schema.learningSessions.id });
 
