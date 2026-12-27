@@ -1934,12 +1934,12 @@ export function LiveVoicePanel({
                 </div>
               </div>
 
-              {/* Scenario Chips — borderless tonal grid (no wireframe clutter) */}
-              <div className="space-y-2">
+              {/* Scenario — recessed tonal segmented tray matching Register & Pace */}
+              <div className="space-y-1.5">
                 <span className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
                   Scenario
                 </span>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <div className="grid grid-cols-2 gap-1 rounded-[12px] bg-white/[0.035] p-1 sm:grid-cols-3">
                   {SCENARIO_PRESETS.map((preset) => {
                     const Icon = presetIcon(preset.key);
                     const active = selectedPreset === preset.key;
@@ -1960,19 +1960,21 @@ export function LiveVoicePanel({
                         type="button"
                         disabled={phase === "connecting"}
                         onClick={() => setSelectedPreset(preset.key)}
-                        className={`flex min-h-[54px] w-full min-w-0 flex-col items-start justify-center gap-0.5 rounded-[14px] px-3 py-2 text-left transition sm:min-h-[60px] sm:gap-1 sm:px-3.5 sm:py-2.5 ${
+                        className={`flex min-h-[52px] w-full min-w-0 flex-col items-start justify-center gap-0.5 rounded-[9px] px-3 py-2 text-left transition sm:min-h-[56px] sm:gap-0.5 sm:px-3.5 sm:py-2 ${
                           active
-                            ? "bg-[var(--accent-soft)] text-[var(--text)] ring-1 ring-[var(--accent-line)]"
-                            : "bg-white/[0.032] text-[var(--text-soft)] hover:bg-white/[0.055]"
+                            ? "bg-[var(--panel-raised)] text-[var(--text)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)]"
+                            : "bg-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
                         }`}
                       >
-                        <div className="flex w-full items-center gap-1.5">
+                        <div className="flex w-full min-w-0 items-center gap-1.5">
                           <Icon
                             className={`h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4 ${
-                              active ? "text-[var(--accent-strong)]" : "text-[var(--muted)]"
+                              active ? "text-[var(--text)]" : "text-[var(--muted)]"
                             }`}
                           />
-                          <span className="truncate text-[0.83rem] font-semibold sm:text-[0.85rem]">{preset.label}</span>
+                          <span className="truncate text-[0.82rem] font-medium sm:text-[0.84rem]">
+                            {preset.label}
+                          </span>
                         </div>
                         <span className="w-full truncate text-[11px] text-[var(--muted)] sm:hidden">
                           {mobileSubtitle}
