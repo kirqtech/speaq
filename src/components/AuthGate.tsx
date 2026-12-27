@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, Loader2, Volume2 } from "lucide-react";
 import { Unit00Preview } from "@/components/Unit00Preview";
-import type { DialectId } from "@/db/schema";
 import {
   canUseWebSpeech,
   speakWithWebSpeech,
@@ -73,6 +72,45 @@ const TRACK_PREVIEW_SAMPLES: Record<
     heroGreeting: "أَهْلًا وَسَهْلًا",
     heroLang: "ar",
     heroDir: "rtl",
+  },
+  german: {
+    pillLabel: "German",
+    region: "Everyday",
+    voiceLabel: "Spoken German",
+    dotColor: "#cfae62",
+    sampleNative: "Wie geht's? Alles klar bei dir?",
+    sampleTr: "contraction geht's · casual du",
+    sampleEn: "How's it going? All good with you?",
+    accentNote: "Warm graphite & brass",
+    heroGreeting: "Hallo & willkommen",
+    heroLang: "de-DE",
+    heroDir: "ltr",
+  },
+  bulgarian: {
+    pillLabel: "Bulgarian",
+    region: "Sofia",
+    voiceLabel: "Spoken Bulgarian",
+    dotColor: "#5ca37e",
+    sampleNative: "Здравей! Как си? Всичко е наред?",
+    sampleTr: "zdravey! kak si? vsichko e nared?",
+    sampleEn: "Hi! How are you? Everything fine?",
+    accentNote: "Forest slate & Balkan sage",
+    heroGreeting: "Добре дошли",
+    heroLang: "bg-BG",
+    heroDir: "ltr",
+  },
+  lithuanian: {
+    pillLabel: "Lithuanian",
+    region: "Vilnius",
+    voiceLabel: "Spoken Lithuanian",
+    dotColor: "#d89c46",
+    sampleNative: "Labas! Kaip sekasi? Galima kavos?",
+    sampleTr: "ą č ę ė į š ų ū ž · genitive kavos",
+    sampleEn: "Hi! How's it going? Can I have a coffee?",
+    accentNote: "Baltic obsidian & amber",
+    heroGreeting: "Sveiki atvykę",
+    heroLang: "lt-LT",
+    heroDir: "ltr",
   },
 };
 
@@ -175,8 +213,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
   const activeTrackMeta = getTrackMeta(previewDialect);
   const sample = getTrackPreview(previewDialect);
   const isArabicPreview = activePack.id === "arabic";
-  const canOpenUnit00Preview =
-    previewDialect === "algerian" || previewDialect === "shami";
+  const canOpenUnit00Preview = true;
 
   const togglePreviewAudio = useCallback(() => {
     if (isPlayingPreview) {
@@ -287,10 +324,17 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                 onClick={() => selectPreviewDialect(firstTrack.id)}
                 className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3 text-[0.74rem] font-medium transition-all duration-200 ${
                   active
-                    ? "border-[var(--border-strong)] bg-[var(--panel-raised)] text-[var(--text)]"
+                    ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--text)] shadow-sm"
                     : "border-[var(--border)] bg-transparent text-[var(--muted)] hover:border-[var(--border-hover)] hover:text-[var(--text-soft)]"
                 }`}
               >
+                <span
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{
+                    background: firstTrack.accent,
+                    boxShadow: active ? `0 0 8px ${firstTrack.accent}` : "none",
+                  }}
+                />
                 <span>{lang.name}</span>
               </button>
             );
@@ -341,7 +385,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
   if (showUnitPreview && canOpenUnit00Preview) {
     return (
       <Unit00Preview
-        dialect={previewDialect as DialectId}
+        dialect={previewDialect}
         onSelectDialect={(d) => selectPreviewDialect(d)}
         onBack={closeUnitPreview}
         onCreateAccount={createAccountFromPreview}
@@ -374,7 +418,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
               </span>
               <span className="text-[0.7rem] tracking-[0.04em] text-[var(--muted)]">
                 {languages.length > 1
-                  ? "Spoken languages — starting with Arabic"
+                  ? "Arabic, German, Bulgarian & Lithuanian"
                   : "Spoken-language trainer · Arabic (Darja & Shami)"}
               </span>
             </div>
@@ -644,7 +688,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
             </a>
           </p>
           <p className="mt-5 hidden text-center text-[11.5px] text-[var(--faint)] lg:block">
-            Spoken-language trainer · Arabic (Darja &amp; Shami) · No email required
+            Spoken-language trainer · No email required
           </p>
         </section>
       </div>

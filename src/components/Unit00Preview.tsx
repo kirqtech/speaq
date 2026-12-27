@@ -8,7 +8,8 @@ import {
   UNIT00_PREVIEW_DATA,
   type Unit00PreviewPhrase,
 } from "@/data/unit00-preview";
-import type { DialectId } from "@/db/schema";
+import { getPackForTrack, getTrackMeta, listLanguages } from "@/lib/languages/registry";
+import type { TrackId } from "@/lib/languages/types";
 import {
   canUseWebSpeech,
   speakWithWebSpeech,
@@ -16,8 +17,8 @@ import {
 } from "@/lib/audio/web-speech";
 
 interface Unit00PreviewProps {
-  dialect: DialectId;
-  onSelectDialect: (dialect: DialectId) => void;
+  dialect: TrackId;
+  onSelectDialect: (dialect: TrackId) => void;
   onBack: () => void;
   onCreateAccount: () => void;
 }
@@ -36,6 +37,13 @@ export function Unit00Preview({
   const backButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const meta = UNIT00_PREVIEW_DATA[dialect];
+  const activePack = getPackForTrack(dialect);
+  const activeTrackMeta = getTrackMeta(dialect);
+  const languages = listLanguages();
+  const hasDisplayFading = activePack.features.hasHarakatFading;
+  const showTranslit =
+    activePack.id === "arabic" || Boolean(activePack.features.hasTranslitMode);
+  const isArabic = activePack.script === "arabic";
 
   const stopAudio = useCallback(() => {
     playbackIdRef.current += 1;
@@ -64,7 +72,7 @@ export function Unit00Preview({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onBack, stopAudio]);
 
-  const handleDialectChange = (nextDialect: DialectId) => {
+  const handleDialectChange = (nextDialect: TrackId) => {
     if (nextDialect === dialect) return;
     stopAudio();
     setExpandedId(null);
@@ -154,55 +162,90 @@ export function Unit00Preview({
         </div>
 
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-          <div
-            className="inline-flex flex-wrap items-center gap-2"
-            role="group"
-            aria-label="Preview dialect"
-          >
-            {(["algerian", "shami"] as DialectId[]).map((id) => {
-              const option = UNIT00_PREVIEW_DATA[id];
-              const active = dialect === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => handleDialectChange(id)}
-                  className={`inline-flex min-h-[42px] touch-manipulation items-center gap-2 rounded-full border px-3.5 text-[0.78rem] font-medium transition-all duration-200 ${
-                    active
-                      ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--text)] shadow-sm"
-                      : "border-[var(--border)] bg-transparent text-[var(--muted)] hover:border-[var(--border-hover)] hover:text-[var(--text-soft)]"
-                  }`}
-                >
-                  <span
-                    className="h-2.5 w-2.5 shrink-0 rounded-full transition-transform duration-200"
-                    style={{
-                      background: option.dotColor,
-                      boxShadow: active ? `0 0 10px ${option.dotColor}` : "none",
-                      transform: active ? "scale(1.1)" : "scale(1)",
-                    }}
-                  />
-                  <span>{option.pillLabel}</span>
-                </button>
-              );
-            })}
+          <div className="flex flex-col gap-2">
+            {languages.length > 1 && (
+              <div
+                className="inline-flex flex-wrap items-center gap-1.5"
+                role="group"
+                aria-label="Preview language"
+              >
+                {languages.map((lang) => {
+                  const active = activePack.id === lang.id;
+                  const firstTrack = lang.tracks[0];
+                  if (!firstTrack) return null;
+                  return (
+                    <button
+                      key={lang.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => handleDialectChange(firstTrack.id)}
+                      className={`inline-flex min-h-[38px] touch-manipulation items-center gap-1.5 rounded-full border px-3 text-[0.74rem] font-medium transition-all duration-200 ${
+                        active
+                          ? "border-[var(--border-strong)] bg-[var(--panel-raised)] text-[var(--text)]"
+                          : "border-[var(--border)] bg-transparent text-[var(--muted)] hover:border-[var(--border-hover)] hover:text-[var(--text-soft)]"
+                      }`}
+                    >
+                      <span>{lang.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {activePack.tracks.length > 1 && (
+              <div
+                className="inline-flex flex-wrap items-center gap-2"
+                role="group"
+                aria-label="Preview dialect"
+              >
+                {activePack.tracks.map((track) => {
+                  const option = UNIT00_PREVIEW_DATA[track.id];
+                  const active = dialect === track.id;
+                  return (
+                    <button
+                      key={track.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => handleDialectChange(track.id)}
+                      className={`inline-flex min-h-[42px] touch-manipulation items-center gap-2 rounded-full border px-3.5 text-[0.78rem] font-medium transition-all duration-200 ${
+                        active
+                          ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--text)] shadow-sm"
+                          : "border-[var(--border)] bg-transparent text-[var(--muted)] hover:border-[var(--border-hover)] hover:text-[var(--text-soft)]"
+                      }`}
+                    >
+                      <span
+                        className="h-2.5 w-2.5 shrink-0 rounded-full transition-transform duration-200"
+                        style={{
+                          background: option.dotColor,
+                          boxShadow: active ? `0 0 10px ${option.dotColor}` : "none",
+                          transform: active ? "scale(1.1)" : "scale(1)",
+                        }}
+                      />
+                      <span>{option.pillLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
-          <button
-            type="button"
-            aria-pressed={showHarakat}
-            onClick={() => setShowHarakat((prev) => !prev)}
-            className={`inline-flex min-h-[42px] touch-manipulation items-center gap-2 rounded-full border px-3.5 text-[0.78rem] font-medium transition-all duration-200 ${
-              showHarakat
-                ? "border-[var(--border-strong)] bg-[var(--panel-raised)] text-[var(--text-soft)]"
-                : "border-[var(--border)] bg-transparent text-[var(--muted)] hover:border-[var(--border-hover)] hover:text-[var(--text-soft)]"
-            }`}
-          >
-            <span>Vowels</span>
-            <span className="font-mono text-[0.7rem] text-[var(--accent-strong)]">
-              {showHarakat ? "ON" : "OFF"}
-            </span>
-          </button>
+          {hasDisplayFading && (
+            <button
+              type="button"
+              aria-pressed={showHarakat}
+              onClick={() => setShowHarakat((prev) => !prev)}
+              className={`inline-flex min-h-[42px] touch-manipulation items-center gap-2 rounded-full border px-3.5 text-[0.78rem] font-medium transition-all duration-200 ${
+                showHarakat
+                  ? "border-[var(--border-strong)] bg-[var(--panel-raised)] text-[var(--text-soft)]"
+                  : "border-[var(--border)] bg-transparent text-[var(--muted)] hover:border-[var(--border-hover)] hover:text-[var(--text-soft)]"
+              }`}
+            >
+              <span>Vowels</span>
+              <span className="font-mono text-[0.7rem] text-[var(--accent-strong)]">
+                {showHarakat ? "ON" : "OFF"}
+              </span>
+            </button>
+          )}
         </div>
 
         <ul className="mt-5 flex list-none flex-col gap-3 p-0" aria-label={`${meta.label} Unit 00 phrases`}>
@@ -255,9 +298,19 @@ export function Unit00Preview({
                     className="flex min-h-[44px] min-w-0 flex-1 touch-manipulation items-center justify-between gap-3 rounded-[12px] px-1.5 py-1 text-left transition-colors"
                   >
                     <div className="min-w-0 flex flex-col gap-0.5">
-                      <span className="font-mono text-[0.84rem] font-medium text-[var(--accent-strong)]">
-                        {phrase.translit}
-                      </span>
+                      {showTranslit ? (
+                        <span className="font-mono text-[0.84rem] font-medium text-[var(--accent-strong)]">
+                          {phrase.translit}
+                        </span>
+                      ) : (
+                        <span
+                          className="text-[clamp(1.18rem,3.4vw,1.45rem)] font-semibold leading-[1.35] text-[var(--text)]"
+                          lang={activeTrackMeta.tts.htmlLang}
+                          dir={activePack.dir}
+                        >
+                          {phrase.arabicVoweled}
+                        </span>
+                      )}
                       <span className="inline-flex items-center gap-1.5 text-[0.72rem] text-[var(--faint)]">
                         <span>{isExpanded ? "Hide meaning" : "Tap to reveal"}</span>
                         <ChevronDown
@@ -268,13 +321,19 @@ export function Unit00Preview({
                       </span>
                     </div>
 
-                    <div
-                      className="arabic-inline shrink-0 text-[clamp(1.45rem,4.5vw,1.9rem)] font-semibold leading-[1.5] text-[var(--text)]"
-                      dir="rtl"
-                      lang="ar"
-                    >
-                      {arabicText}
-                    </div>
+                    {showTranslit && (
+                      <div
+                        className={`${
+                          isArabic
+                            ? "arabic-inline text-[clamp(1.45rem,4.5vw,1.9rem)] leading-[1.5]"
+                            : "text-[clamp(1.18rem,3.6vw,1.45rem)] leading-[1.35]"
+                        } shrink-0 font-semibold text-[var(--text)]`}
+                        dir={activePack.dir}
+                        lang={activeTrackMeta.tts.htmlLang}
+                      >
+                        {isArabic ? arabicText : phrase.arabicVoweled}
+                      </div>
+                    )}
                   </button>
                 </div>
 

@@ -3,7 +3,12 @@ import { z } from "zod";
 import { and, asc, desc, eq, inArray, lte, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
-import { getTrackMeta, resolveTrackId, trackIdSchema } from "@/lib/languages/registry";
+import {
+  getPackForTrack,
+  getTrackMeta,
+  resolveTrackId,
+  trackIdSchema,
+} from "@/lib/languages/registry";
 import {
   allowedVerbTensesForUnit,
   buildAudioFirstExercise,
@@ -18,6 +23,7 @@ import {
   buildRegisterSwapExercise,
   buildTeachCard,
   buildVerbDrillExercise,
+  isExerciseKindSupported,
   type ContrastPairRow,
   type ScenarioRow,
 } from "@/lib/engine/exercise-generator";
@@ -169,11 +175,45 @@ export async function POST(req: Request) {
 
     const prefs = await ensureUserPreferences(user.id);
     const dialectId = resolveTrackId(parsed.data.dialectId, prefs.activeDialect);
+    const pack = getPackForTrack(dialectId);
+    const features = pack.features;
     const arDialect = dialectId === "shami" ? "shami" : "algerian";
     const harakatMode =
       parsed.data.harakatMode ?? (prefs.harakatMode as "adaptive" | "full" | "plain");
     const mode = parsed.data.mode;
     const targetCount = parsed.data.count ?? (mode === "placement" ? 16 : 12);
+
+    // Feature-gate language-specific session modes cleanly
+    if (mode === "morphology" && !features.hasMorphologyLab) {
+      return NextResponse.json(
+        { error: `Morphology Lab is not available for ${getTrackMeta(dialectId).shortName}.` },
+        { status: 400 }
+      );
+    }
+    if (mode === "contrast" && !features.hasDialectContrast) {
+      return NextResponse.json(
+        { error: `Dialect Contrast is not available for ${getTrackMeta(dialectId).shortName}.` },
+        { status: 400 }
+      );
+    }
+    if (mode === "nateq_drill" && !features.hasNateqSync) {
+      return NextResponse.json(
+        { error: `Nateq drill is not available for ${getTrackMeta(dialectId).shortName}.` },
+        { status: 400 }
+      );
+    }
+    if (mode === "ear_pairs" && !features.hasMinimalPairs) {
+      return NextResponse.json(
+        { error: `Ear Pairs (HVPT) is not available for ${getTrackMeta(dialectId).shortName}.` },
+        { status: 400 }
+      );
+    }
+    if (mode === "verbs" && !features.hasVerbLab) {
+      return NextResponse.json(
+        { error: `Verb Lab is not available for ${getTrackMeta(dialectId).shortName}.` },
+        { status: 400 }
+      );
+    }
 
     const db = getDb();
 
@@ -480,23 +520,27 @@ export async function POST(req: Request) {
       sessionTitle = `${dialectLabel} Dialogue Sprint`;
     } else if (mode === "listening" || mode === "ear_pairs") {
       const dialectLabel = getTrackMeta(dialectId).shortName;
-      const activePhonoTags = Array.from(activeErrorTags).filter((t) =>
-        PHONOLOGICAL_ERROR_TAGS.has(t)
-      );
+      const canUseMinimalPairs =
+        features.hasMinimalPairs && isExerciseKindSupported(dialectId, "minimal_pair_snipe");
+      const activePhonoTags = canUseMinimalPairs
+        ? Array.from(activeErrorTags).filter((t) => PHONOLOGICAL_ERROR_TAGS.has(t))
+        : [];
       const pairItems: MinimalPairItem[] = [];
-      const usedPairIds = new Set<string>();
-      for (let i = 0; i < activePhonoTags.length; i += 1) {
-        const picked = pickMinimalPairForError(arDialect, activePhonoTags[i]!, i);
-        if (picked && !usedPairIds.has(picked.id)) {
-          usedPairIds.add(picked.id);
-          pairItems.push(picked);
+      if (canUseMinimalPairs) {
+        const usedPairIds = new Set<string>();
+        for (let i = 0; i < activePhonoTags.length; i += 1) {
+          const picked = pickMinimalPairForError(arDialect, activePhonoTags[i]!, i);
+          if (picked && !usedPairIds.has(picked.id)) {
+            usedPairIds.add(picked.id);
+            pairItems.push(picked);
+          }
         }
-      }
-      for (const mp of shuffle(getMinimalPairsForDialect(arDialect))) {
-        if (pairItems.length >= targetCount) break;
-        if (!usedPairIds.has(mp.id)) {
-          usedPairIds.add(mp.id);
-          pairItems.push(mp);
+        for (const mp of shuffle(getMinimalPairsForDialect(arDialect))) {
+          if (pairItems.length >= targetCount) break;
+          if (!usedPairIds.has(mp.id)) {
+            usedPairIds.add(mp.id);
+            pairItems.push(mp);
+          }
         }
       }
 
@@ -635,18 +679,22 @@ export async function POST(req: Request) {
       } else if (stage === 2) {
         // Stage 2 — Build: ONLY taught items (+ teach_card if any unseen!) + unit-scoped morphology & verbs!
         const allowedUnitIds = allowedUnitIdsUpTo(currentUnitNumber);
-        const morphRows = (await db
-          .select()
-          .from(schema.morphologyDrills)
-          .where(
-            and(
-              eq(schema.morphologyDrills.dialectId, dialectId),
-              allowedUnitIds.length > 0
-                ? inArray(schema.morphologyDrills.unitId, allowedUnitIds)
-                : undefined
-            )
-          )
-          .limit(20)) as MorphologyRow[];
+        const canMorph =
+          features.hasMorphologyLab && isExerciseKindSupported(dialectId, "morphology_snap");
+        const morphRows = canMorph
+          ? ((await db
+              .select()
+              .from(schema.morphologyDrills)
+              .where(
+                and(
+                  eq(schema.morphologyDrills.dialectId, dialectId),
+                  allowedUnitIds.length > 0
+                    ? inArray(schema.morphologyDrills.unitId, allowedUnitIds)
+                    : undefined
+                )
+              )
+              .limit(20)) as MorphologyRow[])
+          : [];
 
         // Prefer drills belonging to THIS unit first
         const sortedMorph = [...morphRows].sort((a, b) => {
@@ -664,7 +712,11 @@ export async function POST(req: Request) {
 
         // STRICT unit & tense gating on Stage 2 verb drills!
         let verbExercises: ExerciseItem[] = [];
-        if (currentUnitNumber >= 2) {
+        if (
+          features.hasVerbLab &&
+          isExerciseKindSupported(dialectId, "verb_drill") &&
+          currentUnitNumber >= 2
+        ) {
           const eligibleVerbs = (await db
             .select()
             .from(schema.verbParadigms)
@@ -731,9 +783,13 @@ export async function POST(req: Request) {
             })
           : null;
 
-        const cliticTemplates = getCliticTemplatesForDialect(arDialect, {
-          maxUnit: currentUnitNumber,
-        });
+        const canClitic =
+          features.hasCliticSurgery && isExerciseKindSupported(dialectId, "clitic_surgery");
+        const cliticTemplates = canClitic
+          ? getCliticTemplatesForDialect(arDialect, {
+              maxUnit: currentUnitNumber,
+            })
+          : [];
         const cliticIdx =
           cliticTemplates.length > 0
             ? stableHash(`${parsed.data.skillId ?? ""}:${currentUnitNumber}:${stage}`) %
@@ -867,19 +923,25 @@ export async function POST(req: Request) {
             })
           );
         }
-        const phonoTag = Array.from(activeErrorTags).find((t) => PHONOLOGICAL_ERROR_TAGS.has(t));
-        const stage3Pair = phonoTag
-          ? pickMinimalPairForError(arDialect, phonoTag, currentUnitNumber)
-          : getMinimalPairsForDialect(arDialect)[currentUnitNumber % Math.max(1, getMinimalPairsForDialect(arDialect).length)];
-        if (stage3Pair) {
-          stage3Items.push(
-            buildMinimalPairExercise({
-              pair: stage3Pair,
-              dialectId,
-              index: 31,
-              reinforcementSource: phonoTag ? "remedial_burst" : "current",
-            })
-          );
+        const canMinimalPairs =
+          features.hasMinimalPairs && isExerciseKindSupported(dialectId, "minimal_pair_snipe");
+        if (canMinimalPairs) {
+          const phonoTag = Array.from(activeErrorTags).find((t) => PHONOLOGICAL_ERROR_TAGS.has(t));
+          const stage3Pair = phonoTag
+            ? pickMinimalPairForError(arDialect, phonoTag, currentUnitNumber)
+            : getMinimalPairsForDialect(arDialect)[
+                currentUnitNumber % Math.max(1, getMinimalPairsForDialect(arDialect).length)
+              ];
+          if (stage3Pair) {
+            stage3Items.push(
+              buildMinimalPairExercise({
+                pair: stage3Pair,
+                dialectId,
+                index: 31,
+                reinforcementSource: phonoTag ? "remedial_burst" : "current",
+              })
+            );
+          }
         }
 
         exercises = stage3Items;
@@ -921,9 +983,13 @@ export async function POST(req: Request) {
             })
           );
         }
-        const stage4Clitics = getCliticTemplatesForDialect(arDialect, {
-          maxUnit: currentUnitNumber,
-        });
+        const canStage4Clitic =
+          features.hasCliticSurgery && isExerciseKindSupported(dialectId, "clitic_surgery");
+        const stage4Clitics = canStage4Clitic
+          ? getCliticTemplatesForDialect(arDialect, {
+              maxUnit: currentUnitNumber,
+            })
+          : [];
         if (stage4Clitics.length > 0) {
           const stage4CliticIdx =
             stableHash(`${parsed.data.skillId ?? ""}:${currentUnitNumber}:${stage}`) %
@@ -1109,8 +1175,10 @@ export async function POST(req: Request) {
         new Set(recentErrors.map((e) => e.lexemeId).filter((v): v is string => Boolean(v)))
       ).slice(0, Math.max(4, targetCount - 3));
 
+      const canMistakeMorph =
+        features.hasMorphologyLab && isExerciseKindSupported(dialectId, "morphology_snap");
       const morphRepair =
-        activeErrorTags.size > 0
+        canMistakeMorph && activeErrorTags.size > 0
           ? ((await db
               .select()
               .from(schema.morphologyDrills)
@@ -1132,9 +1200,11 @@ export async function POST(req: Request) {
 
       // Targeted remedial drills for phonological, clitic, and register errors
       const targetedExtras: ExerciseItem[] = [];
-      const activePhonoTags = Array.from(activeErrorTags).filter((t) =>
-        PHONOLOGICAL_ERROR_TAGS.has(t)
-      );
+      const canMistakeMinimal =
+        features.hasMinimalPairs && isExerciseKindSupported(dialectId, "minimal_pair_snipe");
+      const activePhonoTags = canMistakeMinimal
+        ? Array.from(activeErrorTags).filter((t) => PHONOLOGICAL_ERROR_TAGS.has(t))
+        : [];
       for (let i = 0; i < Math.min(2, activePhonoTags.length); i += 1) {
         const pair = pickMinimalPairForError(arDialect, activePhonoTags[i]!, i);
         if (!pair) continue;
@@ -1148,9 +1218,11 @@ export async function POST(req: Request) {
         );
       }
 
-      const activeCliticTags = Array.from(activeErrorTags).filter((t) =>
-        CLITIC_ERROR_TAGS.has(t)
-      );
+      const canMistakeClitic =
+        features.hasCliticSurgery && isExerciseKindSupported(dialectId, "clitic_surgery");
+      const activeCliticTags = canMistakeClitic
+        ? Array.from(activeErrorTags).filter((t) => CLITIC_ERROR_TAGS.has(t))
+        : [];
       if (activeCliticTags.length > 0) {
         const cliticPool = getCliticTemplatesForDialect(arDialect, {
           maxUnit: Math.max(3, maxStartedUnitNumber + 1),
@@ -1169,7 +1241,12 @@ export async function POST(req: Request) {
         }
       }
 
-      if (activeErrorTags.has("fusha_leak") || activeErrorTags.has("dialect_leak")) {
+      const canMistakeContrast =
+        features.hasDialectContrast && isExerciseKindSupported(dialectId, "register_swap");
+      if (
+        canMistakeContrast &&
+        (activeErrorTags.has("fusha_leak") || activeErrorTags.has("dialect_leak"))
+      ) {
         const cpRows = shuffle(await db.select().from(schema.contrastPairs)) as ContrastPairRow[];
         if (activeErrorTags.has("fusha_leak")) {
           const fushaSwap = shuffle(VERIFIED_FUSHA_SWAPS)[0];

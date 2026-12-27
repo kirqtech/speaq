@@ -1,10 +1,10 @@
-import type { DialectId } from "@/db/schema";
+import type { TrackId } from "@/lib/languages/types";
 import { stripArabicDiacritics } from "@/lib/arabic/translit";
 
 export interface Unit00PreviewPhrase {
   id: string;
-  dialectId: DialectId;
-  kind: "word" | "phrase";
+  dialectId: TrackId;
+  kind: "word" | "phrase" | "chunk" | "sentence";
   arabicVoweled: string;
   arabicPlain: string;
   translit: string;
@@ -16,7 +16,7 @@ export interface Unit00PreviewPhrase {
 }
 
 export interface Unit00PreviewMeta {
-  id: DialectId;
+  id: TrackId;
   label: string;
   pillLabel: string;
   dotColor: string;
@@ -27,9 +27,10 @@ export interface Unit00PreviewMeta {
 function makePhrase(
   input: Omit<Unit00PreviewPhrase, "arabicPlain">
 ): Unit00PreviewPhrase {
+  const isArabic = input.dialectId === "algerian" || input.dialectId === "shami";
   return {
     ...input,
-    arabicPlain: stripArabicDiacritics(input.arabicVoweled),
+    arabicPlain: isArabic ? stripArabicDiacritics(input.arabicVoweled) : input.arabicVoweled,
   };
 }
 
@@ -54,7 +55,7 @@ export function formatPreviewNote(note: string): string {
   return note.replace(/[`*]/g, "").trim();
 }
 
-export const UNIT00_PREVIEW_DATA: Record<DialectId, Unit00PreviewMeta> = {
+export const UNIT00_PREVIEW_DATA: Record<TrackId, Unit00PreviewMeta> = {
   algerian: {
     id: "algerian",
     label: "Algiers Darja",
@@ -190,6 +191,213 @@ export const UNIT00_PREVIEW_DATA: Record<DialectId, Unit00PreviewMeta> = {
         note: "Never Fusha كَثِير or Algerian بَزَّاف! Urban Shami turns ث into crisp ت (kteer).",
         noteLabel: "Fusha contrast",
         sourceField: "regionNote",
+      }),
+    ],
+  },
+  german: {
+    id: "german",
+    label: "German",
+    pillLabel: "German",
+    dotColor: "#cfae62",
+    subtitle: "Modal particles, contractions & everyday Umgangssprache",
+    phrases: [
+      makePhrase({
+        id: "de-l002",
+        dialectId: "german",
+        kind: "phrase",
+        arabicVoweled: "Wie geht's?",
+        translit: "wie geht's",
+        literalGloss: "how goes it?",
+        translationEn: "how's it going?",
+        note: "Natural contraction of 'Wie geht es?'. Casual (du): 'Wie geht's dir?'. Polite (Sie): 'Wie geht es Ihnen?' or softer 'Wie geht's Ihnen?'.",
+        noteLabel: "Note",
+        sourceField: "notes",
+      }),
+      makePhrase({
+        id: "de-l003",
+        dialectId: "german",
+        kind: "phrase",
+        arabicVoweled: "Alles klar",
+        translit: "alles klar",
+        literalGloss: "everything clear",
+        translationEn: "alright / got it / all good",
+        note: "One of the most versatile spoken chunks in Germany — works as a confirmation ('got it'), reassurance ('all good'), or even a quick check-in ('Alles klar?').",
+        noteLabel: "Note",
+        sourceField: "notes",
+      }),
+      makePhrase({
+        id: "de-l005",
+        dialectId: "german",
+        kind: "phrase",
+        arabicVoweled: "Passt schon",
+        translit: "passt schon",
+        literalGloss: "fits already",
+        translationEn: "it's fine / works for me / no worries",
+        note: "Very common spoken reassurance; 'schon' softens it to mean 'don't worry about it'. Even more common in southern Germany and Austria.",
+        noteLabel: "Note",
+        sourceField: "notes",
+      }),
+      makePhrase({
+        id: "de-l007",
+        dialectId: "german",
+        kind: "phrase",
+        arabicVoweled: "Schauen wir mal",
+        translit: "schauen wir mal",
+        literalGloss: "look we once",
+        translationEn: "let's see / we'll see",
+        note: "Classic use of modal particle 'mal' to keep a suggestion relaxed. In fast speech often sounds like 'schaun wir mal'.",
+        noteLabel: "Note",
+        sourceField: "notes",
+      }),
+      makePhrase({
+        id: "de-l008",
+        dialectId: "german",
+        kind: "sentence",
+        arabicVoweled: "Ich hab' keine Ahnung",
+        translit: "ich hab' keine ahnung",
+        literalGloss: "I have no inkling",
+        translationEn: "I have no idea",
+        note: "Spoken German drops the final -e on 'habe'. Far more natural than stiff 'Das weiß ich nicht' when you genuinely have no clue.",
+        noteLabel: "Note",
+        sourceField: "notes",
+      }),
+    ],
+  },
+  bulgarian: {
+    id: "bulgarian",
+    label: "Bulgarian",
+    pillLabel: "Bulgarian",
+    dotColor: "#5ca37e",
+    subtitle: "Cyrillic greetings, 2009 transliteration & everyday Sofia speech",
+    phrases: [
+      makePhrase({
+        id: "bg-l001",
+        dialectId: "bulgarian",
+        kind: "word",
+        arabicVoweled: "Здравей",
+        translit: "zdravey",
+        literalGloss: "be healthy (sg.)",
+        translationEn: "hi (casual)",
+        note: "Stress: zdra-VEY. Casual 'ти' greeting for friends, peers, and younger people.",
+        noteLabel: "Note",
+        sourceField: "notes",
+      }),
+      makePhrase({
+        id: "bg-l005",
+        dialectId: "bulgarian",
+        kind: "phrase",
+        arabicVoweled: "Добре съм",
+        translit: "dobre sam",
+        literalGloss: "well I-am",
+        translationEn: "I'm good",
+        note: "Stress: do-BRE sam. Notice 'ъ' is transliterated as 'a' in the 2009 official system (pronounced like the 'u' in 'turn'/'but').",
+        noteLabel: "Note",
+        sourceField: "notes",
+      }),
+      makePhrase({
+        id: "bg-l006",
+        dialectId: "bulgarian",
+        kind: "word",
+        arabicVoweled: "Благодаря",
+        translit: "blagodarya",
+        literalGloss: "I give thanks",
+        translationEn: "thank you",
+        note: "Stress: bla-go-da-RYA. Standard polite/neutral thank-you everywhere.",
+        noteLabel: "Note",
+        sourceField: "notes",
+      }),
+      makePhrase({
+        id: "bg-l012",
+        dialectId: "bulgarian",
+        kind: "phrase",
+        arabicVoweled: "Едно кафе, моля",
+        translit: "edno kafe, molya",
+        literalGloss: "one coffee, please",
+        translationEn: "one coffee, please",
+        note: "Stress: ed-NO ka-FE, MO-lya. 'кафе' is neuter, so it takes 'едно' (one).",
+        noteLabel: "Note",
+        sourceField: "notes",
+      }),
+      makePhrase({
+        id: "bg-l013",
+        dialectId: "bulgarian",
+        kind: "phrase",
+        arabicVoweled: "Няма проблем",
+        translit: "nyama problem",
+        literalGloss: "there-is-no problem",
+        translationEn: "no problem",
+        note: "Stress: NYA-ma prob-LEM. 'Няма' is the everyday negative of 'има' (there is).",
+        noteLabel: "Note",
+        sourceField: "notes",
+      }),
+    ],
+  },
+  lithuanian: {
+    id: "lithuanian",
+    label: "Lithuanian",
+    pillLabel: "Lithuanian",
+    dotColor: "#d89c46",
+    subtitle: "Diacritics (ą č ę ė į š ų ū ž), tu/jūs & café genitive",
+    phrases: [
+      makePhrase({
+        id: "lt-l004",
+        dialectId: "lithuanian",
+        kind: "phrase",
+        arabicVoweled: "Kaip sekasi?",
+        translit: "kaip sekasi",
+        literalGloss: "how does-it-go?",
+        translationEn: "how's it going?",
+        note: "Natural everyday check-in — works neutrally without committing to 'tu' or 'jūs'.",
+        noteLabel: "Note",
+        sourceField: "notes",
+      }),
+      makePhrase({
+        id: "lt-l008",
+        dialectId: "lithuanian",
+        kind: "word",
+        arabicVoweled: "Ačiū",
+        translit: "ačiū",
+        literalGloss: "thanks",
+        translationEn: "thank you",
+        note: "Watch both diacritics: č = 'ch' and ū = long 'oo'. 'Labai ačiū' or 'Ačiū labai' = thank you very much.",
+        noteLabel: "Note",
+        sourceField: "notes",
+      }),
+      makePhrase({
+        id: "lt-l009",
+        dialectId: "lithuanian",
+        kind: "word",
+        arabicVoweled: "Prašom",
+        translit: "prašom",
+        literalGloss: "we ask / I ask",
+        translationEn: "please / you're welcome",
+        note: "Everyday spoken variant of 'prašau' — used when replying to 'Ačiū' or politely offering something. 'š' = 'sh'.",
+        noteLabel: "Note",
+        sourceField: "notes",
+      }),
+      makePhrase({
+        id: "lt-l012",
+        dialectId: "lithuanian",
+        kind: "phrase",
+        arabicVoweled: "Galima kavos?",
+        translit: "galima kavos",
+        literalGloss: "is-it-possible of-coffee?",
+        translationEn: "can I have a coffee?",
+        note: "Natural café order using the partitive genitive 'kavos' (from nominative 'kava'). Far more natural than stiff textbook 'Norėčiau kavos' alone — though both work.",
+        noteLabel: "Note",
+        sourceField: "notes",
+      }),
+      makePhrase({
+        id: "lt-l016",
+        dialectId: "lithuanian",
+        kind: "phrase",
+        arabicVoweled: "Viso gero",
+        translit: "viso gero",
+        literalGloss: "of-all good",
+        translationEn: "goodbye (polite)",
+        note: "Standard polite farewell in shops, cafés, and formal settings.",
+        noteLabel: "Note",
+        sourceField: "notes",
       }),
     ],
   },
