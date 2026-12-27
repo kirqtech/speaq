@@ -264,7 +264,7 @@ export function SpeakButton({
       aria-label={titleText}
       aria-pressed={status === "playing"}
       data-state={status}
-      className={`inline-flex min-h-[44px] touch-manipulation items-center gap-2 rounded-full border px-4 py-2 font-mono text-[12px] font-medium transition-all duration-150 active:scale-[0.98] sm:min-h-[40px] sm:px-3.5 sm:text-[11.5px] ${stateClasses} ${className}`}
+      className={`inline-flex min-h-[44px] touch-manipulation items-center gap-2 rounded-full border px-4 py-2 text-[12px] font-medium transition-all duration-150 active:scale-[0.98] sm:min-h-[40px] sm:px-3.5 sm:text-[11.5px] ${stateClasses} ${className}`}
     >
       <span className="relative inline-flex h-4 w-4 shrink-0 items-center justify-center">
         <Icon className={`h-4 w-4 ${status === "loading" ? "animate-spin" : ""}`} />

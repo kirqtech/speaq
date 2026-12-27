@@ -248,7 +248,7 @@ function CollapsibleGrammarCard({
           <div key={i} className="flex flex-col gap-1 py-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[0.82rem]">
               <span className="font-semibold text-[var(--text)]">{r.label}</span>
-              <code className="font-mono text-[11.5px]" style={{ color: "var(--note)" }}>
+              <code className="font-sans text-[11.5px] font-medium" style={{ color: "var(--note)" }}>
                 {r.pattern}
               </code>
             </div>
@@ -455,7 +455,7 @@ export function PathView({
         <div className="py-12 text-center">
           <p className="m-0 text-[0.9rem] text-[var(--text-soft)]">
             Curriculum tables are ready — run{" "}
-            <code className="font-mono text-[var(--accent-strong)]">npm run curriculum:seed</code>{" "}
+            <code className="font-sans font-medium text-[var(--accent-strong)]">npm run curriculum:seed</code>{" "}
             to populate {activeMeta.name}.
           </p>
         </div>
