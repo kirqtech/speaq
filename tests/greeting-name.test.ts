@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { DISPLAY_NAME_MAX_LENGTH, formatGreetingName } from "../src/lib/types-client";
+import {
+  DISPLAY_NAME_MAX_LENGTH,
+  formatGreetingName,
+  getLocalizedGreetingForHour,
+} from "../src/lib/types-client";
 
 describe("formatGreetingName", () => {
   it("capitalizes a lowercase username when no custom display name is set", () => {
@@ -30,5 +34,33 @@ describe("formatGreetingName", () => {
 
   it("keeps max display name length aligned with registration schema", () => {
     expect(DISPLAY_NAME_MAX_LENGTH).toBe(40);
+  });
+});
+
+describe("getLocalizedGreetingForHour", () => {
+  it("returns localized morning, afternoon, and evening greetings for each track", () => {
+    expect(getLocalizedGreetingForHour("algerian", 8)).toBe("Sabah l-khir");
+    expect(getLocalizedGreetingForHour("algerian", 14)).toBe("Marhaba");
+    expect(getLocalizedGreetingForHour("algerian", 20)).toBe("Masa l-khir");
+
+    expect(getLocalizedGreetingForHour("shami", 11)).toBe("Sabah el-kheir");
+    expect(getLocalizedGreetingForHour("shami", 12)).toBe("Marhaba");
+    expect(getLocalizedGreetingForHour("shami", 18)).toBe("Masa el-kheir");
+
+    expect(getLocalizedGreetingForHour("german", 7)).toBe("Guten Morgen");
+    expect(getLocalizedGreetingForHour("german", 15)).toBe("Hallo");
+    expect(getLocalizedGreetingForHour("german", 21)).toBe("Guten Abend");
+
+    expect(getLocalizedGreetingForHour("bulgarian", 9)).toBe("Добро утро");
+    expect(getLocalizedGreetingForHour("bulgarian", 13)).toBe("Здравей");
+    expect(getLocalizedGreetingForHour("bulgarian", 19)).toBe("Добър вечер");
+
+    expect(getLocalizedGreetingForHour("lithuanian", 6)).toBe("Labas rytas");
+    expect(getLocalizedGreetingForHour("lithuanian", 17)).toBe("Labas");
+    expect(getLocalizedGreetingForHour("lithuanian", 23)).toBe("Labas vakaras");
+  });
+
+  it("falls back to Marhaba for unknown tracks", () => {
+    expect(getLocalizedGreetingForHour("unknown", 9)).toBe("Marhaba");
   });
 });

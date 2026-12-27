@@ -46,6 +46,46 @@ export function formatGreetingName(
     : raw;
 }
 
+export function getLocalizedGreetingForHour(trackId: string, hour: number): string {
+  const period: "morning" | "afternoon" | "evening" =
+    hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
+
+  switch (trackId) {
+    case "algerian":
+      return period === "morning"
+        ? "Sabah l-khir"
+        : period === "afternoon"
+          ? "Marhaba"
+          : "Masa l-khir";
+    case "shami":
+      return period === "morning"
+        ? "Sabah el-kheir"
+        : period === "afternoon"
+          ? "Marhaba"
+          : "Masa el-kheir";
+    case "german":
+      return period === "morning"
+        ? "Guten Morgen"
+        : period === "afternoon"
+          ? "Hallo"
+          : "Guten Abend";
+    case "bulgarian":
+      return period === "morning"
+        ? "Добро утро"
+        : period === "afternoon"
+          ? "Здравей"
+          : "Добър вечер";
+    case "lithuanian":
+      return period === "morning"
+        ? "Labas rytas"
+        : period === "afternoon"
+          ? "Labas"
+          : "Labas vakaras";
+    default:
+      return "Marhaba";
+  }
+}
+
 export const ARABIC_SIZE_MAP: Record<string, string> = {
   S: "clamp(1.6rem, 4.2vw, 2.2rem)",
   M: "clamp(1.9rem, 5vw, 2.75rem)",

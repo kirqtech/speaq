@@ -15,7 +15,11 @@ import {
 import { getPackForTrack, getSiblingTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 import { getStageLabel } from "@/lib/engine/adaptive-policy";
-import { formatGreetingName, resolveReadinessMilestone } from "@/lib/types-client";
+import {
+  formatGreetingName,
+  getLocalizedGreetingForHour,
+  resolveReadinessMilestone,
+} from "@/lib/types-client";
 import { DailyRing } from "./DailyRing";
 import {
   BidiText,
@@ -53,12 +57,6 @@ function getActiveUnit(curriculum: CurriculumPayload, expandedUnitId: string | n
   );
 }
 
-function getGreetingForHour(hour: number): string {
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
-}
-
 export function TodayView({
   curriculum,
   activeDialect,
@@ -86,12 +84,6 @@ export function TodayView({
   onOpenTabProgress: () => void;
   onSwitchDialect: (dialect: TrackId) => void;
 }) {
-  const [greeting, setGreeting] = useState("Welcome back");
-
-  useEffect(() => {
-    setGreeting(getGreetingForHour(new Date().getHours()));
-  }, []);
-
   const greetingName = formatGreetingName(displayName, username);
 
   const summary = curriculum.summary;
@@ -101,8 +93,13 @@ export function TodayView({
   const siblingTrack = getSiblingTrack(activeDialect);
   const siblingDialect: TrackId | null = siblingTrack?.id ?? null;
   const siblingMeta = siblingTrack;
-  const heroGreetingLabel =
+  const heroGreetingDefault =
     activePack.id === "arabic" ? "Marhaba" : dialectMeta.nativeName;
+  const [heroGreeting, setHeroGreeting] = useState(heroGreetingDefault);
+
+  useEffect(() => {
+    setHeroGreeting(getLocalizedGreetingForHour(activeDialect, new Date().getHours()));
+  }, [activeDialect]);
   const activeErrorCount = summary.activeErrorTagsCount ?? curriculum.activeErrors?.length ?? 0;
   const milestone = resolveReadinessMilestone(targetCefr, summary);
   const coreWordTotal = milestone.coreWordTotal;
@@ -299,13 +296,10 @@ export function TodayView({
   return (
     <div className="animate-fade-up flex flex-col gap-6 lg:gap-7">
       {/* Open Canvas Editorial Greeting (no box) */}
-      <header className="flex items-end justify-between gap-4 px-0.5 pt-1">
+      <header className="flex items-end justify-between gap-3 px-0.5 pt-1 sm:gap-4">
         <div className="min-w-0">
-          <p className="m-0 truncate text-[12px] font-medium text-[var(--muted)]">
-            {greetingName ? `${greeting}, ${greetingName}` : greeting} · {dialectMeta.shortName}
-          </p>
-          <h1 className="font-display-serif m-0 mt-0.5 text-[2rem] font-medium leading-[1.05] text-[var(--text)] sm:text-[2.45rem]">
-            {heroGreetingLabel}
+          <h1 className="font-display-serif m-0 truncate text-[1.75rem] font-medium leading-[1.08] text-[var(--text)] min-[375px]:text-[2rem] sm:text-[2.45rem]">
+            {greetingName ? `${heroGreeting}, ${greetingName}` : heroGreeting}
           </h1>
         </div>
 
