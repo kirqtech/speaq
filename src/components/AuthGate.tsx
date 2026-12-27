@@ -75,7 +75,7 @@ const TRACK_PREVIEW_SAMPLES: Record<
   },
   german: {
     pillLabel: "German",
-    region: "Everyday",
+    region: "Berlin",
     voiceLabel: "Spoken German",
     dotColor: "#cfae62",
     sampleNative: "Wie geht's? Alles klar bei dir?",
