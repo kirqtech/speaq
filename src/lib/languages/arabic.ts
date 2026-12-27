@@ -244,7 +244,7 @@ const algerianMeta: DialectVariantMeta = {
   nativeName: "دارجة",
   region: "Algiers · Central",
   regionDefault: "Algiers / Central",
-  description: "Authentic everyday Algiers Darja — راني, ن- prefix, ما...ش negation, تاع possessive.",
+  description: "Everyday Algiers Darja — spoken verb prefixes, circumfix negation, and street phrasing.",
   accent: "#df7d54",
   theme: {
     bg: "#090706",
