@@ -426,24 +426,31 @@ export function DialectModal({
 /* --------------------------------------------------------------------------
    Arabic Typeface Switcher Modal
    -------------------------------------------------------------------------- */
-const FONT_OPTIONS: Array<{ id: ArabicFont; name: string; desc: string; previewClass: string }> = [
+const FONT_OPTIONS: Array<{
+  id: ArabicFont;
+  name: string;
+  desc: string;
+  fontFamily: string;
+  previewClass?: string;
+}> = [
   {
     id: "modern",
     name: "Modern",
     desc: "IBM Plex Sans Arabic — crisp vowels for fast reading",
-    previewClass: "font-[var(--font-arabic-modern)]",
+    fontFamily: 'var(--font-arabic-modern), "IBM Plex Sans Arabic", sans-serif',
   },
   {
     id: "classical",
     name: "Classical",
     desc: "Amiri Naskh — bookish serif, clear diacritics",
-    previewClass: "font-[var(--font-arabic-classical)] text-[1.6rem] sm:text-[1.75rem]",
+    fontFamily: 'var(--font-arabic-classical), "Amiri", serif',
+    previewClass: "text-[1.6rem] sm:text-[1.75rem]",
   },
   {
     id: "display",
     name: "Display",
     desc: "Readex Pro — bold geometric UI shapes",
-    previewClass: "font-[var(--font-arabic-display)]",
+    fontFamily: 'var(--font-arabic-display), "Readex Pro", sans-serif',
   },
 ];
 
@@ -533,7 +540,8 @@ export function FontModal({
                 }`}
               >
                 <div
-                  className={`grid h-[3.2rem] w-[4.6rem] place-items-center rounded-[10px] border border-[var(--border)] bg-[var(--bg)] text-[1.7rem] font-semibold text-[var(--text)] ${opt.previewClass}`}
+                  className={`grid h-[3.2rem] w-[4.6rem] place-items-center rounded-[10px] border border-[var(--border)] bg-[var(--bg)] text-[1.7rem] font-semibold text-[var(--text)] ${opt.previewClass ?? ""}`}
+                  style={{ fontFamily: opt.fontFamily }}
                   lang="ar"
                   dir="rtl"
                 >
@@ -1238,14 +1246,11 @@ export function ReferenceSheet({
                   <div
                     dir="rtl"
                     lang="ar"
-                    className={`min-h-[3.3rem] flex items-center justify-center leading-[1.55] text-[var(--text)] transition-all duration-200 ${
-                      prefs.arabicFont === "classical"
-                        ? "font-[var(--font-arabic-classical)]"
-                        : prefs.arabicFont === "display"
-                          ? "font-[var(--font-arabic-display)]"
-                          : "font-[var(--font-arabic-modern)]"
-                    }`}
+                    className="flex min-h-[3.3rem] items-center justify-center leading-[1.55] text-[var(--text)] transition-all duration-200"
                     style={{
+                      fontFamily:
+                        FONT_OPTIONS.find((f) => f.id === prefs.arabicFont)?.fontFamily ??
+                        FONT_OPTIONS[0]!.fontFamily,
                       fontSize:
                         prefs.arabicSize === "S"
                           ? "1.35rem"
@@ -1288,7 +1293,11 @@ export function ReferenceSheet({
                             : "bg-white/[0.03] hover:bg-white/[0.055]"
                         }`}
                       >
-                        <span className={`text-[1.2rem] ${f.previewClass}`} lang="ar">
+                        <span
+                          className={`text-[1.2rem] ${f.previewClass ?? ""}`}
+                          style={{ fontFamily: f.fontFamily }}
+                          lang="ar"
+                        >
                           أَهْلًا
                         </span>
                         <span className="text-[11px] font-medium text-[var(--text-soft)]">
