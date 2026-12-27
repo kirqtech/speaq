@@ -51,11 +51,52 @@ const ibmPlexMono = IBM_Plex_Mono({
   display: "swap",
 });
 
+const DEFAULT_SITE_URL = "https://speaq.czett.tech";
+const SITE_TITLE = "speaq — Darja & Shami Arabic to A2";
+const SITE_DESCRIPTION =
+  "Long-horizon spoken Arabic trainer for Algerian Darja and Levantine (Shami) with FSRS scheduling, Nateq integration, and adaptive harakat fading.";
+const OG_IMAGE_ALT = "speaq — Arabic as it's actually spoken.";
+
+function resolveMetadataBase(): URL {
+  const raw = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (!raw) return new URL(DEFAULT_SITE_URL);
+  try {
+    const parsed = new URL(raw.replace(/\/+$/, ""));
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed;
+    }
+    return new URL(DEFAULT_SITE_URL);
+  } catch {
+    return new URL(DEFAULT_SITE_URL);
+  }
+}
+
 export const metadata: Metadata = {
-  title: "speaq — Darja & Shami Arabic to A2",
-  description:
-    "Long-horizon spoken Arabic trainer for Algerian Darja and Levantine (Shami) with FSRS scheduling, Nateq integration, and adaptive harakat fading.",
+  metadataBase: resolveMetadataBase(),
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
   manifest: "/manifest.webmanifest",
+  openGraph: {
+    type: "website",
+    siteName: "speaq",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    url: "/",
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: OG_IMAGE_ALT,
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: ["/og-image.png"],
+  },
   icons: {
     icon: [
       { url: "/icons/favicon.svg", type: "image/svg+xml" },
