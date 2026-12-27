@@ -63,10 +63,10 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 const DEFAULT_SITE_URL = "https://speaq.czett.tech";
-const SITE_TITLE = "speaq — Darja & Shami Arabic to A2";
+const SITE_TITLE = "speaq — Languages as they're actually spoken";
 const SITE_DESCRIPTION =
-  "Long-horizon spoken Arabic trainer for Algerian Darja and Levantine (Shami) with FSRS scheduling, Nateq integration, and adaptive harakat fading.";
-const OG_IMAGE_ALT = "speaq — Arabic as it's actually spoken.";
+  "Open-source spoken-language trainer built around how people actually talk. Flagship Arabic (Algerian Darja & Levantine Shami) plus German, Bulgarian, and Lithuanian starters. FSRS v6, pure BYOK Gemini, offline-ready PWA.";
+const OG_IMAGE_ALT = "speaq — Languages as they're actually spoken.";
 
 function resolveMetadataBase(): URL {
   const raw = process.env.NEXT_PUBLIC_SITE_URL?.trim();
