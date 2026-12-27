@@ -3,6 +3,10 @@ import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { createSession, hashPassword, normalizeUsername } from "@/lib/auth";
+import { checkRateLimit, extractClientIp } from "@/lib/rate-limit";
+
+const REGISTER_WINDOW_MS = 60 * 60 * 1000;
+const REGISTER_IP_MAX = 10;
 
 function readDialectCookie(req: Request): "algerian" | "shami" {
   const cookieHeader = req.headers.get("cookie") ?? "";
@@ -38,7 +42,19 @@ export async function POST(req: Request) {
       );
     }
 
-    const body = await req.json();
+    const ip = extractClientIp(req);
+    const ipLimit = checkRateLimit(`auth:register:ip:${ip}`, {
+      max: REGISTER_IP_MAX,
+      windowMs: REGISTER_WINDOW_MS,
+    });
+    if (!ipLimit.ok) {
+      return NextResponse.json(
+        { error: "Too many account registrations from this address. Please try again later." },
+        { status: 429, headers: { "Retry-After": String(ipLimit.retryAfterSeconds) } }
+      );
+    }
+
+    const body = await req.json().catch(() => null);
     const parsed = registerSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(

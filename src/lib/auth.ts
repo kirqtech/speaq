@@ -43,8 +43,17 @@ export async function verifyPassword(password: string, storedHash: string): Prom
   return crypto.timingSafeEqual(derived, expectedBuf);
 }
 
+function getSessionSecret(): string {
+  const configured = process.env.SESSION_SECRET?.trim();
+  if (configured) return configured;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("SESSION_SECRET must be set in production.");
+  }
+  return "speaq-dev-fallback-secret";
+}
+
 function hashToken(rawToken: string): string {
-  const pepper = process.env.SESSION_SECRET ?? "speaq-dev-fallback-secret";
+  const pepper = getSessionSecret();
   return crypto.createHash("sha256").update(`${pepper}:${rawToken}`).digest("hex");
 }
 
