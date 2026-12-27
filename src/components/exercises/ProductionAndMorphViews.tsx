@@ -333,13 +333,13 @@ export function ProductionAndMorphViews({
       feedback || activeUserTurnIdx < 0 ? turns.length - 1 : activeUserTurnIdx;
 
     return (
-      <div className="flex w-full max-w-[42rem] flex-col gap-4 animate-fade-up">
-        <div className="flex items-center justify-between gap-2 font-mono text-[0.7rem] text-[var(--muted)]">
+      <div className="flex w-full max-w-[42rem] min-w-0 flex-col gap-4 animate-fade-up">
+        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[0.68rem] text-[var(--muted)] sm:text-[0.7rem]">
           <span>
             Turn {Math.min(dialogueStep + 1, Math.max(1, userTurnIndices.length))} /{" "}
             {Math.max(1, userTurnIndices.length)}
           </span>
-          <span>Pick the natural reply</span>
+          <span className="truncate">Pick the natural reply</span>
         </div>
 
         <div className="surface-card flex flex-col gap-3 rounded-[18px] border border-[var(--border)] bg-[var(--panel)]/65 p-4">
@@ -755,8 +755,8 @@ export function ProductionAndMorphViews({
         </div>
 
         {/* Direction indicator + clear button */}
-        <div className="flex w-full items-center justify-between gap-2 px-1 font-mono text-[10.5px] text-[var(--muted)]">
-          <span>Read right-to-left (←)</span>
+        <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2 px-1 font-mono text-[10.5px] text-[var(--muted)]">
+          <span className="min-w-0">Read right-to-left (←)</span>
           {Object.keys(cliticAssignments).length > 0 && !feedback && (
             <button
               type="button"
