@@ -60,6 +60,8 @@ export interface ScriptAdapter {
   stripDiacritics(text: string): string;
   normalizeForComparison(text: string): string;
   tokenizeSentence(text: string): string[];
+  tokenizeTiles?(text: string): string[];
+  wordCharRegex?: RegExp;
   applyDisplayFade?(
     voweled: string,
     plain: string,
@@ -110,6 +112,10 @@ export interface PromptConfig {
   coachLabel: string;
   judgeLabel: string;
   judgeOtherLabel?: string;
+  typingPlaceholder?: string;
+  registerComparisonLabel?: string;
+  dialectPurityLabel?: string;
+  chatSettingContext?: string;
   personaSystemPrompt(showGermanHints?: boolean): string;
   judgeCriteria(promptEn: string): JudgeCriteria;
   debriefPromptFraming: string;
@@ -179,6 +185,8 @@ export interface MorphRuleIntro {
 export interface MorphologyAdapter {
   allowedVerbTensesForUnit(unitNumber: number): VerbTenseKey[];
   morphRuleIntros?: Record<string, MorphRuleIntro>;
+  pronounLabels?: Record<string, string>;
+  snapshotPronouns?: readonly string[];
 }
 
 export interface CurriculumSeedBundle {

@@ -1,5 +1,6 @@
 import {
   createGenericScriptAdapter,
+  genericAllowedVerbTensesForUnit,
   normalizeLatinForComparison,
 } from "./defaults";
 import type {
@@ -114,6 +115,11 @@ const germanMeta: DialectVariantMeta = {
     liveLabel: "everyday spoken German (Umgangssprache)",
     coachLabel: "Spoken German",
     judgeLabel: "Spoken German",
+    typingPlaceholder: "Type in German...",
+    registerComparisonLabel: "Textbook German",
+    dialectPurityLabel: "Natural Spoken Fit",
+    chatSettingContext:
+      "Casual everyday chat with a friendly Berliner over coffee.",
     personaSystemPrompt: () =>
       [
         "You are a natural everyday German conversation partner and coach.",
@@ -174,6 +180,18 @@ export const germanPack: LanguagePack = {
       ...matchGermanCandidates(params.expectedTarget, params.expectedTranslit, params.userInput),
       scriptMode: "latin",
     }),
+  },
+  morphology: {
+    allowedVerbTensesForUnit: genericAllowedVerbTensesForUnit,
+    pronounLabels: {
+      ich: "I",
+      du: "you (sg.)",
+      er_sie_es: "he / she / it",
+      wir: "we",
+      ihr: "you (pl.)",
+      sie_Sie: "they / you (formal)",
+    },
+    snapshotPronouns: ["ich", "du", "er_sie_es", "wir"],
   },
   async loadCurriculum(_trackId: TrackId): Promise<CurriculumSeedBundle> {
     const [structureMod, lexemesMod, verbsMod, scenariosMod] = await Promise.all([

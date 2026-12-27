@@ -100,6 +100,14 @@ export function listLanguages(): LanguagePack[] {
   return [...LANGUAGE_PACKS];
 }
 
+export function getSiblingTrack(
+  trackId: string | null | undefined
+): DialectVariantMeta | null {
+  const resolved = resolveTrackId(trackId);
+  const pack = getPackForTrack(resolved);
+  return pack.tracks.find((t) => t.id !== resolved) ?? null;
+}
+
 export function selectionFromTrackId(trackId: TrackId): LanguageSelection {
   const meta = getTrackMeta(trackId);
   return meta.dialectId

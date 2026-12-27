@@ -1,5 +1,6 @@
 import {
   createGenericScriptAdapter,
+  genericAllowedVerbTensesForUnit,
   normalizeLatinForComparison,
 } from "./defaults";
 import type {
@@ -166,6 +167,11 @@ const bulgarianMeta: DialectVariantMeta = {
     liveLabel: "everyday urban Bulgarian (Sofia / standard spoken)",
     coachLabel: "Spoken Bulgarian",
     judgeLabel: "Spoken Bulgarian",
+    typingPlaceholder: "Type in Bulgarian (Cyrillic or Latin)...",
+    registerComparisonLabel: "Stiff / Bookish Bulgarian",
+    dialectPurityLabel: "Natural Spoken Fit",
+    chatSettingContext:
+      "Casual everyday chat with a friendly Sofia local at a neighborhood café.",
     personaSystemPrompt: () =>
       [
         "You are a natural everyday Bulgarian conversation partner and coach (Sofia / standard urban speech).",
@@ -242,6 +248,18 @@ export const bulgarianPack: LanguagePack = {
         scriptMode: "latin",
       };
     },
+  },
+  morphology: {
+    allowedVerbTensesForUnit: genericAllowedVerbTensesForUnit,
+    pronounLabels: {
+      az: "I (аз)",
+      ti: "you sg. (ти)",
+      toy_tya_to: "he/she/it (той/тя/то)",
+      nie: "we (ние)",
+      vie: "you pl./polite (вие)",
+      te: "they (те)",
+    },
+    snapshotPronouns: ["az", "ti", "toy_tya_to", "nie"],
   },
   async loadCurriculum(_trackId: TrackId): Promise<CurriculumSeedBundle> {
     const [structureMod, lexemesMod, verbsMod, scenariosMod] = await Promise.all([

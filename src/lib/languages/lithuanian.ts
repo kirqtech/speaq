@@ -1,5 +1,6 @@
 import {
   createGenericScriptAdapter,
+  genericAllowedVerbTensesForUnit,
   normalizeLatinForComparison,
   stripLatinDiacritics,
 } from "./defaults";
@@ -110,6 +111,11 @@ const lithuanianMeta: DialectVariantMeta = {
     liveLabel: "everyday spoken Lithuanian (Vilnius neutral)",
     coachLabel: "Spoken Lithuanian",
     judgeLabel: "Spoken Lithuanian",
+    typingPlaceholder: "Type in Lithuanian...",
+    registerComparisonLabel: "Formal Written Lithuanian",
+    dialectPurityLabel: "Natural Spoken Fit",
+    chatSettingContext:
+      "Casual everyday chat with a friendly Vilnius local over coffee.",
     personaSystemPrompt: () =>
       [
         "You are a natural everyday Lithuanian conversation partner and coach (Vilnius / standard spoken Lithuanian).",
@@ -169,6 +175,18 @@ export const lithuanianPack: LanguagePack = {
       ...matchLithuanianCandidates(params.expectedTarget, params.expectedTranslit, params.userInput),
       scriptMode: "latin",
     }),
+  },
+  morphology: {
+    allowedVerbTensesForUnit: genericAllowedVerbTensesForUnit,
+    pronounLabels: {
+      as: "I",
+      tu: "you (sg.)",
+      jis_ji: "he / she",
+      mes: "we",
+      jus: "you (pl. / polite)",
+      jie_jos: "they",
+    },
+    snapshotPronouns: ["as", "tu", "jis_ji", "mes"],
   },
   async loadCurriculum(_trackId: TrackId): Promise<CurriculumSeedBundle> {
     const [structureMod, lexemesMod, verbsMod, scenariosMod] = await Promise.all([
