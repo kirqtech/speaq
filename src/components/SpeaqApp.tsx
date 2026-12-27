@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   BarChart3,
   Compass,
@@ -24,11 +25,7 @@ import { AuthGate } from "./AuthGate";
 import { aiFetch, clearStoredByokKey } from "@/lib/ai/client";
 import { persistDialectPreference } from "@/lib/auth-client";
 import { TTS_FALLBACK_EVENT, type TtsFallbackNoticeDetail } from "@/lib/audio/web-speech";
-import { ChatView } from "./ChatView";
 import { DailyRing } from "./DailyRing";
-import { LabView } from "./LabView";
-import { DialectModal, FontModal, ReferenceSheet } from "./Modals";
-import { NateqTypingTrainer } from "./NateqTypingTrainer";
 import {
   PathView,
   type CurriculumPayload,
@@ -37,11 +34,53 @@ import {
   type StartSessionParams,
   type TabId,
 } from "./PathView";
-import { ScenarioPlayer } from "./ScenarioPlayer";
-import { SessionPlayer } from "./SessionPlayer";
-import { StatsView } from "./StatsView";
 import { TodayView } from "./TodayView";
 import { WordInspector } from "./WordInspector";
+
+function ViewLoadingFallback() {
+  return (
+    <div className="flex min-h-[16rem] items-center justify-center">
+      <Loader2 className="h-5 w-5 animate-spin text-[var(--accent)]" />
+    </div>
+  );
+}
+
+const ChatView = dynamic(
+  () => import("./ChatView").then((m) => m.ChatView),
+  { ssr: false, loading: ViewLoadingFallback }
+);
+const LabView = dynamic(
+  () => import("./LabView").then((m) => m.LabView),
+  { ssr: false, loading: ViewLoadingFallback }
+);
+const StatsView = dynamic(
+  () => import("./StatsView").then((m) => m.StatsView),
+  { ssr: false, loading: ViewLoadingFallback }
+);
+const NateqTypingTrainer = dynamic(
+  () => import("./NateqTypingTrainer").then((m) => m.NateqTypingTrainer),
+  { ssr: false, loading: ViewLoadingFallback }
+);
+const SessionPlayer = dynamic(
+  () => import("./SessionPlayer").then((m) => m.SessionPlayer),
+  { ssr: false, loading: ViewLoadingFallback }
+);
+const ScenarioPlayer = dynamic(
+  () => import("./ScenarioPlayer").then((m) => m.ScenarioPlayer),
+  { ssr: false, loading: ViewLoadingFallback }
+);
+const DialectModal = dynamic(
+  () => import("./Modals").then((m) => m.DialectModal),
+  { ssr: false, loading: () => null }
+);
+const FontModal = dynamic(
+  () => import("./Modals").then((m) => m.FontModal),
+  { ssr: false, loading: () => null }
+);
+const ReferenceSheet = dynamic(
+  () => import("./Modals").then((m) => m.ReferenceSheet),
+  { ssr: false, loading: () => null }
+);
 
 interface ActiveSession {
   sessionId: string | null;
@@ -748,14 +787,16 @@ export function SpeaqApp() {
         </nav>
       )}
 
-      {/* Modals & Reference Sheet */}
-      <DialectModal
-        open={dialectModalOpen}
-        activeDialect={prefs.activeDialect}
-        onSelect={(d) => void updatePrefs({ activeDialect: d })}
-        onClose={() => setDialectModalOpen(false)}
-      />
-      {hasDisplayFading && (
+      {/* Modals & Reference Sheet (mount lazily on first open) */}
+      {dialectModalOpen && (
+        <DialectModal
+          open={dialectModalOpen}
+          activeDialect={prefs.activeDialect}
+          onSelect={(d) => void updatePrefs({ activeDialect: d })}
+          onClose={() => setDialectModalOpen(false)}
+        />
+      )}
+      {hasDisplayFading && fontModalOpen && (
         <FontModal
           open={fontModalOpen}
           currentFont={prefs.arabicFont}
@@ -763,15 +804,17 @@ export function SpeaqApp() {
           onClose={() => setFontModalOpen(false)}
         />
       )}
-      <ReferenceSheet
-        open={sheetOpen}
-        initialTab={sheetTab}
-        prefs={prefs}
-        username={user.username}
-        onUpdatePrefs={updatePrefs}
-        onLogout={handleLogout}
-        onClose={() => setSheetOpen(false)}
-      />
+      {sheetOpen && (
+        <ReferenceSheet
+          open={sheetOpen}
+          initialTab={sheetTab}
+          prefs={prefs}
+          username={user.username}
+          onUpdatePrefs={updatePrefs}
+          onLogout={handleLogout}
+          onClose={() => setSheetOpen(false)}
+        />
+      )}
 
       <WordInspector
         word={inspectWord}

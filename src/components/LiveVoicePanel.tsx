@@ -26,7 +26,6 @@ import {
   Trophy,
   Volume2,
 } from "lucide-react";
-import { GoogleGenAI, Modality } from "@google/genai";
 import type { VoiceScorecard } from "@/db/schema";
 import { aiFetch } from "@/lib/ai/client";
 import { friendlyErrorTag } from "@/lib/copy";
@@ -1325,6 +1324,13 @@ export function LiveVoicePanel({
       outAnalyser.connect(outCtx.destination);
       outAnalyserRef.current = outAnalyser;
       nextPlayTimeRef.current = outCtx.currentTime;
+
+      const { GoogleGenAI, Modality } = await import("@google/genai");
+      if (connectGenRef.current !== myGen) {
+        micStream.getTracks().forEach((t) => t.stop());
+        void outCtx.close().catch(() => undefined);
+        return;
+      }
 
       const ai = new GoogleGenAI({
         apiKey: data.token,
