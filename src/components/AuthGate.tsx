@@ -1,8 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { Unit00Preview } from "@/components/Unit00Preview";
+
+const SpeaqGlobe = dynamic(
+  () => import("@/components/globe/SpeaqGlobe").then((mod) => mod.SpeaqGlobe),
+  { ssr: false }
+);
 import {
   markHasSignedIn,
   parseDialectId,
@@ -31,6 +37,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
   const [error, setError] = useState<string | null>(null);
   const previewTriggerRef = useRef<HTMLButtonElement | null>(null);
   const usernameInputRef = useRef<HTMLInputElement | null>(null);
+  const formRef = useRef<HTMLFormElement | null>(null);
   const returnFocusTargetRef = useRef<"preview" | "username" | null>(null);
 
   useEffect(() => {
@@ -49,15 +56,42 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
   };
 
   useEffect(() => {
-    if (showUnitPreview || !returnFocusTargetRef.current) return;
-    const target = returnFocusTargetRef.current;
-    returnFocusTargetRef.current = null;
-    if (target === "username") {
-      usernameInputRef.current?.focus();
-    } else {
+    if (showUnitPreview) return;
+    if (returnFocusTargetRef.current === "preview") {
+      returnFocusTargetRef.current = null;
       previewTriggerRef.current?.focus();
+      return;
     }
-  }, [showUnitPreview]);
+    if (returnFocusTargetRef.current === "username") {
+      returnFocusTargetRef.current = null;
+      usernameInputRef.current?.focus();
+      return;
+    }
+    if (window.matchMedia("(min-width: 1024px) and (hover: hover)").matches) {
+      usernameInputRef.current?.focus();
+    }
+  }, [showUnitPreview, mode]);
+
+  useEffect(() => {
+    if (showUnitPreview) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) {
+        return;
+      }
+      if (loading) return;
+      const target = e.target as HTMLElement | null;
+      // Inputs already submit natively inside the form; don't double-submit buttons or links.
+      if (target && (target.tagName === "BUTTON" || target.tagName === "A" || target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
+        return;
+      }
+      if (formRef.current && username.trim() && password) {
+        e.preventDefault();
+        formRef.current.requestSubmit();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showUnitPreview, loading, username, password]);
 
   const openUnitPreview = () => {
     setShowUnitPreview(true);
@@ -119,15 +153,34 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
 
   return (
     <div
-      className="flex min-h-[100dvh] flex-col items-center justify-center px-5 py-12 sm:px-6"
+      className="relative flex min-h-[100dvh] flex-col items-center justify-start overflow-hidden px-5 pb-8 pt-[clamp(11.5rem,27vh,16.5rem)] sm:px-6 lg:items-start lg:justify-center lg:py-12 lg:pl-[clamp(3.5rem,9vw,8.5rem)] lg:pr-8"
       style={{
-        background:
-          "radial-gradient(ellipse 52% 36% at 50% 0%, rgba(var(--accent-rgb), 0.05) 0%, transparent 72%), var(--bg)",
+        backgroundColor: "#09090b",
       }}
     >
-      <main className="animate-fade-up mx-auto flex w-full max-w-[23.5rem] flex-col items-center">
-        <div className="mb-7 flex flex-col items-center text-center">
-          <div className="mb-5 flex items-center gap-2.5">
+      <SpeaqGlobe />
+
+      {/* Neutral obsidian scrim so AuthGate typography stays razor-sharp over the globe */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-[1] lg:hidden"
+        style={{
+          background:
+            "linear-gradient(180deg, rgba(9, 9, 11, 0.04) 0%, rgba(9, 9, 11, 0.14) 22%, rgba(9, 9, 11, 0.86) 36%, rgba(9, 9, 11, 0.96) 54%, rgba(9, 9, 11, 0.98) 100%)",
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-y-0 left-0 z-[1] hidden w-[46%] lg:block"
+        style={{
+          background:
+            "linear-gradient(90deg, rgba(9, 9, 11, 0.95) 0%, rgba(9, 9, 11, 0.78) 54%, rgba(9, 9, 11, 0) 100%)",
+        }}
+      />
+
+      <main className="animate-fade-up relative z-10 mx-auto flex w-full max-w-[23.5rem] flex-col items-center lg:mx-0">
+        <div className="mb-5 flex flex-col items-center text-center sm:mb-7">
+          <div className="mb-4 flex items-center gap-2.5 sm:mb-5">
             <img
               src="/icons/favicon.svg"
               alt="Speaq emblem"
@@ -135,12 +188,12 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
               height={32}
               className="h-8 w-8 rounded-[9px]"
             />
-            <span className="text-[0.95rem] font-semibold tracking-[0.12em] text-[var(--text)]">
+            <span className="text-[0.95rem] font-semibold tracking-[0.12em] text-[#f5f1ea]">
               speaq
             </span>
           </div>
 
-          <h1 className="font-display-serif m-0 text-[2rem] font-normal leading-[1.15] text-[var(--text)]">
+          <h1 className="font-display-serif m-0 text-[2rem] font-normal leading-[1.15] text-[#f5f1ea]">
             {mode === "register" ? "Create your profile" : "Welcome back"}
           </h1>
           <p className="mt-2 text-[0.875rem] leading-relaxed text-[var(--muted)]">
@@ -150,9 +203,20 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
           </p>
         </div>
 
-        <section className="w-full rounded-[20px] border border-[var(--border)] bg-[var(--panel)]/45 p-6 sm:p-7">
+        <section
+          className="w-full rounded-[20px] border p-6 backdrop-blur-xl sm:p-7"
+          style={{
+            backgroundColor: "rgba(17, 17, 20, 0.84)",
+            borderColor: "rgba(255, 255, 255, 0.08)",
+            boxShadow: "0 24px 64px rgba(0, 0, 0, 0.5)",
+          }}
+        >
           <div
-            className="mode-tabs mb-5 grid w-full grid-cols-2 p-1"
+            className="mb-5 grid w-full grid-cols-2 rounded-[12px] border p-1"
+            style={{
+              backgroundColor: "rgba(255, 255, 255, 0.03)",
+              borderColor: "rgba(255, 255, 255, 0.06)",
+            }}
             role="tablist"
             aria-label="Account mode"
           >
@@ -164,9 +228,20 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                 setMode("login");
                 setError(null);
               }}
-              className={`mode-tab min-h-[40px] w-full justify-center ${
-                mode === "login" ? "is-active" : ""
-              }`}
+              className="min-h-[40px] w-full rounded-[9px] border text-[0.84rem] font-medium transition-colors"
+              style={
+                mode === "login"
+                  ? {
+                      backgroundColor: "rgba(255, 255, 255, 0.08)",
+                      borderColor: "rgba(255, 255, 255, 0.11)",
+                      color: "#f5f1ea",
+                    }
+                  : {
+                      backgroundColor: "transparent",
+                      borderColor: "transparent",
+                      color: "#a1a1aa",
+                    }
+              }
             >
               Sign in
             </button>
@@ -178,17 +253,28 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                 setMode("register");
                 setError(null);
               }}
-              className={`mode-tab min-h-[40px] w-full justify-center ${
-                mode === "register" ? "is-active" : ""
-              }`}
+              className="min-h-[40px] w-full rounded-[9px] border text-[0.84rem] font-medium transition-colors"
+              style={
+                mode === "register"
+                  ? {
+                      backgroundColor: "rgba(255, 255, 255, 0.08)",
+                      borderColor: "rgba(255, 255, 255, 0.11)",
+                      color: "#f5f1ea",
+                    }
+                  : {
+                      backgroundColor: "transparent",
+                      borderColor: "transparent",
+                      color: "#a1a1aa",
+                    }
+              }
             >
               New account
             </button>
           </div>
 
-          <form onSubmit={submit} className="flex flex-col gap-3.5">
+          <form ref={formRef} onSubmit={submit} className="flex flex-col gap-3.5">
             <label className="flex flex-col gap-1.5">
-              <span className="text-[0.75rem] font-medium text-[var(--text-soft)]">
+              <span className="text-[0.75rem] font-medium text-[#d4d4d8]">
                 Username
               </span>
               <input
@@ -202,28 +288,36 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                 autoCorrect="off"
                 spellCheck={false}
                 required
-                className="min-h-[46px] w-full rounded-[12px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)]/60 transition-colors focus:border-[var(--accent)] focus:outline-none"
+                className="min-h-[46px] w-full rounded-[12px] border px-3.5 py-2.5 text-[16px] text-[#f5f1ea] placeholder:text-[#71717a] transition-colors focus:border-[var(--accent)] focus:outline-none"
+                style={{
+                  backgroundColor: "rgba(10, 10, 12, 0.85)",
+                  borderColor: "rgba(255, 255, 255, 0.1)",
+                }}
               />
             </label>
 
             {mode === "register" && (
               <label className="flex flex-col gap-1.5">
-                <span className="text-[0.75rem] font-medium text-[var(--text-soft)]">
+                <span className="text-[0.75rem] font-medium text-[#d4d4d8]">
                   Display name{" "}
-                  <span className="font-normal text-[var(--faint)]">(optional)</span>
+                  <span className="font-normal text-[#71717a]">(optional)</span>
                 </span>
                 <input
                   type="text"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="Colin"
-                  className="min-h-[46px] w-full rounded-[12px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)]/60 transition-colors focus:border-[var(--accent)] focus:outline-none"
+                  className="min-h-[46px] w-full rounded-[12px] border px-3.5 py-2.5 text-[16px] text-[#f5f1ea] placeholder:text-[#71717a] transition-colors focus:border-[var(--accent)] focus:outline-none"
+                  style={{
+                    backgroundColor: "rgba(10, 10, 12, 0.85)",
+                    borderColor: "rgba(255, 255, 255, 0.1)",
+                  }}
                 />
               </label>
             )}
 
             <label className="flex flex-col gap-1.5">
-              <span className="text-[0.75rem] font-medium text-[var(--text-soft)]">
+              <span className="text-[0.75rem] font-medium text-[#d4d4d8]">
                 Password
               </span>
               <input
@@ -233,7 +327,11 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                 placeholder="••••••••"
                 autoComplete={mode === "register" ? "new-password" : "current-password"}
                 required
-                className="min-h-[46px] w-full rounded-[12px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)]/60 transition-colors focus:border-[var(--accent)] focus:outline-none"
+                className="min-h-[46px] w-full rounded-[12px] border px-3.5 py-2.5 text-[16px] text-[#f5f1ea] placeholder:text-[#71717a] transition-colors focus:border-[var(--accent)] focus:outline-none"
+                style={{
+                  backgroundColor: "rgba(10, 10, 12, 0.85)",
+                  borderColor: "rgba(255, 255, 255, 0.1)",
+                }}
               />
             </label>
 
