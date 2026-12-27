@@ -12,6 +12,11 @@ import {
   normalizeArabicForComparison,
   stripArabicDiacritics,
 } from "../src/lib/arabic/translit";
+import {
+  ALGERIAN_EXCLUSIVE,
+  FUSHA_MARKERS,
+  SHAMI_EXCLUSIVE,
+} from "../src/lib/arabic/phonology";
 
 import {
   SHAMI_GRAMMAR_NOTES,
@@ -143,43 +148,12 @@ interface Issue {
 // Rules & constants
 // ---------------------------------------------------------------------------
 
-const FUSHA_ONLY_MARKERS = new Set(["هل", "ماذا", "لماذا", "سوف", "ليس", "اريد", "اين"]);
+const FUSHA_MARKER_KEYS = Object.keys(FUSHA_MARKERS);
+const FUSHA_SINGLE_MARKERS = new Set(FUSHA_MARKER_KEYS.filter((m) => !m.includes(" ")));
+const FUSHA_PHRASE_MARKERS = FUSHA_MARKER_KEYS.filter((m) => m.includes(" "));
 
-const SHAMI_EXCLUSIVE = new Set([
-  "بدي",
-  "بدك",
-  "هلق",
-  "هلا",
-  "شو",
-  "ليش",
-  "منيح",
-  "كتير",
-  "عم",
-  "مش",
-  "اديش",
-  "ايمتى",
-]);
-
-const ALGERIAN_EXCLUSIVE = new Set([
-  "راني",
-  "راك",
-  "راهو",
-  "راها",
-  "بزاف",
-  "واش",
-  "علاش",
-  "شحال",
-  "وقتاش",
-  "ماشي",
-  "تاع",
-  "ديال",
-  "دروك",
-  "درك",
-  "دركا",
-  "كاين",
-  "كاينش",
-  "ماكاينش",
-]);
+const SHAMI_EXCLUSIVE_SET = new Set(SHAMI_EXCLUSIVE);
+const ALGERIAN_EXCLUSIVE_SET = new Set(ALGERIAN_EXCLUSIVE);
 
 const ALLOWED_TENSE_KEYS = new Set([
   "present",
@@ -297,22 +271,29 @@ function checkFushaLeaks(params: {
   allowIdiom?: boolean;
 }): void {
   const { scope, itemId, fieldLabel, text, allowIdiom = false } = params;
-  const tokens = normalizeArabicForComparison(text).split(/\s+/).filter(Boolean);
+  const normalized = normalizeArabicForComparison(text);
+  const tokens = normalized.split(/\s+/).filter(Boolean);
+  const matched: string[] = [];
   for (const tok of tokens) {
-    if (!FUSHA_ONLY_MARKERS.has(tok)) continue;
+    if (FUSHA_SINGLE_MARKERS.has(tok)) matched.push(tok);
+  }
+  for (const phrase of FUSHA_PHRASE_MARKERS) {
+    if (normalized.includes(phrase)) matched.push(phrase);
+  }
+  for (const marker of matched) {
     if (allowIdiom) {
       addWarning(
         scope,
         "fusha_idiom",
         itemId,
-        `${fieldLabel} contains Fusha marker "${tok}" (allowed by idiom/register note): "${text}"`
+        `${fieldLabel} contains Fusha marker "${marker}" (allowed by idiom/register note): "${text}"`
       );
     } else {
       addError(
         scope,
         "fusha_leak",
         itemId,
-        `${fieldLabel} contains Fusha-only marker "${tok}": "${text}"`
+        `${fieldLabel} contains Fusha-only marker "${marker}": "${text}"`
       );
     }
   }
@@ -330,7 +311,7 @@ function checkCrossDialectLeaks(params: {
   const { dialectId, scope, itemId, fieldLabel, text, contextText = "", strict } = params;
   const tokens = normalizeArabicForComparison(text).split(/\s+/).filter(Boolean);
   const ctx = contextText.toLowerCase();
-  const forbidden = dialectId === "shami" ? ALGERIAN_EXCLUSIVE : SHAMI_EXCLUSIVE;
+  const forbidden = dialectId === "shami" ? ALGERIAN_EXCLUSIVE_SET : SHAMI_EXCLUSIVE_SET;
   const otherLabel = dialectId === "shami" ? "Algerian" : "Shami";
 
   for (const tok of tokens) {

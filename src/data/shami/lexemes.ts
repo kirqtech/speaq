@@ -536,13 +536,13 @@ const CORE_SHAMI_LEXEMES: LexemeInsert[] = [
   }),
   L({
     id: "shami-l083", unitId: "shami-u03", skillId: "shami-u03-s2", kind: "phrase",
-    ar: "عَم بِحْكِي", tr: ["3am ba7ki", "3am bi7ki", "3am a7ki"], en: "I'm talking / speaking (right now)", de: "ich rede gerade", lit: "[prog] I-speak", pos: "phrase", root: "ح-ك-ي", grammarTag: "3am-progressive",
-    exAr: "اسْتَنَّى، عَم بِحْكِي عَ التِّلِيفُون.", exTr: "istanna, 3am ba7ki 3at-tileefoon.", exEn: "Wait, I'm talking on the phone.", rank: 83,
+    ar: "عَم بِحْكِي", tr: ["3am bi7ki", "3am ba7ki", "3am a7ki"], en: "I'm talking / speaking (right now)", de: "ich rede gerade", lit: "[prog] I-speak", pos: "phrase", root: "ح-ك-ي", grammarTag: "3am-progressive",
+    exAr: "اسْتَنَّى، عَم بِحْكِي عَ التِّلِيفُون.", exTr: "istanna, 3am bi7ki 3at-tileefoon.", exEn: "Wait, I'm talking on the phone.", rank: 83,
   }),
   L({
     id: "shami-l084", unitId: "shami-u03", skillId: "shami-u03-s2", kind: "phrase",
-    ar: "عَم بِدْرُس", tr: ["3am biddrus", "3am badrus", "3am adrus"], en: "I'm studying (right now)", de: "ich lerne gerade", lit: "[prog] I-study", pos: "phrase", root: "د-ر-س", grammarTag: "3am-progressive",
-    exAr: "عَم بِدْرُس بِالْمَكْتَبِة الْيُوم.", exTr: "3am badrus bil-maktabe il-yoom.", exEn: "I'm studying at the library today.", rank: 84,
+    ar: "عَم بِدْرُس", tr: ["3am bidrus", "3am badrus", "3am adrus"], en: "I'm studying (right now)", de: "ich lerne gerade", lit: "[prog] I-study", pos: "phrase", root: "د-ر-س", grammarTag: "3am-progressive",
+    exAr: "عَم بِدْرُس بِالْمَكْتَبِة الْيُوم.", exTr: "3am bidrus bil-maktabe il-yoom.", exEn: "I'm studying at the library today.", rank: 84,
   }),
   L({
     id: "shami-l085", unitId: "shami-u03", skillId: "shami-u03-s2", kind: "phrase",
