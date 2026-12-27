@@ -878,7 +878,7 @@ export function ProductionAndMorphViews({
               </span>
             </div>
           )}
-          {current.kind === "morphology_snap" && current.memoryTip && (
+          {feedback && current.kind === "morphology_snap" && current.memoryTip && (
             <div className="mt-1.5 text-[0.8rem] text-[var(--note)]">
               <BidiText text={current.memoryTip} dir={dir} />
             </div>
