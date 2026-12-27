@@ -16,6 +16,8 @@ interface AuthGateProps {
   onSuccess: (user: AuthUserDTO, registeredDialect?: DialectId) => void;
 }
 
+const GITHUB_REPO_URL = "https://github.com/kirqtech/speaq";
+
 const DIALECT_PREVIEW: Record<
   DialectId,
   {
@@ -192,33 +194,47 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
             <div className="pt-1">{dialectPills(false)}</div>
           </div>
 
-          <div className="relative z-10 rounded-[18px] border border-[var(--border)] bg-[var(--panel)]/85 p-5 shadow-[inset_0_1px_0_rgba(245,241,234,0.05)] transition-colors duration-300">
-            <div className="mb-2 flex items-center justify-between gap-2 text-[0.7rem] text-[var(--muted)]">
-              <span className="inline-flex items-center gap-2 font-medium text-[var(--text-soft)]">
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ background: sample.dotColor }}
-                />
-                {sample.region} everyday greeting
-              </span>
-              <span className="text-[var(--faint)]">{sample.accentNote}</span>
-            </div>
-            <div
-              key={sample.id}
-              className="animate-fade-up flex flex-col gap-1"
-            >
+          <div className="relative z-10 flex flex-col gap-3">
+            <div className="rounded-[18px] border border-[var(--border)] bg-[var(--panel)]/85 p-5 shadow-[inset_0_1px_0_rgba(245,241,234,0.05)] transition-colors duration-300">
+              <div className="mb-2 flex items-center justify-between gap-2 text-[0.7rem] text-[var(--muted)]">
+                <span className="inline-flex items-center gap-2 font-medium text-[var(--text-soft)]">
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{ background: sample.dotColor }}
+                  />
+                  {sample.region} everyday greeting
+                </span>
+                <span className="text-[var(--faint)]">{sample.accentNote}</span>
+              </div>
               <div
-                className="arabic-inline text-[1.75rem] font-semibold leading-[1.55] text-[var(--text)]"
-                lang="ar"
-                dir="rtl"
+                key={sample.id}
+                className="animate-fade-up flex flex-col gap-1"
               >
-                {sample.sampleAr}
+                <div
+                  className="arabic-inline text-[1.75rem] font-semibold leading-[1.55] text-[var(--text)]"
+                  lang="ar"
+                  dir="rtl"
+                >
+                  {sample.sampleAr}
+                </div>
+                <div className="font-mono text-[0.78rem] text-[var(--accent-strong)]">
+                  {sample.sampleTr}
+                </div>
+                <div className="text-[0.84rem] text-[var(--text-soft)]">{sample.sampleEn}</div>
               </div>
-              <div className="font-mono text-[0.78rem] text-[var(--accent-strong)]">
-                {sample.sampleTr}
-              </div>
-              <div className="text-[0.84rem] text-[var(--text-soft)]">{sample.sampleEn}</div>
             </div>
+
+            <p className="m-0 px-1 text-[11.5px] leading-relaxed text-[var(--faint)]">
+              Free &amp; open source (MIT) · No API key required ·{" "}
+              <a
+                href={GITHUB_REPO_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="text-[var(--muted)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:text-[var(--text-soft)] hover:decoration-[var(--accent-line)]"
+              >
+                GitHub
+              </a>
+            </p>
           </div>
         </section>
 
@@ -368,7 +384,18 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
             </button>
           </form>
 
-          <p className="mt-5 text-center text-[11.5px] text-[var(--faint)]">
+          <p className="mt-5 text-center text-[11.5px] leading-relaxed text-[var(--faint)] lg:hidden">
+            Free &amp; open source (MIT) · No API key required ·{" "}
+            <a
+              href={GITHUB_REPO_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="text-[var(--muted)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:text-[var(--text-soft)] hover:decoration-[var(--accent-line)]"
+            >
+              GitHub
+            </a>
+          </p>
+          <p className="mt-5 hidden text-center text-[11.5px] text-[var(--faint)] lg:block">
             Spoken Levantine &amp; Algerian Arabic · No email required
           </p>
         </section>
