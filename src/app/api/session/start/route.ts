@@ -409,10 +409,26 @@ export async function POST(req: Request) {
       const allowedTenses = allowedVerbTensesForUnit(Math.max(3, maxStartedUnitNumber), dialectId);
       const picked = verbSource.slice(0, targetCount);
 
+      const unseenVerbLexIds = picked
+        .map((v) => v.lexemeId)
+        .filter((id): id is string => Boolean(id) && !seenLexIds.has(id as string));
+      const missingVerbLexIds = unseenVerbLexIds.filter(
+        (id) => !allTier1.some((l) => l.id === id)
+      );
+      const extraVerbLexRows = missingVerbLexIds.length
+        ? ((await db
+            .select()
+            .from(schema.lexemes)
+            .where(inArray(schema.lexemes.id, missingVerbLexIds))) as LexemeRow[])
+        : [];
+      const verbLexById = new Map<string, LexemeRow>();
+      for (const l of allTier1) verbLexById.set(l.id, l);
+      for (const l of extraVerbLexRows) verbLexById.set(l.id, l);
+
       for (let i = 0; i < picked.length; i += 1) {
         const verb = picked[i]!;
         if (verb.lexemeId && !seenLexIds.has(verb.lexemeId)) {
-          const lex = allTier1.find((l) => l.id === verb.lexemeId);
+          const lex = verbLexById.get(verb.lexemeId);
           if (lex) exercises.push(buildTeachCard({ item: lex, dialectId, index: i }));
         }
         const ex = buildVerbDrillExercise({
@@ -1377,34 +1393,61 @@ export async function POST(req: Request) {
       }
       sessionTitle = "Weak Spots & Rule Repair Lab";
     } else if (mode === "nateq_drill") {
-      const nateqItems = (await db
-        .select()
-        .from(schema.lexemes)
-        .where(
-          and(
-            eq(schema.lexemes.dialectId, dialectId),
-            dialectId === "shami"
-              ? eq(schema.lexemes.source, "nateq")
-              : eq(schema.lexemes.a1Tier, 2)
-          )
-        )
-        .orderBy(sql`random()`)
-        .limit(targetCount)) as LexemeRow[];
-
-      const pool = buildSafePool(nateqItems);
-      exercises = (nateqItems.length ? nateqItems : shuffle(seenTier1Pool).slice(0, targetCount)).map(
-        (item, idx) =>
-          buildLexemeExercise({
+      if (seenTier1Pool.length < 4) {
+        // Zero-word cold-start guarantee: start from Unit 0/1 Tier-1 words with teach_card first
+        const starter = [...allTier1]
+          .sort((a, b) => {
+            const au = a.unitId ? unitNumberMap.get(a.unitId) ?? 99 : 99;
+            const bu = b.unitId ? unitNumberMap.get(b.unitId) ?? 99 : 99;
+            return au - bu || a.frequencyRank - b.frequencyRank;
+          })
+          .slice(0, Math.min(6, targetCount));
+        const pool = buildSafePool(starter);
+        exercises = starter.flatMap((item, idx) => {
+          const drill = buildLexemeExercise({
             item,
             pool,
             dialectId,
-            stageNumber: 3,
-            harakatStage: harakatMap.get(item.id) ?? 0,
-            harakatMode,
+            stageNumber: 2,
+            harakatStage: 0,
+            harakatMode: "full",
             forceKind: features.hasArabizi ? "type_arabizi" : "type_target",
             index: idx,
-          })
-      );
+          });
+          return seenLexIds.has(item.id)
+            ? [drill]
+            : [buildTeachCard({ item, dialectId, index: idx }), drill];
+        });
+      } else {
+        const nateqItems = (await db
+          .select()
+          .from(schema.lexemes)
+          .where(
+            and(
+              eq(schema.lexemes.dialectId, dialectId),
+              dialectId === "shami"
+                ? eq(schema.lexemes.source, "nateq")
+                : eq(schema.lexemes.a1Tier, 2)
+            )
+          )
+          .orderBy(sql`random()`)
+          .limit(targetCount)) as LexemeRow[];
+
+        const pool = buildSafePool(nateqItems);
+        exercises = (nateqItems.length ? nateqItems : shuffle(seenTier1Pool).slice(0, targetCount)).map(
+          (item, idx) =>
+            buildLexemeExercise({
+              item,
+              pool,
+              dialectId,
+              stageNumber: 3,
+              harakatStage: harakatMap.get(item.id) ?? 0,
+              harakatMode,
+              forceKind: features.hasArabizi ? "type_arabizi" : "type_target",
+              index: idx,
+            })
+        );
+      }
       sessionTitle =
         dialectId === "shami"
           ? "Nateq Immersion Typing"
@@ -1417,11 +1460,19 @@ export async function POST(req: Request) {
           ? seenItems
           : ([
               ...seenItems,
-              ...allTier1.filter((l) => !seenLexIds.has(l.id)).slice(0, Math.max(0, 8 - seenItems.length)),
+              ...allTier1
+                .filter((l) => !seenLexIds.has(l.id))
+                .sort((a, b) => {
+                  const au = a.unitId ? unitNumberMap.get(a.unitId) ?? 99 : 99;
+                  const bu = b.unitId ? unitNumberMap.get(b.unitId) ?? 99 : 99;
+                  return au - bu || a.frequencyRank - b.frequencyRank;
+                })
+                .slice(0, Math.max(0, 8 - seenItems.length)),
             ] as LexemeRow[]);
       const safePool = buildSafePool(sourceItems);
-      exercises = sourceItems.map((item, idx) =>
-        buildLexemeExercise({
+      const needsTeachForUnseen = seenItems.length < 4;
+      exercises = sourceItems.flatMap((item, idx) => {
+        const drill = buildLexemeExercise({
           item,
           pool: safePool,
           dialectId,
@@ -1430,8 +1481,11 @@ export async function POST(req: Request) {
           harakatMode: "plain",
           forceKind: idx % 2 === 0 ? "meaning_choice" : features.hasArabizi ? "type_arabizi" : "type_target",
           index: idx,
-        })
-      );
+        });
+        return needsTeachForUnseen && !seenLexIds.has(item.id)
+          ? [buildTeachCard({ item, dialectId, index: idx }), drill]
+          : [drill];
+      });
       sessionTitle = "Unvoweled Street Reading";
     } else if (mode === "placement" && parsed.data.unitId) {
       const unitItems = (await db

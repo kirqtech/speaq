@@ -1,11 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, BookOpen, Eye, EyeOff, Loader2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Eye, EyeOff, Flame, Loader2 } from "lucide-react";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 import { aiFetch } from "@/lib/ai/client";
 import { playTactile } from "@/lib/audio/tactile";
+import {
+  gradeDeterministicAnswer,
+  isDeterministicExerciseKind,
+} from "@/lib/engine/grading";
 import type { ExerciseItem, ExerciseOption } from "@/lib/engine/types";
 import type { UserPrefsDTO } from "@/lib/types-client";
 import { SpeakButton } from "./SpeakButton";
@@ -86,6 +90,7 @@ export function SessionPlayer({
   const [submitting, setSubmitting] = useState(false);
   const [aiChecking, setAiChecking] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [finishError, setFinishError] = useState<string | null>(null);
   const [savingFinish, setSavingFinish] = useState(false);
   const [feedback, setFeedback] = useState<AnswerFeedbackState | null>(null);
@@ -113,9 +118,15 @@ export function SessionPlayer({
   const [elapsedSec, setElapsedSec] = useState(0);
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const activeCardIdRef = useRef<string | null>(null);
+  const activeCardIndexRef = useRef<number>(0);
+  const answerTokenRef = useRef<number>(0);
   const current = queue[currentIndex];
+  activeCardIdRef.current = current?.id ?? null;
+  activeCardIndexRef.current = currentIndex;
   const baseKey = (id: string) => id.replace(/:retry$/, "");
   const sfx = prefs.soundEffects;
+  const reducedMotion = Boolean(prefs.reducedMotion);
   const pack = useMemo(() => getPackForTrack(dialectId), [dialectId]);
   const meta = useMemo(() => getTrackMeta(dialectId), [dialectId]);
   const showTranslit = Boolean(pack.features.hasArabizi || pack.features.hasTranslitMode);
@@ -155,7 +166,7 @@ export function SessionPlayer({
     setCoachError(null);
     setRemedialAdded(false);
     if (current && isTypingKind(current)) {
-      window.setTimeout(() => inputRef.current?.focus(), 60);
+      window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 60);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentIndex, current?.id]);
@@ -253,6 +264,37 @@ export function SessionPlayer({
     await saveSessionCompletion();
   }, [sfx, saveSessionCompletion]);
 
+  const postAnswerWithRetry = useCallback(
+    async (payload: Record<string, unknown>): Promise<Response | null> => {
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          const res = await aiFetch("/api/session/answer", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          if (res.ok || (res.status >= 400 && res.status < 500)) {
+            return res;
+          }
+          // 5xx — retry once quietly after a brief pause
+          if (attempt === 0) {
+            await new Promise((r) => window.setTimeout(r, 450));
+          } else {
+            return res;
+          }
+        } catch {
+          if (attempt === 0) {
+            await new Promise((r) => window.setTimeout(r, 450));
+          } else {
+            return null;
+          }
+        }
+      }
+      return null;
+    },
+    []
+  );
+
   const submitAnswer = useCallback(
     async (override?: {
       userInput?: string;
@@ -274,7 +316,6 @@ export function SessionPlayer({
       if (current.kind === "teach_card") {
         userInput = override?.alreadyKnown ? "already_known" : "learned";
         selectedOptionCorrect = true;
-        playTactile("tap", sfx);
       } else if (override?.option) {
         userInput = override.option.arabic ?? override.option.label;
         selectedOptionCorrect = override.option.isCorrect;
@@ -321,39 +362,187 @@ export function SessionPlayer({
         if (!userInput) return;
       }
 
-      if (allowAiJudge) setAiChecking(true);
-      setActionError(null);
-      setSubmitting(true);
       const responseMs = Math.max(250, Date.now() - cardStartTime);
       const isRetryCard =
         current.id.endsWith(":retry") || current.reinforcementSource === "remedial_burst";
+      const submittedCard = current;
+      const submittedCardId = submittedCard.id;
+      const submittedIndex = currentIndex;
+      const token = ++answerTokenRef.current;
+
+      const payload = {
+        dialectId,
+        lexemeId: submittedCard.lexemeId,
+        exerciseKind: submittedCard.kind,
+        skill: submittedCard.skill,
+        userInput,
+        selectedOptionCorrect,
+        selectedTrapReason,
+        expectedArabic: submittedCard.expectedArabic,
+        expectedPlain: submittedCard.expectedPlain,
+        expectedTranslit: submittedCard.expectedTranslit,
+        expectedEn: submittedCard.expectedEn,
+        expectedTileOrder,
+        errorTagTarget: submittedCard.morphMeta?.errorTagTarget ?? null,
+        stageNumber,
+        alreadyKnown: override?.alreadyKnown,
+        // Only full reveal (level 3) grades as Hard; nudge and shape stay guilt-free
+        usedHint: hintLevel >= 3,
+        responseMs,
+        allowAiJudge,
+        isOverride: allowAiJudge,
+      };
+
+      setActionError(null);
+
+      // Fast path: teach_card advances on the same tick and persists silently in background
+      if (submittedCard.kind === "teach_card") {
+        playTactile("tap", sfx);
+        if (currentIndex + 1 >= queue.length) void finishSession();
+        else setCurrentIndex((i) => i + 1);
+
+        void postAnswerWithRetry(payload).then((res) => {
+          if (!res || !res.ok) {
+            setSaveNotice("Sync delayed — your next card is safe.");
+          } else {
+            setSaveNotice(null);
+          }
+        });
+        return;
+      }
+
+      // Fast path: instant optimistic grading (<16ms) for all deterministic exercises
+      if (isDeterministicExerciseKind(submittedCard.kind, allowAiJudge)) {
+        const local = gradeDeterministicAnswer({
+          dialectId,
+          exerciseKind: submittedCard.kind,
+          userInput,
+          selectedOptionCorrect,
+          selectedTrapReason,
+          expectedArabic: submittedCard.expectedArabic,
+          expectedTranslit: submittedCard.expectedTranslit,
+          expectedTileOrder,
+          errorTagTarget: submittedCard.morphMeta?.errorTagTarget ?? null,
+          arabiziSettings: prefs.arabiziSettings,
+        });
+
+        const wasCorrect = local.wasCorrect;
+        playTactile(wasCorrect ? "correct" : "wrong", sfx);
+        setInkRevealed(true);
+        setFeedback({
+          wasCorrect,
+          verdict: local.verdict,
+          aiJudged: false,
+          softNote: local.softNote,
+          coachingQuotaBlocked: false,
+          diagnosis: local.diagnosis,
+          nextDueDays: 0,
+          nextHarakatStage: submittedCard.harakatStage,
+          userAnswer: userInput,
+          syncing: true,
+        });
+
+        const key = baseKey(submittedCardId);
+        setResponseTimes((prev) => [...prev, responseMs]);
+        setReviewLog((prev) => [
+          ...prev,
+          {
+            exercise: submittedCard,
+            userAnswer: userInput,
+            wasCorrect,
+            explanation: local.diagnosis?.explanation,
+            isRetry: isRetryCard,
+          },
+        ]);
+        if (!isRetryCard) {
+          setFirstAttempts((prev) => {
+            if (prev.has(key)) return prev;
+            const next = new Map(prev);
+            next.set(key, wasCorrect);
+            return next;
+          });
+        }
+        if (wasCorrect) {
+          setStreak((s) => {
+            const next = s + 1;
+            setBestStreak((b) => Math.max(b, next));
+            return next;
+          });
+        } else {
+          setStreak(0);
+          if (!isRetryCard && queue.length < baseExercises.length + 6) {
+            setQueue((prev) => [...prev, { ...submittedCard, id: `${submittedCardId}:retry` }]);
+          }
+        }
+
+        // Persist asynchronously in the background without blocking UI or Continue
+        void postAnswerWithRetry(payload).then(async (res) => {
+          if (!res || !res.ok) {
+            setSaveNotice("Couldn't sync last answer — lesson keeps going.");
+            if (activeCardIdRef.current === submittedCardId && answerTokenRef.current === token) {
+              setFeedback((prev) => (prev ? { ...prev, syncing: false } : prev));
+            }
+            return;
+          }
+          setSaveNotice(null);
+          const data = (await res.json().catch(() => null)) as {
+            wasCorrect?: boolean;
+            verdict?: string;
+            softNote?: string | null;
+            coachingQuotaBlocked?: boolean;
+            diagnosis?: AnswerFeedbackState["diagnosis"];
+            nextDueDays?: number;
+            nextHarakatStage?: number;
+            remedialDrill?: ExerciseItem | null;
+          } | null;
+          if (!data) return;
+
+          const stillOnCard =
+            activeCardIdRef.current === submittedCardId && answerTokenRef.current === token;
+
+          if (stillOnCard) {
+            setFeedback((prev) => {
+              if (!prev) return prev;
+              return {
+                ...prev,
+                syncing: false,
+                nextDueDays: data.nextDueDays ?? prev.nextDueDays,
+                nextHarakatStage: data.nextHarakatStage ?? prev.nextHarakatStage,
+                diagnosis: data.diagnosis !== undefined ? data.diagnosis : prev.diagnosis,
+                softNote: data.softNote !== undefined ? data.softNote : prev.softNote,
+                coachingQuotaBlocked: Boolean(data.coachingQuotaBlocked),
+              };
+            });
+          }
+
+          if (data.remedialDrill && !wasCorrect) {
+            setQueue((prev) => {
+              // Avoid adding duplicate remedial drill or exceeding queue cap
+              const withoutRetry = prev.filter((item) => item.id !== `${submittedCardId}:retry`);
+              if (withoutRetry.length >= baseExercises.length + 6) return prev;
+              const insertAt = Math.min(
+                withoutRetry.length,
+                Math.max(activeCardIndexRef.current, submittedIndex) + 1
+              );
+              const copy = [...withoutRetry];
+              copy.splice(insertAt, 0, data.remedialDrill as ExerciseItem);
+              return copy;
+            });
+            if (stillOnCard) setRemedialAdded(true);
+          }
+        });
+        return;
+      }
+
+      // Server/AI path: free_translate or explicit "My answer also works?" override
+      if (allowAiJudge) setAiChecking(true);
+      setSubmitting(true);
 
       try {
         const res = await aiFetch("/api/session/answer", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            dialectId,
-            lexemeId: current.lexemeId,
-            exerciseKind: current.kind,
-            skill: current.skill,
-            userInput,
-            selectedOptionCorrect,
-            selectedTrapReason,
-            expectedArabic: current.expectedArabic,
-            expectedPlain: current.expectedPlain,
-            expectedTranslit: current.expectedTranslit,
-            expectedEn: current.expectedEn,
-            expectedTileOrder,
-            errorTagTarget: current.morphMeta?.errorTagTarget ?? null,
-            stageNumber,
-            alreadyKnown: override?.alreadyKnown,
-            // Only full reveal (level 3) grades as Hard; nudge and shape stay guilt-free
-            usedHint: hintLevel >= 3,
-            responseMs,
-            allowAiJudge,
-            isOverride: allowAiJudge,
-          }),
+          body: JSON.stringify(payload),
         });
         const data = (await res.json().catch(() => ({}))) as {
           error?: string;
@@ -376,12 +565,6 @@ export function SessionPlayer({
           return;
         }
 
-        if (current.kind === "teach_card") {
-          if (currentIndex + 1 >= queue.length) void finishSession();
-          else setCurrentIndex((i) => i + 1);
-          return;
-        }
-
         const wasCorrect = Boolean(data.wasCorrect);
         playTactile(wasCorrect ? "correct" : "wrong", sfx);
         setInkRevealed(true);
@@ -397,20 +580,19 @@ export function SessionPlayer({
           userAnswer: userInput,
         });
 
-        const key = baseKey(current.id);
+        const key = baseKey(submittedCardId);
         if (!allowAiJudge) {
           setResponseTimes((prev) => [...prev, responseMs]);
           setReviewLog((prev) => [
             ...prev,
             {
-              exercise: current,
+              exercise: submittedCard,
               userAnswer: userInput,
               wasCorrect,
               explanation: data.diagnosis?.explanation,
               isRetry: isRetryCard,
             },
           ]);
-          // First attempt recorded ONLY on original base quiz items (never retries/remedials)
           if (!isRetryCard) {
             setFirstAttempts((prev) => {
               if (prev.has(key)) return prev;
@@ -435,7 +617,7 @@ export function SessionPlayer({
               });
               setRemedialAdded(true);
             } else if (!isRetryCard && queue.length < baseExercises.length + 6) {
-              setQueue((prev) => [...prev, { ...current, id: `${current.id}:retry` }]);
+              setQueue((prev) => [...prev, { ...submittedCard, id: `${submittedCardId}:retry` }]);
             }
           }
         } else if (wasCorrect) {
@@ -447,12 +629,12 @@ export function SessionPlayer({
           });
           setReviewLog((prev) =>
             prev.map((entry) =>
-              entry.exercise.id === current.id
+              entry.exercise.id === submittedCardId
                 ? { ...entry, wasCorrect: true, explanation: undefined }
                 : entry
             )
           );
-          setQueue((prev) => prev.filter((item) => item.id !== `${current.id}:retry`));
+          setQueue((prev) => prev.filter((item) => item.id !== `${submittedCardId}:retry`));
         }
       } catch {
         setActionError("Connection issue — couldn't reach the server. Please try again.");
@@ -471,12 +653,14 @@ export function SessionPlayer({
       typedInput,
       cardStartTime,
       dialectId,
+      prefs.arabiziSettings,
       stageNumber,
       hintLevel,
       currentIndex,
       queue.length,
       baseExercises.length,
       finishSession,
+      postAnswerWithRetry,
     ]
   );
 
@@ -702,6 +886,7 @@ export function SessionPlayer({
           skillUnlocked={skillUnlocked}
           passedGate={passedGate}
           waveInfo={waveInfo}
+          reducedMotion={reducedMotion}
           onChangeReviewTab={setReviewTab}
           onPracticeMissed={(mistakes) => {
             const retryItems = mistakes.map((m, i) => ({
@@ -773,7 +958,7 @@ export function SessionPlayer({
   const showChoiceOrListen = isChoiceViewKind(current.kind);
 
   return (
-    <div className="mx-auto flex w-full max-w-[54rem] flex-col gap-3 overflow-x-hidden pb-36 sm:pb-6">
+    <div className="mx-auto flex w-full max-w-[54rem] flex-col gap-3 overflow-x-hidden pb-44 sm:pb-6">
       {/* Top bar */}
       <div className="flex items-center justify-between gap-2">
         <button
@@ -817,13 +1002,13 @@ export function SessionPlayer({
       {/* Serene hairline progress on teach_card; full stats pill only when quizzing */}
       {current.kind === "teach_card" ? (
         <div className="flex flex-col gap-2 px-1">
-          <div className="flex items-center justify-between gap-3 text-[12px] text-[var(--muted)] tabular-nums">
-            <span className="font-medium text-[var(--text-soft)]">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[12px] text-[var(--muted)] tabular-nums">
+            <span className="min-w-0 font-medium text-[var(--text-soft)]">
               New word {teachPosition} of {teachTotal}
             </span>
             {waveInfo && waveInfo.totalBatches > 1 && (
-              <span>
-                Wave {waveInfo.batch}/{waveInfo.totalBatches} · {waveInfo.introducedCount}/{waveInfo.totalInSkill} introduced
+              <span className="min-w-0 truncate text-[11px] sm:text-[12px]">
+                Wave {waveInfo.batch}/{waveInfo.totalBatches} · {waveInfo.introducedCount}/{waveInfo.totalInSkill}
               </span>
             )}
           </div>
@@ -833,21 +1018,39 @@ export function SessionPlayer({
         </div>
       ) : (
         <>
-          <div className="stats-pill-bar relative flex items-center justify-between gap-3 overflow-hidden px-4 py-2.5 sm:px-5">
-            <div className="flex items-center gap-5 sm:gap-7">
+          <div className="stats-pill-bar relative flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 overflow-hidden px-3.5 py-2 sm:px-5 sm:py-2.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 sm:gap-7">
               <div className="flex flex-col">
-                <span className="font-mono text-[1rem] font-medium tabular-nums text-[var(--accent)]">
+                <span className="font-mono text-[0.95rem] font-medium tabular-nums text-[var(--accent)] sm:text-[1rem]">
                   {firstTryCount > 0 ? `${accuracyPct}%` : "—"}
                 </span>
-                <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
+                <span className="text-[9px] font-semibold uppercase tracking-[0.1em] text-[var(--muted)] sm:tracking-[0.12em]">
                   first-try
                 </span>
               </div>
               <div className="flex flex-col">
-                <span className="font-mono text-[1rem] font-medium tabular-nums text-[var(--text-soft)]">
+                <span
+                  className={`inline-flex items-center gap-1 font-mono text-[0.95rem] font-medium tabular-nums sm:text-[1rem] ${
+                    streak >= 3 ? "text-[var(--correct)]" : "text-[var(--text-soft)]"
+                  }`}
+                >
                   {streak}
+                  {streak >= 3 && (
+                    <span
+                      className={`inline-flex items-center rounded-full border border-[var(--correct-line)] bg-[var(--correct-soft)] px-1.5 py-0.5 font-mono text-[9px] font-semibold leading-none text-[var(--correct)] ${
+                        reducedMotion ? "" : "animate-check-pop"
+                      }`}
+                      style={
+                        reducedMotion
+                          ? undefined
+                          : { boxShadow: "0 0 12px var(--correct-soft)" }
+                      }
+                    >
+                      <Flame className="h-2.5 w-2.5" />
+                    </span>
+                  )}
                 </span>
-                <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
+                <span className="text-[9px] font-semibold uppercase tracking-[0.1em] text-[var(--muted)] sm:tracking-[0.12em]">
                   streak
                 </span>
               </div>
@@ -860,14 +1063,14 @@ export function SessionPlayer({
                 </span>
               </div>
             </div>
-            <div className="flex items-center gap-2 font-mono text-[0.72rem] tabular-nums text-[var(--muted)]">
+            <div className="flex shrink-0 items-center gap-2 font-mono text-[0.7rem] tabular-nums text-[var(--muted)] sm:text-[0.72rem]">
               {teachTotal > 0 ? (
                 <span>
-                  {quizPosition} / {quizQueueTotal} quiz
+                  {quizPosition}/{quizQueueTotal} quiz
                 </span>
               ) : (
                 <span>
-                  {currentIndex + 1} / {queue.length}
+                  {currentIndex + 1}/{queue.length}
                 </span>
               )}
             </div>
@@ -877,16 +1080,32 @@ export function SessionPlayer({
           </div>
 
           {waveInfo && waveInfo.totalBatches > 1 && (
-            <div className="note-pill flex items-center justify-between gap-2 rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-4 py-1.5 font-mono text-[0.72rem] text-[var(--text-soft)]">
+            <div className="note-pill flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-3.5 py-1.5 font-mono text-[0.7rem] text-[var(--text-soft)] sm:px-4 sm:text-[0.72rem]">
               <span className="font-semibold text-[var(--note)]">
-                Wave {waveInfo.batch} of {waveInfo.totalBatches}
+                Wave {waveInfo.batch}/{waveInfo.totalBatches}
               </span>
-              <span className="text-[var(--muted)]">
+              <span className="min-w-0 truncate text-[var(--muted)]">
                 {waveInfo.introducedCount}/{waveInfo.totalInSkill} words
               </span>
             </div>
           )}
         </>
+      )}
+
+      {saveNotice && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[var(--warn-line)] bg-[var(--warn-soft)] px-3 py-1.5 font-mono text-[11px] text-[var(--text-soft)]"
+        >
+          <span>{saveNotice}</span>
+          <button
+            type="button"
+            onClick={() => setSaveNotice(null)}
+            className="text-[10px] uppercase tracking-wider text-[var(--warn)] hover:underline"
+          >
+            Dismiss
+          </button>
+        </div>
       )}
 
       {/* Collapsible grammar reference drawer */}
@@ -1070,29 +1289,11 @@ export function SessionPlayer({
           </button>
         )}
 
-        {feedback && (
-          <AnswerFeedbackBanner
-            current={current}
-            dialectId={dialectId}
-            feedback={feedback}
-            isIntroStage={isIntroStage}
-            remedialAdded={remedialAdded}
-            deepCoach={deepCoach}
-            coachLoading={coachLoading}
-            coachError={coachError}
-            aiChecking={aiChecking}
-            onExplainRule={() => void explainRule()}
-            onOverride={() =>
-              void submitAnswer({ userInput: feedback.userAnswer, allowAiJudge: true })
-            }
-            onInspectWord={onInspectWord}
-          />
-        )}
       </div>
 
-      {/* Sticky mobile / calm desktop thumb-zone action dock (positioning owned by globals.css) */}
+      {/* Sleek mobile-docked bottom answer sheet / thumb-zone action dock */}
       <div className="thumb-dock">
-        <div className="mx-auto flex w-full max-w-[42rem] items-center justify-end gap-2.5">
+        <div className="mx-auto flex w-full max-w-[44rem] items-center justify-end gap-2.5">
           {current.kind === "teach_card" ? (
             <div className="flex w-full flex-col-reverse items-center gap-1.5 sm:flex-row sm:justify-center sm:gap-5">
               <button
@@ -1125,14 +1326,25 @@ export function SessionPlayer({
               </button>
             </div>
           ) : feedback ? (
-            <button
-              type="button"
-              onClick={goNext}
-              className="button button--primary min-h-[3rem] w-full sm:w-auto sm:min-w-[11rem]"
-            >
-              {currentIndex + 1 >= queue.length ? "Finish round" : "Continue"}
-              <ArrowRight className="h-4 w-4" />
-            </button>
+            <AnswerFeedbackBanner
+              current={current}
+              dialectId={dialectId}
+              feedback={feedback}
+              isIntroStage={isIntroStage}
+              remedialAdded={remedialAdded}
+              deepCoach={deepCoach}
+              coachLoading={coachLoading}
+              coachError={coachError}
+              aiChecking={aiChecking}
+              onExplainRule={() => void explainRule()}
+              onOverride={() =>
+                void submitAnswer({ userInput: feedback.userAnswer, allowAiJudge: true })
+              }
+              onInspectWord={onInspectWord}
+              onContinue={goNext}
+              continueLabel={currentIndex + 1 >= queue.length ? "Finish round" : "Continue"}
+              reducedMotion={reducedMotion}
+            />
           ) : hasManualSubmit(current) ? (
             <button
               type="button"

@@ -2,8 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ArrowRight,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   HelpCircle,
   Loader2,
   Snail,
@@ -68,6 +71,8 @@ export interface AnswerFeedbackState {
   nextDueDays: number;
   nextHarakatStage: number;
   userAnswer: string;
+  /** True while background save is still in flight for optimistic grading */
+  syncing?: boolean;
 }
 
 export interface ReviewEntry {
@@ -610,25 +615,25 @@ export function RuleIntroBanner({
     : Boolean(intro.exampleTr);
 
   return (
-    <div className="note-card mb-4 flex w-full max-w-[38rem] flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[var(--note-line)] bg-[var(--note-soft)] px-4 py-3 text-[0.8rem]">
-      <div className="min-w-0 flex-1">
-        <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--note)]">
-          New pattern · {intro.title}
+    <div className="note-card mb-3 flex w-full max-w-[38rem] flex-wrap items-center justify-between gap-2.5 rounded-[14px] border border-[var(--note-line)] bg-[var(--note-soft)] px-3.5 py-2.5 text-[0.78rem] sm:mb-4 sm:gap-3 sm:px-4 sm:py-3 sm:text-[0.8rem]">
+      <div className="min-w-0 flex-1 basis-[11rem]">
+        <div className="break-words font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--note)] sm:tracking-[0.12em]">
+          New · {intro.title}
         </div>
-        <div className="mt-0.5 text-[var(--text-soft)]">
+        <div className="mt-0.5 break-words text-[var(--text-soft)]">
           <BidiText text={intro.summary} dir={dir} />
         </div>
       </div>
-      <div className="shrink-0 text-right">
+      <div className="min-w-0 shrink-0 text-right max-w-full">
         <div
-          className={`${dir === "rtl" ? "arabic-inline text-[1.1rem]" : "target-inline text-[1rem]"} font-semibold text-[var(--text)]`}
+          className={`${dir === "rtl" ? "arabic-inline text-[1.05rem] sm:text-[1.1rem]" : "target-inline text-[0.95rem] sm:text-[1rem]"} break-words font-semibold text-[var(--text)]`}
           lang={htmlLang}
           dir={dir}
         >
           {intro.exampleAr}
         </div>
         {showTr && (
-          <div className="font-mono text-[10.5px] text-[var(--muted)]">{intro.exampleTr}</div>
+          <div className="break-words font-mono text-[10.5px] text-[var(--muted)]">{intro.exampleTr}</div>
         )}
       </div>
     </div>
@@ -664,38 +669,38 @@ export function StageMetaHeader({
   }
 
   return (
-    <div className="mb-4 flex w-full max-w-[44rem] flex-wrap items-center justify-between gap-2 font-mono text-[0.68rem] text-[var(--muted)]">
-      <div className="flex min-w-0 items-center gap-2">
+    <div className="mb-3 flex w-full max-w-[44rem] flex-wrap items-center justify-between gap-x-2 gap-y-1.5 font-mono text-[0.68rem] text-[var(--muted)] sm:mb-4 sm:gap-2">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 sm:gap-2">
         {!hideBadge && (
-          <span className="rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--accent-strong)]">
+          <span className="max-w-full truncate rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--accent-strong)] sm:tracking-[0.1em]">
             {promptBadge}
           </span>
         )}
         {showStatusTag && (
-          <span className="text-[10px] uppercase tracking-[0.1em] text-[var(--muted)]">
+          <span className="shrink-0 text-[10px] uppercase tracking-[0.08em] text-[var(--muted)] sm:tracking-[0.1em]">
             {statusTag}
           </span>
         )}
       </div>
-      <div className="flex items-center gap-1.5">
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
         {canToggleVowels && (
           <button
             type="button"
             onClick={onToggleVowels}
-            className="inline-flex min-h-[2.75rem] items-center rounded-full border border-[var(--border)] px-3 py-1 text-[10.5px] uppercase tracking-wider text-[var(--text-soft)] hover:border-[var(--border-hover)] sm:min-h-[1.85rem] sm:px-2.5 sm:text-[10px]"
+            className="inline-flex min-h-[2.5rem] items-center rounded-full border border-[var(--border)] px-2.5 py-1 text-[10px] uppercase tracking-wider text-[var(--text-soft)] hover:border-[var(--border-hover)] sm:min-h-[1.85rem]"
             title="Toggle vowel marks (V)"
           >
-            {showFullHarakatPeek ? "hide vowels" : "vowels"}
+            {showFullHarakatPeek ? "hide" : "vowels"}
           </button>
         )}
         {canHint && (
           <button
             type="button"
             onClick={onAdvanceHint}
-            className="inline-flex min-h-[2.75rem] items-center gap-1 rounded-full border border-[var(--border)] px-3 py-1 text-[10.5px] uppercase tracking-wider text-[var(--muted)] hover:border-[var(--border-hover)] hover:text-white sm:min-h-[1.85rem] sm:px-2.5 sm:text-[10px]"
+            className="inline-flex min-h-[2.5rem] items-center gap-1 rounded-full border border-[var(--border)] px-2.5 py-1 text-[10px] uppercase tracking-wider text-[var(--muted)] hover:border-[var(--border-hover)] hover:text-white sm:min-h-[1.85rem]"
             title="Progressive hint (Tab)"
           >
-            <HelpCircle className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
+            <HelpCircle className="h-3 w-3 shrink-0" />
             {hintLevel === 0 ? "hint" : hintLevel === 1 ? "more" : hintLevel === 2 ? "reveal" : "shown"}
           </button>
         )}
@@ -717,6 +722,9 @@ export function AnswerFeedbackBanner({
   onExplainRule,
   onOverride,
   onInspectWord,
+  onContinue,
+  continueLabel = "Continue",
+  reducedMotion = false,
 }: {
   current: ExerciseItem;
   dialectId: TrackId;
@@ -730,7 +738,21 @@ export function AnswerFeedbackBanner({
   onExplainRule: () => void;
   onOverride: () => void;
   onInspectWord?: (word: string) => void;
+  onContinue?: () => void;
+  continueLabel?: string;
+  reducedMotion?: boolean;
 }) {
+  const [detailsOpen, setDetailsOpen] = useState(false);
+
+  useEffect(() => {
+    setDetailsOpen(false);
+  }, [current.id]);
+
+  // Auto-open details if the learner requested deep coaching or hit a coach error
+  useEffect(() => {
+    if (deepCoach || coachError) setDetailsOpen(true);
+  }, [deepCoach, coachError]);
+
   const pack = getPackForTrack(dialectId);
   const meta = getTrackMeta(dialectId);
   const dir = pack.dir;
@@ -752,9 +774,44 @@ export function AnswerFeedbackBanner({
       current.kind === "dictation" ||
       (current.kind === "register_swap" && !current.options?.length));
 
+  const shortTitle = feedback.wasCorrect
+    ? feedback.aiJudged
+      ? "Accepted"
+      : "Clean!"
+    : feedback.verdict === "almost"
+      ? "Almost"
+      : isIntroStage
+        ? "First look"
+        : "Not quite";
+
+  const oneLineExplanation = feedback.wasCorrect
+    ? feedback.softNote
+    : feedback.diagnosis?.explanation ?? null;
+
+  const hasSecondaryDetails = Boolean(
+    current.exampleAr ||
+      (current.memoryTip && !feedback.wasCorrect) ||
+      (!feedback.wasCorrect && feedback.diagnosis?.tag) ||
+      !feedback.wasCorrect ||
+      remedialAdded ||
+      feedback.coachingQuotaBlocked ||
+      deepCoach ||
+      coachError
+  );
+
+  const scheduleBadge = feedback.syncing
+    ? "…"
+    : feedback.nextDueDays > 0
+      ? `+${feedback.nextDueDays}d`
+      : !feedback.wasCorrect
+        ? "retry"
+        : "soon";
+
   return (
     <div
-      className={`mt-6 w-full max-w-[42rem] rounded-[14px] p-4 animate-fade-up ${
+      className={`w-full max-w-[44rem] rounded-[16px] px-3.5 py-3 sm:px-4 sm:py-3.5 ${
+        reducedMotion ? "" : "animate-fade-up"
+      } max-h-[70dvh] overflow-y-auto ${
         feedback.wasCorrect
           ? "feedback-panel-ok"
           : isIntroStage
@@ -762,167 +819,218 @@ export function AnswerFeedbackBanner({
             : "feedback-panel-err"
       }`}
     >
-      <div className="flex items-start justify-between gap-3">
+      {/* Clean primary row: verdict + target + audio + Continue */}
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="flex min-w-0 flex-1 items-start gap-2.5">
           {feedback.wasCorrect ? (
-            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--correct)] animate-check-pop" />
+            <CheckCircle2
+              className={`mt-0.5 h-5 w-5 shrink-0 text-[var(--correct)] ${
+                reducedMotion ? "" : "animate-check-pop"
+              }`}
+            />
           ) : isIntroStage ? (
             <HelpCircle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--warn)]" />
           ) : (
             <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--error-strong)]" />
           )}
+
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2 text-[0.92rem] font-semibold text-[var(--text)]">
-              <span>
-                {feedback.wasCorrect
-                  ? feedback.aiJudged
-                    ? "Accepted — natural phrasing"
-                    : "Clean!"
-                  : isIntroStage
-                    ? "First look — we'll bring it back shortly"
-                    : feedback.diagnosis?.title ?? "Review this one"}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="text-[0.94rem] font-semibold leading-tight text-[var(--text)]">
+                {shortTitle}
               </span>
-              {!feedback.wasCorrect && feedback.diagnosis?.tag && (
-                <span className="rounded-full border border-[var(--border-strong)] bg-black/25 px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--text-soft)]">
-                  {friendlyErrorTag(feedback.diagnosis.tag, dialectId)}
+              <span className="rounded-full border border-white/10 bg-black/30 px-2 py-0.5 font-mono text-[10px] leading-none text-[var(--muted)]">
+                {scheduleBadge}
+              </span>
+              {remedialAdded && (
+                <span className="font-mono text-[10px] text-[var(--warn)]">
+                  ↳ repair next
                 </span>
               )}
             </div>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-[0.84rem]">
+
+            {/* Target word + 1-tap audio + translit/meaning on one crisp line */}
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.82rem]">
               <span
-                className={`${dir === "rtl" ? "arabic-inline text-[1.2rem]" : "target-inline text-[1.06rem]"} font-semibold text-[var(--text)]`}
+                className={`${
+                  dir === "rtl" ? "arabic-inline text-[1.12rem]" : "target-inline text-[1rem]"
+                } font-semibold leading-tight text-[var(--text)]`}
                 lang={htmlLang}
                 dir={dir}
               >
                 {current.expectedArabic}
               </span>
-              <SpeakButton text={current.expectedArabic} dialectId={dialectId} variant="icon" />
-              <SpeakButton text={current.expectedArabic} dialectId={dialectId} slow variant="icon" />
-              {showTranslit && (
-                <span className="font-mono text-[12px] text-[var(--text-soft)]">
-                  {current.expectedTranslit[0]}
-                </span>
-              )}
-              <span className="text-[var(--muted)]">— {current.expectedEn}</span>
+              <SpeakButton
+                text={current.expectedArabic}
+                dialectId={dialectId}
+                variant="icon"
+                className="h-7 w-7"
+              />
+              <span className="min-w-0 truncate text-[var(--muted)]">
+                {showTranslit ? (
+                  <>
+                    <span className="font-mono text-[11.5px] text-[var(--text-soft)]">
+                      {current.expectedTranslit[0]}
+                    </span>
+                    {" · "}
+                  </>
+                ) : null}
+                {current.expectedEn}
+              </span>
             </div>
-            {feedback.wasCorrect && feedback.softNote && (
-              <p className="m-0 mt-1.5 font-mono text-[11px] text-[var(--warn)]">
-                <BidiText text={feedback.softNote} dir={dir} />
+
+            {/* At most 1 concise explanation line on misses / soft notes */}
+            {oneLineExplanation && (
+              <p className="m-0 mt-1 line-clamp-2 text-[0.78rem] leading-snug text-[var(--text-soft)]">
+                <BidiText text={oneLineExplanation} dir={dir} />
               </p>
-            )}
-            {!feedback.wasCorrect && feedback.diagnosis?.explanation && (
-              <p className="m-0 mt-1.5 text-[0.82rem] text-[var(--text-soft)]">
-                <BidiText text={feedback.diagnosis.explanation} dir={dir} />
-              </p>
-            )}
-            {current.memoryTip && !feedback.wasCorrect && (
-              <p className="m-0 mt-1.5 font-mono text-[11px] text-[var(--note)]">
-                Tip: <BidiText text={current.memoryTip} dir={dir} />
-              </p>
-            )}
-            {feedback.coachingQuotaBlocked && (
-              <p className="m-0 mt-1.5 font-mono text-[11px] text-[var(--muted)]">
-                Extra coaching is paused for today — here&apos;s the quick rule note instead.
-              </p>
-            )}
-            {current.exampleAr && (
-              <div className="mt-2.5 border-t border-white/[0.07] pt-2 text-[0.78rem]">
-                <div className="flex items-start justify-between gap-2">
-                  <div
-                    className={`${dir === "rtl" ? "arabic-reading text-[1.08rem]" : "target-reading text-[0.98rem]"} min-w-0 text-[var(--text)]`}
-                    dir={dir}
-                  >
-                    {onInspectWord ? (
-                      <ClickableArabic
-                        text={current.exampleAr}
-                        onInspect={onInspectWord}
-                        dir={dir}
-                        lang={htmlLang}
-                        wordCharRegex={pack.scriptAdapter.wordCharRegex}
-                      />
-                    ) : (
-                      <span
-                        className={dir === "rtl" ? "arabic-inline" : "target-inline"}
-                        lang={htmlLang}
-                        dir={dir}
-                      >
-                        {current.exampleAr}
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <SpeakButton text={current.exampleAr} dialectId={dialectId} variant="icon" />
-                    <SpeakButton text={current.exampleAr} dialectId={dialectId} slow variant="icon" />
-                  </div>
-                </div>
-                {current.exampleEn && (
-                  <div className="text-[var(--muted)]">{current.exampleEn}</div>
-                )}
-              </div>
-            )}
-            {remedialAdded && (
-              <div className="mt-2 font-mono text-[11px] text-[var(--warn)]">
-                ↳ Queued a quick rule-repair drill next.
-              </div>
             )}
           </div>
         </div>
-        <span className="shrink-0 rounded-full border border-white/10 bg-black/35 px-2 py-0.5 font-mono text-[10px] text-[var(--muted)]">
-          {feedback.nextDueDays > 0
-            ? `+${feedback.nextDueDays}d`
-            : !feedback.wasCorrect
-              ? "retry"
-              : "soon"}
-        </span>
-      </div>
 
-      {deepCoach && (
-        <div className="mt-3 rounded-[10px] border border-[var(--accent-line)] bg-[var(--bg)]/60 p-3 text-[0.8rem] animate-fade-up">
-          <div className="font-semibold text-[var(--text)]">{deepCoach.ruleTitle}</div>
-          <p className="m-0 mt-1 text-[var(--text-soft)]">{deepCoach.whyWrong}</p>
-          {deepCoach.memoryHook && (
-            <p className="m-0 mt-1 font-mono text-[11px] text-[var(--note)]">
-              Hook: {deepCoach.memoryHook}
-            </p>
+        {/* Right/bottom actions: compact Details toggle + integrated Continue */}
+        <div className="flex shrink-0 items-center justify-end gap-2">
+          {hasSecondaryDetails && (
+            <button
+              type="button"
+              onClick={() => setDetailsOpen((v) => !v)}
+              aria-expanded={detailsOpen}
+              className="inline-flex min-h-[2.6rem] items-center gap-1 rounded-[10px] border border-white/10 bg-black/20 px-2.5 font-mono text-[11px] font-medium text-[var(--text-soft)] transition hover:border-white/20 hover:text-[var(--text)] sm:min-h-[2.5rem]"
+            >
+              <span>Details</span>
+              {detailsOpen ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
+            </button>
+          )}
+          {onContinue && (
+            <button
+              type="button"
+              onClick={onContinue}
+              className="button button--primary min-h-[2.85rem] flex-1 sm:min-h-[2.55rem] sm:flex-none sm:min-w-[8.75rem]"
+            >
+              {continueLabel}
+              <ArrowRight className="h-4 w-4" />
+            </button>
           )}
         </div>
-      )}
+      </div>
 
-      {coachError && (
-        <p className="m-0 mt-2 font-mono text-[11px] text-[var(--warn)]">{coachError}</p>
-      )}
-
-      {!feedback.wasCorrect && (
-        <div className="mt-3 flex flex-wrap justify-end gap-2">
-          {!deepCoach && (
-            <button
-              type="button"
-              disabled={coachLoading}
-              onClick={onExplainRule}
-              className="button button--accent button--small min-h-[2.75rem] sm:min-h-[2.05rem]"
-            >
-              {coachLoading ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <BookOpen className="h-3.5 w-3.5" />
+      {/* Expandable secondary details drawer */}
+      {detailsOpen && hasSecondaryDetails && (
+        <div className="mt-3 space-y-2.5 border-t border-white/[0.08] pt-2.5 text-[0.78rem]">
+          {!feedback.wasCorrect && feedback.diagnosis?.tag && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full border border-[var(--border-strong)] bg-black/25 px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--text-soft)]">
+                {friendlyErrorTag(feedback.diagnosis.tag, dialectId)}
+              </span>
+              {feedback.diagnosis.title && (
+                <span className="text-[var(--muted)]">{feedback.diagnosis.title}</span>
               )}
-              Explain rule
-            </button>
+            </div>
           )}
-          {canOfferOverride && (
-            <button
-              type="button"
-              disabled={aiChecking}
-              onClick={onOverride}
-              className="button button--ghost button--small min-h-[2.75rem] sm:min-h-[2.05rem]"
-            >
-              {aiChecking ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />
+
+          {current.memoryTip && !feedback.wasCorrect && (
+            <p className="m-0 font-mono text-[11px] text-[var(--note)]">
+              Tip: <BidiText text={current.memoryTip} dir={dir} />
+            </p>
+          )}
+
+          {feedback.coachingQuotaBlocked && (
+            <p className="m-0 font-mono text-[11px] text-[var(--muted)]">
+              Extra coaching is paused for today — here&apos;s the quick rule note instead.
+            </p>
+          )}
+
+          {current.exampleAr && (
+            <div className="rounded-[10px] border border-white/[0.06] bg-black/20 px-3 py-2">
+              <div className="flex items-start justify-between gap-2">
+                <div
+                  className={`${
+                    dir === "rtl" ? "arabic-reading text-[1.05rem]" : "target-reading text-[0.95rem]"
+                  } min-w-0 text-[var(--text)]`}
+                  dir={dir}
+                >
+                  {onInspectWord ? (
+                    <ClickableArabic
+                      text={current.exampleAr}
+                      onInspect={onInspectWord}
+                      dir={dir}
+                      lang={htmlLang}
+                      wordCharRegex={pack.scriptAdapter.wordCharRegex}
+                    />
+                  ) : (
+                    <span
+                      className={dir === "rtl" ? "arabic-inline" : "target-inline"}
+                      lang={htmlLang}
+                      dir={dir}
+                    >
+                      {current.exampleAr}
+                    </span>
+                  )}
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <SpeakButton text={current.exampleAr} dialectId={dialectId} variant="icon" />
+                  <SpeakButton text={current.exampleAr} dialectId={dialectId} slow variant="icon" />
+                </div>
+              </div>
+              {current.exampleEn && (
+                <div className="mt-0.5 text-[var(--muted)]">{current.exampleEn}</div>
               )}
-              My answer also works?
-            </button>
+            </div>
+          )}
+
+          {deepCoach && (
+            <div className="rounded-[10px] border border-[var(--accent-line)] bg-[var(--bg)]/60 p-3 text-[0.8rem]">
+              <div className="font-semibold text-[var(--text)]">{deepCoach.ruleTitle}</div>
+              <p className="m-0 mt-1 text-[var(--text-soft)]">{deepCoach.whyWrong}</p>
+              {deepCoach.memoryHook && (
+                <p className="m-0 mt-1 font-mono text-[11px] text-[var(--note)]">
+                  Hook: {deepCoach.memoryHook}
+                </p>
+              )}
+            </div>
+          )}
+
+          {coachError && (
+            <p className="m-0 font-mono text-[11px] text-[var(--warn)]">{coachError}</p>
+          )}
+
+          {!feedback.wasCorrect && (
+            <div className="flex flex-wrap justify-end gap-2">
+              {!deepCoach && (
+                <button
+                  type="button"
+                  disabled={coachLoading}
+                  onClick={onExplainRule}
+                  className="button button--accent button--small min-h-[2.5rem] sm:min-h-[2.05rem]"
+                >
+                  {coachLoading ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <BookOpen className="h-3.5 w-3.5" />
+                  )}
+                  Explain rule
+                </button>
+              )}
+              {canOfferOverride && (
+                <button
+                  type="button"
+                  disabled={aiChecking}
+                  onClick={onOverride}
+                  className="button button--ghost button--small min-h-[2.5rem] sm:min-h-[2.05rem]"
+                >
+                  {aiChecking ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  )}
+                  My answer also works?
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}
