@@ -379,34 +379,75 @@ export async function POST(req: Request) {
         .where(eq(schema.morphologyDrills.dialectId, dialectId))
         .orderBy(asc(schema.morphologyDrills.sortOrder))) as MorphologyRow[];
 
-      const sorted = [...drills].sort((a, b) => {
+      const maxMorphUnit = Math.max(1, maxStartedUnitNumber);
+      const inScopeDrills = drills.filter((d) => {
+        const dUnit = d.unitId ? unitNumberMap.get(d.unitId) ?? 99 : 99;
+        return dUnit <= maxMorphUnit;
+      });
+      const morphPool = inScopeDrills.length > 0 ? inScopeDrills : drills;
+
+      const sorted = [...morphPool].sort((a, b) => {
         const aBoost = a.errorTagTarget && activeErrorTags.has(a.errorTagTarget) ? 100 : 0;
         const bBoost = b.errorTagTarget && activeErrorTags.has(b.errorTagTarget) ? 100 : 0;
         const aUnit = a.unitId ? unitNumberMap.get(a.unitId) ?? 99 : 99;
         const bUnit = b.unitId ? unitNumberMap.get(b.unitId) ?? 99 : 99;
         if (aBoost !== bBoost) return bBoost - aBoost;
-        // Prefer drills from units the learner has actually reached!
-        const aReach = aUnit <= maxStartedUnitNumber + 1 ? 0 : 1;
-        const bReach = bUnit <= maxStartedUnitNumber + 1 ? 0 : 1;
-        if (aReach !== bReach) return aReach - bReach;
         return aUnit - bUnit;
       });
 
+      const selectedMorph = sorted.slice(0, targetCount);
+      const resultPlains = Array.from(
+        new Set(selectedMorph.map((d) => d.resultPlain.trim()).filter(Boolean))
+      );
+      const backingLexRows = resultPlains.length
+        ? ((await db
+            .select()
+            .from(schema.lexemes)
+            .where(
+              and(
+                eq(schema.lexemes.dialectId, dialectId),
+                inArray(schema.lexemes.arabicPlain, resultPlains)
+              )
+            )) as LexemeRow[])
+        : [];
+      const backingByPlain = new Map<string, LexemeRow>();
+      for (const l of backingLexRows) {
+        const key = l.arabicPlain.trim();
+        if (!backingByPlain.has(key)) backingByPlain.set(key, l);
+      }
+
       const seenKinds = new Set<string>();
-      exercises = sorted.slice(0, targetCount).map((d, i) => {
+      const introducedMorphLexIds = new Set<string>();
+      const maxMorphIntros = 4;
+      exercises = [];
+      for (let i = 0; i < selectedMorph.length; i += 1) {
+        const d = selectedMorph[i]!;
+        const backing = backingByPlain.get(d.resultPlain.trim());
+        if (
+          backing &&
+          !seenLexIds.has(backing.id) &&
+          !introducedMorphLexIds.has(backing.id) &&
+          introducedMorphLexIds.size < maxMorphIntros
+        ) {
+          introducedMorphLexIds.add(backing.id);
+          exercises.push(buildTeachCard({ item: backing, dialectId, index: i }));
+        }
         const includeRuleIntro = !seenKinds.has(d.drillKind);
         seenKinds.add(d.drillKind);
-        return buildMorphologyExercise({
-          drill: d,
-          dialectId,
-          index: i,
-          reinforcementSource: "current",
-          includeRuleIntro,
-        });
-      });
+        exercises.push(
+          buildMorphologyExercise({
+            drill: d,
+            dialectId,
+            index: i,
+            reinforcementSource: "current",
+            includeRuleIntro,
+          })
+        );
+      }
       sessionTitle = `${getTrackMeta(dialectId).shortName} Morphology Lab`;
     } else if (mode === "verbs") {
-      const allowedUnitIds = allowedUnitIdsUpTo(Math.max(3, maxStartedUnitNumber));
+      const maxVerbUnit = Math.max(1, maxStartedUnitNumber);
+      const allowedUnitIds = allowedUnitIdsUpTo(maxVerbUnit);
       const allVerbs = (await db
         .select()
         .from(schema.verbParadigms)
@@ -415,7 +456,7 @@ export async function POST(req: Request) {
 
       const unlockedVerbs = allVerbs.filter((v) => !v.unitId || allowedUnitIds.includes(v.unitId));
       const verbSource = unlockedVerbs.length >= 2 ? unlockedVerbs : allVerbs.slice(0, 4);
-      const allowedTenses = allowedVerbTensesForUnit(Math.max(3, maxStartedUnitNumber), dialectId);
+      const allowedTenses = allowedVerbTensesForUnit(maxVerbUnit, dialectId);
       const picked = verbSource.slice(0, targetCount);
 
       const unseenVerbLexIds = picked
@@ -434,11 +475,109 @@ export async function POST(req: Request) {
       for (const l of allTier1) verbLexById.set(l.id, l);
       for (const l of extraVerbLexRows) verbLexById.set(l.id, l);
 
+      const hasNullLexemeVerb = picked.some((v) => !v.lexemeId);
+      const completedUnitSessionCounts = new Map<string, number>();
+      if (hasNullLexemeVerb) {
+        const completedSessions = await db
+          .select({ skillId: schema.learningSessions.skillId })
+          .from(schema.learningSessions)
+          .where(
+            and(
+              eq(schema.learningSessions.userId, user.id),
+              eq(schema.learningSessions.dialectId, dialectId),
+              sql`${schema.learningSessions.completedAt} is not null`
+            )
+          );
+        const skillIds = Array.from(
+          new Set(
+            completedSessions
+              .map((s) => s.skillId)
+              .filter((id): id is string => Boolean(id))
+          )
+        );
+        const skillUnitMap = new Map<string, string>();
+        if (skillIds.length > 0) {
+          const skillRows = await db
+            .select({ id: schema.skills.id, unitId: schema.skills.unitId })
+            .from(schema.skills)
+            .where(inArray(schema.skills.id, skillIds));
+          for (const sr of skillRows) {
+            skillUnitMap.set(sr.id, sr.unitId);
+          }
+        }
+        for (const s of completedSessions) {
+          const uId = s.skillId ? skillUnitMap.get(s.skillId) : undefined;
+          if (uId) {
+            completedUnitSessionCounts.set(uId, (completedUnitSessionCounts.get(uId) ?? 0) + 1);
+          }
+        }
+      }
+
+      const buildVerbLemmaTeachCard = (verb: VerbRow, idx: number): ExerciseItem => {
+        const firstConj =
+          verb.conjugations.present ??
+          verb.conjugations.past ??
+          verb.conjugations.imperative ??
+          {};
+        const firstEntry = Object.values(firstConj).find((c) => Boolean(c?.ar && c?.tr));
+        const lemmaTr =
+          pack.script === "latin"
+            ? [verb.lemmaPlain]
+            : firstEntry?.tr
+              ? [firstEntry.tr]
+              : [];
+        const synthLex: LexemeRow = {
+          id: verb.lexemeId ?? verb.id,
+          dialectId,
+          unitId: verb.unitId,
+          skillId: null,
+          kind: "word",
+          arabicVoweled: verb.lemmaAr,
+          arabicPlain: verb.lemmaPlain,
+          translit: lemmaTr,
+          translationEn: verb.meaningEn,
+          translationDe: verb.meaningDe,
+          pos: "verb",
+          root: verb.root,
+          gender: null,
+          register: "spoken",
+          regionNote: null,
+          grammarTag: verb.verbClass,
+          exampleAr: firstEntry?.ar ?? null,
+          examplePlain: firstEntry?.plain ?? null,
+          exampleTr: firstEntry?.tr ?? null,
+          exampleEn: null,
+          literalGloss: null,
+          notes: verb.notes,
+          frequencyRank: 1,
+          a1Tier: 1,
+          source: "speaq",
+          nateqKey: null,
+        };
+        const card = buildTeachCard({ item: synthLex, dialectId, index: idx });
+        return {
+          ...card,
+          promptBadge: "Learn · Verb",
+        };
+      };
+
+      const introducedVerbIds = new Set<string>();
       for (let i = 0; i < picked.length; i += 1) {
         const verb = picked[i]!;
-        if (verb.lexemeId && !seenLexIds.has(verb.lexemeId)) {
-          const lex = verbLexById.get(verb.lexemeId);
-          if (lex) exercises.push(buildTeachCard({ item: lex, dialectId, index: i }));
+        const unitCompletedCount = verb.unitId
+          ? completedUnitSessionCounts.get(verb.unitId) ?? 0
+          : 0;
+        const needsTeach =
+          !introducedVerbIds.has(verb.id) &&
+          (verb.lexemeId ? !seenLexIds.has(verb.lexemeId) : unitCompletedCount < 2);
+        if (needsTeach) {
+          introducedVerbIds.add(verb.id);
+          const lex = verb.lexemeId ? verbLexById.get(verb.lexemeId) : undefined;
+          exercises.push(
+            lex
+              ? buildTeachCard({ item: lex, dialectId, index: i })
+              : buildVerbLemmaTeachCard(verb, i)
+          );
         }
         const ex = buildVerbDrillExercise({
           verb,
@@ -452,7 +591,17 @@ export async function POST(req: Request) {
       }
       sessionTitle = `${getTrackMeta(dialectId).shortName} Verb Lab`;
     } else if (mode === "contrast") {
-      const pairs = shuffle(await db.select().from(schema.contrastPairs)) as ContrastPairRow[];
+      const allPairs = (await db
+        .select()
+        .from(schema.contrastPairs)
+        .orderBy(asc(schema.contrastPairs.sortOrder))) as ContrastPairRow[];
+      const scopedPairs =
+        maxStartedUnitNumber === 0
+          ? allPairs.slice(0, Math.max(targetCount, 16))
+          : maxStartedUnitNumber <= 3
+            ? allPairs.slice(0, Math.min(allPairs.length, 40))
+            : allPairs;
+      const pairs = shuffle(scopedPairs.length >= 4 ? scopedPairs : allPairs);
       const selected = pairs.slice(0, targetCount);
       exercises = selected.map((p, idx) => {
         if (idx % 2 === 1) {
@@ -525,17 +674,29 @@ export async function POST(req: Request) {
         .where(eq(schema.scenarios.dialectId, dialectId))
         .orderBy(asc(schema.scenarios.sortOrder))) as ScenarioRow[];
 
-      const maxReachUnit = Math.max(2, maxStartedUnitNumber + 1);
+      const maxReachUnit = Math.max(0, maxStartedUnitNumber);
       const preferredUnitId = parsed.data.unitId ?? null;
-      const orderedScenarios = [...allScenarios].sort((a, b) => {
+      const inRangeScenarios = allScenarios.filter((s) => {
+        if (preferredUnitId && s.unitId === preferredUnitId) return true;
+        const uNum = s.unitId ? unitNumberMap.get(s.unitId) ?? 99 : 99;
+        return uNum <= maxReachUnit;
+      });
+      const earliestUnitNum = allScenarios.reduce((min, s) => {
+        const uNum = s.unitId ? unitNumberMap.get(s.unitId) ?? 99 : 99;
+        return Math.min(min, uNum);
+      }, 99);
+      const candidateScenarios =
+        inRangeScenarios.length > 0
+          ? inRangeScenarios
+          : allScenarios.filter(
+              (s) => (s.unitId ? unitNumberMap.get(s.unitId) ?? 99 : 99) === earliestUnitNum
+            );
+      const orderedScenarios = [...candidateScenarios].sort((a, b) => {
         const aExact = preferredUnitId && a.unitId === preferredUnitId ? 0 : 1;
         const bExact = preferredUnitId && b.unitId === preferredUnitId ? 0 : 1;
         if (aExact !== bExact) return aExact - bExact;
         const aUnit = a.unitId ? unitNumberMap.get(a.unitId) ?? 99 : 99;
         const bUnit = b.unitId ? unitNumberMap.get(b.unitId) ?? 99 : 99;
-        const aReach = aUnit <= maxReachUnit ? 0 : 1;
-        const bReach = bUnit <= maxReachUnit ? 0 : 1;
-        if (aReach !== bReach) return aReach - bReach;
         return aUnit - bUnit;
       });
 
@@ -587,11 +748,16 @@ export async function POST(req: Request) {
           })
           .slice(0, 4);
         const startPool = buildSafePool(starter);
-        const pairCount = mode === "ear_pairs" ? Math.min(4, pairItems.length) : Math.min(2, pairItems.length);
+        const starterPlains = new Set(starter.map((s) => s.arabicPlain.trim()));
+        const introPairs = pairItems.filter(
+          (p) => starterPlains.has(p.a.plain.trim()) || starterPlains.has(p.b.plain.trim())
+        );
+        const coldPairCap = mode === "ear_pairs" ? 2 : 0;
+        const coldPairs =
+          coldPairCap > 0
+            ? (introPairs.length > 0 ? introPairs : pairItems).slice(0, coldPairCap)
+            : [];
         exercises = [
-          ...pairItems.slice(0, pairCount).map((pair, idx) =>
-            buildMinimalPairExercise({ pair, dialectId, index: idx })
-          ),
           ...starter.flatMap((item, idx) => [
             buildTeachCard({ item, dialectId, index: idx }),
             buildAudioFirstExercise({
@@ -603,6 +769,9 @@ export async function POST(req: Request) {
               index: idx + 10,
             }),
           ]),
+          ...coldPairs.map((pair, idx) =>
+            buildMinimalPairExercise({ pair, dialectId, index: idx + 20 })
+          ),
         ];
       } else {
         const seenRanked = rankByAdaptivePriority(seenTier1Pool);
@@ -762,13 +931,17 @@ export async function POST(req: Request) {
             .orderBy(asc(schema.verbParadigms.frequencyRank))
             .limit(4)) as VerbRow[];
 
+          const safeEligibleVerbs = eligibleVerbs.filter((v) => {
+            const vUnit = v.unitId ? unitNumberMap.get(v.unitId) ?? 99 : 99;
+            return vUnit <= currentUnitNumber;
+          });
           const allowedTenses = allowedVerbTensesForUnit(currentUnitNumber, dialectId);
-          verbExercises = eligibleVerbs
+          verbExercises = safeEligibleVerbs
             .slice(0, 2)
             .map((v, i) =>
               buildVerbDrillExercise({
                 verb: v,
-                allVerbs: eligibleVerbs,
+                allVerbs: safeEligibleVerbs,
                 dialectId,
                 index: i,
                 harakatMode,
@@ -1061,26 +1234,36 @@ export async function POST(req: Request) {
                 const withEx = skillLexemes.filter((l) => l.exampleAr && l.exampleEn);
                 return (withEx.length >= 4 ? withEx : skillLexemes).slice(0, 6);
               })();
-        exercises = src.map((item, idx) =>
-          buildFreeTranslateExercise({ item, dialectId, index: idx, unitNumber: currentUnitNumber })
-        );
+        exercises = src.flatMap((item, idx) => {
+          const drill = buildFreeTranslateExercise({
+            item,
+            dialectId,
+            index: idx,
+            unitNumber: currentUnitNumber,
+          });
+          return seenLexIds.has(item.id)
+            ? [drill]
+            : [buildTeachCard({ item, dialectId, index: idx }), drill];
+        });
 
         const stage5Scenarios = (await db
           .select()
           .from(schema.scenarios)
           .where(eq(schema.scenarios.dialectId, dialectId))
           .orderBy(asc(schema.scenarios.sortOrder))) as ScenarioRow[];
-        const sortedStage5Scenarios = [...stage5Scenarios].sort((a, b) => {
-          const aExact = skill?.unitId && a.unitId === skill.unitId ? 0 : 1;
-          const bExact = skill?.unitId && b.unitId === skill.unitId ? 0 : 1;
-          if (aExact !== bExact) return aExact - bExact;
-          const aUnit = a.unitId ? unitNumberMap.get(a.unitId) ?? 99 : 99;
-          const bUnit = b.unitId ? unitNumberMap.get(b.unitId) ?? 99 : 99;
-          const aInRange = aUnit <= currentUnitNumber ? 0 : 1;
-          const bInRange = bUnit <= currentUnitNumber ? 0 : 1;
-          if (aInRange !== bInRange) return aInRange - bInRange;
-          return aInRange === 0 ? bUnit - aUnit : aUnit - bUnit;
-        });
+        const sortedStage5Scenarios = stage5Scenarios
+          .filter((sc) => {
+            const scUnit = sc.unitId ? unitNumberMap.get(sc.unitId) ?? 99 : 99;
+            return scUnit <= currentUnitNumber;
+          })
+          .sort((a, b) => {
+            const aExact = skill?.unitId && a.unitId === skill.unitId ? 0 : 1;
+            const bExact = skill?.unitId && b.unitId === skill.unitId ? 0 : 1;
+            if (aExact !== bExact) return aExact - bExact;
+            const aUnit = a.unitId ? unitNumberMap.get(a.unitId) ?? 99 : 99;
+            const bUnit = b.unitId ? unitNumberMap.get(b.unitId) ?? 99 : 99;
+            return bUnit - aUnit;
+          });
         for (const sc of sortedStage5Scenarios) {
           const sprint = buildDialogueSprintExercise({
             scenario: sc,
@@ -1228,17 +1411,20 @@ export async function POST(req: Request) {
         new Set(recentErrors.map((e) => e.lexemeId).filter((v): v is string => Boolean(v)))
       ).slice(0, Math.max(4, targetCount - 3));
 
+      const maxMistakeUnit = Math.max(1, maxStartedUnitNumber);
+      const mistakeAllowedUnitIds = allowedUnitIdsUpTo(maxMistakeUnit);
       const canMistakeMorph =
         features.hasMorphologyLab && isExerciseKindSupported(dialectId, "morphology_snap");
       const morphRepair =
-        canMistakeMorph && activeErrorTags.size > 0
+        canMistakeMorph && activeErrorTags.size > 0 && mistakeAllowedUnitIds.length > 0
           ? ((await db
               .select()
               .from(schema.morphologyDrills)
               .where(
                 and(
                   eq(schema.morphologyDrills.dialectId, dialectId),
-                  inArray(schema.morphologyDrills.errorTagTarget, Array.from(activeErrorTags))
+                  inArray(schema.morphologyDrills.errorTagTarget, Array.from(activeErrorTags)),
+                  inArray(schema.morphologyDrills.unitId, mistakeAllowedUnitIds)
                 )
               )
               .limit(4)) as MorphologyRow[])
@@ -1278,7 +1464,7 @@ export async function POST(req: Request) {
         : [];
       if (activeCliticTags.length > 0) {
         const cliticPool = getCliticTemplatesForDialect(arDialect, {
-          maxUnit: Math.max(3, maxStartedUnitNumber + 1),
+          maxUnit: maxMistakeUnit,
         });
         const matchingClitics = cliticPool.filter((c) => activeErrorTags.has(c.errorTagTarget));
         for (let i = 0; i < Math.min(2, matchingClitics.length); i += 1) {
@@ -1442,20 +1628,38 @@ export async function POST(req: Request) {
           .orderBy(sql`random()`)
           .limit(targetCount)) as LexemeRow[];
 
-        const pool = buildSafePool(nateqItems);
-        exercises = (nateqItems.length ? nateqItems : shuffle(seenTier1Pool).slice(0, targetCount)).map(
-          (item, idx) =>
-            buildLexemeExercise({
-              item,
-              pool,
-              dialectId,
-              stageNumber: 3,
-              harakatStage: harakatMap.get(item.id) ?? 0,
-              harakatMode,
-              forceKind: features.hasArabizi ? "type_arabizi" : "type_target",
-              index: idx,
-            })
-        );
+        const orderedNateq = nateqItems.length
+          ? [
+              ...nateqItems.filter((item) => seenLexIds.has(item.id)),
+              ...nateqItems.filter((item) => !seenLexIds.has(item.id)),
+            ]
+          : shuffle(seenTier1Pool).slice(0, targetCount);
+
+        const selected: LexemeRow[] = [];
+        let plannedCards = 0;
+        for (const item of orderedNateq) {
+          const isSeen = seenLexIds.has(item.id);
+          const cost = isSeen ? 1 : 2;
+          if (selected.length > 0 && plannedCards + cost > targetCount) break;
+          selected.push(item);
+          plannedCards += cost;
+        }
+
+        const pool = buildSafePool(selected);
+        exercises = selected.flatMap((item, idx) => {
+          const isSeen = seenLexIds.has(item.id);
+          const drill = buildLexemeExercise({
+            item,
+            pool,
+            dialectId,
+            stageNumber: isSeen ? 3 : 2,
+            harakatStage: isSeen ? harakatMap.get(item.id) ?? 0 : 0,
+            harakatMode: isSeen ? harakatMode : "full",
+            forceKind: features.hasArabizi ? "type_arabizi" : "type_target",
+            index: idx,
+          });
+          return isSeen ? [drill] : [buildTeachCard({ item, dialectId, index: idx }), drill];
+        });
       }
       sessionTitle =
         dialectId === "shami"
@@ -1479,7 +1683,6 @@ export async function POST(req: Request) {
                 .slice(0, Math.max(0, 8 - seenItems.length)),
             ] as LexemeRow[]);
       const safePool = buildSafePool(sourceItems);
-      const needsTeachForUnseen = seenItems.length < 4;
       exercises = sourceItems.flatMap((item, idx) => {
         const drill = buildLexemeExercise({
           item,
@@ -1491,7 +1694,7 @@ export async function POST(req: Request) {
           forceKind: idx % 2 === 0 ? "meaning_choice" : features.hasArabizi ? "type_arabizi" : "type_target",
           index: idx,
         });
-        return needsTeachForUnseen && !seenLexIds.has(item.id)
+        return !seenLexIds.has(item.id)
           ? [buildTeachCard({ item, dialectId, index: idx }), drill]
           : [drill];
       });
@@ -1581,10 +1784,18 @@ export async function POST(req: Request) {
           Math.max(18, parsed.data.count ? Math.max(parsed.data.count, 18) : 20)
         );
         const skillBudget = Math.max(unitSkills.length * 2, targetBudget - dialogueReserve);
-        // Aim for 3-4 items per skill when skill count allows; always >= 2 per skill so every skill is honestly graded.
+        const singleSkillLexCount =
+          unitSkills.length === 1
+            ? unitLexemesAll.filter((l) => l.skillId === unitSkills[0]!.id).length ||
+              unitLexemesAll.length
+            : 0;
+        const maxPerSkill =
+          unitSkills.length === 1 ? Math.max(4, Math.min(singleSkillLexCount, 10)) : 4;
+        // Aim for 3-4 items per skill when skill count allows; for single-skill units (e.g. DE/BG/LT Unit 00),
+        // scale up to min(skillLexemes.length, 10) so the test-out is thorough.
         const perSkillTarget = Math.max(
           2,
-          Math.min(4, Math.floor(skillBudget / unitSkills.length))
+          Math.min(maxPerSkill, Math.floor(skillBudget / unitSkills.length))
         );
         const usedLexemeIds = new Set<string>();
         const usedMorphIds = new Set<string>();
@@ -1691,7 +1902,7 @@ export async function POST(req: Request) {
               dialectId,
               index: placementExercises.length,
               harakatMode: testOutHarakatMode,
-              allowedTenses: allowedVerbTensesForUnit(unitNum),
+              allowedTenses: allowedVerbTensesForUnit(unitNum, dialectId),
             });
             if (verbEx) {
               pushPlacementExercise(verbEx, skill.id);

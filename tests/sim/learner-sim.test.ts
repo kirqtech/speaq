@@ -8,6 +8,13 @@ import { ALGERIAN_EXPANSION } from "@/data/algerian/expansion";
 import { ALGERIAN_SKILLS, ALGERIAN_UNITS } from "@/data/algerian/structure";
 import { ALGERIAN_VERBS } from "@/data/algerian/verbs";
 import { MORPHOLOGY_DRILLS } from "@/data/morphology";
+import { GERMAN_LEXEMES } from "@/data/german/lexemes";
+import { GERMAN_SKILLS, GERMAN_UNITS } from "@/data/german/structure";
+import { BULGARIAN_LEXEMES } from "@/data/bulgarian/lexemes";
+import { BULGARIAN_SKILLS, BULGARIAN_UNITS } from "@/data/bulgarian/structure";
+import { LITHUANIAN_LEXEMES } from "@/data/lithuanian/lexemes";
+import { LITHUANIAN_SKILLS, LITHUANIAN_UNITS } from "@/data/lithuanian/structure";
+import type { TrackId } from "@/lib/languages/types";
 import {
   computeAdaptivePriority,
   getLexemeTrackStatus,
@@ -20,6 +27,7 @@ import {
   buildLexemeExercise,
   buildMorphologyExercise,
   buildVerbDrillExercise,
+  normalizePromptText,
 } from "@/lib/engine/exercise-generator";
 import type { ExerciseItem, LexemeRow, MorphologyRow, VerbRow } from "@/lib/engine/types";
 import {
@@ -734,5 +742,151 @@ describe("Synthetic learner Monte Carlo simulation (real curriculum)", () => {
     expect(totalLexemes).toBe(SHAMI_LEXEMES.length + ALGERIAN_LEXEMES.length + ALGERIAN_EXPANSION.length);
     expect(totalGenerated).toBe(totalLexemes * 4);
     expect(totalVerbs).toBe(SHAMI_VERBS.length + ALGERIAN_VERBS.length);
+  });
+
+  it("starter packs (DE/BG/LT) Unit 00 cold-start Stage 1 teaches before testing with no duplicate prompts", () => {
+    vi.spyOn(Math, "random").mockImplementation(createSeededRandom(20261227));
+
+    type StarterLexemeSeed =
+      | (typeof GERMAN_LEXEMES)[number]
+      | (typeof BULGARIAN_LEXEMES)[number]
+      | (typeof LITHUANIAN_LEXEMES)[number];
+
+    const toStarterRow = (seed: StarterLexemeSeed): LexemeRow => ({
+      id: seed.id,
+      dialectId: seed.dialectId,
+      unitId: seed.unitId ?? null,
+      skillId: seed.skillId ?? null,
+      kind: seed.kind ?? "word",
+      arabicVoweled: seed.arabicVoweled,
+      arabicPlain: seed.arabicPlain,
+      translit: Array.isArray(seed.translit) ? seed.translit : [],
+      translationEn: seed.translationEn,
+      translationDe: seed.translationDe ?? null,
+      pos: seed.pos ?? "noun",
+      root: seed.root ?? null,
+      gender: seed.gender ?? null,
+      register: seed.register ?? "spoken",
+      regionNote: seed.regionNote ?? null,
+      grammarTag: seed.grammarTag ?? null,
+      exampleAr: seed.exampleAr ?? null,
+      examplePlain: seed.examplePlain ?? null,
+      exampleTr: seed.exampleTr ?? null,
+      exampleEn: seed.exampleEn ?? null,
+      literalGloss: seed.literalGloss ?? null,
+      notes: seed.notes ?? null,
+      frequencyRank: seed.frequencyRank ?? 100,
+      a1Tier: seed.a1Tier ?? 1,
+      source: seed.source ?? "speaq",
+      nateqKey: seed.nateqKey ?? null,
+    });
+
+    const starterTracks: Array<{
+      trackId: TrackId;
+      units: Array<{ id: string; unitNumber: number }>;
+      skills: Array<{ id: string; unitId: string }>;
+      lexemes: LexemeRow[];
+    }> = [
+      {
+        trackId: "german",
+        units: GERMAN_UNITS,
+        skills: GERMAN_SKILLS,
+        lexemes: GERMAN_LEXEMES.map(toStarterRow),
+      },
+      {
+        trackId: "bulgarian",
+        units: BULGARIAN_UNITS,
+        skills: BULGARIAN_SKILLS,
+        lexemes: BULGARIAN_LEXEMES.map(toStarterRow),
+      },
+      {
+        trackId: "lithuanian",
+        units: LITHUANIAN_UNITS,
+        skills: LITHUANIAN_SKILLS,
+        lexemes: LITHUANIAN_LEXEMES.map(toStarterRow),
+      },
+    ];
+
+    const violations = {
+      untaughtQuizBeforeTeach: [] as string[],
+      waveSizeExceeded: [] as string[],
+      uncoveredTier1: [] as string[],
+      duplicatePromptQuestion: [] as string[],
+    };
+
+    let checkedExercises = 0;
+
+    for (const track of starterTracks) {
+      const unit00 = track.units.find((u) => u.unitNumber === 0);
+      expect(unit00, `Expected Unit 00 for ${track.trackId}`).toBeDefined();
+      const unit00Skills = track.skills.filter((s) => s.unitId === unit00!.id);
+      expect(unit00Skills.length).toBeGreaterThan(0);
+
+      for (const skill of unit00Skills) {
+        const skillItems = track.lexemes.filter((l) => l.skillId === skill.id);
+        expect(skillItems.length).toBeGreaterThan(0);
+
+        const skillSeen = new Set<string>();
+        const introduced = new Set<string>();
+        const maxBatches = Math.ceil(skillItems.length / 5) + 1;
+
+        for (let b = 0; b < maxBatches; b += 1) {
+          const remaining = skillItems.filter((it) => !skillSeen.has(it.id));
+          if (remaining.length === 0) break;
+
+          const wave = buildGuidedZeroStage1Sequence({
+            items: skillItems,
+            pool: skillItems,
+            dialectId: track.trackId,
+            alreadySeenIds: skillSeen,
+            harakatMode: "full",
+            unitNumber: 0,
+            waveSize: 5,
+          });
+
+          let newInBatch = 0;
+          for (const ex of wave.exercises) {
+            checkedExercises += 1;
+            if (ex.kind === "teach_card") {
+              if (!introduced.has(ex.lexemeId)) {
+                introduced.add(ex.lexemeId);
+                newInBatch += 1;
+              }
+              skillSeen.add(ex.lexemeId);
+            } else if (!skillSeen.has(ex.lexemeId)) {
+              violations.untaughtQuizBeforeTeach.push(
+                `${track.trackId}/${skill.id}/${ex.kind}/${ex.lexemeId}`
+              );
+            }
+
+            if (
+              ex.promptQuestion &&
+              ex.promptEn &&
+              normalizePromptText(ex.promptQuestion) === normalizePromptText(ex.promptEn)
+            ) {
+              violations.duplicatePromptQuestion.push(
+                `${track.trackId}/${skill.id}/${ex.kind}/${ex.lexemeId}:"${ex.promptQuestion}"`
+              );
+            }
+          }
+
+          if (newInBatch > 5) {
+            violations.waveSizeExceeded.push(`${track.trackId}/${skill.id}/batch=${b + 1}:${newInBatch}`);
+          }
+        }
+
+        for (const item of skillItems) {
+          if (!introduced.has(item.id)) {
+            violations.uncoveredTier1.push(`${track.trackId}/${skill.id}/${item.id}`);
+          }
+        }
+      }
+    }
+
+    expect(checkedExercises).toBeGreaterThan(0);
+    expect(violations.untaughtQuizBeforeTeach).toEqual([]);
+    expect(violations.waveSizeExceeded).toEqual([]);
+    expect(violations.uncoveredTier1).toEqual([]);
+    expect(violations.duplicatePromptQuestion).toEqual([]);
   });
 });
