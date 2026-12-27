@@ -1816,3 +1816,11 @@ html.reduced-motion *::after {
   transition-duration: 0.01ms !important;
 }
 }
+
+/* Unlayered override so Tailwind's @layer utilities (.pb-44) cannot add a
+   176px void below .thumb-dock while the mobile soft keyboard is open. */
+@media (max-width: 639px) {
+  html[data-kb-open="true"] .session-player-shell {
+    padding-bottom: 0;
+  }
+}
