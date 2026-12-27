@@ -1643,6 +1643,22 @@ html[data-dir="rtl"] .hero-lattice::before {
   filter: blur(7px);
 }
 
+.auth-gate-shell {
+  padding: clamp(16rem, 29vh, 17.5rem) 1.25rem 2rem;
+}
+
+@media (min-width: 640px) {
+  .auth-gate-shell {
+    padding-inline: 1.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .auth-gate-shell {
+    padding: 3rem 2rem 3rem clamp(3.5rem, 9vw, 8.5rem);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
