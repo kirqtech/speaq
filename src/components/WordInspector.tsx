@@ -235,7 +235,7 @@ export function WordInspector({
           ) : (
             <div className="flex flex-col gap-4">
               {/* Main header */}
-              <div className="nateq-card p-4">
+              <div className="rounded-[16px] border border-white/[0.07] bg-white/[0.03] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div
@@ -254,7 +254,7 @@ export function WordInspector({
                           (t) => pack.scriptAdapter.normalizeForComparison(t) !== targetNorm
                         );
                         return filtered.length > 0 ? (
-                          <div className="font-mono text-[12px] text-[var(--accent-strong)]">
+                          <div className="text-[12.5px] font-medium text-[var(--accent-strong)]">
                             {filtered.join(" · ")}
                           </div>
                         ) : null;
@@ -266,7 +266,7 @@ export function WordInspector({
                       dialectId={dialectId}
                       variant="icon"
                     />
-                    <span className="rounded-full border border-[var(--border)] bg-[var(--bg)]/60 px-2 py-0.5 font-mono text-[10px] uppercase text-[var(--muted)]">
+                    <span className="rounded-full bg-white/[0.05] px-2 py-0.5 text-[10.5px] font-medium text-[var(--muted)]">
                       {data.primary.pos}
                     </span>
                   </div>
@@ -275,12 +275,12 @@ export function WordInspector({
                   {data.primary.translationEn}
                 </div>
                 {data.primary.regionNote && (
-                  <div className="mt-2 rounded-[10px] border border-[var(--border)] bg-[var(--bg)]/55 px-3 py-2 text-[0.76rem] leading-relaxed text-[var(--text-soft)]">
+                  <div className="mt-2.5 rounded-[11px] bg-white/[0.035] px-3 py-2 text-[0.76rem] leading-relaxed text-[var(--text-soft)]">
                     {data.primary.regionNote}
                   </div>
                 )}
                 {data.primary.exampleAr && (
-                  <div className="mt-3 border-t border-[var(--border)] pt-3">
+                  <div className="mt-3 border-t border-white/[0.07] pt-3">
                     <div className="flex items-start justify-between gap-2">
                       <div
                         className={`${dir === "rtl" ? "arabic-inline text-[1.15rem] leading-[1.7]" : "target-inline text-[1.02rem] leading-[1.55]"} text-[var(--text)]`}
@@ -303,7 +303,7 @@ export function WordInspector({
 
                 {/* Mastery Overview */}
                 <div
-                  className={`mt-3.5 grid gap-2.5 border-t border-[var(--border)] pt-3.5 ${
+                  className={`mt-3.5 grid gap-2 border-t border-white/[0.07] pt-3.5 ${
                     masteryTracks.length === 3 ? "grid-cols-3" : "grid-cols-2"
                   }`}
                 >
@@ -315,7 +315,7 @@ export function WordInspector({
                     return (
                       <div
                         key={skill}
-                        className="rounded-[10px] border border-[var(--border)] bg-[var(--bg)]/45 px-2.5 py-2"
+                        className="rounded-[11px] bg-white/[0.03] px-2.5 py-2"
                       >
                         <div className="mb-1.5 flex items-center justify-between gap-1 text-[11px]">
                           <span className="truncate text-[var(--text-soft)]">{label}</span>
@@ -357,13 +357,13 @@ export function WordInspector({
 
               {/* Root family siblings */}
               {data.primary.root && (
-                <div className="nateq-card p-4">
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
+                <div className="rounded-[16px] border border-white/[0.07] bg-white/[0.03] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+                  <div className="mb-2.5 flex items-center justify-between">
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--accent)]">
                       Root Family
                     </span>
                     <span
-                      className="arabic-inline font-mono text-[1.1rem] text-[var(--text)]"
+                      className="arabic-inline text-[1.1rem] font-medium text-[var(--text)]"
                       lang="ar"
                     >
                       {data.primary.root}
@@ -380,7 +380,7 @@ export function WordInspector({
                           key={s.id}
                           type="button"
                           onClick={() => onSelectWord(s.arabicVoweled)}
-                          className="min-h-[44px] rounded-[10px] border border-[var(--border)] bg-[var(--bg)]/55 px-3 py-1.5 text-left transition-colors hover:border-[var(--accent-line)]"
+                          className="min-h-[44px] rounded-[11px] border border-white/[0.06] bg-white/[0.035] px-3 py-1.5 text-left transition-all hover:border-[var(--accent-line)] hover:bg-white/[0.06] active:scale-[0.98]"
                         >
                           <div className="arabic-inline text-[1.05rem] font-semibold" lang="ar">
                             {s.arabicVoweled}
@@ -397,9 +397,9 @@ export function WordInspector({
 
               {/* Quick conjugation snippet */}
               {data.verb && (
-                <div className="nateq-card p-4">
-                  <div className="mb-2 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
-                    Conjugation Snapshot ·{" "}
+                <div className="rounded-[16px] border border-white/[0.07] bg-white/[0.03] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+                  <div className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--accent)]">
+                    Conjugation ·{" "}
                     <span lang={htmlLang} dir={dir}>
                       {data.verb.lemmaAr}
                     </span>
@@ -411,9 +411,9 @@ export function WordInspector({
                       return (
                         <div
                           key={p}
-                          className="rounded-[10px] border border-[var(--border)] bg-[var(--bg)]/50 px-2.5 py-2"
+                          className="rounded-[10px] bg-white/[0.035] px-2.5 py-2"
                         >
-                          <span className="font-mono text-[10px] text-[var(--muted)]">
+                          <span className="text-[11px] text-[var(--muted)]">
                             {pronounLabels?.[p] ?? p}:{" "}
                           </span>
                           <span
@@ -432,9 +432,9 @@ export function WordInspector({
 
               {/* Cross-dialect mirror */}
               {pack.features.hasDialectContrast && data.contrasts.length > 0 && (
-                <div className="nateq-card p-4">
-                  <div className="mb-2.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
-                    Shami ↔ Darja Mirror
+                <div className="rounded-[16px] border border-white/[0.07] bg-white/[0.03] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+                  <div className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
+                    Shami ↔ Darja
                   </div>
                   <div className="flex flex-col gap-2.5">
                     {data.contrasts.map((c, i) => (

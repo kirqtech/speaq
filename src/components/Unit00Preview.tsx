@@ -241,7 +241,7 @@ export function Unit00Preview({
               }`}
             >
               <span>Vowels</span>
-              <span className="font-mono text-[0.7rem] text-[var(--accent-strong)]">
+              <span className="text-[0.7rem] font-semibold tabular-nums text-[var(--accent-strong)]">
                 {showHarakat ? "ON" : "OFF"}
               </span>
             </button>
@@ -299,7 +299,7 @@ export function Unit00Preview({
                   >
                     <div className="min-w-0 flex flex-col gap-0.5">
                       {showTranslit ? (
-                        <span className="font-mono text-[0.84rem] font-medium text-[var(--accent-strong)]">
+                        <span className="text-[0.84rem] font-medium text-[var(--accent-strong)]">
                           {phrase.translit}
                         </span>
                       ) : (

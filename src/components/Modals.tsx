@@ -150,10 +150,7 @@ export function DialectModal({
           className="mb-4 flex shrink-0 items-start justify-between gap-4"
         >
           <div>
-            <p className="m-0 text-[10.5px] font-medium uppercase tracking-[0.14em] text-[var(--accent)]">
-              Separate Progress
-            </p>
-            <h2 className="font-display-serif m-0 mt-0.5 text-[1.45rem] font-normal text-[var(--text)]">
+            <h2 className="font-display-serif m-0 text-[1.45rem] font-normal text-[var(--text)]">
               {hasMultipleLanguages ? "Select language" : "Select dialect"}
             </h2>
           </div>
@@ -195,10 +192,10 @@ export function DialectModal({
                     type="button"
                     aria-pressed={isFocused}
                     onClick={() => setFocusedLangId(lang.id)}
-                    className={`flex min-h-[44px] items-center justify-between gap-2 rounded-[11px] border px-3 py-2 text-left transition-colors ${
+                    className={`flex min-h-[44px] items-center justify-between gap-2 rounded-[11px] px-3 py-2 text-left transition-all active:scale-[0.985] ${
                       isFocused
-                        ? "border-[var(--border-hover)] bg-white/[0.06] text-[var(--text)]"
-                        : "border-transparent bg-white/[0.015] text-[var(--text-soft)] hover:border-[var(--border)] hover:bg-white/[0.035]"
+                        ? "bg-[var(--panel-raised)] text-[var(--text)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)]"
+                        : "bg-transparent text-[var(--text-soft)] hover:bg-white/[0.045]"
                     }`}
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
@@ -260,14 +257,16 @@ export function DialectModal({
                       onSelect(track.id);
                       onClose();
                     }}
-                    className={`nateq-card flex flex-col gap-1.5 rounded-[13px] p-3.5 text-left transition-colors ${
-                      active ? "" : "nateq-card-hover"
+                    className={`flex flex-col gap-1.5 rounded-[14px] border p-3.5 text-left transition-all active:scale-[0.99] ${
+                      active
+                        ? "shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                        : "border-white/[0.07] bg-white/[0.03] hover:border-white/[0.12] hover:bg-white/[0.055]"
                     }`}
                     style={
                       active
                         ? {
-                            borderColor: `color-mix(in srgb, ${m.accent} 55%, transparent)`,
-                            background: `color-mix(in srgb, ${m.accent} 10%, var(--panel))`,
+                            borderColor: `color-mix(in srgb, ${m.accent} 48%, transparent)`,
+                            background: `color-mix(in srgb, ${m.accent} 10%, rgba(255,255,255,0.02))`,
                           }
                         : undefined
                     }
@@ -331,12 +330,12 @@ export function DialectModal({
                 const isRtl = focusedLang.dir === "rtl";
                 return (
                   <div
-                    className="nateq-card flex flex-col gap-2.5 rounded-[13px] p-4"
+                    className="flex flex-col gap-2.5 rounded-[14px] border border-white/[0.07] bg-white/[0.03] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
                     style={
                       active
                         ? {
                             borderColor: `color-mix(in srgb, ${m.accent} 45%, transparent)`,
-                            background: `color-mix(in srgb, ${m.accent} 8%, var(--panel))`,
+                            background: `color-mix(in srgb, ${m.accent} 9%, rgba(255,255,255,0.02))`,
                           }
                         : undefined
                     }
@@ -508,11 +507,8 @@ export function FontModal({
           className="mb-3 flex items-start justify-between gap-4"
         >
           <div>
-            <p className="m-0 text-[10.5px] font-medium uppercase tracking-[0.14em] text-[var(--accent)]">
-              Arabic Typography
-            </p>
-            <h2 className="font-display-serif m-0 mt-0.5 text-[1.5rem] font-normal text-[var(--text)]">
-              Choose a typeface
+            <h2 className="font-display-serif m-0 text-[1.45rem] font-normal text-[var(--text)]">
+              Arabic typeface
             </h2>
           </div>
           <button
@@ -526,10 +522,10 @@ export function FontModal({
         </div>
 
         <p className="mb-4 text-[0.82rem] leading-relaxed text-[var(--muted)]">
-          Tuned for vowel clarity and reading speed. Changes apply immediately and save to your profile.
+          Applies immediately and saves to your profile.
         </p>
 
-        <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-2">
           {FONT_OPTIONS.map((opt) => {
             const selected = opt.id === currentFont;
             return (
@@ -537,12 +533,14 @@ export function FontModal({
                 key={opt.id}
                 type="button"
                 onClick={() => onSelect(opt.id)}
-                className={`nateq-card grid min-h-[68px] grid-cols-[auto_1fr_auto] items-center gap-3.5 rounded-[14px] p-3 text-left ${
-                  selected ? "nateq-card-active" : "nateq-card-hover"
+                className={`grid min-h-[68px] grid-cols-[auto_1fr_auto] items-center gap-3.5 rounded-[14px] border p-3 text-left transition-all active:scale-[0.99] ${
+                  selected
+                    ? "border-[var(--accent-line)] bg-[var(--accent-soft)] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                    : "border-white/[0.07] bg-white/[0.03] hover:border-white/[0.12] hover:bg-white/[0.055]"
                 }`}
               >
                 <div
-                  className={`grid h-[3.2rem] w-[4.6rem] place-items-center rounded-[10px] border border-[var(--border)] bg-[var(--bg)] text-[1.7rem] font-semibold text-[var(--text)] ${opt.previewClass ?? ""}`}
+                  className={`grid h-[3.2rem] w-[4.6rem] place-items-center rounded-[10px] border border-white/[0.07] bg-black/30 text-[1.7rem] font-semibold text-[var(--text)] ${opt.previewClass ?? ""}`}
                   style={{ fontFamily: opt.fontFamily }}
                   lang="ar"
                   dir="rtl"
@@ -989,11 +987,11 @@ export function ReferenceSheet({
                 Type Arabizi directly (or switch to Arabic keyboard). Press <kbd>?</kbd> in any drill for a hint, <kbd>Alt+F</kbd> for Invisible Ink, <kbd>Alt+D</kbd> to switch dialect.
               </p>
 
-              <div className="nateq-card p-3.5">
-                <h3 className="m-0 mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
+              <div className="rounded-[14px] border border-white/[0.07] bg-white/[0.03] p-3.5">
+                <h3 className="m-0 mb-2.5 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
                   Numbers &amp; Gutturals
                 </h3>
-                <div className="grid grid-cols-2 gap-2 font-mono text-[0.78rem]">
+                <div className="grid grid-cols-2 gap-1.5 text-[0.78rem]">
                   {[
                     ["ء أ إ ؤ ئ", "2 / '"],
                     ["ع", "3"],
@@ -1004,7 +1002,7 @@ export function ReferenceSheet({
                   ].map(([ar, key]) => (
                     <div
                       key={ar}
-                      className="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--bg)]/60 px-2.5 py-1.5"
+                      className="flex items-center justify-between rounded-[9px] bg-white/[0.035] px-2.5 py-1.5"
                     >
                       <span className="arabic-inline text-[1.05rem] text-[var(--text)]" lang="ar">
                         {ar}
@@ -1015,11 +1013,11 @@ export function ReferenceSheet({
                 </div>
               </div>
 
-              <div className="nateq-card p-3.5">
-                <h3 className="m-0 mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
+              <div className="rounded-[14px] border border-white/[0.07] bg-white/[0.03] p-3.5">
+                <h3 className="m-0 mb-2.5 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
                   Emphatics (Case Matters)
                 </h3>
-                <div className="flex flex-col gap-1.5 font-mono text-[0.78rem]">
+                <div className="flex flex-col gap-1.5 text-[0.78rem]">
                   {[
                     ["س / ص", "s / S"],
                     ["د / ض", "d / D"],
@@ -1029,7 +1027,7 @@ export function ReferenceSheet({
                   ].map(([ar, key]) => (
                     <div
                       key={ar}
-                      className="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--bg)]/60 px-2.5 py-1.5"
+                      className="flex items-center justify-between rounded-[9px] bg-white/[0.035] px-2.5 py-1.5"
                     >
                       <span className="arabic-inline text-[1.05rem] text-[var(--text)]" lang="ar">
                         {ar}
@@ -1040,7 +1038,7 @@ export function ReferenceSheet({
                 </div>
               </div>
 
-              <div className="nateq-card border-[var(--accent-line)] p-3.5">
+              <div className="rounded-[14px] border border-[var(--accent-line)] bg-[var(--accent-soft)] p-3.5">
                 <h3 className="m-0 mb-1.5 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
                   {isAlgerian ? "Algerian Darja Fast Rules" : "Shami Fast Rules"}
                 </h3>
@@ -1088,11 +1086,11 @@ export function ReferenceSheet({
                 Shortcuts for {activeMeta.name}. Type answers directly with your keyboard and listen out loud as you go.
               </p>
               {activePack.id === "bulgarian" && (
-                <div className="nateq-card p-3.5">
-                  <h3 className="m-0 mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
+                <div className="rounded-[14px] border border-white/[0.07] bg-white/[0.03] p-3.5">
+                  <h3 className="m-0 mb-2.5 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
                     2009 Latin Transliteration
                   </h3>
-                  <div className="grid grid-cols-2 gap-2 font-mono text-[0.78rem]">
+                  <div className="grid grid-cols-2 gap-1.5 text-[0.78rem]">
                     {[
                       ["ъ", "a"],
                       ["ш / щ", "sh / sht"],
@@ -1102,7 +1100,7 @@ export function ReferenceSheet({
                     ].map(([bg, lat]) => (
                       <div
                         key={bg}
-                        className="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--bg)]/60 px-2.5 py-1.5"
+                        className="flex items-center justify-between rounded-[9px] bg-white/[0.035] px-2.5 py-1.5"
                       >
                         <span className="text-[0.95rem] font-medium text-[var(--text)]" lang="bg-BG">
                           {bg}
@@ -1114,7 +1112,7 @@ export function ReferenceSheet({
                 </div>
               )}
               {activePack.id === "german" && (
-                <div className="nateq-card p-3.5">
+                <div className="rounded-[14px] border border-white/[0.07] bg-white/[0.03] p-3.5">
                   <h3 className="m-0 mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
                     Spoken German Quick Notes
                   </h3>
@@ -1134,7 +1132,7 @@ export function ReferenceSheet({
                 </div>
               )}
               {activePack.id === "lithuanian" && (
-                <div className="nateq-card p-3.5">
+                <div className="rounded-[14px] border border-white/[0.07] bg-white/[0.03] p-3.5">
                   <h3 className="m-0 mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
                     Lithuanian Diacritics &amp; Cases
                   </h3>
@@ -1152,8 +1150,8 @@ export function ReferenceSheet({
                   </ul>
                 </div>
               )}
-              <div className="nateq-card p-3.5">
-                <h3 className="m-0 mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
+              <div className="rounded-[14px] border border-white/[0.07] bg-white/[0.03] p-3.5">
+                <h3 className="m-0 mb-2.5 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
                   Keyboard Shortcuts
                 </h3>
                 <div className="flex flex-col gap-1.5 text-[0.78rem]">
@@ -1166,7 +1164,7 @@ export function ReferenceSheet({
                   ].map(([label, key]) => (
                     <div
                       key={label}
-                      className="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--bg)]/60 px-2.5 py-1.5"
+                      className="flex items-center justify-between rounded-[9px] bg-white/[0.035] px-2.5 py-1.5"
                     >
                       <span className="text-[var(--text-soft)]">{label}</span>
                       <kbd>{key}</kbd>
@@ -1179,32 +1177,27 @@ export function ReferenceSheet({
           ) : (
             <div className="flex flex-col gap-5 text-[0.82rem]">
               {/* Compact Account Card */}
-              <section className="flex items-center justify-between gap-3 rounded-[16px] border border-[var(--border-strong)] bg-[linear-gradient(180deg,rgba(245,241,234,0.045)_0%,rgba(245,241,234,0.015)_100%)] p-3.5 shadow-[inset_0_1px_0_rgba(245,241,234,0.07)]">
-                <div className="flex min-w-0 items-center gap-3">
-                  <div
-                    className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border border-[var(--accent-line)] bg-[var(--accent-soft)] font-mono text-[0.95rem] font-semibold uppercase text-[var(--accent-strong)]"
-                    aria-hidden="true"
-                  >
-                    {username.slice(0, 1) || "S"}
+              <section className="flex items-center gap-3 rounded-[14px] border border-white/[0.07] bg-white/[0.035] p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+                <div
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border border-[var(--accent-line)] bg-[var(--accent-soft)] text-[0.95rem] font-semibold uppercase text-[var(--accent-strong)]"
+                  aria-hidden="true"
+                >
+                  {username.slice(0, 1) || "S"}
+                </div>
+                <div className="min-w-0">
+                  <div className="truncate text-[0.9rem] font-semibold text-[var(--text)]">
+                    @{username}
                   </div>
-                  <div className="min-w-0">
-                    <div className="truncate font-mono text-[0.88rem] font-medium text-[var(--text)]">
-                      @{username}
-                    </div>
-                    <div className="mt-0.5 flex items-center gap-1.5 text-[0.72rem] text-[var(--muted)]">
-                      <span
-                        className="h-2 w-2 shrink-0 rounded-full"
-                        style={{ background: activeMeta.accent }}
-                      />
-                      <span className="truncate">{activeMeta.name}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{(prefs.targetCefr ?? "A2")} track</span>
-                    </div>
+                  <div className="mt-0.5 flex items-center gap-1.5 text-[0.73rem] text-[var(--muted)]">
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{ background: activeMeta.accent }}
+                    />
+                    <span className="truncate">{activeMeta.name}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{(prefs.targetCefr ?? "A2")} track</span>
                   </div>
                 </div>
-                <span className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--bg)]/60 px-2.5 py-1 text-[10.5px] font-medium uppercase tracking-[0.1em] text-[var(--text-soft)]">
-                  Synced
-                </span>
               </section>
 
               {/* Target CEFR */}
@@ -1228,10 +1221,10 @@ export function ReferenceSheet({
                         key={level}
                         type="button"
                         onClick={() => void onUpdatePrefs({ targetCefr: level })}
-                        className={`flex min-h-[60px] flex-col items-start justify-center gap-0.5 rounded-[14px] px-3.5 py-2.5 text-left transition-all ${
+                        className={`flex min-h-[60px] flex-col items-start justify-center gap-0.5 rounded-[14px] border px-3.5 py-2.5 text-left transition-all active:scale-[0.985] ${
                           active
-                            ? "bg-[var(--accent-soft)] ring-1 ring-[var(--accent-line)]"
-                            : "bg-white/[0.03] hover:bg-white/[0.055]"
+                            ? "border-[var(--accent-line)] bg-[var(--accent-soft)]"
+                            : "border-white/[0.07] bg-white/[0.03] hover:bg-white/[0.055]"
                         }`}
                       >
                         <span className="text-[0.86rem] font-semibold text-[var(--text)]">
@@ -1246,7 +1239,7 @@ export function ReferenceSheet({
                   <div className="mb-1.5 text-[11px] font-medium text-[var(--muted)]">
                     Daily Goal (Cards)
                   </div>
-                  <div className="grid grid-cols-4 gap-1 rounded-[12px] border border-[var(--border)] bg-white/[0.03] p-1">
+                  <div className="grid grid-cols-4 gap-1 rounded-[12px] border border-white/[0.07] bg-white/[0.035] p-1">
                     {[25, 40, 60, 100].map((g) => {
                       const active = prefs.dailyGoalCards === g;
                       return (
@@ -1254,7 +1247,7 @@ export function ReferenceSheet({
                           key={g}
                           type="button"
                           onClick={() => void onUpdatePrefs({ dailyGoalCards: g })}
-                          className={`min-h-[48px] rounded-[9px] font-mono text-[0.84rem] font-medium transition-all ${
+                          className={`min-h-[44px] rounded-[9px] text-[0.86rem] font-medium tabular-nums transition-all ${
                             active
                               ? "bg-[var(--panel-raised)] text-[var(--accent-strong)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)]"
                               : "bg-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
@@ -1279,10 +1272,10 @@ export function ReferenceSheet({
                 </div>
 
                 {/* Live Mini-Preview */}
-                <div className="mb-3 overflow-hidden rounded-[16px] border border-[var(--border-strong)] bg-[radial-gradient(ellipse_75%_60%_at_50%_0%,rgba(var(--accent-rgb),0.09)_0%,transparent_72%),var(--bg)] px-4 py-3.5 text-center">
-                  <div className="mb-1 flex items-center justify-between text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
-                    <span>Live Preview</span>
-                    <span className="font-mono text-[var(--accent-strong)]">
+                <div className="mb-3 overflow-hidden rounded-[14px] border border-white/[0.07] bg-[radial-gradient(ellipse_75%_60%_at_50%_0%,rgba(var(--accent-rgb),0.09)_0%,transparent_72%),rgba(0,0,0,0.28)] px-4 py-3.5 text-center">
+                  <div className="mb-1 flex items-center justify-between text-[10.5px] font-medium text-[var(--muted)]">
+                    <span className="uppercase tracking-[0.12em]">Preview</span>
+                    <span className="text-[var(--accent-strong)]">
                       {FONT_OPTIONS.find((f) => f.id === prefs.arabicFont)?.name ?? "Modern"} ·{" "}
                       {prefs.arabicSize} · {prefs.harakatMode}
                     </span>
@@ -1315,10 +1308,10 @@ export function ReferenceSheet({
                   </div>
                   <div className="mt-1 text-[11px] text-[var(--muted)]">
                     {prefs.harakatMode === "adaptive"
-                      ? "Vowels fade out automatically as each word gets familiar."
+                      ? "Vowels fade out as words grow familiar."
                       : prefs.harakatMode === "full"
-                        ? "All vowel marks stay visible on every card."
-                        : "Plain everyday script — no short vowels."}
+                        ? "All vowel marks stay visible."
+                        : "Everyday unvoweled script."}
                   </div>
                 </div>
 
@@ -1331,10 +1324,10 @@ export function ReferenceSheet({
                         key={f.id}
                         type="button"
                         onClick={() => void onUpdatePrefs({ arabicFont: f.id })}
-                        className={`flex min-h-[68px] flex-col items-center justify-center gap-0.5 rounded-[14px] py-2 text-center transition-all ${
+                        className={`flex min-h-[68px] flex-col items-center justify-center gap-0.5 rounded-[14px] border py-2 text-center transition-all active:scale-[0.98] ${
                           active
-                            ? "bg-[var(--accent-soft)] ring-1 ring-[var(--accent-line)]"
-                            : "bg-white/[0.03] hover:bg-white/[0.055]"
+                            ? "border-[var(--accent-line)] bg-[var(--accent-soft)]"
+                            : "border-white/[0.07] bg-white/[0.03] hover:bg-white/[0.055]"
                         }`}
                       >
                         <span
@@ -1356,7 +1349,7 @@ export function ReferenceSheet({
                 <div className="mt-3 grid grid-cols-1 gap-3">
                   <div>
                     <div className="mb-1.5 text-[11px] font-medium text-[var(--muted)]">Size</div>
-                    <div className="grid grid-cols-4 gap-1 rounded-[12px] border border-[var(--border)] bg-white/[0.03] p-1">
+                    <div className="grid grid-cols-4 gap-1 rounded-[12px] border border-white/[0.07] bg-white/[0.035] p-1">
                       {(["S", "M", "L", "XL"] as const).map((sz) => {
                         const active = prefs.arabicSize === sz;
                         return (
@@ -1364,7 +1357,7 @@ export function ReferenceSheet({
                             key={sz}
                             type="button"
                             onClick={() => void onUpdatePrefs({ arabicSize: sz })}
-                            className={`min-h-[48px] rounded-[9px] font-mono text-[0.84rem] font-medium transition-all ${
+                            className={`min-h-[44px] rounded-[9px] text-[0.84rem] font-medium transition-all ${
                               active
                                 ? "bg-[var(--panel-raised)] text-[var(--accent-strong)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)]"
                                 : "bg-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
@@ -1381,7 +1374,7 @@ export function ReferenceSheet({
                     <div className="mb-1.5 text-[11px] font-medium text-[var(--muted)]">
                       Vowel Marks
                     </div>
-                    <div className="grid grid-cols-3 gap-1 rounded-[12px] border border-[var(--border)] bg-white/[0.03] p-1">
+                    <div className="grid grid-cols-3 gap-1 rounded-[12px] border border-white/[0.07] bg-white/[0.035] p-1">
                       {(
                         [
                           ["adaptive", "Adaptive"],
@@ -1395,7 +1388,7 @@ export function ReferenceSheet({
                             key={val}
                             type="button"
                             onClick={() => void onUpdatePrefs({ harakatMode: val })}
-                            className={`min-h-[48px] rounded-[9px] text-[0.84rem] font-medium transition-all ${
+                            className={`min-h-[44px] rounded-[9px] text-[0.84rem] font-medium transition-all ${
                               active
                                 ? "bg-[var(--panel-raised)] text-[var(--accent-strong)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)]"
                                 : "bg-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
@@ -1419,11 +1412,11 @@ export function ReferenceSheet({
                   </span>
                   <span className="h-px flex-1 bg-[var(--border)]" aria-hidden="true" />
                 </div>
-                <div className="divide-y divide-[var(--border)] overflow-hidden rounded-[14px] border border-[var(--border)] bg-white/[0.025]">
+                <div className="divide-y divide-white/[0.06] overflow-hidden rounded-[14px] border border-white/[0.07] bg-white/[0.03]">
                   <SettingSwitchRow
                     id="pref-sound-effects"
                     title="Sound effects"
-                    description="Subtle chimes for correct recalls and streaks"
+                    description="Chimes for correct recalls and streaks"
                     checked={Boolean(prefs.soundEffects)}
                     onToggle={() => void onUpdatePrefs({ soundEffects: !prefs.soundEffects })}
                   />
@@ -1431,7 +1424,7 @@ export function ReferenceSheet({
                   <SettingSwitchRow
                     id="pref-reduced-motion"
                     title="Reduced motion"
-                    description="Minimize transitions, shakes, and floating effects"
+                    description="Minimize transitions and floating effects"
                     checked={Boolean(prefs.reducedMotion)}
                     onToggle={() => void onUpdatePrefs({ reducedMotion: !prefs.reducedMotion })}
                   />
@@ -1439,7 +1432,7 @@ export function ReferenceSheet({
                   <SettingSwitchRow
                     id="pref-invisible-ink"
                     title="Invisible Ink default"
-                    description="Start eligible prompts veiled until you tap"
+                    description="Veil eligible prompts until tapped"
                     checked={Boolean(prefs.invisibleInkDefault)}
                     onToggle={() =>
                       void onUpdatePrefs({ invisibleInkDefault: !prefs.invisibleInkDefault })
@@ -1451,7 +1444,7 @@ export function ReferenceSheet({
               {/* Optional BYOK Gemini API Key */}
               <details
                 ref={byokDetailsRef}
-                className="group overflow-hidden rounded-[14px] border border-[var(--border)] bg-white/[0.025]"
+                className="group overflow-hidden rounded-[14px] border border-white/[0.07] bg-white/[0.03]"
                 onToggle={(e) => {
                   if (e.currentTarget.open) fetchKeyStatus();
                 }}
@@ -1462,7 +1455,7 @@ export function ReferenceSheet({
                     <span>Gemini API Key</span>
                   </span>
                   <span className="flex items-center gap-2">
-                    <span className="font-mono text-[10.5px] text-[var(--muted)]">
+                    <span className="text-[11px] tabular-nums text-[var(--muted)]">
                       {localByokLast4
                         ? `Browser ••••${localByokLast4}`
                         : keyStatus?.hasSavedKey
@@ -1472,30 +1465,21 @@ export function ReferenceSheet({
                     <ChevronDown className="h-4 w-4 text-[var(--muted)] transition-transform duration-200 group-open:rotate-180" />
                   </span>
                 </summary>
-                <div className="space-y-3 border-t border-[var(--border)] px-3.5 py-3.5">
-                  <p className="m-0 text-[0.74rem] leading-relaxed text-[var(--muted)]">
-                    Core A0–A2 lessons, FSRS reviews, verbs, and passages work with <strong className="font-medium text-[var(--text-soft)]">no key required</strong>. Add your own free Google AI Studio key for HD voice audio, chat roleplay, and Live Voice calls.
+                <div className="space-y-3 border-t border-white/[0.07] px-3.5 py-3.5">
+                  <p className="m-0 text-[0.75rem] leading-relaxed text-[var(--muted)]">
+                    Core lessons work <strong className="font-medium text-[var(--text-soft)]">without a key</strong>. Add a free Google AI Studio key for HD audio, roleplay chat, and Live Voice.
                   </p>
-                  <div className="rounded-[10px] border border-[var(--border)] bg-[var(--bg)]/70 p-2.5 text-[0.72rem] leading-relaxed text-[var(--text-soft)]">
-                    <div className="mb-1 flex items-center justify-between gap-2">
-                      <span className="font-medium text-[var(--text)]">2-minute free setup</span>
-                      <a
-                        href="https://aistudio.google.com/apikey"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 font-medium text-[var(--accent-strong)] underline-offset-2 hover:underline"
-                      >
-                        Get free key
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    </div>
-                    <ol className="m-0 list-decimal space-y-0.5 pl-4 text-[var(--muted)]">
-                      <li>Sign in at aistudio.google.com/apikey &amp; click Create API key.</li>
-                      <li>Paste it below and tap Test to verify (uses 0 tokens).</li>
-                      <li>
-                        Free tier includes 10+10 uncached TTS clips/day; cached clips play free and device voice fills in smoothly on limits.
-                      </li>
-                    </ol>
+                  <div className="flex items-center justify-between gap-2 rounded-[10px] bg-white/[0.035] px-3 py-2 text-[0.74rem]">
+                    <span className="text-[var(--text-soft)]">Create a free key, paste, and tap Test</span>
+                    <a
+                      href="https://aistudio.google.com/apikey"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex shrink-0 items-center gap-1 font-medium text-[var(--accent-strong)] underline-offset-2 hover:underline"
+                    >
+                      AI Studio
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
                   </div>
 
                   {keyLoading ? (
@@ -1514,7 +1498,7 @@ export function ReferenceSheet({
                           autoComplete="off"
                           spellCheck={false}
                           aria-label="Gemini API key"
-                          className="min-h-[46px] w-full rounded-[10px] border border-[var(--border)] bg-[var(--bg)] py-2 pl-3 pr-11 font-mono text-[16px] text-[var(--text)] placeholder:text-[var(--faint)]/65 focus:border-[var(--accent)] focus:outline-none sm:text-[13px]"
+                          className="min-h-[46px] w-full rounded-[10px] border border-white/[0.08] bg-black/30 py-2 pl-3 pr-11 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)]/65 focus:border-[var(--accent)] focus:outline-none sm:text-[13px]"
                         />
                         <button
                           type="button"
@@ -1591,16 +1575,16 @@ export function ReferenceSheet({
 
               {/* Calm Collapsed AI Usage Disclosure */}
               <details
-                className="group overflow-hidden rounded-[14px] bg-white/[0.03]"
+                className="group overflow-hidden rounded-[14px] border border-white/[0.07] bg-white/[0.03]"
                 onToggle={(e) => {
                   if (e.currentTarget.open) fetchQuota();
                 }}
               >
-                <summary className="flex min-h-[50px] cursor-pointer list-none items-center justify-between gap-3 px-3.5 py-2.5 text-[0.84rem] font-medium text-[var(--text)] [&::-webkit-details-marker]:hidden">
+                <summary className="flex min-h-[50px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 text-[0.84rem] font-medium text-[var(--text)] [&::-webkit-details-marker]:hidden">
                   <span>AI Usage</span>
                   <ChevronDown className="h-4 w-4 text-[var(--muted)] transition-transform duration-200 group-open:rotate-180" />
                 </summary>
-                <div className="border-t border-[var(--border)] px-3.5 py-3.5">
+                <div className="border-t border-white/[0.07] px-3.5 py-3.5">
                   {quotaLoading ? (
                     <div className="flex items-center gap-2 py-2 text-[0.78rem] text-[var(--muted)]">
                       <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent)]" />
@@ -1620,36 +1604,36 @@ export function ReferenceSheet({
                     <div className="space-y-2.5 text-[0.78rem]">
                       <div className="flex items-center justify-between">
                         <span className="text-[var(--text-soft)]">Active source</span>
-                        <span className="font-mono text-[11px] font-medium text-[var(--correct-strong)]">
+                        <span className="text-[11.5px] font-medium tabular-nums text-[var(--correct-strong)]">
                           Your Gemini key{quota.byokLast4 ? ` ••••${quota.byokLast4}` : ""}
                         </span>
                       </div>
                       <p className="m-0 text-[0.72rem] leading-relaxed text-[var(--muted)]">
                         Requests run against your own Google AI Studio quota.
                       </p>
-                      <div className="divide-y divide-[var(--border)] rounded-[10px] border border-[var(--border)] bg-[var(--bg)]/60 px-3">
+                      <div className="divide-y divide-white/[0.06] rounded-[10px] bg-white/[0.035] px-3">
                         <div className="flex items-center justify-between py-2">
                           <span className="text-[var(--muted)]">AI tutor turns today</span>
-                          <span className="font-mono tabular-nums text-[var(--text)]">
+                          <span className="font-medium tabular-nums text-[var(--text)]">
                             {quota.byokUsage?.flashCalls ?? 0}
                           </span>
                         </div>
                         <div className="flex items-center justify-between py-2">
                           <span className="text-[var(--muted)]">Answer grading today</span>
-                          <span className="font-mono tabular-nums text-[var(--text)]">
+                          <span className="font-medium tabular-nums text-[var(--text)]">
                             {quota.byokUsage?.decisionCalls ?? 0}
                           </span>
                         </div>
                         <div className="flex items-center justify-between py-2">
                           <span className="text-[var(--muted)]">New voice clips today</span>
-                          <span className="font-mono tabular-nums text-[var(--text)]">
+                          <span className="font-medium tabular-nums text-[var(--text)]">
                             {(quota.byokUsage?.ttsLiteCalls ?? 0) +
                               (quota.byokUsage?.ttsFlashCalls ?? 0)}
                           </span>
                         </div>
                         <div className="flex items-center justify-between py-2">
                           <span className="text-[var(--muted)]">Live calls today</span>
-                          <span className="font-mono tabular-nums text-[var(--text)]">
+                          <span className="font-medium tabular-nums text-[var(--text)]">
                             {quota.byokUsage?.liveSessions ?? 0}
                           </span>
                         </div>
@@ -1665,21 +1649,21 @@ export function ReferenceSheet({
 
               {/* Calm Collapsed Advanced Nateq Import Bridge */}
               {hasNateqSync && (
-              <details className="group nateq-card rounded-[14px]">
-                <summary className="flex min-h-[50px] cursor-pointer list-none items-center justify-between gap-3 px-3.5 py-2.5 text-[0.84rem] font-medium text-[var(--text)] [&::-webkit-details-marker]:hidden">
-                  <span>Advanced · Import from Nateq</span>
+              <details className="group overflow-hidden rounded-[14px] border border-white/[0.07] bg-white/[0.03]">
+                <summary className="flex min-h-[50px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 text-[0.84rem] font-medium text-[var(--text)] [&::-webkit-details-marker]:hidden">
+                  <span>Import from Nateq</span>
                   <ChevronDown className="h-4 w-4 text-[var(--muted)] transition-transform duration-200 group-open:rotate-180" />
                 </summary>
-                <div className="border-t border-[var(--border)] px-3.5 py-3.5">
+                <div className="border-t border-white/[0.07] px-3.5 py-3.5">
                   <p className="m-0 mb-2.5 text-[0.74rem] leading-relaxed text-[var(--muted)]">
-                    Paste your Nateq export JSON to bring Shami reading progress into Speaq, or export your Speaq progress back.
+                    Paste Nateq JSON to import Shami progress, or export yours back.
                   </p>
                   <textarea
                     rows={3}
                     value={syncText}
                     onChange={(e) => setSyncText(e.target.value)}
                     placeholder='{"levantine:بدي": 3, "levantine:هلق": 2}'
-                    className="mb-2.5 min-h-[92px] w-full rounded-[10px] border border-[var(--border)] bg-[var(--bg)] p-3 font-mono text-[16px] leading-snug text-[var(--text)] placeholder:text-[var(--faint)]/65 focus:border-[var(--accent)] focus:outline-none"
+                    className="mb-2.5 min-h-[92px] w-full rounded-[10px] border border-white/[0.08] bg-black/30 p-3 text-[16px] leading-snug text-[var(--text)] placeholder:text-[var(--faint)]/65 focus:border-[var(--accent)] focus:outline-none sm:text-[13px]"
                   />
                   <div className="flex gap-2">
                     <button
@@ -1749,7 +1733,7 @@ export function ReferenceSheet({
                         placeholder={displayNamePlaceholder}
                         maxLength={DISPLAY_NAME_MAX_LENGTH}
                         autoComplete="nickname"
-                        className="min-h-[42px] min-w-0 flex-1 rounded-[10px] border border-[var(--border)] bg-[var(--bg)] px-3 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)]/65 focus:border-[var(--accent)] focus:outline-none sm:text-[13px]"
+                        className="min-h-[42px] min-w-0 flex-1 rounded-[10px] border border-white/[0.08] bg-black/30 px-3 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)]/65 focus:border-[var(--accent)] focus:outline-none sm:text-[13px]"
                       />
                       <button
                         type="submit"
@@ -1769,7 +1753,7 @@ export function ReferenceSheet({
                   </div>
                 )}
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[12px] text-[var(--muted)]">@{username}</span>
+                  <span className="text-[12.5px] text-[var(--muted)]">@{username}</span>
                   <button
                     type="button"
                     onClick={() => void onLogout()}

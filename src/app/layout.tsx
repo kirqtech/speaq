@@ -5,7 +5,6 @@ import {
   IBM_Plex_Sans_Arabic,
   Amiri,
   Readex_Pro,
-  IBM_Plex_Mono,
   Sofia_Sans,
 } from "next/font/google";
 import "./globals.css";
@@ -52,13 +51,6 @@ const readexPro = Readex_Pro({
   weight: ["400", "500", "600", "700"],
   variable: "--font-arabic-display-loaded",
   preload: false,
-  display: "swap",
-});
-
-const ibmPlexMono = IBM_Plex_Mono({
-  subsets: ["latin", "latin-ext", "cyrillic"],
-  weight: ["400", "500"],
-  variable: "--font-mono-loaded",
   display: "swap",
 });
 
@@ -135,7 +127,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`font-modern ${spaceGrotesk.variable} ${fraunces.variable} ${sofiaSans.variable} ${ibmPlexArabic.variable} ${amiri.variable} ${readexPro.variable} ${ibmPlexMono.variable}`}
+      className={`font-modern ${spaceGrotesk.variable} ${fraunces.variable} ${sofiaSans.variable} ${ibmPlexArabic.variable} ${amiri.variable} ${readexPro.variable}`}
       suppressHydrationWarning
     >
       <head>

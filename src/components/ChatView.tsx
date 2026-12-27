@@ -284,7 +284,7 @@ export function ChatView({
         </div>
 
         {savedNotice && (
-          <span className="rounded-full border border-[var(--correct-line)] bg-[var(--correct-soft)] px-3 py-1.5 font-mono text-[11px] text-[var(--correct-strong)]">
+          <span className="rounded-full border border-[var(--correct-line)] bg-[var(--correct-soft)] px-3 py-1.5 text-[11px] font-medium text-[var(--correct-strong)]">
             {savedNotice}
           </span>
         )}
@@ -411,7 +411,7 @@ export function ChatView({
                         )}
                       </div>
                       {showTranslit && m.translit && m.translit !== m.arabic && (
-                        <div className="font-mono text-[11px] text-[var(--accent-strong)]">
+                        <div className="text-[11px] text-[var(--accent-strong)]">
                           {m.translit}
                         </div>
                       )}
@@ -432,7 +432,7 @@ export function ChatView({
                         <div className="mt-1.5 space-y-2 border-t border-white/10 pt-2.5 text-[0.8rem]">
                           <div className="flex flex-wrap gap-1.5">
                             {typeof m.feedback.naturalnessScore === "number" && (
-                              <span className="rounded-full bg-[var(--correct-soft)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--correct-strong)]">
+                              <span className="rounded-full bg-[var(--correct-soft)] px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-[var(--correct-strong)]">
                                 Naturalness {m.feedback.naturalnessScore}/10
                               </span>
                             )}
@@ -489,7 +489,7 @@ export function ChatView({
                                       {v.ar}
                                     </span>
                                     <span className="text-[var(--muted)]">{v.en}</span>
-                                    <span className="font-mono text-[11px] opacity-85">
+                                    <span className="text-[11px] opacity-85">
                                       {isSaved ? "· Saved" : "· Save"}
                                     </span>
                                   </button>
@@ -624,7 +624,7 @@ export function ChatView({
                     className="rounded-[16px] bg-white/[0.032] px-3.5 py-3 sm:px-4"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-strong)]">
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-strong)]">
                         {line.speaker}
                       </div>
                       <SpeakButton
@@ -652,7 +652,7 @@ export function ChatView({
                       />
                     </div>
                     {showTranslit && line.tr && line.tr !== line.ar && (
-                      <div className="mt-0.5 font-mono text-[11px] text-[var(--muted)]">
+                      <div className="mt-0.5 text-[11px] text-[var(--muted)]">
                         {line.tr}
                       </div>
                     )}
@@ -665,7 +665,7 @@ export function ChatView({
 
               {story.keyNotes?.length > 0 && (
                 <div className="space-y-1.5 rounded-[16px] bg-[var(--note-soft)] p-3.5 text-[0.82rem] sm:p-4">
-                  <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--note)]">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--note)]">
                     Street Notes
                   </div>
                   <ul className="m-0 list-disc space-y-1 pl-4 text-[var(--text-soft)]">

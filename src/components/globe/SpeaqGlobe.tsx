@@ -1381,7 +1381,6 @@ export function SpeaqGlobe() {
                   lang={beacon.metaLang}
                   className="mt-[3px] text-[9.5px] tracking-[0.09em]"
                   style={{
-                    fontFamily: "var(--font-mono)",
                     color: "rgba(245, 241, 234, 0.52)",
                   }}
                 >
@@ -1414,7 +1413,6 @@ export function SpeaqGlobe() {
           <span
             ref={tooltipEyebrowRef}
             className="text-[9.5px] font-medium uppercase tracking-[0.13em]"
-            style={{ fontFamily: "var(--font-mono)" }}
           />
         </div>
         <div className="mt-1 flex items-baseline justify-between gap-4">
@@ -1434,7 +1432,6 @@ export function SpeaqGlobe() {
           <span
             ref={tooltipLocaleRef}
             className="text-[9.5px] tracking-[0.09em] text-[rgba(245,241,234,0.44)]"
-            style={{ fontFamily: "var(--font-mono)" }}
           />
           <span className="text-[9.5px] tracking-[0.06em] text-[rgba(245,241,234,0.38)]">
             Spoken track

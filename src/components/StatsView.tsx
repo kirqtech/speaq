@@ -1378,11 +1378,14 @@ export function StatsView({
         </div>
 
         {/* Recent Sessions */}
+        {(() => {
+          const completedRecentSessions = stats.recentSessions.filter((s) => s.cardsSeen > 0);
+          return (
         <div className="px-5 py-5 sm:px-6">
           <h4 className="m-0 mb-3 text-[1rem] font-semibold text-[var(--text)]">
             Recent Sessions
           </h4>
-          {stats.recentSessions.length === 0 ? (
+          {completedRecentSessions.length === 0 ? (
             <p className="m-0 text-[0.84rem] text-[var(--muted)]">No completed sessions yet.</p>
           ) : (
             <div className="overflow-x-auto">
@@ -1397,7 +1400,7 @@ export function StatsView({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border)] tabular-nums">
-                  {stats.recentSessions.map((s) => (
+                  {completedRecentSessions.map((s) => (
                     <tr key={s.id}>
                       <td className="py-3 pr-3 font-medium text-[var(--text-soft)]">
                         {friendlyModeName(s.mode)}
@@ -1422,6 +1425,8 @@ export function StatsView({
             </div>
           )}
         </div>
+          );
+        })()}
       </section>
     </div>
   );

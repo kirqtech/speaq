@@ -1083,7 +1083,7 @@ export function NateqTypingTrainer({
                 hideHint();
                 focusInput();
               }}
-              className={`min-h-[40px] rounded-full px-3 py-1 font-mono text-[11px] font-medium transition sm:min-h-0 ${
+              className={`min-h-[40px] rounded-full px-3 py-1 text-[11px] font-medium transition sm:min-h-0 ${
                 scriptMode === "latin"
                   ? "bg-white/10 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]"
                   : "text-[var(--faint)] hover:text-[var(--text-soft)]"
@@ -1116,7 +1116,7 @@ export function NateqTypingTrainer({
               onClick={() => setOptionsOpen((v) => !v)}
               aria-expanded={optionsOpen}
               aria-haspopup="menu"
-              className={`glass-pill min-h-[40px] px-3 font-mono text-[11px] ${
+              className={`glass-pill min-h-[40px] px-3 text-[11px] ${
                 optionsOpen || harakatMode === "plain" || inkEnabled || autoAdvance
                   ? "border-[var(--accent-line)] text-[var(--accent-strong)]"
                   : ""
@@ -1142,7 +1142,7 @@ export function NateqTypingTrainer({
                   className="flex min-h-[42px] items-center justify-between rounded-[10px] px-3 py-2 text-left text-[0.8rem] text-[var(--text-soft)] hover:bg-white/[0.05]"
                 >
                   <span>Vowel marks</span>
-                  <span className="font-mono text-[11px] text-[var(--accent-strong)]">
+                  <span className="text-[11px] font-medium text-[var(--accent-strong)]">
                     {harakatMode === "full" ? "Full" : "Plain"}
                   </span>
                 </button>
@@ -1161,7 +1161,7 @@ export function NateqTypingTrainer({
                     {inkEnabled ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                     Flash veil
                   </span>
-                  <span className="font-mono text-[11px] text-[var(--accent-strong)]">
+                  <span className="text-[11px] font-medium text-[var(--accent-strong)]">
                     {inkEnabled ? "On" : "Off"}
                   </span>
                 </button>
@@ -1180,7 +1180,7 @@ export function NateqTypingTrainer({
                     <Zap className="h-3.5 w-3.5" />
                     Auto-advance
                   </span>
-                  <span className="font-mono text-[11px] text-[var(--accent-strong)]">
+                  <span className="text-[11px] font-medium text-[var(--accent-strong)]">
                     {autoAdvance ? "On" : "Off"}
                   </span>
                 </button>
@@ -1197,7 +1197,7 @@ export function NateqTypingTrainer({
                 setHarakatMode((m) => (m === "full" ? "plain" : "full"));
                 focusInput();
               }}
-              className={`glass-pill min-h-[2.3rem] font-mono text-[11px] ${
+              className={`glass-pill min-h-[2.3rem] text-[11px] ${
                 harakatMode === "plain" ? "border-[var(--accent-line)] text-[var(--accent-strong)]" : ""
               }`}
               title="Toggle vowel marks (Full / Plain)"
@@ -1213,7 +1213,7 @@ export function NateqTypingTrainer({
                 focusInput();
               }}
               aria-pressed={inkEnabled}
-              className={`glass-pill min-h-[2.3rem] font-mono text-[11px] ${
+              className={`glass-pill min-h-[2.3rem] text-[11px] ${
                 inkEnabled
                   ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)] shadow-[0_0_18px_-4px_var(--accent-glow)]"
                   : ""
@@ -1235,7 +1235,7 @@ export function NateqTypingTrainer({
                 focusInput();
               }}
               aria-pressed={autoAdvance}
-              className={`glass-pill min-h-[2.3rem] font-mono text-[11px] ${
+              className={`glass-pill min-h-[2.3rem] text-[11px] ${
                 autoAdvance ? "border-[var(--accent-line)] text-[var(--accent-strong)]" : ""
               }`}
               title="Auto-advance immediately on exact match (otherwise Space / Enter)"
@@ -1252,7 +1252,7 @@ export function NateqTypingTrainer({
         <div className="grid grid-cols-4 items-center gap-3 px-4 py-2.5 sm:grid-cols-[repeat(4,minmax(3.5rem,auto))_minmax(8rem,1fr)] sm:gap-6 sm:px-5">
           <div className={`flex flex-col transition-opacity duration-200 ${hasStartedTyping ? "" : "opacity-55"}`}>
             <span
-              className={`font-mono text-lg font-medium tabular-nums leading-tight ${
+              className={`text-lg font-medium tabular-nums leading-tight ${
                 liveWpm != null ? "text-[var(--accent)] drop-shadow-[0_0_14px_var(--accent-glow)]" : "text-[var(--text-soft)]"
               }`}
             >
@@ -1265,7 +1265,7 @@ export function NateqTypingTrainer({
 
           <div className={`flex flex-col transition-opacity duration-200 ${hasStartedTyping ? "" : "opacity-55"}`}>
             <span
-              className={`font-mono text-lg font-medium tabular-nums leading-tight ${
+              className={`text-lg font-medium tabular-nums leading-tight ${
                 liveAccuracy == null
                   ? "text-[var(--text-soft)]"
                   : liveAccuracy < 90
@@ -1282,7 +1282,7 @@ export function NateqTypingTrainer({
 
           <div className={`flex flex-col transition-opacity duration-200 ${hasStartedTyping ? "" : "opacity-55"}`}>
             <span
-              className={`font-mono text-lg font-medium tabular-nums leading-tight ${
+              className={`text-lg font-medium tabular-nums leading-tight ${
                 streak > 0 ? "text-[var(--text)]" : "text-[var(--text-soft)]"
               }`}
             >
@@ -1294,7 +1294,7 @@ export function NateqTypingTrainer({
           </div>
 
           <div className={`flex flex-col transition-opacity duration-200 ${hasStartedTyping ? "" : "opacity-55"}`}>
-            <span className="font-mono text-lg font-medium tabular-nums leading-tight text-[var(--text-soft)]">
+            <span className="text-lg font-medium tabular-nums leading-tight text-[var(--text-soft)]">
               {status === "ready" ? "-" : formatLiveTime(elapsedMs)}
             </span>
             <span className="text-[10px] font-medium uppercase tracking-[0.13em] text-[var(--faint)]">
@@ -1303,7 +1303,7 @@ export function NateqTypingTrainer({
           </div>
 
           <div className="col-span-4 flex items-center justify-between gap-2 sm:col-span-1 sm:justify-end">
-            <span className="font-mono text-[11px] tabular-nums text-[var(--muted)]">
+            <span className="text-[11px] tabular-nums text-[var(--muted)]">
               {completedCount} / {roundExercises.length}
             </span>
             {syncWarning && (
@@ -1342,7 +1342,7 @@ export function NateqTypingTrainer({
         onClick={focusInput}
       >
         {/* Top-left/right subtle stage metadata */}
-        <div className="mb-3 flex w-full items-center justify-between text-[11px] font-mono text-[var(--faint)]">
+        <div className="mb-3 flex w-full items-center justify-between text-[11px] tabular-nums text-[var(--faint)]">
           <span className="uppercase tracking-[0.14em]">
             {index + 1} / {roundExercises.length} · {getTrackMeta(dialectId).shortName.toLowerCase()}
           </span>
@@ -1472,7 +1472,7 @@ export function NateqTypingTrainer({
             } ${
               scriptMode === "arabic"
                 ? "font-[var(--font-arabic)] text-[clamp(1.75rem,1.35rem+1.2vw,2.3rem)] font-semibold tracking-normal"
-                : "font-mono text-[clamp(1.3rem,1.05rem+0.85vw,1.7rem)] tracking-[0.11em]"
+                : "text-[clamp(1.3rem,1.05rem+0.85vw,1.7rem)] font-medium tracking-[0.06em]"
             }`}
           >
             {scriptMode === "latin" ? (
@@ -1608,7 +1608,7 @@ export function NateqTypingTrainer({
               ))}
             </div>
             {roundExercises.length - (index + 1 + upcomingWords.length) > 0 && (
-              <span className="shrink-0 whitespace-nowrap font-mono text-[11px] tabular-nums text-[var(--faint)]" dir="ltr">
+              <span className="shrink-0 whitespace-nowrap text-[11px] tabular-nums text-[var(--faint)]" dir="ltr">
                 +{roundExercises.length - (index + 1 + upcomingWords.length)}
               </span>
             )}
@@ -1632,7 +1632,7 @@ export function NateqTypingTrainer({
             {/* Hero WPM Figure */}
             <div className="mb-4 flex items-baseline justify-center gap-2.5">
               <span
-                className="font-mono font-normal tabular-nums leading-[0.95] tracking-[-0.07em] text-[var(--accent)]"
+                className="font-normal tabular-nums leading-[0.95] tracking-[-0.05em] text-[var(--accent)]"
                 style={{
                   fontSize: "clamp(4rem, 9vw, 6.2rem)",
                   textShadow: "0 0 50px var(--accent-glow)",
@@ -1666,7 +1666,7 @@ export function NateqTypingTrainer({
                   Accuracy
                 </span>
                 <strong
-                  className={`font-mono text-lg font-medium tabular-nums ${
+                  className={`text-lg font-medium tabular-nums ${
                     finalMetrics.accuracy < 90 ? "text-[var(--error-strong)]" : "text-[var(--text)]"
                   }`}
                 >
@@ -1677,7 +1677,7 @@ export function NateqTypingTrainer({
                 <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--faint)]">
                   Consistency
                 </span>
-                <strong className="font-mono text-lg font-medium tabular-nums text-[var(--text)]">
+                <strong className="text-lg font-medium tabular-nums text-[var(--text)]">
                   {finalMetrics.consistency}%
                 </strong>
               </div>
@@ -1685,7 +1685,7 @@ export function NateqTypingTrainer({
                 <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--faint)]">
                   Total Time
                 </span>
-                <strong className="font-mono text-lg font-medium tabular-nums text-[var(--text)]">
+                <strong className="text-lg font-medium tabular-nums text-[var(--text)]">
                   {formatResultTime(finalMetrics.durationMs)}
                 </strong>
               </div>
@@ -1693,7 +1693,7 @@ export function NateqTypingTrainer({
                 <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--faint)]">
                   Best Streak
                 </span>
-                <strong className="font-mono text-lg font-medium tabular-nums text-[var(--text)]">
+                <strong className="text-lg font-medium tabular-nums text-[var(--text)]">
                   {finalMetrics.bestStreak}
                 </strong>
               </div>
@@ -1713,7 +1713,7 @@ export function NateqTypingTrainer({
                     }`}
                   >
                     Mistakes{" "}
-                    <span className="ml-1 font-mono text-[var(--error-strong)]">
+                    <span className="ml-1 tabular-nums text-[var(--error-strong)]">
                       {missedEntries.length}
                     </span>
                   </button>
@@ -1727,7 +1727,7 @@ export function NateqTypingTrainer({
                     }`}
                   >
                     All Words{" "}
-                    <span className="ml-1 font-mono text-[var(--faint)]">
+                    <span className="ml-1 tabular-nums text-[var(--faint)]">
                       {reviewLog.length}
                     </span>
                   </button>
@@ -1773,17 +1773,17 @@ export function NateqTypingTrainer({
                                 {entry.exercise.expectedArabic}
                               </span>
                             )}
-                            <span className="font-mono text-xs text-[var(--faint)]">→</span>
+                            <span className="text-xs text-[var(--faint)]">→</span>
                             {isMissed && entry.userAnswer && entry.userAnswer !== entry.accepted[0] && (
-                              <span className="rounded bg-[var(--error-soft)] px-1.5 py-0.5 font-mono text-xs text-[var(--error)] line-through decoration-[var(--error-line)]">
+                              <span className="rounded bg-[var(--error-soft)] px-1.5 py-0.5 text-xs text-[var(--error)] line-through decoration-[var(--error-line)]">
                                 {entry.userAnswer}
                               </span>
                             )}
-                            <code className="rounded border border-[var(--border)] bg-white/[0.04] px-1.5 py-0.5 font-mono text-xs text-[var(--text-soft)]">
+                            <code className="rounded border border-[var(--border)] bg-white/[0.04] px-1.5 py-0.5 font-sans text-xs text-[var(--text-soft)]">
                               {entry.accepted[0] || entry.exercise.expectedTranslit[0] || entry.exercise.expectedPlain}
                             </code>
                           </div>
-                          <span className="font-mono text-[10px] tabular-nums text-[var(--faint)]">
+                          <span className="text-[10px] tabular-nums text-[var(--faint)]">
                             {(entry.responseMs / 1000).toFixed(1)}s
                           </span>
                         </div>

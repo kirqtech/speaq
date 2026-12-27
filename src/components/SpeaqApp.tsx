@@ -25,6 +25,7 @@ import { AuthGate } from "./AuthGate";
 import { aiFetch, clearStoredByokKey } from "@/lib/ai/client";
 import { persistDialectPreference } from "@/lib/auth-client";
 import { TTS_FALLBACK_EVENT, type TtsFallbackNoticeDetail } from "@/lib/audio/web-speech";
+import { unlockTactileAudio } from "@/lib/audio/tactile";
 import { DailyRing } from "./DailyRing";
 import { useBackGestureStack } from "@/hooks/useBackGestureStack";
 import { useKeyboardOffset } from "@/hooks/useKeyboardOffset";
@@ -172,6 +173,17 @@ export function SpeaqApp() {
 
   // Track visualViewport for soft-keyboard offset (--kb-offset / data-kb-open)
   useKeyboardOffset();
+
+  // Unlock Web Audio tactile feedback reliably on first user tap (iOS Safari / PWA)
+  useEffect(() => {
+    const onFirstPointerDown = () => {
+      unlockTactileAudio();
+    };
+    window.addEventListener("pointerdown", onFirstPointerDown, { passive: true, once: true });
+    return () => {
+      window.removeEventListener("pointerdown", onFirstPointerDown);
+    };
+  }, []);
 
   // Manage LIFO history stack so Android/iOS swipe-back closes overlays cleanly
   useBackGestureStack([
@@ -646,7 +658,7 @@ export function SpeaqApp() {
                   {id === "today" && dueCount > 0 && (
                     <span
                       aria-label={`${dueCount} due`}
-                      className="rounded-full bg-[var(--accent)] px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none tabular-nums text-[var(--ink-on-accent)]"
+                      className="rounded-full bg-[var(--accent)] px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums text-[var(--ink-on-accent)]"
                     >
                       {dueBadgeText}
                     </span>
@@ -706,7 +718,7 @@ export function SpeaqApp() {
             title="Cheat sheet (? or F1)"
             aria-label="Cheat sheet"
           >
-            <span className="font-mono text-[0.82rem]">?</span>
+            <span className="text-[0.82rem] font-medium">?</span>
           </button>
 
           <button
@@ -871,7 +883,7 @@ export function SpeaqApp() {
                     {id === "today" && dueCount > 0 && (
                       <span
                         aria-label={`${dueCount} due`}
-                        className="absolute -top-1.5 -right-2.5 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-[var(--accent)] px-1 font-mono text-[9px] font-semibold leading-none tabular-nums text-[var(--ink-on-accent)] shadow-sm"
+                        className="absolute -top-1.5 -right-2.5 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[9px] font-semibold leading-none tabular-nums text-[var(--ink-on-accent)] shadow-sm"
                       >
                         {dueBadgeText}
                       </span>
