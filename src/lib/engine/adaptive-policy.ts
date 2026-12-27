@@ -1,5 +1,6 @@
 import { estimateRetrievability } from "@/lib/fsrs/scheduler";
 import { getDiagnosticsForTrack } from "@/lib/languages/registry";
+import type { PackFeatures } from "@/lib/languages/types";
 
 export interface FsrsSnapshot {
   lexemeId: string;
@@ -41,6 +42,27 @@ export const STAGE_LABELS: Record<number, { short: string; name: string; focus: 
   4: { short: "Plain", name: "Street Reading", focus: "Adaptive harakat fade, fixed cloze & speed recall (85% gate)" },
   5: { short: "Produce", name: "Real Production", focus: "Scaffolded free recall & translation with live coaching" },
 };
+
+export function getStageLabel(
+  stage: number,
+  features?: Pick<PackFeatures, "hasHarakatFading" | "hasMorphologyLab">
+): { short: string; name: string; focus: string } {
+  if (stage === 2 && features && !features.hasMorphologyLab) {
+    return {
+      short: "Build",
+      name: "Build & Apply",
+      focus: "Phrase tiles, verb forms & guided typing from the unit",
+    };
+  }
+  if (stage === 4 && features && !features.hasHarakatFading) {
+    return {
+      short: "Speed",
+      name: "Fluency & Recall",
+      focus: "Context cloze, speed recall & active phrasing (85% gate)",
+    };
+  }
+  return STAGE_LABELS[stage] ?? STAGE_LABELS[1]!;
+}
 
 /**
  * Computes an RL/UCB-inspired weakness priority score for every lexeme so the

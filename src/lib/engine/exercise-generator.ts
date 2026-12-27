@@ -12,14 +12,13 @@ import {
   type CliticSurgeryTemplate,
 } from "@/lib/arabic/morphology-engine";
 import {
-  applyHarakatStage,
   buildProgressiveHints,
   buildTokens,
   generateTokenSolutions,
   getArabiziLegend,
   stripArabicDiacritics,
-  tokenizeArabicSentence,
 } from "@/lib/arabic/translit";
+import type { LanguagePack } from "@/lib/languages/types";
 import type {
   ExerciseItem,
   ExerciseKind,
@@ -133,10 +132,17 @@ const CLITIC_ROLE_RANK: Record<
   neg_close: 5,
 };
 
-function lexemeDedupeKeys(item: LexemeRow): string[] {
-  return [
+function tokenizeForTiles(pack: LanguagePack, text: string): string[] {
+  return pack.scriptAdapter.tokenizeTiles
+    ? pack.scriptAdapter.tokenizeTiles(text)
+    : pack.scriptAdapter.tokenizeSentence(text);
+}
+
+function makeDedupeKeys(trackId?: TrackId): (item: LexemeRow) => string[] {
+  const pack = getPackForTrack(trackId);
+  return (item: LexemeRow) => [
     `en:${item.translationEn.trim().toLowerCase()}`,
-    `ar:${stripArabicDiacritics(item.arabicPlain).trim().toLowerCase()}`,
+    `ar:${pack.scriptAdapter.normalizeForComparison(item.arabicPlain || item.arabicVoweled)}`,
   ];
 }
 
@@ -206,12 +212,57 @@ export function allowedVerbTensesForUnit(
 function makeDisplayArabic(
   item: LexemeRow,
   harakatStage: number,
-  harakatMode: "adaptive" | "full" | "plain"
+  harakatMode: "adaptive" | "full" | "plain",
+  trackId?: TrackId
 ) {
-  return applyHarakatStage(item.arabicVoweled, item.arabicPlain, harakatStage, harakatMode);
+  const pack = getPackForTrack(trackId);
+  if (pack.scriptAdapter.applyDisplayFade) {
+    return pack.scriptAdapter.applyDisplayFade(
+      item.arabicVoweled,
+      item.arabicPlain,
+      harakatStage,
+      harakatMode
+    );
+  }
+  return item.arabicVoweled;
+}
+
+function buildGenericProgressiveHints(target: string): {
+  nudge: string;
+  skeleton: string;
+  full: string;
+} {
+  const full = target.trim();
+  const words = full.split(/\s+/).filter(Boolean);
+  const firstWord = words[0] ?? "";
+  const startChunk = firstWord.slice(0, Math.min(2, firstWord.length));
+  const wordLabel = words.length === 1 ? "1 word" : `${words.length} words`;
+  const skeleton = words
+    .map((w) => {
+      if (w.length <= 2) return w[0] + "_".repeat(Math.max(0, w.length - 1));
+      const keepStart = w.slice(0, 1);
+      const keepEnd = w.length >= 4 ? w.slice(-1) : "";
+      const middle = "_".repeat(Math.max(1, w.length - keepStart.length - keepEnd.length));
+      return `${keepStart}${middle}${keepEnd}`;
+    })
+    .join(" ");
+
+  return {
+    nudge: `Starts with "${startChunk}…" · ${wordLabel}`,
+    skeleton,
+    full,
+  };
 }
 
 function makeHintMeta(arabicVoweled: string, translit: string | undefined, dialectId: TrackId) {
+  const pack = getPackForTrack(dialectId);
+  if (!pack.features.hasArabizi) {
+    const hintTarget = arabicVoweled.trim() || translit?.trim() || "";
+    if (!hintTarget) return {};
+    return {
+      hintLevels: buildGenericProgressiveHints(hintTarget),
+    };
+  }
   if (!translit) return {};
   const arDialect: DialectId = dialectId === "shami" ? "shami" : "algerian";
   const legend = getArabiziLegend(arabicVoweled, translit);
@@ -229,7 +280,8 @@ export function isExerciseKindSupported(
   trackId: string | null | undefined,
   kind: ExerciseKind
 ): boolean {
-  const { features } = getPackForTrack(trackId);
+  const pack = getPackForTrack(trackId);
+  const { features } = pack;
   switch (kind) {
     case "minimal_pair_snipe":
       return features.hasMinimalPairs;
@@ -240,6 +292,11 @@ export function isExerciseKindSupported(
     case "type_arabizi":
     case "dictation_arabizi":
       return features.hasArabizi;
+    case "type_arabic":
+      return pack.script === "arabic";
+    case "type_target":
+    case "dictation":
+      return true;
     case "contrast_pick":
     case "register_swap":
       return features.hasDialectContrast;
@@ -269,48 +326,60 @@ export function buildLexemeExercise(params: {
   index: number;
 }): ExerciseItem {
   const { item, pool, dialectId, stageNumber = 1, harakatStage, harakatMode, index } = params;
-  const effectiveStage = stageNumber >= 4 ? Math.max(2, harakatStage) : harakatStage;
-  const displayAr = makeDisplayArabic(item, effectiveStage, harakatMode);
-  const words = tokenizeArabicSentence(item.arabicVoweled);
-  const exampleWords = item.exampleAr ? tokenizeArabicSentence(item.exampleAr) : [];
-  const itemPlainClean = stripArabicDiacritics(item.arabicPlain).trim();
+  const pack = getPackForTrack(dialectId);
+  const effectiveStage =
+    pack.features.hasHarakatFading && stageNumber >= 4 ? Math.max(2, harakatStage) : harakatStage;
+  const displayAr = makeDisplayArabic(item, effectiveStage, harakatMode, dialectId);
+  const words = tokenizeForTiles(pack, item.arabicVoweled);
+  const exampleWords = item.exampleAr ? tokenizeForTiles(pack, item.exampleAr) : [];
+  const itemPlainClean = pack.scriptAdapter.normalizeForComparison(
+    item.arabicPlain || item.arabicVoweled
+  );
   const canExactCloze =
     Boolean(item.exampleAr) &&
     words.length === 1 &&
     exampleWords.length >= 3 &&
-    exampleWords.some((w) => stripArabicDiacritics(w) === itemPlainClean);
+    exampleWords.some((w) => pack.scriptAdapter.normalizeForComparison(w) === itemPlainClean);
 
-  const pack = getPackForTrack(dialectId);
+  const typingKind: ExerciseKind = pack.features.hasArabizi ? "type_arabizi" : "type_target";
+  const nativeTypingKind: ExerciseKind = pack.features.hasArabizi ? "type_arabic" : "type_target";
   let kind: ExerciseKind;
   if (params.forceKind) {
-    kind = params.forceKind;
+    if (!isExerciseKindSupported(dialectId, params.forceKind)) {
+      kind =
+        params.forceKind === "dictation_arabizi"
+          ? "dictation"
+          : typingKind;
+    } else {
+      kind = params.forceKind;
+    }
     // Never force a broken cloze when the single target word isn't in exampleAr
     if (kind === "cloze" && !canExactCloze) {
-      kind = words.length >= 2 && words.length <= 8 ? "tile_build" : pack.features.hasArabizi ? "type_arabizi" : "meaning_choice";
+      kind = words.length >= 2 && words.length <= 8 ? "tile_build" : typingKind;
     }
   } else if (stageNumber <= 1) {
     const roll = index % 4;
     if (roll === 0) kind = "meaning_choice";
     else if (roll === 1) kind = "arabic_choice";
     else if (roll === 2 && words.length >= 2 && words.length <= 7) kind = "tile_build";
-    else kind = pack.features.hasArabizi ? "type_arabizi" : "meaning_choice";
+    else kind = typingKind;
   } else if (stageNumber === 2) {
     const roll = index % 5;
     if (roll === 0) kind = "arabic_choice";
-    else if (roll === 1) kind = pack.features.hasArabizi ? "type_arabizi" : "arabic_choice";
+    else if (roll === 1) kind = typingKind;
     else if (roll === 2 && words.length >= 2 && words.length <= 7) kind = "tile_build";
     else if (roll === 3 && canExactCloze) kind = "cloze";
     else kind = "meaning_choice";
   } else if (stageNumber === 3) {
     const roll = index % 5;
     if (roll === 0 && canExactCloze) kind = "cloze";
-    else if (roll === 1) kind = pack.features.hasArabizi ? "type_arabizi" : "meaning_choice";
+    else if (roll === 1) kind = typingKind;
     else if (roll === 2 && words.length >= 2 && words.length <= 8) kind = "tile_build";
-    else if (roll === 3) kind = "type_arabic";
+    else if (roll === 3) kind = nativeTypingKind;
     else kind = "arabic_choice";
   } else {
     const roll = index % 4;
-    if (roll === 0) kind = pack.features.hasArabizi ? "type_arabizi" : "type_arabic";
+    if (roll === 0) kind = typingKind;
     else if (roll === 1 && words.length >= 2 && words.length <= 8) kind = "tile_build";
     else if (roll === 2 && canExactCloze) kind = "cloze";
     else kind = "meaning_choice";
@@ -318,6 +387,7 @@ export function buildLexemeExercise(params: {
 
   const baseId = `${item.id}:${kind}:${index}:${Date.now().toString(36).slice(-4)}`;
   const hintMeta = makeHintMeta(item.arabicVoweled, item.translit[0], dialectId);
+  const dedupeFn = makeDedupeKeys(dialectId);
 
   if (kind === "meaning_choice") {
     const distractors = pickDistractors(
@@ -325,22 +395,26 @@ export function buildLexemeExercise(params: {
       item.id,
       3,
       (c) => c.pos === item.pos,
-      lexemeDedupeKeys,
-      new Set(lexemeDedupeKeys(item))
+      dedupeFn,
+      new Set(dedupeFn(item))
     );
     const options: ExerciseOption[] = shuffle([item, ...distractors]).map((c, optIdx) => ({
       id: `${baseId}:opt:${optIdx}:${c.id}`,
       label: c.translationEn,
       isCorrect: c.id === item.id,
     }));
+    const isPlainReading =
+      pack.features.hasHarakatFading && (effectiveStage >= 2 || harakatMode === "plain");
     return {
       id: baseId,
       kind,
-      skill: effectiveStage >= 2 || harakatMode === "plain" ? "reading_plain" : "recognition",
+      skill: isPlainReading ? "reading_plain" : "recognition",
       dialectId,
       lexemeId: item.id,
-      promptBadge: effectiveStage >= 2 || harakatMode === "plain" ? "Plain Reading" : "Meaning",
-      promptQuestion: "What does this mean in spoken speech?",
+      promptBadge: isPlainReading ? "Plain Reading" : "Meaning",
+      promptQuestion: pack.features.hasHarakatFading
+        ? "What does this mean in spoken speech?"
+        : `What does this mean in ${getTrackMeta(dialectId).shortName}?`,
       promptArabic: displayAr,
       promptArabicPlain: item.arabicPlain,
       promptArabicFull: item.arabicVoweled,
@@ -354,7 +428,7 @@ export function buildLexemeExercise(params: {
       expectedEn: item.translationEn,
       options,
       ...hintMeta,
-      invisibleInkEligible: true,
+      invisibleInkEligible: pack.features.hasHarakatFading,
       source: (item.source as ExerciseItem["source"]) ?? "speaq",
       regionNote: item.regionNote,
       exampleAr: item.exampleAr,
@@ -369,23 +443,24 @@ export function buildLexemeExercise(params: {
       item.id,
       3,
       (c) => c.kind === item.kind,
-      lexemeDedupeKeys,
-      new Set(lexemeDedupeKeys(item))
+      dedupeFn,
+      new Set(dedupeFn(item))
     );
     const options: ExerciseOption[] = shuffle([item, ...distractors]).map((c, optIdx) => ({
       id: `${baseId}:opt:${optIdx}:${c.id}`,
       label: c.translationEn,
-      arabic: makeDisplayArabic(c, effectiveStage, harakatMode),
+      arabic: makeDisplayArabic(c, effectiveStage, harakatMode, dialectId),
       arabicPlain: c.arabicPlain,
       isCorrect: c.id === item.id,
     }));
+    const targetLabel = pack.features.nativeScriptLabel ?? getTrackMeta(dialectId).shortName;
     return {
       id: baseId,
       kind,
       skill: "production",
       dialectId,
       lexemeId: item.id,
-      promptBadge: `Pick ${getTrackMeta(dialectId).shortName}`,
+      promptBadge: `Pick ${targetLabel}`,
       promptQuestion: `Which one means "${item.translationEn}"?`,
       promptEn: item.translationEn,
       grammarNote: item.notes ?? undefined,
@@ -408,16 +483,27 @@ export function buildLexemeExercise(params: {
 
   if (kind === "tile_build" && words.length >= 2) {
     const expectedOrder = words.map((w) =>
-      applyHarakatStage(w, stripArabicDiacritics(w), effectiveStage, harakatMode)
+      pack.scriptAdapter.applyDisplayFade
+        ? pack.scriptAdapter.applyDisplayFade(
+            w,
+            pack.scriptAdapter.stripDiacritics(w),
+            effectiveStage,
+            harakatMode
+          )
+        : w
     );
-    const seenTilePlain = new Set(expectedOrder.map((w) => stripArabicDiacritics(w).trim().toLowerCase()));
+    const seenTilePlain = new Set(
+      expectedOrder.map((w) => pack.scriptAdapter.normalizeForComparison(w))
+    );
     const distractorWords: string[] = [];
     for (const cand of shuffle(pool)) {
       if (distractorWords.length >= 3) break;
       if (cand.id === item.id) continue;
-      if (tokenizeArabicSentence(cand.arabicVoweled).length !== 1) continue;
-      const disp = makeDisplayArabic(cand, effectiveStage, harakatMode);
-      const plainKey = stripArabicDiacritics(cand.arabicPlain).trim().toLowerCase();
+      if (tokenizeForTiles(pack, cand.arabicVoweled).length !== 1) continue;
+      const disp = makeDisplayArabic(cand, effectiveStage, harakatMode, dialectId);
+      const plainKey = pack.scriptAdapter.normalizeForComparison(
+        cand.arabicPlain || cand.arabicVoweled
+      );
       if (!plainKey || seenTilePlain.has(plainKey)) continue;
       seenTilePlain.add(plainKey);
       distractorWords.push(disp);
@@ -435,7 +521,7 @@ export function buildLexemeExercise(params: {
       dialectId,
       lexemeId: item.id,
       promptBadge: "Build Phrase",
-      promptQuestion: `Build this in ${getTrackMeta(dialectId).shortName} (${getPackForTrack(dialectId).dir === "rtl" ? "right to left" : "left to right"}):`,
+      promptQuestion: `Build this in ${getTrackMeta(dialectId).shortName} (${pack.dir === "rtl" ? "right to left" : "left to right"}):`,
       promptEn: item.translationEn,
       promptArabicFull: item.arabicVoweled,
       grammarNote: item.notes ?? undefined,
@@ -458,41 +544,42 @@ export function buildLexemeExercise(params: {
   }
 
   if (kind === "cloze" && canExactCloze && item.exampleAr) {
-    const blankIdx = exampleWords.findIndex((w) => stripArabicDiacritics(w) === itemPlainClean);
-    const blankWordFull = exampleWords[blankIdx]!;
-    const blankDisplay = applyHarakatStage(
-      blankWordFull,
-      stripArabicDiacritics(blankWordFull),
-      effectiveStage,
-      harakatMode
+    const blankIdx = exampleWords.findIndex(
+      (w) => pack.scriptAdapter.normalizeForComparison(w) === itemPlainClean
     );
-    const before = exampleWords
-      .slice(0, blankIdx)
-      .map((w) => applyHarakatStage(w, stripArabicDiacritics(w), effectiveStage, harakatMode))
-      .join(" ");
-    const after = exampleWords
-      .slice(blankIdx + 1)
-      .map((w) => applyHarakatStage(w, stripArabicDiacritics(w), effectiveStage, harakatMode))
-      .join(" ");
+    const blankWordFull = exampleWords[blankIdx]!;
+    const fadeToken = (w: string) =>
+      pack.scriptAdapter.applyDisplayFade
+        ? pack.scriptAdapter.applyDisplayFade(
+            w,
+            pack.scriptAdapter.stripDiacritics(w),
+            effectiveStage,
+            harakatMode
+          )
+        : w;
+    const blankDisplay = fadeToken(blankWordFull);
+    const before = exampleWords.slice(0, blankIdx).map(fadeToken).join(" ");
+    const after = exampleWords.slice(blankIdx + 1).map(fadeToken).join(" ");
 
-    const blankPlain = stripArabicDiacritics(blankWordFull);
+    const blankPlain = pack.scriptAdapter.stripDiacritics(blankWordFull);
     const arDialect: DialectId = dialectId === "shami" ? "shami" : "algerian";
-    const blankTrFallback =
-      item.translit[0] ?? generateTokenSolutions(buildTokens(blankWordFull, {}, arDialect), 1)[0] ?? "";
+    const blankTrFallback = pack.features.hasArabizi
+      ? item.translit[0] ?? generateTokenSolutions(buildTokens(blankWordFull, {}, arDialect), 1)[0] ?? ""
+      : item.translit[0] ?? blankPlain;
     const distractors = pickDistractors(
       pool,
       item.id,
       3,
-      (c) => c.pos === item.pos && tokenizeArabicSentence(c.arabicVoweled).length === 1,
-      lexemeDedupeKeys,
+      (c) => c.pos === item.pos && tokenizeForTiles(pack, c.arabicVoweled).length === 1,
+      dedupeFn,
       new Set([
-        `ar:${blankPlain.toLowerCase()}`,
-        ...lexemeDedupeKeys(item),
+        `ar:${pack.scriptAdapter.normalizeForComparison(blankPlain)}`,
+        ...dedupeFn(item),
       ])
     ).map((c, optIdx) => ({
       id: `${baseId}:opt:d:${optIdx}:${c.id}`,
       label: c.translationEn,
-      arabic: makeDisplayArabic(c, effectiveStage, harakatMode),
+      arabic: makeDisplayArabic(c, effectiveStage, harakatMode, dialectId),
       arabicPlain: c.arabicPlain,
       isCorrect: false,
     }));
@@ -511,7 +598,7 @@ export function buildLexemeExercise(params: {
     return {
       id: baseId,
       kind: "cloze",
-      skill: effectiveStage >= 2 ? "reading_plain" : "recognition",
+      skill: pack.features.hasHarakatFading && effectiveStage >= 2 ? "reading_plain" : "recognition",
       dialectId,
       lexemeId: item.id,
       promptBadge: "Fill the Gap",
@@ -536,7 +623,16 @@ export function buildLexemeExercise(params: {
     };
   }
 
-  if (kind === "type_arabic") {
+  if (kind === "dictation" || (kind === "dictation_arabizi" && pack.features.hasArabizi)) {
+    return buildDictationExercise({
+      item,
+      dialectId,
+      index,
+      harakatStage: effectiveStage,
+    });
+  }
+
+  if (kind === "type_arabic" && pack.script === "arabic") {
     return {
       id: baseId,
       kind: "type_arabic",
@@ -545,6 +641,38 @@ export function buildLexemeExercise(params: {
       lexemeId: item.id,
       promptBadge: "Type Arabic",
       promptQuestion: "Type this in Arabic (harakat optional):",
+      promptEn: item.translationEn,
+      promptArabicFull: item.arabicVoweled,
+      promptTranslit: item.translit[0],
+      grammarNote: item.notes ?? undefined,
+      literalGloss: item.literalGloss ?? null,
+      harakatStage: effectiveStage,
+      expectedArabic: item.arabicVoweled,
+      expectedPlain: item.arabicPlain,
+      expectedTranslit: item.translit,
+      expectedEn: item.translationEn,
+      ...hintMeta,
+      invisibleInkEligible: false,
+      source: (item.source as ExerciseItem["source"]) ?? "speaq",
+      regionNote: item.regionNote,
+      exampleAr: item.exampleAr,
+      exampleTr: item.exampleTr,
+      exampleEn: item.exampleEn,
+    };
+  }
+
+  if (kind === "type_target" || !pack.features.hasArabizi) {
+    const targetLabel = pack.features.nativeScriptLabel ?? getTrackMeta(dialectId).shortName;
+    return {
+      id: baseId,
+      kind: "type_target",
+      skill: "production",
+      dialectId,
+      lexemeId: item.id,
+      promptBadge: `Type ${targetLabel}`,
+      promptQuestion: pack.features.hasTranslitMode
+        ? `Type this in ${targetLabel} or ${pack.features.translitLabel ?? "Latin"}:`
+        : `Type this in ${targetLabel}:`,
       promptEn: item.translationEn,
       promptArabicFull: item.arabicVoweled,
       promptTranslit: item.translit[0],
@@ -604,6 +732,13 @@ export function buildVerbDrillExercise(params: {
   allowedTenses?: Array<"present" | "past" | "negatedPresent" | "negatedPast" | "imperative" | "participle">;
 }): ExerciseItem | null {
   const { verb, dialectId, index, harakatMode, allowedTenses } = params;
+  const pack = getPackForTrack(dialectId);
+  const pronounLabels = pack.morphology?.pronounLabels ?? PRONOUN_LABELS;
+  const fadeVerbForm = (ar: string, plain: string) =>
+    pack.scriptAdapter.applyDisplayFade
+      ? pack.scriptAdapter.applyDisplayFade(ar, plain, 0, harakatMode)
+      : ar;
+
   const candidateTenses =
     allowedTenses ?? (["present", "past", "negatedPresent", "negatedPast", "imperative", "participle"] as const);
   const tenses = candidateTenses.filter(
@@ -625,8 +760,8 @@ export function buildVerbDrillExercise(params: {
       if (sameVerbDistractors.some((d) => d.arabicPlain === form.plain)) continue;
       sameVerbDistractors.push({
         id: `${verb.id}-${t}-${p}`,
-        label: `${PRONOUN_LABELS[p] ?? p} · ${TENSE_LABELS[t] ?? t}`,
-        arabic: applyHarakatStage(form.ar, form.plain, 0, harakatMode),
+        label: `${pronounLabels[p] ?? p} · ${TENSE_LABELS[t] ?? t}`,
+        arabic: fadeVerbForm(form.ar, form.plain),
         arabicPlain: form.plain,
         isCorrect: false,
       });
@@ -637,11 +772,11 @@ export function buildVerbDrillExercise(params: {
   if (distractors.length < 2) return null;
 
   const baseVerbId = `verb:${verb.id}:${tense}:${pronoun}:${index}`;
-  const targetDisplay = applyHarakatStage(target.ar, target.plain, 0, harakatMode);
+  const targetDisplay = fadeVerbForm(target.ar, target.plain);
   const options: ExerciseOption[] = shuffle([
     {
       id: `${baseVerbId}:opt:correct`,
-      label: `${PRONOUN_LABELS[pronoun] ?? pronoun} · ${TENSE_LABELS[tense] ?? tense}`,
+      label: `${pronounLabels[pronoun] ?? pronoun} · ${TENSE_LABELS[tense] ?? tense}`,
       arabic: targetDisplay,
       arabicPlain: target.plain,
       isCorrect: true,
@@ -659,7 +794,7 @@ export function buildVerbDrillExercise(params: {
     dialectId,
     lexemeId: verb.lexemeId ?? verb.id,
     promptBadge: `Verb · ${TENSE_LABELS[tense] ?? tense}`,
-    promptQuestion: `Pick "${verb.meaningEn}" for ${PRONOUN_LABELS[pronoun] ?? pronoun}`,
+    promptQuestion: `Pick "${verb.meaningEn}" for ${pronounLabels[pronoun] ?? pronoun}`,
     promptArabic: verb.lemmaAr,
     promptArabicPlain: verb.lemmaPlain,
     promptArabicFull: verb.lemmaAr,
@@ -669,13 +804,13 @@ export function buildVerbDrillExercise(params: {
     expectedArabic: target.ar,
     expectedPlain: target.plain,
     expectedTranslit: [target.tr],
-    expectedEn: `${PRONOUN_LABELS[pronoun] ?? pronoun} — ${verb.meaningEn}`,
+    expectedEn: `${pronounLabels[pronoun] ?? pronoun} — ${verb.meaningEn}`,
     options,
     ...makeHintMeta(target.ar, target.tr, dialectId),
     verbMeta: {
       lemmaAr: verb.lemmaAr,
       meaningEn: verb.meaningEn,
-      pronounLabel: PRONOUN_LABELS[pronoun] ?? pronoun,
+      pronounLabel: pronounLabels[pronoun] ?? pronoun,
       tenseLabel: TENSE_LABELS[tense] ?? tense,
     },
     invisibleInkEligible: false,
@@ -771,14 +906,22 @@ export function buildFreeTranslateExercise(params: {
   unitNumber?: number;
 }): ExerciseItem {
   const { item, dialectId, index, unitNumber = 4 } = params;
-  const exampleWordCount = item.exampleAr ? tokenizeArabicSentence(item.exampleAr).length : 0;
+  const pack = getPackForTrack(dialectId);
+  const exampleWordCount = item.exampleAr ? tokenizeForTiles(pack, item.exampleAr).length : 0;
   const useExample =
     Boolean(item.exampleAr && item.exampleEn) && unitNumber >= 4 && exampleWordCount > 0 && exampleWordCount <= 6;
   const expAr = useExample ? item.exampleAr! : item.arabicVoweled;
-  const expPlain = useExample ? (item.examplePlain ?? stripArabicDiacritics(expAr)) : item.arabicPlain;
+  const expPlain = useExample
+    ? (item.examplePlain ?? pack.scriptAdapter.stripDiacritics(expAr))
+    : item.arabicPlain;
   const expTr = useExample && item.exampleTr ? [item.exampleTr] : item.translit;
   const expEn = useExample ? item.exampleEn! : item.translationEn;
   const dialectLabel = getTrackMeta(dialectId).shortName;
+  const scriptHint = pack.features.hasArabizi
+    ? " (Arabic or Arabizi)"
+    : pack.features.hasTranslitMode
+      ? ` (${pack.features.nativeScriptLabel ?? "Native"} or ${pack.features.translitLabel ?? "Latin"})`
+      : "";
 
   return {
     id: `free:${item.id}:${index}`,
@@ -788,13 +931,19 @@ export function buildFreeTranslateExercise(params: {
     lexemeId: item.id,
     promptBadge: unitNumber <= 2 ? "Free Recall" : "Production",
     promptQuestion: useExample
-      ? `Say this in natural ${dialectLabel} (Arabic or Arabizi):`
-      : `Recall & type in ${dialectLabel} (Arabic or Arabizi):`,
+      ? `Say this in natural ${dialectLabel}${scriptHint}:`
+      : `Recall & type in ${dialectLabel}${scriptHint}:`,
     promptEn: expEn,
     promptArabicFull: expAr,
     grammarNote: useExample ? `Key word: ${item.translationEn}` : (item.notes ?? undefined),
     literalGloss: useExample ? null : (item.literalGloss ?? null),
-    harakatStage: unitNumber <= 2 ? 0 : unitNumber === 3 ? 1 : 2,
+    harakatStage: pack.features.hasHarakatFading
+      ? unitNumber <= 2
+        ? 0
+        : unitNumber === 3
+          ? 1
+          : 2
+      : 0,
     expectedArabic: expAr,
     expectedPlain: expPlain,
     expectedTranslit: expTr,
@@ -820,8 +969,9 @@ export function buildTeachCard(params: {
   waveInfo?: ExerciseItem["waveInfo"];
 }): ExerciseItem {
   const { item, dialectId, index, waveInfo } = params;
+  const pack = getPackForTrack(dialectId);
   const tr = item.translit[0] ?? "";
-  const legend = getArabiziLegend(item.arabicVoweled, tr);
+  const legend = pack.features.hasArabizi ? getArabiziLegend(item.arabicVoweled, tr) : [];
 
   return {
     id: `teach:${item.id}:${index}`,
@@ -830,7 +980,9 @@ export function buildTeachCard(params: {
     dialectId,
     lexemeId: item.id,
     promptBadge: "Learn",
-    promptQuestion: "Connect script, sound & meaning — no test yet:",
+    promptQuestion: pack.features.hasArabizi
+      ? "Connect script, sound & meaning — no test yet:"
+      : "See it, hear it, and lock in the meaning — no test yet:",
     promptArabic: item.arabicVoweled,
     promptArabicPlain: item.arabicPlain,
     promptArabicFull: item.arabicVoweled,
@@ -907,11 +1059,13 @@ export function buildGuidedZeroStage1Sequence(params: {
   };
 
   // Safe distractor pool: strictly this skill + caller-provided already-seen items
+  const pack = getPackForTrack(dialectId);
+  const targetLabel = pack.features.nativeScriptLabel ?? getTrackMeta(dialectId).shortName;
   const safePool = pool.length >= 4 ? pool : items;
   const out: ExerciseItem[] = [];
   let seqIdx = 0;
 
-  // Step 1 & 2: Micro-waves of 2 items (Teach -> Meaning Check -> Reverse Arabic Pick)
+  // Step 1 & 2: Micro-waves of 2 items (Teach -> Meaning Check -> Reverse Pick)
   for (let i = 0; i < focus.length; i += 2) {
     const pair = focus.slice(i, i + 2);
 
@@ -939,7 +1093,7 @@ export function buildGuidedZeroStage1Sequence(params: {
       });
     }
 
-    // Reverse Arabic recognition for EVERY item in the pair (never skip pair[1]!)
+    // Reverse target recognition for EVERY item in the pair (never skip pair[1]!)
     for (const item of pair) {
       out.push({
         ...buildLexemeExercise({
@@ -952,18 +1106,19 @@ export function buildGuidedZeroStage1Sequence(params: {
           forceKind: "arabic_choice",
           index: seqIdx++,
         }),
-        promptBadge: "Pick Arabic",
+        promptBadge: `Pick ${targetLabel}`,
         reinforcementSource: "current",
       });
     }
   }
 
-  // Step 3: Gentle interleaved production wrap-up (tile_build for phrases, scaffolded Arabizi for single words!)
+  // Step 3: Gentle interleaved production wrap-up (tile_build for phrases, scaffolded typing for single words!)
   // In Unit 0, keep active typing gentle (at most 2 single-word items with full hints available).
   const wrapTargets = shuffle(focus).slice(0, Math.min(unitNumber === 0 ? 2 : 3, focus.length));
+  const typingKind: ExerciseKind = pack.features.hasArabizi ? "type_arabizi" : "type_target";
   for (const item of wrapTargets) {
-    const wordCount = tokenizeArabicSentence(item.arabicVoweled).length;
-    const kind: ExerciseKind = wordCount >= 2 ? "tile_build" : "type_arabizi";
+    const wordCount = tokenizeForTiles(pack, item.arabicVoweled).length;
+    const kind: ExerciseKind = wordCount >= 2 ? "tile_build" : typingKind;
     out.push({
       ...buildLexemeExercise({
         item,
@@ -975,7 +1130,12 @@ export function buildGuidedZeroStage1Sequence(params: {
         forceKind: kind,
         index: seqIdx++,
       }),
-      promptBadge: kind === "tile_build" ? "Build It" : "Type Sound",
+      promptBadge:
+        kind === "tile_build"
+          ? "Build It"
+          : pack.features.hasArabizi
+            ? "Type Sound"
+            : `Type ${targetLabel}`,
       reinforcementSource: "current",
     });
   }
@@ -1006,25 +1166,29 @@ export function buildAudioFirstExercise(params: {
     reinforcementSource = "current",
   } = params;
   const baseId = `audio:${item.id}:${index}:${Date.now().toString(36).slice(-4)}`;
+  const pack = getPackForTrack(dialectId);
+  const dedupeFn = makeDedupeKeys(dialectId);
   const distractors = pickDistractors(
     pool,
     item.id,
     3,
     (c) => c.pos === item.pos,
-    lexemeDedupeKeys,
-    new Set(lexemeDedupeKeys(item))
+    dedupeFn,
+    new Set(dedupeFn(item))
   );
   const options: ExerciseOption[] = shuffle([item, ...distractors]).map((c, optIdx) => ({
     id: `${baseId}:opt:${optIdx}:${c.id}`,
     label: c.translationEn,
     isCorrect: c.id === item.id,
   }));
-  const displayAr = applyHarakatStage(
-    item.arabicVoweled,
-    item.arabicPlain,
-    harakatStage,
-    harakatMode
-  );
+  const displayAr = pack.scriptAdapter.applyDisplayFade
+    ? pack.scriptAdapter.applyDisplayFade(
+        item.arabicVoweled,
+        item.arabicPlain,
+        harakatStage,
+        harakatMode
+      )
+    : item.arabicVoweled;
 
   return {
     id: baseId,
@@ -1149,15 +1313,22 @@ export function buildDictationExercise(params: {
     reinforcementSource = "current",
   } = params;
   const baseId = `dict:${item.id}:${index}:${Date.now().toString(36).slice(-4)}`;
+  const pack = getPackForTrack(dialectId);
+  const isArabizi = pack.features.hasArabizi;
+  const targetLabel = pack.features.nativeScriptLabel ?? getTrackMeta(dialectId).shortName;
 
   return {
     id: baseId,
-    kind: "dictation_arabizi",
+    kind: isArabizi ? "dictation_arabizi" : "dictation",
     skill: "listening",
     dialectId,
     lexemeId: item.id,
     promptBadge: "Dictation",
-    promptQuestion: "Listen and transcribe what you hear in Arabizi:",
+    promptQuestion: isArabizi
+      ? "Listen and transcribe what you hear in Arabizi:"
+      : pack.features.hasTranslitMode
+        ? `Listen and type what you hear (${targetLabel} or ${pack.features.translitLabel ?? "Latin"}):`
+        : `Listen and type what you hear in ${targetLabel}:`,
     promptArabic: item.arabicVoweled,
     promptArabicPlain: item.arabicPlain,
     promptArabicFull: item.arabicVoweled,
@@ -1284,6 +1455,7 @@ export function buildDialogueSprintExercise(params: {
     reinforcementSource = "current",
   } = params;
   const baseId = `sprint:${scenario.id}:${index}:${Date.now().toString(36).slice(-4)}`;
+  const pack = getPackForTrack(dialectId);
 
   const builtTurns: NonNullable<ExerciseItem["dialogueTurns"]> = [];
   let userDecisions = 0;
@@ -1294,11 +1466,11 @@ export function buildDialogueSprintExercise(params: {
     if (turn.speaker === "user" && turn.choices && turn.choices.length >= 2) {
       if (userDecisions >= maxUserTurns) break;
       const hasBest = turn.choices.some((c) => c.isBest);
-      const targetPlain = stripArabicDiacritics(turn.plain).trim();
+      const targetPlain = pack.scriptAdapter.normalizeForComparison(turn.plain);
       const options: ExerciseOption[] = shuffle(turn.choices).map((choice, cIdx) => {
         const isCorrect = hasBest
           ? choice.isBest
-          : stripArabicDiacritics(choice.plain).trim() === targetPlain || cIdx === 0;
+          : pack.scriptAdapter.normalizeForComparison(choice.plain) === targetPlain || cIdx === 0;
         return {
           id: `${baseId}:t${tIdx}:c${cIdx}:${choice.id}`,
           label: choice.en,
