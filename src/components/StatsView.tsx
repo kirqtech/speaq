@@ -8,12 +8,13 @@ import {
   Loader2,
   Mic,
 } from "lucide-react";
-import type { DialectId } from "@/db/schema";
+import { getTrackMeta } from "@/lib/languages/registry";
+import type { TrackId } from "@/lib/languages/types";
 import { splitBidiSegments } from "@/lib/bidi";
 import { friendlyErrorTag, friendlyErrorTip, friendlyModeName } from "@/lib/copy";
 
 interface StatsPayload {
-  dialectId: DialectId;
+  dialectId: TrackId;
   streak: number;
   retentionPct: number;
   cards: {
@@ -401,7 +402,7 @@ export function StatsView({
   dialectId,
   onStartMistakes,
 }: {
-  dialectId: DialectId;
+  dialectId: TrackId;
   onStartMistakes: () => void;
 }) {
   const [stats, setStats] = useState<StatsPayload | null>(null);
@@ -581,7 +582,7 @@ export function StatsView({
                   Progress Journal
                 </span>
                 <h2 className="font-display-serif m-0 mt-1 text-[1.7rem] font-medium leading-[1.12] text-[var(--text)] sm:text-[1.95rem]">
-                  {dialectId === "algerian" ? "Algerian Darja" : "Shami Arabic"}
+                  {getTrackMeta(dialectId).name}
                 </h2>
                 <p className="m-0 mt-1.5 text-[0.84rem] leading-relaxed text-[var(--muted)]">
                   Weighted across active words, grammar, and calls.

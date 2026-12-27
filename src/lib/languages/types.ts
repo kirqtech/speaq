@@ -41,6 +41,7 @@ export interface LanguageThemeTokens {
 
 export interface ScriptMatchResult {
   complete: boolean;
+  validPrefix?: boolean;
   matchedCount?: number;
   totalCount?: number;
   softNote?: string | null;

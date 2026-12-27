@@ -12,13 +12,13 @@ import {
   Play,
   RefreshCw,
 } from "lucide-react";
-import type { DialectId } from "@/db/schema";
+import { getPackForTrack, getTrackMeta, listTracks } from "@/lib/languages/registry";
+import type { TrackId } from "@/lib/languages/types";
 import { STAGE_LABELS } from "@/lib/engine/adaptive-policy";
-import { DIALECT_META } from "@/lib/types-client";
+import { resolveReadinessMilestone } from "@/lib/types-client";
 import { DailyRing } from "./DailyRing";
 import {
   BidiText,
-  resolveReadinessMilestone,
   type CurriculumPayload,
   type StartSessionParams,
   type UnitDTO,
@@ -72,7 +72,7 @@ export function TodayView({
   onSwitchDialect,
 }: {
   curriculum: CurriculumPayload;
-  activeDialect: DialectId;
+  activeDialect: TrackId;
   expandedUnitId: string | null;
   targetCefr: "A1" | "A2";
   startingMode: string | null;
@@ -80,7 +80,7 @@ export function TodayView({
   onStartBossCall: (unitId?: string) => void;
   onOpenTabPath: () => void;
   onOpenTabProgress: () => void;
-  onSwitchDialect: (dialect: DialectId) => void;
+  onSwitchDialect: (dialect: TrackId) => void;
 }) {
   const [greeting, setGreeting] = useState("Welcome back");
 
@@ -90,9 +90,18 @@ export function TodayView({
 
   const summary = curriculum.summary;
   const activeUnit = getActiveUnit(curriculum, expandedUnitId);
-  const dialectMeta = DIALECT_META[activeDialect];
-  const otherDialect: DialectId = activeDialect === "algerian" ? "shami" : "algerian";
-  const otherMeta = DIALECT_META[otherDialect];
+  const activePack = getPackForTrack(activeDialect);
+  const dialectMeta = getTrackMeta(activeDialect);
+  const siblingDialect =
+    activePack.tracks.length > 1
+      ? activePack.tracks.find((t) => t.id !== activeDialect) ?? null
+      : null;
+  const otherTrack =
+    siblingDialect ?? listTracks().find((t) => t.id !== activeDialect) ?? null;
+  const otherDialect: TrackId | null = otherTrack?.id ?? null;
+  const otherMeta = otherTrack ? getTrackMeta(otherTrack.id) : null;
+  const heroGreetingLabel =
+    activePack.id === "arabic" ? "Marhaba" : `Welcome to ${dialectMeta.shortName}`;
   const activeErrorCount = summary.activeErrorTagsCount ?? curriculum.activeErrors?.length ?? 0;
   const milestone = resolveReadinessMilestone(targetCefr, summary);
   const coreWordTotal = milestone.coreWordTotal;
@@ -269,7 +278,7 @@ export function TodayView({
             {greeting} · {dialectMeta.shortName}
           </p>
           <h1 className="font-display-serif m-0 mt-0.5 text-[2rem] font-medium leading-[1.05] text-[var(--text)] sm:text-[2.45rem]">
-            Marhaba
+            {heroGreetingLabel}
           </h1>
         </div>
 
@@ -485,6 +494,7 @@ export function TodayView({
               <ChevronRight className="h-4 w-4 shrink-0 text-[var(--faint)] transition-transform group-hover:translate-x-0.5" />
             </button>
 
+            {otherDialect && otherMeta && (
             <button
               type="button"
               onClick={() => onSwitchDialect(otherDialect)}
@@ -505,11 +515,11 @@ export function TodayView({
                   <span>{otherMeta.shortName}</span>
                 </div>
                 <div className="mt-1 truncate text-[0.92rem] font-semibold text-[var(--text)]">
-                  Bridge to {otherMeta.shortName}{" "}
+                  {siblingDialect ? `Bridge to ${otherMeta.shortName}` : `Switch to ${otherMeta.shortName}`}{" "}
                   <span
-                    className="arabic-inline ml-1 text-[0.96rem] font-normal text-[var(--muted)]"
-                    lang="ar"
-                    dir="rtl"
+                    className={`${getPackForTrack(otherDialect).dir === "rtl" ? "arabic-inline" : ""} ml-1 text-[0.96rem] font-normal text-[var(--muted)]`}
+                    lang={otherMeta.tts.htmlLang}
+                    dir={getPackForTrack(otherDialect).dir}
                   >
                     {otherMeta.nativeName}
                   </span>
@@ -522,6 +532,7 @@ export function TodayView({
                 Switch
               </span>
             </button>
+            )}
           </section>
         </div>
       </div>

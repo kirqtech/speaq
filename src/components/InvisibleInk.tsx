@@ -1,5 +1,6 @@
 "use client";
 
+import type { TrackId } from "@/lib/languages/types";
 import { useEffect, useRef } from "react";
 
 interface Particle {
@@ -26,7 +27,7 @@ interface InvisibleInkProps {
   text: string;
   enabled: boolean;
   concealed: boolean;
-  dialect?: "shami" | "algerian";
+  dialect?: TrackId;
   className?: string;
   children: React.ReactNode;
 }

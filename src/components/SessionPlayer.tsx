@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, BookOpen, Eye, EyeOff, Loader2 } from "lucide-react";
-import type { DialectId } from "@/db/schema";
+import type { TrackId } from "@/lib/languages/types";
 import { aiFetch } from "@/lib/ai/client";
 import { playTactile } from "@/lib/audio/tactile";
 import type { ExerciseItem, ExerciseOption } from "@/lib/engine/types";
@@ -51,7 +51,7 @@ export function SessionPlayer({
 }: {
   sessionId: string | null;
   title: string;
-  dialectId: DialectId;
+  dialectId: TrackId;
   mode: string;
   skillId?: string | null;
   unitId?: string | null;

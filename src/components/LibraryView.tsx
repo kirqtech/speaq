@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, BookOpen, CheckCircle2, ChevronDown, GitCompare, Loader2, Network, Swords } from "lucide-react";
-import type { DialectId, PassageLine, PassageQuestion } from "@/db/schema";
+import type { PassageLine, PassageQuestion } from "@/db/schema";
 import { applyHarakatStage } from "@/lib/arabic/translit";
-import { splitBidiSegments } from "@/lib/bidi";
+import { splitScriptSegments } from "@/lib/bidi";
 import { friendlyPassageFormat, friendlyVerbTense, splitCulturalNote } from "@/lib/copy";
+import { getPackForTrack } from "@/lib/languages/registry";
+import type { TextDirection, TrackId } from "@/lib/languages/types";
 import { ClickableArabic } from "./ClickableArabic";
 import { SpeakButton } from "./SpeakButton";
 
@@ -49,13 +51,21 @@ interface ContrastDTO {
   trapNote: string;
 }
 
-function BidiText({ text, className = "" }: { text: string; className?: string }) {
+function BidiText({
+  text,
+  className = "",
+  dir = "rtl",
+}: {
+  text: string;
+  className?: string;
+  dir?: TextDirection;
+}) {
   const cleaned = text.replace(/`([^`]+)`/g, "$1");
-  const segments = splitBidiSegments(cleaned);
+  const segments = splitScriptSegments(cleaned, dir);
   return (
     <span dir="ltr" className={className} style={{ unicodeBidi: "isolate" }}>
       {segments.map((seg, i) =>
-        seg.isArabic ? (
+        seg.isRtl ? (
           <bdi key={i} dir="rtl" lang="ar" className="arabic-inline px-[0.12em]">
             {seg.text}
           </bdi>
@@ -87,11 +97,13 @@ export function LibraryView({
   initialSubTab,
   onReadingChange,
 }: {
-  dialectId: DialectId;
+  dialectId: TrackId;
   onInspectWord: (word: string) => void;
   initialSubTab?: LibrarySubTab;
   onReadingChange?: (reading: boolean) => void;
 }) {
+  const activePack = getPackForTrack(dialectId);
+  const textDir = activePack.dir;
   const [subTab, setSubTab] = useState<LibrarySubTab>(initialSubTab ?? "passages");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -302,7 +314,7 @@ export function LibraryView({
             </h2>
             {parsedNote.note && (
               <p className="m-0 mt-2.5 max-w-[38rem] text-[0.9rem] leading-relaxed text-[var(--muted)]">
-                <BidiText text={parsedNote.note} />
+                <BidiText text={parsedNote.note} dir={textDir} />
               </p>
             )}
             {parsedNote.keyWords.length > 0 && (
@@ -379,7 +391,7 @@ export function LibraryView({
                 )}
                 {showEn && (
                   <div className="mt-1 text-[0.9rem] leading-relaxed text-[var(--text-soft)]">
-                    <BidiText text={line.en} />
+                    <BidiText text={line.en} dir={textDir} />
                   </div>
                 )}
               </div>
@@ -395,7 +407,7 @@ export function LibraryView({
               {activePassage.questions.map((q, qi) => (
                 <div key={q.id} className="py-5 first:pt-0">
                   <div className="mb-3 text-[0.92rem] font-medium leading-relaxed text-[var(--text)]">
-                    {qi + 1}. <BidiText text={q.promptEn} />
+                    {qi + 1}. <BidiText text={q.promptEn} dir={textDir} />
                   </div>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {q.options.map((opt, oi) => {
@@ -422,14 +434,14 @@ export function LibraryView({
                           onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: oi }))}
                           className={`min-h-[44px] rounded-[12px] border px-3.5 py-2.5 text-left text-[0.86rem] leading-snug transition-colors ${cls}`}
                         >
-                          <BidiText text={opt} />
+                          <BidiText text={opt} dir={textDir} />
                         </button>
                       );
                     })}
                   </div>
                   {submittedQuiz && (
                     <p className="m-0 mt-2.5 text-[0.82rem] leading-relaxed text-[var(--muted)]">
-                      <BidiText text={q.explanation} />
+                      <BidiText text={q.explanation} dir={textDir} />
                     </p>
                   )}
                 </div>
@@ -480,9 +492,9 @@ export function LibraryView({
 
   const subTabs: Array<[LibrarySubTab, string, typeof BookOpen]> = [
     ["passages", "Passages", BookOpen],
-    ["verbs", "Verbs", Swords],
-    ["roots", "Roots", Network],
-    ["contrast", "Traps", GitCompare],
+    ...(activePack.features.hasVerbLab ? ([["verbs", "Verbs", Swords]] as Array<[LibrarySubTab, string, typeof BookOpen]>) : []),
+    ...(activePack.features.hasMorphologyLab ? ([["roots", "Roots", Network]] as Array<[LibrarySubTab, string, typeof BookOpen]>) : []),
+    ...(activePack.features.hasDialectContrast ? ([["contrast", "Traps", GitCompare]] as Array<[LibrarySubTab, string, typeof BookOpen]>) : []),
   ];
 
   const selectVerb = (verb: VerbDTO) => {
@@ -497,9 +509,11 @@ export function LibraryView({
 
   return (
     <div className="mx-auto flex w-full max-w-[60rem] flex-col gap-5 animate-fade-up">
-      {/* Equal 4-column pill bar — never clips on 412px */}
+      {/* Equal pill bar — adapts to available pack tools */}
+      {subTabs.length > 1 && (
       <div
-        className="grid w-full max-w-[32rem] grid-cols-4 gap-1 rounded-full border border-[var(--border-strong)] bg-[color-mix(in_srgb,var(--bg-elevated)_82%,transparent)] p-1 shadow-[var(--specular-rim)]"
+        className="grid w-full max-w-[32rem] gap-1 rounded-full border border-[var(--border-strong)] bg-[color-mix(in_srgb,var(--bg-elevated)_82%,transparent)] p-1 shadow-[var(--specular-rim)]"
+        style={{ gridTemplateColumns: `repeat(${subTabs.length}, minmax(0, 1fr))` }}
         role="tablist"
         aria-label="Library sections"
       >
@@ -524,6 +538,7 @@ export function LibraryView({
           );
         })}
       </div>
+      )}
 
       {subTab === "passages" && (
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -557,7 +572,7 @@ export function LibraryView({
                   {p.title}
                 </h3>
                 <p className="m-0 mt-1.5 line-clamp-3 text-[0.8rem] leading-relaxed text-[var(--muted)]">
-                  <BidiText text={splitCulturalNote(p.culturalNote).note} />
+                  <BidiText text={splitCulturalNote(p.culturalNote).note} dir={textDir} />
                 </p>
               </div>
               <div className="flex items-center justify-between text-[12px] text-[var(--muted)] tabular-nums">
@@ -596,7 +611,7 @@ export function LibraryView({
                   <span className="text-[11px] text-[var(--muted)]">{v.verbClass}</span>
                 </div>
                 <div className="mt-0.5 text-[0.78rem] text-[var(--text-soft)]">
-                  <BidiText text={v.meaningEn} />
+                  <BidiText text={v.meaningEn} dir={textDir} />
                 </div>
               </button>
             ))}
@@ -609,7 +624,7 @@ export function LibraryView({
                   {activeVerb.lemmaAr}
                 </div>
                 <div className="text-[0.98rem] font-medium text-[var(--text)]">
-                  <BidiText text={activeVerb.meaningEn} />
+                  <BidiText text={activeVerb.meaningEn} dir={textDir} />
                 </div>
               </div>
               {activeVerb.root && (
@@ -666,7 +681,7 @@ export function LibraryView({
 
             {activeVerb.notes && (
               <p className="m-0 mt-5 border-t border-[var(--border)] pt-4 text-[0.84rem] leading-relaxed text-[var(--muted)]">
-                <BidiText text={activeVerb.notes} />
+                <BidiText text={activeVerb.notes} dir={textDir} />
               </p>
             )}
           </div>
@@ -694,7 +709,7 @@ export function LibraryView({
                     className="flex min-h-[42px] w-full items-center justify-between gap-3 py-2 text-left transition-colors hover:text-[var(--text)]"
                   >
                     <span className="truncate text-[0.82rem] text-[var(--text-soft)]">
-                      <BidiText text={m.en} />
+                      <BidiText text={m.en} dir={textDir} />
                     </span>
                     <span className="arabic-inline shrink-0 text-[1.15rem] font-semibold text-[var(--text)]" lang="ar">
                       {m.ar}
@@ -727,7 +742,7 @@ export function LibraryView({
               <div key={c.id} className="surface-card flex flex-col p-4.5">
                 <div className="mb-3 flex items-baseline justify-between gap-2">
                   <strong className="text-[0.94rem] font-semibold text-[var(--text)]">
-                    <BidiText text={c.english} />
+                    <BidiText text={c.english} dir={textDir} />
                   </strong>
                   <span className="shrink-0 text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--muted)]">
                     {c.category}
@@ -765,7 +780,7 @@ export function LibraryView({
                 </div>
 
                 <p className="m-0 mt-3 text-[0.82rem] leading-relaxed text-[var(--text-soft)]">
-                  <BidiText text={c.trapNote} />
+                  <BidiText text={c.trapNote} dir={textDir} />
                 </p>
               </div>
             ))}

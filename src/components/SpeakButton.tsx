@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Snail, Volume2, VolumeX } from "lucide-react";
-import type { DialectId } from "@/db/schema";
+import type { TrackId } from "@/lib/languages/types";
 import { aiFetch } from "@/lib/ai/client";
 import {
   classifyTtsFailure,
@@ -32,7 +32,7 @@ function stopCurrentAudio() {
 
 export interface SpeakButtonProps {
   text: string;
-  dialectId: DialectId;
+  dialectId: TrackId;
   slow?: boolean;
   variant?: "pill" | "icon";
   label?: string;

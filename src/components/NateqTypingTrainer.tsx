@@ -13,6 +13,8 @@ import {
   Zap,
 } from "lucide-react";
 import type { DialectId } from "@/db/schema";
+import { getTrackMeta } from "@/lib/languages/registry";
+import type { TrackId } from "@/lib/languages/types";
 import {
   buildAcceptedArabizi,
   matchArabiziInput,
@@ -29,7 +31,7 @@ import { SpeakButton } from "./SpeakButton";
 export interface NateqTypingTrainerProps {
   sessionId: string | null;
   title: string;
-  dialectId: DialectId;
+  dialectId: TrackId;
   mode: string;
   exercises: ExerciseItem[];
   prefs: UserPrefsDTO;
@@ -61,7 +63,7 @@ interface ReviewEntry {
 interface CompletedFeedbackPill {
   arabic: string;
   en: string;
-  dialectId: DialectId;
+  dialectId: TrackId;
   notes?: string | null;
 }
 
@@ -353,15 +355,16 @@ export function NateqTypingTrainer({
     return current.expectedTranslit[0] || current.promptTranslit || "";
   }, [current]);
 
+  const arabicDialect: DialectId = dialectId === "shami" ? "shami" : "algerian";
   const acceptedSolutions = useMemo(() => {
     if (!current) return [];
     return buildAcceptedArabizi(
       current.expectedArabic,
       current.expectedTranslit,
-      dialectId,
+      arabicDialect,
       prefs.arabiziSettings
     ).slice(0, 8);
-  }, [current, dialectId, prefs.arabiziSettings]);
+  }, [current, arabicDialect, prefs.arabiziSettings]);
 
   const liveMatch = useMemo(() => {
     if (!current) return null;
@@ -372,11 +375,11 @@ export function NateqTypingTrainer({
       current.expectedArabic,
       current.expectedTranslit,
       typedInput,
-      dialectId,
+      arabicDialect,
       prefs.arabiziSettings,
       true
     );
-  }, [current, scriptMode, typedInput, dialectId, prefs.arabiziSettings]);
+  }, [current, scriptMode, typedInput, arabicDialect, prefs.arabiziSettings]);
 
   // Arabic letter-by-letter display alignment matching Nateq's renderArabicInput
   const arabicRenderState = useMemo(() => {
@@ -450,7 +453,7 @@ export function NateqTypingTrainer({
     setFeedbackPill({
       arabic: item.expectedArabic,
       en: item.expectedEn || item.promptEn || "",
-      dialectId: item.dialectId === "shami" ? "shami" : "algerian",
+      dialectId: item.dialectId,
       notes: item.regionNote ?? item.grammarNote ?? null,
     });
     setFeedbackVisible(true);
@@ -721,7 +724,7 @@ export function NateqTypingTrainer({
               current.expectedArabic,
               current.expectedTranslit,
               candidate,
-              dialectId,
+              arabicDialect,
               prefs.arabiziSettings,
               true
             );
@@ -794,7 +797,7 @@ export function NateqTypingTrainer({
             current.expectedArabic,
             current.expectedTranslit,
             trimmed,
-            dialectId,
+            arabicDialect,
             prefs.arabiziSettings,
             true
           );
@@ -1341,7 +1344,7 @@ export function NateqTypingTrainer({
         {/* Top-left/right subtle stage metadata */}
         <div className="mb-3 flex w-full items-center justify-between text-[11px] font-mono text-[var(--faint)]">
           <span className="uppercase tracking-[0.14em]">
-            {index + 1} / {roundExercises.length} · {dialectId === "algerian" ? "darja" : "shami"}
+            {index + 1} / {roundExercises.length} · {getTrackMeta(dialectId).shortName.toLowerCase()}
           </span>
           <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
             <SpeakButton
@@ -1623,7 +1626,7 @@ export function NateqTypingTrainer({
         >
           <div className="overlay-surface max-h-[92dvh] w-full max-w-[46rem] overflow-y-auto rounded-[var(--radius-lg)] p-5 text-center sm:p-8 animate-fade-up">
             <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.18em] text-[var(--accent)]">
-              {title} · {dialectId === "algerian" ? "Darja" : "Shami"}
+              {title} · {getTrackMeta(dialectId).shortName}
             </p>
 
             {/* Hero WPM Figure */}

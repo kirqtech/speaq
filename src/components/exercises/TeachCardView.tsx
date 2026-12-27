@@ -1,6 +1,6 @@
 "use client";
 
-import type { DialectId } from "@/db/schema";
+import type { TrackId } from "@/lib/languages/types";
 import type { ExerciseItem } from "@/lib/engine/types";
 import { ClickableArabic } from "../ClickableArabic";
 import { SpeakButton } from "../SpeakButton";
@@ -14,7 +14,7 @@ export function TeachCardView({
   onInspectWord,
 }: {
   current: ExerciseItem;
-  dialectId: DialectId;
+  dialectId: TrackId;
   displayedArabic?: string;
   matchedInlineRule: GrammarNoteDTO["rules"][number] | null;
   onInspectWord?: (word: string) => void;

@@ -27,9 +27,11 @@ import {
   Volume2,
 } from "lucide-react";
 import { GoogleGenAI, Modality } from "@google/genai";
-import type { DialectId, VoiceScorecard } from "@/db/schema";
+import type { VoiceScorecard } from "@/db/schema";
 import { aiFetch } from "@/lib/ai/client";
 import { friendlyErrorTag } from "@/lib/copy";
+import { getTrackMeta } from "@/lib/languages/registry";
+import type { TrackId } from "@/lib/languages/types";
 import { ClickableArabic } from "./ClickableArabic";
 
 const WORKLET_PROCESSOR_SOURCE = `
@@ -173,8 +175,8 @@ type ScenarioPreset = {
   label: string;
   subtitle: string;
   mode: CallMode;
-  slugs: Record<DialectId, string>;
-  contexts: Record<DialectId, string>;
+  slugs: Partial<Record<TrackId, string>>;
+  contexts: Partial<Record<TrackId, string>>;
 };
 
 const SCENARIO_PRESETS: ScenarioPreset[] = [
@@ -294,7 +296,7 @@ type TargetWord = {
 };
 
 type CallMetadata = {
-  dialectId: DialectId;
+  dialectId: TrackId;
   unitId?: string;
   unitTitle?: string | null;
   scenarioSlug?: string;
@@ -315,7 +317,7 @@ type DebriefState = {
   scorecard: VoiceScorecard | null;
   durationSec: number;
   scenarioTitle: string;
-  dialectId: DialectId;
+  dialectId: TrackId;
 };
 
 type VoiceSessionRecord = {
@@ -397,7 +399,7 @@ function ScorecardView({
   onSaveVocab,
 }: {
   scorecard: VoiceScorecard;
-  dialectId: DialectId;
+  dialectId: TrackId;
   scenarioTitle: string;
   durationSec: number;
   completedAt?: string | null;
@@ -640,7 +642,7 @@ export function LiveVoicePanel({
   onInspectWord,
   forceBossCall = false,
 }: {
-  dialectId: DialectId;
+  dialectId: TrackId;
   liveUsed?: number;
   onSessionStarted?: () => void;
   activeUnitId?: string;
@@ -714,7 +716,7 @@ export function LiveVoicePanel({
   const midRingRef = useRef<HTMLDivElement | null>(null);
   const coreOrbRef = useRef<HTMLDivElement | null>(null);
 
-  const prevDialectRef = useRef<DialectId>(dialectId);
+  const prevDialectRef = useRef<TrackId>(dialectId);
   const mountedRef = useRef(true);
   const historyReqIdRef = useRef(0);
   const historyAbortRef = useRef<AbortController | null>(null);
@@ -825,7 +827,7 @@ export function LiveVoicePanel({
     };
   }, [teardownMedia]);
 
-  const loadHistory = useCallback(async (targetDialect: DialectId) => {
+  const loadHistory = useCallback(async (targetDialect: TrackId) => {
     historyAbortRef.current?.abort();
     const controller = new AbortController();
     historyAbortRef.current = controller;
@@ -1208,7 +1210,7 @@ export function LiveVoicePanel({
         : elapsedSec;
     const meta = callMetaRef.current ?? {
       dialectId,
-      scenarioTitle: dialectId === "shami" ? "Shami Voice Chat" : "Darja Voice Chat",
+      scenarioTitle: `${getTrackMeta(dialectId).shortName} Voice Chat`,
       mode: "free" as CallMode,
       targetWords: [],
       activeErrorTags: [],
@@ -1244,7 +1246,7 @@ export function LiveVoicePanel({
 
     try {
       const tokenPayload: {
-        dialectId: DialectId;
+        dialectId: TrackId;
         unitId?: string;
         scenarioSlug?: string;
         scenarioContext?: string;
@@ -1354,8 +1356,7 @@ export function LiveVoicePanel({
               id: lineIdRef.current++,
               speaker: "system",
               text:
-                "Connected — speak naturally in " +
-                (dialectId === "shami" ? "Shami." : "Algerian Darja."),
+                `Connected — speak naturally in ${getTrackMeta(dialectId).shortName}.`,
               tsMs: 0,
               active: false,
             };
@@ -1536,7 +1537,7 @@ export function LiveVoicePanel({
 
   const handleSaveVocab = useCallback(
     async (
-      targetDialect: DialectId,
+      targetDialect: TrackId,
       item: { ar: string; plain: string; tr: string; en: string }
     ) => {
       const key = `${targetDialect}:${item.plain || item.ar}`;
@@ -1568,11 +1569,17 @@ export function LiveVoicePanel({
           phraseAr: "كِيف بِيقُولُو… بِالشَّامِي؟",
           phraseTr: "kif bi2ulu… bi-sh-shami?",
         }
-      : {
-          tip: "Stuck? Say: 'How do you say… in Darja?'",
-          phraseAr: "كِيفَاش نْقُول… بِالدَّارْجَة؟",
-          phraseTr: "kifash ngul… b-darja?",
-        };
+      : dialectId === "algerian"
+        ? {
+            tip: "Stuck? Say: 'How do you say… in Darja?'",
+            phraseAr: "كِيفَاش نْقُول… بِالدَّارْجَة؟",
+            phraseTr: "kifash ngul… b-darja?",
+          }
+        : {
+            tip: `Stuck? Ask in ${getTrackMeta(dialectId).shortName} how to say it naturally.`,
+            phraseAr: getTrackMeta(dialectId).nativeName,
+            phraseTr: getTrackMeta(dialectId).shortName,
+          };
 
   const speakerLabel =
     muted && phase === "active"
@@ -1630,7 +1637,7 @@ export function LiveVoicePanel({
                 </div>
                 <div className="min-w-0 max-w-[28rem]">
                   <h2 className="font-display-serif m-0 text-[1.32rem] font-medium tracking-tight text-[var(--text)] sm:text-[1.5rem]">
-                    {dialectId === "shami" ? "Shami" : "Darja"} Voice Partner
+                    {getTrackMeta(dialectId).shortName} Voice Partner
                   </h2>
                   <p className="m-0 mt-0.5 text-[0.8rem] leading-snug text-[var(--muted)] sm:mt-1 sm:text-[0.84rem] sm:leading-relaxed">
                     Natural street conversation with live transcript and feedback.
@@ -2129,7 +2136,7 @@ export function LiveVoicePanel({
               </div>
             ) : historySessions.length === 0 ? (
               <p className="m-0 py-4 text-center text-[0.82rem] text-[var(--muted)]">
-                No debriefed calls yet in {dialectId === "shami" ? "Shami" : "Darja"}. Finish your first call above!
+                No debriefed calls yet in {getTrackMeta(dialectId).shortName}. Finish your first call above!
               </p>
             ) : (
               historySessions.map((sess) => {

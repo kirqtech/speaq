@@ -11,8 +11,10 @@ import {
   Send,
   Sparkles,
 } from "lucide-react";
-import type { ChatFeedback, DialectId } from "@/db/schema";
+import type { ChatFeedback } from "@/db/schema";
 import { aiFetch } from "@/lib/ai/client";
+import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
+import type { TrackId } from "@/lib/languages/types";
 import { ClickableArabic } from "./ClickableArabic";
 import { LiveVoicePanel, type LiveUnitSummary } from "./LiveVoicePanel";
 import { SpeakButton } from "./SpeakButton";
@@ -52,7 +54,7 @@ export function ChatView({
   units,
   forceBossCall = false,
 }: {
-  dialectId: DialectId;
+  dialectId: TrackId;
   scenarios: Array<{ id: string; title: string; setting: string; slug?: string }>;
   onInspectWord: (word: string) => void;
   activeUnitId?: string;
@@ -294,10 +296,10 @@ export function ChatView({
           <div className="flex flex-col gap-3 border-b border-[var(--border)] pb-3.5 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <h2 className="font-display-serif m-0 text-[1.24rem] font-semibold text-[var(--text)]">
-                {dialectId === "shami" ? "Shami" : "Algerian Darja"} Tutor Chat
+                {getTrackMeta(dialectId).shortName} Tutor Chat
               </h2>
               <p className="m-0 mt-0.5 text-[0.82rem] text-[var(--muted)]">
-                Instant street-dialect feedback — real spoken Arabic, never textbook.
+                Instant spoken-register feedback — natural everyday speech, never textbook.
               </p>
             </div>
             <select
@@ -323,13 +325,20 @@ export function ChatView({
             {messages.length === 0 ? (
               <div className="flex flex-1 flex-col items-center justify-center py-8 text-center">
                 <span
-                  className="arabic-inline mb-2 text-[2rem] leading-[1.75] text-[var(--accent)]"
-                  lang="ar"
+                  className={`${getPackForTrack(dialectId).dir === "rtl" ? "arabic-inline" : "font-display-serif"} mb-2 text-[2rem] leading-[1.75] text-[var(--accent)]`}
+                  lang={getTrackMeta(dialectId).tts.htmlLang}
+                  dir={getPackForTrack(dialectId).dir}
                 >
-                  {dialectId === "shami" ? "يَلَّا، كِيفَك اليُوم؟" : "وَاش رَاك، لَابَاس؟"}
+                  {dialectId === "shami"
+                    ? "يَلَّا، كِيفَك اليُوم؟"
+                    : dialectId === "algerian"
+                      ? "وَاش رَاك، لَابَاس؟"
+                      : getTrackMeta(dialectId).nativeName}
                 </span>
                 <p className="m-0 max-w-[26rem] text-[0.84rem] leading-relaxed text-[var(--muted)]">
-                  Reply in Arabic or Arabizi — even broken. Get instant street-dialect feedback and save useful words for review.
+                  {getPackForTrack(dialectId).features.hasArabizi
+                    ? "Reply in Arabic or Arabizi — even broken. Get instant street-dialect feedback and save useful words for review."
+                    : `Reply naturally in ${getTrackMeta(dialectId).shortName} — even broken. Get instant coaching and save useful words for review.`}
                 </p>
               </div>
             ) : (

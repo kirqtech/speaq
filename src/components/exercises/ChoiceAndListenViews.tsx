@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
-import type { DialectId } from "@/db/schema";
+import { getPackForTrack } from "@/lib/languages/registry";
+import type { TrackId } from "@/lib/languages/types";
 import type { ExerciseItem, ExerciseOption } from "@/lib/engine/types";
 import type { ArabiziSettings } from "@/db/schema";
 import { matchArabiziInput, matchArabicScript } from "@/lib/arabic/translit";
@@ -38,7 +39,7 @@ export function ChoiceAndListenViews({
   onSkipCard,
 }: {
   current: ExerciseItem;
-  dialectId: DialectId;
+  dialectId: TrackId;
   arabiziSettings: ArabiziSettings;
   displayedArabic?: string;
   showFullHarakatPeek: boolean;
@@ -84,16 +85,14 @@ export function ChoiceAndListenViews({
   const clozeVoweled = current.kind === "cloze" ? maskClozeVoweled(current) : null;
 
   const liveMatch = isTypedRegisterSwap
-    ? /[\u0600-\u06FF]/.test(typedInput)
-      ? matchArabicScript(current.expectedArabic, typedInput)
-      : matchArabiziInput(
-          current.expectedArabic,
-          current.expectedTranslit,
-          typedInput,
-          dialectId,
-          arabiziSettings,
-          true
-        )
+    ? getPackForTrack(dialectId).matcher.gradeTextInput({
+        trackId: dialectId,
+        userInput: typedInput,
+        expectedTarget: current.expectedArabic,
+        expectedTranslit: current.expectedTranslit,
+        arabiziSettings,
+        fuzzy: true,
+      })
     : null;
 
   const showArabicCurtain = isAudioFirst && !feedback && !peekArabic;

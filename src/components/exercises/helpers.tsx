@@ -12,25 +12,27 @@ import {
   VolumeX,
   XCircle,
 } from "lucide-react";
-import type { DialectId } from "@/db/schema";
+import type { TrackId, TextDirection } from "@/lib/languages/types";
 import type { ExerciseItem, ExerciseKind } from "@/lib/engine/types";
 import { friendlyErrorTag } from "@/lib/copy";
-import { splitBidiSegments } from "@/lib/bidi";
+import { splitScriptSegments } from "@/lib/bidi";
 import { ClickableArabic } from "../ClickableArabic";
 import { SpeakButton } from "../SpeakButton";
 
 export function BidiText({
   text,
   className = "",
+  dir = "rtl",
 }: {
   text: string;
   className?: string;
+  dir?: TextDirection;
 }) {
   const cleaned = text.replace(/`([^`]+)`/g, "$1");
   return (
     <span dir="ltr" className={className} style={{ unicodeBidi: "isolate" }}>
-      {splitBidiSegments(cleaned).map((seg, idx) =>
-        seg.isArabic ? (
+      {splitScriptSegments(cleaned, dir).map((seg, idx) =>
+        seg.isRtl ? (
           <bdi key={idx} dir="rtl" lang="ar" className="arabic-inline font-semibold">
             {seg.text}
           </bdi>
@@ -235,7 +237,7 @@ function stopSharedCue() {
   }
 }
 
-export function useAudioCue(text: string | undefined, dialectId: DialectId): AudioCueController {
+export function useAudioCue(text: string | undefined, dialectId: TrackId): AudioCueController {
   const [status, setStatus] = useState<AudioCueController["status"]>("idle");
   const [error, setError] = useState<string | null>(null);
   const [hasSpeechFallback, setHasSpeechFallback] = useState(false);
@@ -688,7 +690,7 @@ export function AnswerFeedbackBanner({
   onInspectWord,
 }: {
   current: ExerciseItem;
-  dialectId: DialectId;
+  dialectId: TrackId;
   feedback: AnswerFeedbackState;
   isIntroStage: boolean;
   remedialAdded: boolean;

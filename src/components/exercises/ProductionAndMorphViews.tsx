@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, Eye, EyeOff, RotateCcw } from "lucide-react";
-import type { ArabiziSettings, DialectId } from "@/db/schema";
+import type { ArabiziSettings } from "@/db/schema";
+import { getPackForTrack } from "@/lib/languages/registry";
+import type { TrackId } from "@/lib/languages/types";
 import type { ExerciseItem, ExerciseOption } from "@/lib/engine/types";
 import { matchArabiziInput, matchArabicScript } from "@/lib/arabic/translit";
 import { InvisibleInk } from "../InvisibleInk";
@@ -48,7 +50,7 @@ export function ProductionAndMorphViews({
   reducedMotion = false,
 }: {
   current: ExerciseItem;
-  dialectId: DialectId;
+  dialectId: TrackId;
   arabiziSettings: ArabiziSettings;
   displayedArabic?: string;
   inkEnabled: boolean;
@@ -157,17 +159,20 @@ export function ProductionAndMorphViews({
 
   const liveMatch = useMemo(() => {
     if (!isTyping) return null;
-    if (current.kind === "type_arabic" || /[\u0600-\u06FF]/.test(typedInput)) {
-      return matchArabicScript(current.expectedArabic, typedInput);
+    if (current.kind === "type_arabic") {
+      return getPackForTrack(dialectId).matcher.matchNativeScript(
+        current.expectedArabic,
+        typedInput
+      );
     }
-    return matchArabiziInput(
-      current.expectedArabic,
-      current.expectedTranslit,
-      typedInput,
-      dialectId,
+    return getPackForTrack(dialectId).matcher.gradeTextInput({
+      trackId: dialectId,
+      userInput: typedInput,
+      expectedTarget: current.expectedArabic,
+      expectedTranslit: current.expectedTranslit,
       arabiziSettings,
-      true
-    );
+      fuzzy: true,
+    });
   }, [isTyping, current, typedInput, dialectId, arabiziSettings]);
 
   // Clitic slot definitions derived in canonical RTL reading order (neg_open rightmost -> neg_close leftmost)

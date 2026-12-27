@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { BookmarkPlus, Check, Loader2, Network, X } from "lucide-react";
-import type { DialectId } from "@/db/schema";
+import type { TrackId } from "@/lib/languages/types";
 import { friendlyMasteryLabel } from "@/lib/copy";
 import { SpeakButton } from "./SpeakButton";
 
@@ -73,7 +73,7 @@ export function WordInspector({
   onClose,
 }: {
   word: string | null;
-  dialectId: DialectId;
+  dialectId: TrackId;
   onSelectWord: (nextWord: string) => void;
   onClose: () => void;
 }) {

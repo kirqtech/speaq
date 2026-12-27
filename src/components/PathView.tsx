@@ -13,11 +13,12 @@ import {
   Target,
   X,
 } from "lucide-react";
-import type { DialectId } from "@/db/schema";
-import { splitBidiSegments } from "@/lib/bidi";
+import { splitScriptSegments } from "@/lib/bidi";
 import { friendlyErrorTag } from "@/lib/copy";
 import { STAGE_LABELS } from "@/lib/engine/adaptive-policy";
-import type { UserPrefsDTO } from "@/lib/types-client";
+import type { TextDirection, TrackId } from "@/lib/languages/types";
+import { resolveReadinessMilestone, type UserPrefsDTO } from "@/lib/types-client";
+export { resolveReadinessMilestone };
 
 export type TabId = "today" | "path" | "converse" | "lab" | "progress";
 export type LabToolId = "typing" | "scenarios" | "passages" | "verbs" | "roots" | "contrast";
@@ -81,7 +82,7 @@ export interface ScenarioSummaryDTO {
 }
 
 export interface CurriculumPayload {
-  dialectId: DialectId;
+  dialectId: TrackId;
   prefs: UserPrefsDTO;
   units: UnitDTO[];
   grammarNotes: GrammarNoteDTO[];
@@ -142,12 +143,18 @@ export interface StartSessionParams {
   count?: number;
 }
 
-export function BidiText({ text }: { text: string }) {
+export function BidiText({
+  text,
+  dir = "rtl",
+}: {
+  text: string;
+  dir?: TextDirection;
+}) {
   const cleaned = text.replace(/`([^`]+)`/g, "$1");
   return (
     <span dir="ltr" style={{ unicodeBidi: "isolate" }}>
-      {splitBidiSegments(cleaned).map((seg, idx) =>
-        seg.isArabic ? (
+      {splitScriptSegments(cleaned, dir).map((seg, idx) =>
+        seg.isRtl ? (
           <bdi key={idx} dir="rtl" lang="ar" className="arabic-inline font-semibold">
             {seg.text}
           </bdi>
@@ -279,30 +286,6 @@ function CollapsibleGrammarCard({
       )}
     </div>
   );
-}
-
-export function resolveReadinessMilestone(
-  targetCefr: "A1" | "A2",
-  summary: Pick<
-    CurriculumPayload["summary"],
-    "a1ReadinessPct" | "a1MasteredCount" | "a1Tier1Count" | "a2ReadinessPct" | "masteredCount" | "tier1Count" | "tier1Lexemes"
-  >
-): { level: "A1" | "A2"; pct: number; masteredCount: number; coreWordTotal: number } {
-  const a2Total = summary.tier1Count ?? summary.tier1Lexemes;
-  if (targetCefr === "A1" || summary.a1ReadinessPct < 100) {
-    return {
-      level: "A1",
-      pct: summary.a1ReadinessPct,
-      masteredCount: summary.a1MasteredCount ?? summary.masteredCount,
-      coreWordTotal: summary.a1Tier1Count ?? a2Total,
-    };
-  }
-  return {
-    level: "A2",
-    pct: summary.a2ReadinessPct ?? summary.a1ReadinessPct,
-    masteredCount: summary.masteredCount,
-    coreWordTotal: a2Total,
-  };
 }
 
 export function PathView({

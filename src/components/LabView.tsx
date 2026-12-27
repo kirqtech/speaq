@@ -18,7 +18,8 @@ import {
   Swords,
   Zap,
 } from "lucide-react";
-import type { DialectId } from "@/db/schema";
+import { getPackForTrack } from "@/lib/languages/registry";
+import type { TrackId } from "@/lib/languages/types";
 import { LibraryView } from "./LibraryView";
 import {
   BidiText,
@@ -117,7 +118,7 @@ export function LabView({
   onStartScenario,
   onInspectWord,
 }: {
-  dialectId: DialectId;
+  dialectId: TrackId;
   curriculum: CurriculumPayload;
   initialTool: LabToolId;
   startingMode: string | null;
@@ -139,6 +140,15 @@ export function LabView({
     }
   }, [section]);
 
+  const activePack = getPackForTrack(dialectId);
+  const {
+    hasMorphologyLab,
+    hasDialectContrast,
+    hasMinimalPairs,
+    hasNateqSync,
+    hasVerbLab,
+    hasHarakatFading,
+  } = activePack.features;
   const summary = curriculum.summary;
   const activeErrorCount = summary.activeErrorTagsCount ?? curriculum.activeErrors?.length ?? 0;
 
@@ -153,51 +163,69 @@ export function LabView({
       iconColor: "var(--accent-strong)",
       action: () => onStartSession({ mode: "dialogue_sprint", count: 10 }),
     },
-    {
-      key: "morphology",
-      title: "Word Builder",
-      desc:
-        dialectId === "shami"
-          ? "Snap pronoun endings and tense prefixes onto stems."
-          : "Build negation, prefixes, and everyday possessives.",
-      countLabel: `${summary.morphCount ?? 0} drills`,
-      icon: Puzzle,
-      iconColor: "var(--note)",
-      action: () => onStartSession({ mode: "morphology", count: 12 }),
-    },
-    {
-      key: "verbs",
-      title: "Verb Practice",
-      desc:
-        dialectId === "shami"
-          ? "Present, past, negation, and everyday commands."
-          : "Maghrebi present, past, and split negation.",
-      countLabel: `${summary.verbCount} verbs`,
-      icon: Swords,
-      iconColor: "var(--accent)",
-      action: () => onStartSession({ mode: "verbs", count: 14 }),
-    },
-    {
-      key: "contrast",
-      title: "Shami ↔ Darja Traps",
-      desc: "Keep false friends cleanly separated.",
-      countLabel: `${summary.contrastCount} pairs`,
-      icon: GitCompare,
-      iconColor: "var(--text-soft)",
-      action: () => onStartSession({ mode: "contrast", count: 14 }),
-    },
+    ...(hasMorphologyLab
+      ? [
+          {
+            key: "morphology",
+            title: "Word Builder",
+            desc:
+              dialectId === "shami"
+                ? "Snap pronoun endings and tense prefixes onto stems."
+                : "Build negation, prefixes, and everyday possessives.",
+            countLabel: `${summary.morphCount ?? 0} drills`,
+            icon: Puzzle,
+            iconColor: "var(--note)",
+            action: () => onStartSession({ mode: "morphology", count: 12 }),
+          },
+        ]
+      : []),
+    ...(hasVerbLab
+      ? [
+          {
+            key: "verbs",
+            title: "Verb Practice",
+            desc:
+              dialectId === "shami"
+                ? "Present, past, negation, and everyday commands."
+                : dialectId === "algerian"
+                  ? "Maghrebi present, past, and split negation."
+                  : "Everyday present, past, and negated verb forms.",
+            countLabel: `${summary.verbCount} verbs`,
+            icon: Swords,
+            iconColor: "var(--accent)",
+            action: () => onStartSession({ mode: "verbs", count: 14 }),
+          },
+        ]
+      : []),
+    ...(hasDialectContrast
+      ? [
+          {
+            key: "contrast",
+            title: "Shami ↔ Darja Traps",
+            desc: "Keep false friends cleanly separated.",
+            countLabel: `${summary.contrastCount} pairs`,
+            icon: GitCompare,
+            iconColor: "var(--text-soft)",
+            action: () => onStartSession({ mode: "contrast", count: 14 }),
+          },
+        ]
+      : []),
   ];
 
   const earAndRepairItems: LabListItem[] = [
-    {
-      key: "ear_pairs",
-      title: "Ear & Pairs",
-      desc: "Hear subtle letter shifts and vowel length.",
-      countLabel: "12 rounds",
-      icon: Headphones,
-      iconColor: "var(--voice)",
-      action: () => onStartSession({ mode: "ear_pairs", count: 12 }),
-    },
+    ...(hasMinimalPairs
+      ? [
+          {
+            key: "ear_pairs",
+            title: "Ear & Pairs",
+            desc: "Hear subtle letter shifts and vowel length.",
+            countLabel: "12 rounds",
+            icon: Headphones,
+            iconColor: "var(--voice)",
+            action: () => onStartSession({ mode: "ear_pairs", count: 12 }),
+          },
+        ]
+      : []),
     {
       key: "listening",
       title: "Listening Sprint",
@@ -288,9 +316,11 @@ export function LabView({
 
       {section === "typing" && (
         <div className="flex flex-col gap-6">
-          {/* 2 Hero Spotlight Tiles */}
+          {/* 2 Hero Spotlight Tiles (gated by pack features) */}
+          {(hasNateqSync || hasHarakatFading) && (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
             {/* Speed Typing */}
+            {hasNateqSync && (
             <button
               type="button"
               disabled={Boolean(startingMode)}
@@ -330,8 +360,10 @@ export function LabView({
                 <ChevronRight className="h-4 w-4 text-[var(--accent-strong)] transition-transform group-hover:translate-x-0.5" />
               </div>
             </button>
+            )}
 
             {/* Unvoweled Reading */}
+            {hasHarakatFading && (
             <button
               type="button"
               disabled={Boolean(startingMode)}
@@ -366,7 +398,9 @@ export function LabView({
                 <ChevronRight className="h-4 w-4 text-[var(--faint)] transition-transform group-hover:translate-x-0.5" />
               </div>
             </button>
+            )}
           </div>
+          )}
 
           {/* Two Grouped Hairline Lists (Things-3 / iOS style) */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">

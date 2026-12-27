@@ -60,7 +60,7 @@ export interface DialectMetaEntry {
   accent: string;
 }
 
-export const DIALECT_META: Record<string, DialectMetaEntry> = Object.fromEntries(
+export const DIALECT_META: Record<TrackId, DialectMetaEntry> = Object.fromEntries(
   listTracks().map((meta) => [
     meta.id,
     {
@@ -73,7 +73,7 @@ export const DIALECT_META: Record<string, DialectMetaEntry> = Object.fromEntries
       accent: meta.accent,
     },
   ])
-);
+) as Record<TrackId, DialectMetaEntry>;
 
 export function getClientTrackMeta(trackId: string | null | undefined): DialectMetaEntry {
   const meta = getTrackMeta(trackId);
