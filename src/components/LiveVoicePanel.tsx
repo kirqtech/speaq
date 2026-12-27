@@ -27,11 +27,104 @@ import {
   Volume2,
 } from "lucide-react";
 import type { VoiceScorecard } from "@/db/schema";
-import { aiFetch } from "@/lib/ai/client";
+import { aiFetch, getStoredByokKey } from "@/lib/ai/client";
 import { friendlyErrorTag } from "@/lib/copy";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 import { ClickableArabic } from "./ClickableArabic";
+
+function openByokSettings() {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent("speaq:open-settings", {
+      detail: { tab: "settings", section: "byok" },
+    })
+  );
+}
+
+function createAudioContextSafe(preferredSampleRate?: number): AudioContext {
+  const Ctor =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctor) {
+    throw new Error("AudioContext is not supported in this browser.");
+  }
+  if (preferredSampleRate) {
+    try {
+      return new Ctor({ sampleRate: preferredSampleRate });
+    } catch {
+      return new Ctor();
+    }
+  }
+  return new Ctor();
+}
+
+function describeLiveError(err: unknown): { message: string; isKeyIssue: boolean } {
+  if (err && typeof err === "object") {
+    const name = "name" in err ? String((err as { name?: unknown }).name ?? "") : "";
+    const msg = "message" in err ? String((err as { message?: unknown }).message ?? "") : "";
+
+    if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+      return {
+        message:
+          "Microphone access was denied. Allow mic permission for this site in your browser or device settings, then try again.",
+        isKeyIssue: false,
+      };
+    }
+    if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+      return {
+        message: "No microphone was found on this device. Connect a mic or headset and try again.",
+        isKeyIssue: false,
+      };
+    }
+    if (name === "NotReadableError" || name === "TrackStartError") {
+      return {
+        message:
+          "Your microphone is busy in another app. Close it and tap Start Live Call again.",
+        isKeyIssue: false,
+      };
+    }
+    if (/429|RESOURCE_EXHAUSTED|rate[- ]?limit|quota/i.test(msg)) {
+      return {
+        message:
+          "Your Gemini API key is temporarily rate-limited. Wait a moment and try again.",
+        isKeyIssue: false,
+      };
+    }
+    if (/API_KEY_INVALID|invalid api key|expired|PERMISSION_DENIED|UNAUTHENTICATED|BYOK/i.test(msg)) {
+      return {
+        message:
+          "Your Gemini API key appears missing, invalid, or expired. Update it in Settings to start a live call.",
+        isKeyIssue: true,
+      };
+    }
+    if (msg.trim()) {
+      return { message: msg.trim(), isKeyIssue: false };
+    }
+  }
+  return {
+    message: "Could not start the live voice call. Please check your connection and try again.",
+    isKeyIssue: false,
+  };
+}
+
+function describeCloseEvent(ev: { code?: number; reason?: string } | null | undefined): string {
+  const code = typeof ev?.code === "number" ? ev.code : 0;
+  const reason = typeof ev?.reason === "string" ? ev.reason.trim() : "";
+  if (reason && /API_KEY|invalid|expired|auth|permission/i.test(reason)) {
+    return `Live session closed (${reason}). Check your Gemini API key in Settings.`;
+  }
+  if (reason && /quota|rate|RESOURCE_EXHAUSTED/i.test(reason)) {
+    return "Live session closed because your Gemini API key hit a rate limit. Try again shortly.";
+  }
+  if (reason) {
+    return `Live call disconnected: ${reason}${code ? ` (code ${code})` : ""}.`;
+  }
+  if (code && code !== 1000 && code !== 1005) {
+    return `Live call disconnected unexpectedly (code ${code}). Please try again.`;
+  }
+  return "Live call disconnected unexpectedly. Please try again.";
+}
 
 const WORKLET_PROCESSOR_SOURCE = `
 class PcmCaptureProcessor extends AudioWorkletProcessor {
@@ -717,6 +810,8 @@ export function LiveVoicePanel({
   );
   const [muted, setMuted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorIsKeyIssue, setErrorIsKeyIssue] = useState(false);
+  const [keyStatus, setKeyStatus] = useState<"checking" | "ready" | "missing">("checking");
   const [elapsedSec, setElapsedSec] = useState(0);
   const [activeSpeaker, setActiveSpeaker] = useState<"idle" | "you" | "partner">("idle");
   const [targetStripOpen, setTargetStripOpen] = useState(false);
@@ -843,7 +938,16 @@ export function LiveVoicePanel({
     }
     stopMeterLoop();
     clearPlaybackQueue();
-    safeTeardown(() => workletNodeRef.current?.disconnect());
+    safeTeardown(() => {
+      const node = workletNodeRef.current;
+      if (node && "onaudioprocess" in node) {
+        (node as ScriptProcessorNode).onaudioprocess = null;
+      }
+      if (node && "port" in node) {
+        (node as AudioWorkletNode).port.onmessage = null;
+      }
+      node?.disconnect();
+    });
     workletNodeRef.current = null;
     safeTeardown(() => inAnalyserRef.current?.disconnect());
     inAnalyserRef.current = null;
@@ -878,6 +982,53 @@ export function LiveVoicePanel({
       teardownMedia();
     };
   }, [teardownMedia]);
+
+  const checkKeyReadiness = useCallback(async () => {
+    if (typeof window === "undefined") return;
+    if (getStoredByokKey()) {
+      if (mountedRef.current) setKeyStatus("ready");
+      return;
+    }
+    try {
+      const res = await fetch("/api/ai/key", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        serverConfigured?: boolean;
+        hasSavedKey?: boolean;
+      };
+      if (!mountedRef.current) return;
+      const hasKey =
+        Boolean(getStoredByokKey()) ||
+        Boolean(data.serverConfigured) ||
+        Boolean(data.hasSavedKey);
+      setKeyStatus(hasKey ? "ready" : "missing");
+    } catch {
+      // Keep current status on transient network failure.
+    }
+  }, []);
+
+  useEffect(() => {
+    void checkKeyReadiness();
+    const onFocus = () => {
+      void checkKeyReadiness();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void checkKeyReadiness();
+      }
+    };
+    const onStorage = () => {
+      void checkKeyReadiness();
+    };
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("storage", onStorage);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("storage", onStorage);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [checkKeyReadiness]);
 
   const loadHistory = useCallback(async (targetDialect: TrackId) => {
     historyAbortRef.current?.abort();
@@ -947,6 +1098,7 @@ export function LiveVoicePanel({
       setCallMeta(null);
       setDebrief(null);
       setError(null);
+      setErrorIsKeyIssue(false);
       setMuted(false);
       setElapsedSec(0);
       setHistorySessions([]);
@@ -1280,6 +1432,7 @@ export function LiveVoicePanel({
     errorOccurredRef.current = false;
     intentionalCloseRef.current = false;
     setError(null);
+    setErrorIsKeyIssue(false);
     setMuted(false);
     setElapsedSec(0);
     setDebrief(null);
@@ -1287,6 +1440,34 @@ export function LiveVoicePanel({
     transcriptRef.current = [];
     setTranscript([]);
     setPhase("connecting");
+
+    // Synchronously unlock AudioContexts inside the user click gesture before ANY await
+    // so iOS Safari / PWA standalone never leaves audio permanently suspended.
+    let outCtx: AudioContext | null = null;
+    let inCtx: AudioContext | null = null;
+    try {
+      outCtx = createAudioContextSafe(24000);
+      ctxOutRef.current = outCtx;
+      void outCtx.resume().catch(() => undefined);
+      const outAnalyser = outCtx.createAnalyser();
+      outAnalyser.fftSize = 256;
+      outAnalyser.smoothingTimeConstant = 0.72;
+      outAnalyser.connect(outCtx.destination);
+      outAnalyserRef.current = outAnalyser;
+      nextPlayTimeRef.current = outCtx.currentTime;
+
+      inCtx = createAudioContextSafe();
+      ctxInRef.current = inCtx;
+      void inCtx.resume().catch(() => undefined);
+    } catch (audioErr) {
+      errorOccurredRef.current = true;
+      teardownMedia();
+      const info = describeLiveError(audioErr);
+      setError(info.message);
+      setErrorIsKeyIssue(info.isKeyIssue);
+      setPhase("error");
+      return;
+    }
 
     const preset =
       SCENARIO_PRESETS.find((p) => p.key === selectedPreset) ?? SCENARIO_PRESETS[0]!;
@@ -1323,6 +1504,7 @@ export function LiveVoicePanel({
       const data = (await res.json()) as {
         token?: string;
         model?: string;
+        code?: string;
         unitTitle?: string | null;
         scenarioTitle?: string | null;
         targetWords?: TargetWord[];
@@ -1334,7 +1516,17 @@ export function LiveVoicePanel({
       if (connectGenRef.current !== myGen) return;
       if (!res.ok || !data.token || !data.model) {
         errorOccurredRef.current = true;
+        teardownMedia();
+        const isKeyIssue =
+          Boolean(data.configError) ||
+          data.code === "BYOK_REQUIRED" ||
+          data.code === "BYOK_INVALID" ||
+          res.status === 403;
+        if (isKeyIssue && data.code === "BYOK_REQUIRED") {
+          setKeyStatus("missing");
+        }
         setError(data.notice ?? data.error ?? "Could not obtain ephemeral Live token.");
+        setErrorIsKeyIssue(isKeyIssue);
         setPhase("error");
         return;
       }
@@ -1357,6 +1549,10 @@ export function LiveVoicePanel({
       setCallMeta(meta);
       onSessionStarted?.();
 
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error("Microphone capture is not available in this browser.");
+      }
+
       const micStream = await navigator.mediaDevices.getUserMedia({
         audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
       });
@@ -1366,22 +1562,18 @@ export function LiveVoicePanel({
       }
       streamRef.current = micStream;
 
-      const outCtx = new AudioContext({ sampleRate: 24000 });
-      ctxOutRef.current = outCtx;
+      // Ensure contexts stay resumed after async permission prompt on iOS Safari.
       if (outCtx.state === "suspended") {
         void outCtx.resume().catch(() => undefined);
       }
-      const outAnalyser = outCtx.createAnalyser();
-      outAnalyser.fftSize = 256;
-      outAnalyser.smoothingTimeConstant = 0.72;
-      outAnalyser.connect(outCtx.destination);
-      outAnalyserRef.current = outAnalyser;
+      if (inCtx.state === "suspended") {
+        void inCtx.resume().catch(() => undefined);
+      }
       nextPlayTimeRef.current = outCtx.currentTime;
 
       const { GoogleGenAI, Modality } = await import("@google/genai");
       if (connectGenRef.current !== myGen) {
         micStream.getTracks().forEach((t) => t.stop());
-        void outCtx.close().catch(() => undefined);
         return;
       }
 
@@ -1479,14 +1671,16 @@ export function LiveVoicePanel({
               finalizeSpeakerLine();
             }
           },
-          onerror: (ev: unknown) => {
+          onerror: (ev: ErrorEvent | unknown) => {
             if (connectGenRef.current !== myGen || intentionalCloseRef.current) return;
             errorOccurredRef.current = true;
-            setError(ev instanceof Error ? ev.message : "Live voice WebSocket error.");
+            const info = describeLiveError(ev);
+            setError(info.message || "Live voice WebSocket error.");
+            setErrorIsKeyIssue(info.isKeyIssue);
             teardownMedia();
             setPhase("error");
           },
-          onclose: () => {
+          onclose: (ev?: CloseEvent) => {
             if (connectGenRef.current !== myGen || intentionalCloseRef.current) return;
             if (errorOccurredRef.current) {
               teardownMedia();
@@ -1498,6 +1692,17 @@ export function LiveVoicePanel({
             );
             if (turns.length >= 2) {
               finishAndDebrief();
+              return;
+            }
+            const code = typeof ev?.code === "number" ? ev.code : 0;
+            const reason = typeof ev?.reason === "string" ? ev.reason.trim() : "";
+            if (code !== 1000 && (code !== 0 || reason.length > 0)) {
+              errorOccurredRef.current = true;
+              const msg = describeCloseEvent(ev);
+              setError(msg);
+              setErrorIsKeyIssue(/API_KEY|invalid|expired|auth|permission/i.test(reason));
+              teardownMedia();
+              setPhase("error");
             } else {
               teardownMedia();
               setPhase("setup");
@@ -1517,11 +1722,6 @@ export function LiveVoicePanel({
       };
 
       // Use native device sample rate and downsample cleanly to 16kHz PCM for Gemini Live.
-      const inCtx = new AudioContext();
-      ctxInRef.current = inCtx;
-      if (inCtx.state === "suspended") {
-        void inCtx.resume().catch(() => undefined);
-      }
       const source = inCtx.createMediaStreamSource(micStream);
       const inAnalyser = inCtx.createAnalyser();
       inAnalyser.fftSize = 256;
@@ -1532,13 +1732,14 @@ export function LiveVoicePanel({
       const silentGain = inCtx.createGain();
       silentGain.gain.value = 0;
 
+      const captureCtx = inCtx;
       const sendChunk = (raw: Float32Array) => {
         if (mutedRef.current || !sessionRef.current?.sendRealtimeInput) return;
-        const downsampled = downsampleTo16k(raw, inCtx.sampleRate);
+        const downsampled = downsampleTo16k(raw, captureCtx.sampleRate);
         const pcmB64 = floatToPcm16Base64(downsampled);
         safeTeardown(() => {
           sessionRef.current?.sendRealtimeInput?.({
-            media: { data: pcmB64, mimeType: "audio/pcm;rate=16000" },
+            audio: { data: pcmB64, mimeType: "audio/pcm;rate=16000" },
           });
         });
       };
@@ -1589,7 +1790,9 @@ export function LiveVoicePanel({
       if (connectGenRef.current !== myGen) return;
       errorOccurredRef.current = true;
       teardownMedia();
-      setError(err instanceof Error ? err.message : "Microphone or Live session failed.");
+      const info = describeLiveError(err);
+      setError(info.message);
+      setErrorIsKeyIssue(info.isKeyIssue);
       setPhase("error");
     }
   };
@@ -1675,10 +1878,21 @@ export function LiveVoicePanel({
           {/* Top studio bar */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-2 text-[0.8rem] font-medium text-[var(--text-soft)]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)] motion-safe:animate-pulse" aria-hidden="true" />
-              <span className="text-[var(--text)]">Live Voice Partner</span>
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  keyStatus === "missing"
+                    ? "bg-[var(--note)]"
+                    : "bg-[var(--accent)] motion-safe:animate-pulse"
+                }`}
+                aria-hidden="true"
+              />
+              <span className="text-[var(--text)]">Live Voice Studio</span>
               <span className="text-[12px] font-normal text-[var(--muted)]">
-                Ready · Live
+                {keyStatus === "missing"
+                  ? "Key needed"
+                  : phase === "active"
+                    ? "On air"
+                    : "Ready"}
               </span>
             </span>
           </div>
@@ -1720,12 +1934,12 @@ export function LiveVoicePanel({
                 </div>
               </div>
 
-              {/* Scenario Chips — borderless tonal grid (no wireframe clutter) */}
-              <div className="space-y-2">
+              {/* Scenario — recessed tonal segmented tray matching Register & Pace */}
+              <div className="space-y-1.5">
                 <span className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
                   Scenario
                 </span>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <div className="grid grid-cols-2 gap-1 rounded-[12px] bg-white/[0.035] p-1 sm:grid-cols-3">
                   {SCENARIO_PRESETS.map((preset) => {
                     const Icon = presetIcon(preset.key);
                     const active = selectedPreset === preset.key;
@@ -1746,19 +1960,21 @@ export function LiveVoicePanel({
                         type="button"
                         disabled={phase === "connecting"}
                         onClick={() => setSelectedPreset(preset.key)}
-                        className={`flex min-h-[54px] w-full min-w-0 flex-col items-start justify-center gap-0.5 rounded-[14px] px-3 py-2 text-left transition sm:min-h-[60px] sm:gap-1 sm:px-3.5 sm:py-2.5 ${
+                        className={`flex min-h-[52px] w-full min-w-0 flex-col items-start justify-center gap-0.5 rounded-[9px] px-3 py-2 text-left transition sm:min-h-[56px] sm:gap-0.5 sm:px-3.5 sm:py-2 ${
                           active
-                            ? "bg-[var(--accent-soft)] text-[var(--text)] ring-1 ring-[var(--accent-line)]"
-                            : "bg-white/[0.032] text-[var(--text-soft)] hover:bg-white/[0.055]"
+                            ? "bg-[var(--panel-raised)] text-[var(--text)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)]"
+                            : "bg-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
                         }`}
                       >
-                        <div className="flex w-full items-center gap-1.5">
+                        <div className="flex w-full min-w-0 items-center gap-1.5">
                           <Icon
                             className={`h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4 ${
-                              active ? "text-[var(--accent-strong)]" : "text-[var(--muted)]"
+                              active ? "text-[var(--text)]" : "text-[var(--muted)]"
                             }`}
                           />
-                          <span className="truncate text-[0.83rem] font-semibold sm:text-[0.85rem]">{preset.label}</span>
+                          <span className="truncate text-[0.82rem] font-medium sm:text-[0.84rem]">
+                            {preset.label}
+                          </span>
                         </div>
                         <span className="w-full truncate text-[11px] text-[var(--muted)] sm:hidden">
                           {mobileSubtitle}
@@ -1843,31 +2059,62 @@ export function LiveVoicePanel({
                 </div>
               </div>
 
-              {error && (
-                <div className="rounded-[12px] border border-[var(--error-line)] bg-[var(--error-soft)] px-4 py-3 text-[0.82rem] text-[var(--error-strong)]">
-                  {error}
+              {keyStatus === "missing" && (
+                <div className="flex flex-col gap-3 rounded-[16px] bg-white/[0.035] p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0 space-y-1">
+                    <div className="text-[0.88rem] font-semibold text-[var(--text)]">
+                      Connect your free Gemini key
+                    </div>
+                    <p className="m-0 text-[0.8rem] leading-relaxed text-[var(--muted)]">
+                      Live Voice runs directly on your personal Gemini API key from Google AI Studio — free tier works, and your key stays private.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={openByokSettings}
+                    className="button button--primary min-h-[46px] shrink-0 justify-center rounded-[12px] px-4 text-[0.86rem] font-semibold sm:w-auto"
+                  >
+                    Add free Gemini key
+                  </button>
                 </div>
               )}
 
-              <button
-                type="button"
-                disabled={phase === "connecting"}
-                onClick={() => void startLive()}
-                className="button button--primary w-full gap-2.5 px-5"
-                style={{ minHeight: "52px", borderRadius: "14px", fontSize: "0.96rem" }}
-              >
-                {phase === "connecting" ? (
-                  <>
-                    <Loader2 className="h-5 w-5 animate-spin" />
-                    Connecting mic &amp; partner…
-                  </>
-                ) : (
-                  <>
-                    <Mic className="h-5 w-5" />
-                    Start Live Call
-                  </>
-                )}
-              </button>
+              {error && (
+                <div className="flex flex-col gap-2.5 rounded-[14px] border border-[var(--error-line)] bg-[var(--error-soft)] px-4 py-3 text-[0.82rem] leading-relaxed text-[var(--error-strong)]">
+                  <span>{error}</span>
+                  {errorIsKeyIssue && (
+                    <button
+                      type="button"
+                      onClick={openByokSettings}
+                      className="inline-flex min-h-[40px] w-full items-center justify-center rounded-[10px] border border-[var(--error-line)] bg-black/30 px-3.5 text-[0.8rem] font-semibold text-[var(--text)] transition hover:bg-black/45 sm:w-auto sm:self-start"
+                    >
+                      Open Gemini key settings
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {keyStatus !== "missing" && (
+                <button
+                  type="button"
+                  disabled={phase === "connecting"}
+                  onClick={() => void startLive()}
+                  className="button button--primary w-full gap-2.5 px-5"
+                  style={{ minHeight: "52px", borderRadius: "14px", fontSize: "0.96rem" }}
+                >
+                  {phase === "connecting" ? (
+                    <>
+                      <Loader2 className="h-5 w-5 animate-spin" />
+                      Connecting mic &amp; partner…
+                    </>
+                  ) : (
+                    <>
+                      <Mic className="h-5 w-5" />
+                      Start Live Call
+                    </>
+                  )}
+                </button>
+              )}
             </div>
           )}
 

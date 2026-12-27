@@ -830,12 +830,16 @@ export async function createLiveVoiceToken(params: {
             responseModalities: [Modality.AUDIO],
             outputAudioTranscription: {},
             inputAudioTranscription: {},
-            systemInstruction,
+            systemInstruction: { parts: [{ text: systemInstruction }] },
           },
         },
         lockAdditionalFields: [],
       },
     });
+
+    if (!authToken.name) {
+      throw new Error("Google AI Studio returned an empty Live Voice token.");
+    }
 
     await logAiUsage({
       userId: params.userId,
