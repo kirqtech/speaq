@@ -5,6 +5,8 @@ import { eq, sql } from "drizzle-orm";
 import { GoogleGenAI } from "@google/genai";
 import { getDb, schema } from "@/db";
 import type { DialectId } from "@/db/schema";
+import { getTrackMeta } from "@/lib/languages/registry";
+import type { TrackId } from "@/lib/languages/types";
 import {
   ALLOWED_GEMINI_MODELS,
   finalizeQuotaSlot,
@@ -31,8 +33,8 @@ export const ALLOWED_TTS_VOICES = new Set([
   "Leda",
 ]);
 
-export function defaultVoiceForDialect(dialectId: DialectId): string {
-  return TTS_VOICES[dialectId];
+export function defaultVoiceForDialect(dialectId: TrackId): string {
+  return getTrackMeta(dialectId).tts.geminiVoice;
 }
 
 export function normalizeTtsText(raw: string): string {

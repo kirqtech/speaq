@@ -1,9 +1,5 @@
-import type { DialectId } from "@/db/schema";
-
-const DIALECT_LANG_PRIORITY: Record<DialectId, readonly string[]> = {
-  algerian: ["ar-dz", "ar-tn", "ar-ma", "ar"],
-  shami: ["ar-lb", "ar-sy", "ar-jo", "ar-ps", "ar"],
-};
+import { getTrackMeta } from "@/lib/languages/registry";
+import type { TrackId } from "@/lib/languages/types";
 
 export type TtsFallbackReason = "quota" | "unconfigured" | "error";
 
@@ -67,22 +63,23 @@ export function stopWebSpeech(): void {
   }
 }
 
-export function pickArabicSpeechVoice(dialectId: DialectId): SpeechSynthesisVoice | null {
+export function pickArabicSpeechVoice(dialectId: TrackId): SpeechSynthesisVoice | null {
   if (!canUseWebSpeech()) return null;
   const voices = window.speechSynthesis.getVoices();
   if (!voices.length) return null;
 
-  const priorities = DIALECT_LANG_PRIORITY[dialectId];
+  const priorities = getTrackMeta(dialectId).tts.bcp47Priority;
   for (const target of priorities) {
     const exact = voices.find((v) => v.lang.toLowerCase() === target);
     if (exact) return exact;
   }
-  return voices.find((v) => v.lang.toLowerCase().startsWith("ar")) ?? null;
+  const baseLang = getTrackMeta(dialectId).tts.fallbackLang.split("-")[0]!.toLowerCase();
+  return voices.find((v) => v.lang.toLowerCase().startsWith(baseLang)) ?? null;
 }
 
 export interface WebSpeechPlayOptions {
   text: string;
-  dialectId: DialectId;
+  dialectId: TrackId;
   slow?: boolean;
   onStart?: () => void;
   onEnd?: () => void;
@@ -90,7 +87,7 @@ export interface WebSpeechPlayOptions {
 }
 
 /**
- * Plays Arabic text using the browser's built-in Web Speech API with dialect-aware
+ * Plays spoken text using the browser's built-in Web Speech API with track-aware
  * voice selection. Returns true when playback was started successfully.
  */
 export function speakWithWebSpeech(options: WebSpeechPlayOptions): {
@@ -105,7 +102,7 @@ export function speakWithWebSpeech(options: WebSpeechPlayOptions): {
   try {
     const utterance = new SpeechSynthesisUtterance(clean);
     const voice = pickArabicSpeechVoice(options.dialectId);
-    const fallbackLang = options.dialectId === "algerian" ? "ar-DZ" : "ar-LB";
+    const fallbackLang = getTrackMeta(options.dialectId).tts.fallbackLang;
     utterance.lang = voice?.lang ?? fallbackLang;
     if (voice) utterance.voice = voice;
     utterance.rate = options.slow ? 0.72 : 0.94;

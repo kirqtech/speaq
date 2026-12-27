@@ -1,4 +1,6 @@
 import type { DialectId } from "@/db/schema";
+import { genericAllowedVerbTensesForUnit } from "@/lib/languages/defaults";
+import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import {
   getMinimalPairsForDialect,
   pickMinimalPairForError,
@@ -189,19 +191,15 @@ const MORPH_RULE_INTROS: Record<
 
 /**
  * Unit-gated verb tense progression spanning Units 0..23:
- *  - Units 0–2: present only
- *  - Units 3–9: present + negatedPresent
- *  - Unit 10: + past + negatedPast
- *  - Units 11–23: all 6 tenses (adds imperative + participle)
+ * Delegates to the active LanguagePack's `morphology.allowedVerbTensesForUnit`
+ * hook, falling back to the generic progression when omitted.
  */
 export function allowedVerbTensesForUnit(
-  unitNumber: number
+  unitNumber: number,
+  trackId?: string | null
 ): Array<"present" | "past" | "negatedPresent" | "negatedPast" | "imperative" | "participle"> {
-  const u = Number.isFinite(unitNumber) ? Math.max(0, Math.min(23, Math.floor(unitNumber))) : 0;
-  if (u <= 2) return ["present"];
-  if (u <= 9) return ["present", "negatedPresent"];
-  if (u <= 10) return ["present", "negatedPresent", "past", "negatedPast"];
-  return ["present", "negatedPresent", "past", "negatedPast", "imperative", "participle"];
+  const pack = getPackForTrack(trackId);
+  return pack.morphology?.allowedVerbTensesForUnit(unitNumber) ?? genericAllowedVerbTensesForUnit(unitNumber);
 }
 
 function makeDisplayArabic(
@@ -219,6 +217,35 @@ function makeHintMeta(arabicVoweled: string, translit: string | undefined, diale
     arabiziLegend: legend.length > 0 ? legend : undefined,
     hintLevels: buildProgressiveHints({ arabicVoweled, translit, dialectId }),
   };
+}
+
+/**
+ * Feature-gates pack-specific exercise kinds so future LTR/minimal packs never
+ * schedule unsupported drills while Arabic packs remain unchanged.
+ */
+export function isExerciseKindSupported(
+  trackId: string | null | undefined,
+  kind: ExerciseKind
+): boolean {
+  const { features } = getPackForTrack(trackId);
+  switch (kind) {
+    case "minimal_pair_snipe":
+      return features.hasMinimalPairs;
+    case "clitic_surgery":
+      return features.hasCliticSurgery;
+    case "morphology_snap":
+      return features.hasMorphologyLab;
+    case "type_arabizi":
+    case "dictation_arabizi":
+      return features.hasArabizi;
+    case "contrast_pick":
+    case "register_swap":
+      return features.hasDialectContrast;
+    case "verb_drill":
+      return features.hasVerbLab;
+    default:
+      return true;
+  }
 }
 
 /**
@@ -251,36 +278,37 @@ export function buildLexemeExercise(params: {
     exampleWords.length >= 3 &&
     exampleWords.some((w) => stripArabicDiacritics(w) === itemPlainClean);
 
+  const pack = getPackForTrack(dialectId);
   let kind: ExerciseKind;
   if (params.forceKind) {
     kind = params.forceKind;
     // Never force a broken cloze when the single target word isn't in exampleAr
     if (kind === "cloze" && !canExactCloze) {
-      kind = words.length >= 2 && words.length <= 8 ? "tile_build" : "type_arabizi";
+      kind = words.length >= 2 && words.length <= 8 ? "tile_build" : pack.features.hasArabizi ? "type_arabizi" : "meaning_choice";
     }
   } else if (stageNumber <= 1) {
     const roll = index % 4;
     if (roll === 0) kind = "meaning_choice";
     else if (roll === 1) kind = "arabic_choice";
     else if (roll === 2 && words.length >= 2 && words.length <= 7) kind = "tile_build";
-    else kind = "type_arabizi";
+    else kind = pack.features.hasArabizi ? "type_arabizi" : "meaning_choice";
   } else if (stageNumber === 2) {
     const roll = index % 5;
     if (roll === 0) kind = "arabic_choice";
-    else if (roll === 1) kind = "type_arabizi";
+    else if (roll === 1) kind = pack.features.hasArabizi ? "type_arabizi" : "arabic_choice";
     else if (roll === 2 && words.length >= 2 && words.length <= 7) kind = "tile_build";
     else if (roll === 3 && canExactCloze) kind = "cloze";
     else kind = "meaning_choice";
   } else if (stageNumber === 3) {
     const roll = index % 5;
     if (roll === 0 && canExactCloze) kind = "cloze";
-    else if (roll === 1) kind = "type_arabizi";
+    else if (roll === 1) kind = pack.features.hasArabizi ? "type_arabizi" : "meaning_choice";
     else if (roll === 2 && words.length >= 2 && words.length <= 8) kind = "tile_build";
     else if (roll === 3) kind = "type_arabic";
     else kind = "arabic_choice";
   } else {
     const roll = index % 4;
-    if (roll === 0) kind = "type_arabizi";
+    if (roll === 0) kind = pack.features.hasArabizi ? "type_arabizi" : "type_arabic";
     else if (roll === 1 && words.length >= 2 && words.length <= 8) kind = "tile_build";
     else if (roll === 2 && canExactCloze) kind = "cloze";
     else kind = "meaning_choice";
@@ -355,7 +383,7 @@ export function buildLexemeExercise(params: {
       skill: "production",
       dialectId,
       lexemeId: item.id,
-      promptBadge: dialectId === "shami" ? "Pick Shami" : "Pick Darja",
+      promptBadge: `Pick ${getTrackMeta(dialectId).shortName}`,
       promptQuestion: `Which one means "${item.translationEn}"?`,
       promptEn: item.translationEn,
       grammarNote: item.notes ?? undefined,
@@ -405,7 +433,7 @@ export function buildLexemeExercise(params: {
       dialectId,
       lexemeId: item.id,
       promptBadge: "Build Phrase",
-      promptQuestion: `Build this in ${dialectId === "shami" ? "Shami" : "Darja"} (right to left):`,
+      promptQuestion: `Build this in ${getTrackMeta(dialectId).shortName} (${getPackForTrack(dialectId).dir === "rtl" ? "right to left" : "left to right"}):`,
       promptEn: item.translationEn,
       promptArabicFull: item.arabicVoweled,
       grammarNote: item.notes ?? undefined,
@@ -678,8 +706,13 @@ export function buildMorphologyExercise(params: {
           ? "Root Family"
           : "Suffixes";
 
+  const pack = getPackForTrack(dialectId);
+  const packRuleDef = pack.morphology?.morphRuleIntros?.[drill.drillKind];
   const ruleDef = MORPH_RULE_INTROS[drill.drillKind];
-  const exPair = dialectId === "shami" ? ruleDef?.shamiEx : ruleDef?.algEx;
+  const exPair =
+    packRuleDef?.examples[dialectId] ??
+    (dialectId === "shami" ? ruleDef?.shamiEx : ruleDef?.algEx);
+  const introMeta = packRuleDef ?? ruleDef;
 
   return {
     id: `morph:${drill.id}:${index}:${Date.now().toString(36).slice(-4)}`,
@@ -701,11 +734,11 @@ export function buildMorphologyExercise(params: {
     expectedTileOrder: drill.morphemes,
     ...makeHintMeta(drill.resultAr, drill.resultTr, dialectId),
     grammarRuleIntro:
-      includeRuleIntro && ruleDef && exPair
+      includeRuleIntro && introMeta && exPair
         ? {
             kind: drill.drillKind,
-            title: ruleDef.title,
-            summary: ruleDef.summary,
+            title: introMeta.title,
+            summary: introMeta.summary,
             exampleAr: exPair[0],
             exampleTr: exPair[1],
           }
@@ -742,7 +775,7 @@ export function buildFreeTranslateExercise(params: {
   const expPlain = useExample ? (item.examplePlain ?? stripArabicDiacritics(expAr)) : item.arabicPlain;
   const expTr = useExample && item.exampleTr ? [item.exampleTr] : item.translit;
   const expEn = useExample ? item.exampleEn! : item.translationEn;
-  const dialectLabel = dialectId === "shami" ? "Shami" : "Darja";
+  const dialectLabel = getTrackMeta(dialectId).shortName;
 
   return {
     id: `free:${item.id}:${index}`,
@@ -1175,8 +1208,13 @@ export function buildCliticSurgeryExercise(params: {
   });
   const expectedTexts = orderedIds.map((entry) => slotById.get(entry)?.text ?? entry);
   const stemSlot = template.slots.find((s) => s.slotRole === "stem" && !s.isDistractor);
+  const pack = getPackForTrack(dialectId);
+  const packRuleDef = pack.morphology?.morphRuleIntros?.negation_wrap;
   const ruleDef = MORPH_RULE_INTROS.negation_wrap;
-  const exPair = dialectId === "shami" ? ruleDef?.shamiEx : ruleDef?.algEx;
+  const exPair =
+    packRuleDef?.examples[dialectId] ??
+    (dialectId === "shami" ? ruleDef?.shamiEx : ruleDef?.algEx);
+  const dirLabel = pack.dir === "rtl" ? "right-to-left" : "left-to-right";
 
   return {
     id: baseId,
@@ -1186,7 +1224,7 @@ export function buildCliticSurgeryExercise(params: {
     lexemeId: template.id,
     promptBadge:
       reinforcementSource === "remedial_burst" ? "Repair · Clitics" : "Clitic Surgery",
-    promptQuestion: "Snap each piece into its right-to-left slot:",
+    promptQuestion: `Snap each piece into its ${dirLabel} slot:`,
     promptEn: template.promptEn,
     grammarNote: template.explanation,
     memoryTip: template.explanation,
@@ -1342,7 +1380,8 @@ export function buildRegisterSwapExercise(params: {
     reinforcementSource = "current",
   } = params;
   const targetIsShami = dialectId === "shami";
-  const targetLabel = targetIsShami ? "Urban Shami" : "Algerian Darja";
+  const targetMeta = getTrackMeta(dialectId);
+  const targetLabel = targetIsShami ? "Urban Shami" : targetMeta.prompts.displayLabel;
   const correctAr = targetIsShami ? pair.shamiAr : pair.algerianAr;
   const correctPlain = targetIsShami ? pair.shamiPlain : pair.algerianPlain;
   const correctTr = targetIsShami ? pair.shamiTr : pair.algerianTr;
