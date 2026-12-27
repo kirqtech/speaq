@@ -107,14 +107,71 @@ export function getArabiziLegend(arabicVoweled: string, translit: string): Arabi
 }
 
 /**
+ * Builds a script-aware 3-step progressive hint ladder for target-script typing
+ * (Arabic or Cyrillic) without leaking Latin transliteration.
+ * Strips Arabic diacritics and Cyrillic combining acute accents when picking
+ * the starting letter, counting letters, and masking the skeleton.
+ */
+export function buildScriptProgressiveHints(
+  target: string,
+  script: "arabic" | "cyrillic"
+): { nudge: string; skeleton: string; full: string } {
+  const full = target.trim();
+  const normalized =
+    script === "arabic"
+      ? stripArabicDiacritics(full)
+      : full.normalize("NFC").replace(/\u0301/g, "");
+  const cleanWords = normalized
+    .replace(/[،؛؟,.!?؟"«»()—–\-]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+  const firstWord = cleanWords[0] ?? "";
+  const firstChars = Array.from(firstWord);
+  const startChar = firstChars[0] ?? "";
+  const totalLetters = cleanWords.reduce((sum, w) => sum + Array.from(w).length, 0);
+  const countLabel =
+    cleanWords.length <= 1
+      ? `${totalLetters} ${totalLetters === 1 ? "letter" : "letters"}`
+      : `${cleanWords.length} words`;
+
+  const skeleton = cleanWords
+    .map((w) => {
+      const chars = Array.from(w);
+      if (chars.length <= 1) return chars[0] ?? "";
+      if (chars.length === 2) return `${chars[0]}_`;
+      const keepStart = chars[0]!;
+      const keepEnd = chars.length >= 4 ? chars[chars.length - 1]! : "";
+      const middle = "_".repeat(Math.max(1, chars.length - 1 - keepEnd.length));
+      return `${keepStart}${middle}${keepEnd}`;
+    })
+    .join(" ");
+
+  return {
+    nudge: startChar ? `Starts with "${startChar}…" · ${countLabel}` : countLabel,
+    skeleton,
+    full,
+  };
+}
+
+/**
  * Generates a 3-step progressive hint ladder so learners get a gentle nudge
  * before ever seeing the full answer dumped.
+ * When `targetScript` is `"arabic"` or `"cyrillic"`, returns target-script hints
+ * without leaking Latin transliteration.
  */
 export function buildProgressiveHints(params: {
   arabicVoweled: string;
   translit: string;
   dialectId: DialectId;
+  targetScript?: "latin" | "arabic" | "cyrillic";
 }): { nudge: string; skeleton: string; full: string } {
+  if (params.targetScript === "arabic") {
+    return buildScriptProgressiveHints(params.arabicVoweled, "arabic");
+  }
+  if (params.targetScript === "cyrillic") {
+    return buildScriptProgressiveHints(params.arabicVoweled, "cyrillic");
+  }
+
   const full = params.translit.trim();
   const words = full.split(/\s+/).filter(Boolean);
   const firstWord = words[0] ?? "";
