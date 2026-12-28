@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
-import { resolveTrackId } from "@/lib/languages/registry";
+import { getPackForTrack, resolveTrackId } from "@/lib/languages/registry";
 
 export async function GET(req: Request) {
   try {
@@ -12,6 +12,7 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const prefs = await ensureUserPreferences(user.id);
     const dialectId = resolveTrackId(searchParams.get("dialect"), prefs.activeDialect);
+    const pack = getPackForTrack(dialectId);
 
     const db = getDb();
 
@@ -35,20 +36,24 @@ export async function GET(req: Request) {
         .from(schema.verbParadigms)
         .where(eq(schema.verbParadigms.dialectId, dialectId))
         .orderBy(asc(schema.verbParadigms.frequencyRank)),
-      db
-        .select({
-          root: schema.lexemes.root,
-          id: schema.lexemes.id,
-          ar: schema.lexemes.arabicVoweled,
-          plain: schema.lexemes.arabicPlain,
-          tr: schema.lexemes.translit,
-          en: schema.lexemes.translationEn,
-          pos: schema.lexemes.pos,
-        })
-        .from(schema.lexemes)
-        .where(and(eq(schema.lexemes.dialectId, dialectId), sql`${schema.lexemes.root} is not null`))
-        .orderBy(schema.lexemes.root, asc(schema.lexemes.frequencyRank)),
-      db.select().from(schema.contrastPairs).orderBy(asc(schema.contrastPairs.sortOrder)),
+      pack.features.hasMorphologyLab
+        ? db
+            .select({
+              root: schema.lexemes.root,
+              id: schema.lexemes.id,
+              ar: schema.lexemes.arabicVoweled,
+              plain: schema.lexemes.arabicPlain,
+              tr: schema.lexemes.translit,
+              en: schema.lexemes.translationEn,
+              pos: schema.lexemes.pos,
+            })
+            .from(schema.lexemes)
+            .where(and(eq(schema.lexemes.dialectId, dialectId), sql`${schema.lexemes.root} is not null`))
+            .orderBy(schema.lexemes.root, asc(schema.lexemes.frequencyRank))
+        : Promise.resolve([]),
+      pack.features.hasDialectContrast
+        ? db.select().from(schema.contrastPairs).orderBy(asc(schema.contrastPairs.sortOrder))
+        : Promise.resolve([]),
     ]);
 
     const progMap = new Map(passageProg.map((p) => [p.passageId, p]));

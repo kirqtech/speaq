@@ -980,12 +980,11 @@ export function SpeaqGlobe() {
           tooltipTitleRef.current.textContent = activeStyle.name;
         }
         if (tooltipNativeRef.current) {
+          const isNativeRtl = activeStyle.nativeLang.startsWith("ar");
           tooltipNativeRef.current.textContent = activeStyle.nativeName;
           tooltipNativeRef.current.setAttribute("lang", activeStyle.nativeLang);
-          tooltipNativeRef.current.setAttribute(
-            "dir",
-            activeStyle.nativeLang.startsWith("ar") ? "rtl" : "ltr"
-          );
+          tooltipNativeRef.current.setAttribute("dir", isNativeRtl ? "rtl" : "ltr");
+          tooltipNativeRef.current.classList.toggle("arabic-inline", isNativeRtl);
         }
         if (tooltipLocaleRef.current) {
           tooltipLocaleRef.current.textContent = activeStyle.locale;

@@ -1524,7 +1524,7 @@ export const SHAMI_A2_SCENARIOS: ScenarioInsert[] = [
             "c3",
             "مِش بْنِنْسَاك!",
             "mish bninsaak!",
-            "Not we-forget-you (wrong negator)!",
+            "Not we-forget-you!",
             false,
             "Watch the negation rule: ب- verbs always take مَا (مَا بْنِنْسَاك), never مِش!"
           ),
@@ -1915,7 +1915,7 @@ export const SHAMI_A2_SCENARIOS: ScenarioInsert[] = [
             "c2",
             "بْدُون شَكّ مِش رَح بَلَحِّق، آسِف.",
             "bdoon shakk mish ra7 bala77i2, aasif.",
-            "Without doubt not will I-make-it (double prefix), sorry.",
+            "Without doubt not will I-make-it, sorry.",
             false,
             "Two traps: never put بـ after رَح (say رَح أَلَحِّق), and negate رَح with مَا (مَا رَح).",
             "t5"
@@ -2120,7 +2120,7 @@ export const SHAMI_A2_SCENARIOS: ScenarioInsert[] = [
             "c3",
             "مَا رَح بْغَيِّر رَأْيِي أَبَداً!",
             "ma ra7 bghayyir ra2yi abadan!",
-            "I won't change my mind (extra بـ after رَح)!",
+            "I won't change my mind!",
             false,
             "Tiny slip: drop بـ after future رَح → مَا رَح أَغَيِّر!"
           ),
@@ -2410,7 +2410,7 @@ export const SHAMI_A2_SCENARIOS: ScenarioInsert[] = [
             "c2",
             "مْنِيح، مَعْنَاتْهَا الْجَبَل أَكْتَر غَالِي مِن وَسَط الْبَلَد.",
             "mnee7, ma3naatha il-jabal aktar ghaali min wasaT il-balad.",
-            "Good, so the hill is 'more expensive' (awkward comparative).",
+            "Good, so the hill is 'more expensive'.",
             false,
             "Skip 'أَكْتَر غَالِي'! Use the single-word comparative أَغْلَى (just like English 'cheaper', never 'more cheap')."
           ),
@@ -2708,7 +2708,7 @@ export const SHAMI_A2_SCENARIOS: ScenarioInsert[] = [
             "c2",
             "يَعْطِيك الْعَافْيِة، أَنَا مَا اسْتَنَّا الرِّيسْتَارْت.",
             "ya3Teek il-3aafye, ana ma istanna ir-reestaart.",
-            "Take care, I didn't wait (wrong conjugation).",
+            "Take care, I didn't wait.",
             false,
             "Watch the past tense of defective اسْتَنَّى: 'I didn't wait' is مَا اسْتَنِّيت!"
           ),
@@ -3610,7 +3610,7 @@ export const SHAMI_A2_SCENARIOS: ScenarioInsert[] = [
             "c3",
             "لَا بْتِخَاف! احْكِي كِلّ يُوم.",
             "la btikhaaf! i7ki kill yoom.",
-            "Don't you-fear (extra بـ in prohibitive)!",
+            "Don't you-fear!",
             false,
             "One last classic trap: drop the بـ prefix after prohibitive لَا → لَا تْخَاف!"
           ),

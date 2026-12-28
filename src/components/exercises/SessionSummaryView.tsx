@@ -4,6 +4,7 @@ import { ArrowRight, RotateCcw } from "lucide-react";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 import type { ReviewEntry, WaveInfoDTO } from "./helpers";
+import { BidiText } from "../BidiText";
 
 const ACTIVE_TAB_STYLE = {
   background: "var(--raised-surface)",
@@ -287,7 +288,7 @@ export function SessionSummaryView({
                   </div>
                   {!entry.wasCorrect && entry.explanation && (
                     <div className="mt-1 text-[0.76rem] text-[var(--error-strong)]">
-                      {entry.explanation}
+                      <BidiText text={entry.explanation} dir={dir} />
                     </div>
                   )}
                 </li>

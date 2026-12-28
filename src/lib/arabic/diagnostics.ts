@@ -68,6 +68,37 @@ export function errorTagsForGrammarTag(grammarTag: string | null | undefined): E
   return [];
 }
 
+/**
+ * Optimal string alignment (restricted Damerau-Levenshtein) distance between two strings.
+ * Counts insertions, deletions, substitutions, and adjacent transpositions.
+ */
+export function damerauLevenshtein(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+
+  const dp: number[][] = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
+  for (let i = 0; i <= m; i += 1) dp[i]![0] = i;
+  for (let j = 0; j <= n; j += 1) dp[0]![j] = j;
+
+  for (let i = 1; i <= m; i += 1) {
+    for (let j = 1; j <= n; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let val = Math.min(
+        dp[i - 1]![j]! + 1,
+        dp[i]![j - 1]! + 1,
+        dp[i - 1]![j - 1]! + cost
+      );
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        val = Math.min(val, dp[i - 2]![j - 2]! + cost);
+      }
+      dp[i]![j] = val;
+    }
+  }
+  return dp[m]![n]!;
+}
+
 export function classifyAnswerError(params: {
   dialectId: DialectId;
   userAnswer: string;
@@ -76,9 +107,11 @@ export function classifyAnswerError(params: {
   scriptMode: "arabic" | "latin" | "tiles";
 }): ErrorDiagnosis {
   const { dialectId, userAnswer, expectedArabic, expectedTranslit, scriptMode } = params;
-  const rawUser = userAnswer.trim();
+  // Unwrap `|`-joined morpheme strings produced by morphology_snap / clitic_surgery
+  const rawUser = userAnswer.trim().replaceAll("|", " ").replace(/\s+/g, " ");
+  const rawExp = expectedArabic.trim().replaceAll("|", " ").replace(/\s+/g, " ");
   const normUser = normalizeArabicForComparison(rawUser);
-  const normExp = normalizeArabicForComparison(expectedArabic);
+  const normExp = normalizeArabicForComparison(rawExp);
   const userLower = rawUser.toLowerCase();
   const expLower = (expectedTranslit ?? "").toLowerCase();
 
@@ -199,14 +232,13 @@ export function classifyAnswerError(params: {
   // 7. Gender / pronoun suffix hints BEFORE Arabizi vowel_length (otherwise
   //    biddak/biddik, 3andak/3andik, keefak/keefik collapse to vowel_length!)
   const genderSwap =
-    (expLower.includes("ik") && userLower.includes("ak") && expLower.replace("ik", "ak") === userLower) ||
-    (expLower.includes("ak") && userLower.includes("ik") && expLower.replace("ak", "ik") === userLower) ||
+    (expLower.includes("ik") && userLower.includes("ak") && expLower.replaceAll("ik", "ak") === userLower) ||
+    (expLower.includes("ak") && userLower.includes("ik") && expLower.replaceAll("ak", "ik") === userLower) ||
     (/\benti\b/.test(expLower) && /\benta\b/.test(userLower)) ||
     (/\benta\b/.test(expLower) && /\benti\b/.test(userLower)) ||
     (/\braki\b/.test(expLower) && /\brak\b/.test(userLower)) ||
     (/\brak\b/.test(expLower) && /\braki\b/.test(userLower)) ||
-    (normExp.endsWith("ها") && (normUser.endsWith("ه") || normUser.endsWith("و"))) ||
-    (normExp.endsWith("ي") && normUser.endsWith("ك"));
+    (normExp.endsWith("ها") && (normUser.endsWith("ه") || normUser.endsWith("و")));
   if (genderSwap) {
     return {
       tag: "gender_flip",
@@ -242,6 +274,23 @@ export function classifyAnswerError(params: {
         tag: "shadda_miss",
         title: "Watch the shadda (doubled consonant)",
         explanation: `A doubled consonant changes rhythm and meaning. Target: ${expectedTranslit}.`,
+      };
+    }
+  }
+
+  // 9. Friendly typo proximity check via Damerau-Levenshtein
+  const compareUser = scriptMode === "latin" && expLower ? userLower : normUser;
+  const compareExp = scriptMode === "latin" && expLower ? expLower : normExp;
+  const maxTypoDist = compareExp.length >= 6 ? 2 : 1;
+  if (compareUser.length >= 2 && compareExp.length >= 2) {
+    const dist = damerauLevenshtein(compareUser, compareExp);
+    if (dist > 0 && dist <= maxTypoDist) {
+      return {
+        tag: "vocab_recall",
+        title: `Close — just ${dist} character${dist === 1 ? "" : "s"} off!`,
+        explanation: expectedTranslit
+          ? `Target form: ${expectedArabic} (${expectedTranslit}).`
+          : `Target form: ${expectedArabic}.`,
       };
     }
   }

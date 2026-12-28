@@ -437,26 +437,28 @@ const FONT_OPTIONS: Array<{
   name: string;
   desc: string;
   fontFamily: string;
-  previewClass?: string;
+  scale: number;
 }> = [
   {
     id: "modern",
     name: "Modern",
     desc: "IBM Plex Sans Arabic — crisp vowels for fast reading",
     fontFamily: 'var(--font-arabic-modern), "IBM Plex Sans Arabic", sans-serif',
+    scale: 1,
   },
   {
     id: "classical",
     name: "Classical",
     desc: "Amiri Naskh — bookish serif, clear diacritics",
     fontFamily: 'var(--font-arabic-classical), "Amiri", serif',
-    previewClass: "text-[1.6rem] sm:text-[1.75rem]",
+    scale: 1.14,
   },
   {
     id: "display",
     name: "Display",
     desc: "Readex Pro — bold geometric UI shapes",
     fontFamily: 'var(--font-arabic-display), "Readex Pro", sans-serif',
+    scale: 0.96,
   },
 ];
 
@@ -549,8 +551,8 @@ export function FontModal({
                 }`}
               >
                 <div
-                  className={`grid h-[3.2rem] w-[4.6rem] place-items-center rounded-[10px] border border-white/[0.07] bg-white/[0.03] text-[1.7rem] font-semibold text-[var(--text)] ${opt.previewClass ?? ""}`}
-                  style={{ fontFamily: opt.fontFamily }}
+                  className="grid h-[3.2rem] w-[4.6rem] place-items-center rounded-[10px] border border-white/[0.07] bg-white/[0.03] font-normal text-[var(--text)]"
+                  style={{ fontFamily: opt.fontFamily, fontSize: `calc(1.7rem * ${opt.scale})` }}
                   lang="ar"
                   dir="rtl"
                 >
@@ -1344,9 +1346,10 @@ export function ReferenceSheet({
                         }`}
                       >
                         <span
-                          className={`text-[1.2rem] ${f.previewClass ?? ""}`}
-                          style={{ fontFamily: f.fontFamily }}
+                          className="font-normal"
+                          style={{ fontFamily: f.fontFamily, fontSize: `calc(1.25rem * ${f.scale})` }}
                           lang="ar"
+                          dir="rtl"
                         >
                           أَهْلًا
                         </span>

@@ -74,7 +74,7 @@ export const ALGERIAN_EXTRA_GRAMMAR_NOTES: GrammarNoteInsert[] = [
     slug: "sounds-arabizi-article-glue",
     title: "Darja Sounds, Arabizi Digits & The Article el-",
     summary:
-      "You don't need alphabet tracing to speak Algiers Darja. Focus on 5 non-English sounds (mapped cleanly to Arabizi digits), snappy consonant clusters, sun-letter assimilation on el-, and core glue prepositions.",
+      "You don't need alphabet tracing to speak Algiers Darja (and an optional Script Bootcamp is available if you want letter basics). Focus on 5 non-English sounds (mapped cleanly to Arabizi digits), snappy consonant clusters, sun-letter assimilation on el-, and core glue prepositions.",
     germanHook:
       "خ (5/kh) klingt genau wie das ch in 'Bach' — schon bekannt! Und دْزَايَر oder كْتَاب schlucken unbetonte Kurzvokale weg, fast wie lockeres 'guten' → 'gtn' im schnellen Deutsch.",
     englishHook:
@@ -98,13 +98,13 @@ export const ALGERIAN_EXTRA_GRAMMAR_NOTES: GrammarNoteInsert[] = [
         note: "Darja compresses unstressed short vowels into quick clusters — lean into the long vowel beat.",
       },
       {
-        label: "Article el- & sun-letter doubling",
-        pattern: "ال + sun letter (ت د ر ز س ش ص ض ط ظ ل ن) → doubles the consonant",
+        label: "Article el- & sun-letter doubling (14 letters)",
+        pattern: "ال + sun letter (ت ث د ذ ر ز س ش ص ض ط ظ ل ن) → doubles the consonant",
         exampleAr: "النَّاس وَالصُّبْح وَالطَّاكْسِي · الْوَقْت",
         examplePlain: p("النَّاس وَالصُّبْح وَالطَّاكْسِي · الْوَقْت"),
         exampleTr: "nnas w SSoub7 w TTaksi · lwa9t",
         exampleEn: "The people, the morning, and the taxi · the time.",
-        note: "Moon letters like و keep a crisp l- sound (lwa9t), while sun letters double right into nnas, SSoub7, TTaksi.",
+        note: "Moon letters like و keep a crisp l- sound (lwa9t), while all 14 sun letters double right into nnas, SSoub7, TTaksi. In spoken Algiers Darja, ث and ذ usually merge into ت (/t/) and د (/d/).",
       },
       {
         label: "Core prepositions & Algiers glue",
@@ -118,7 +118,7 @@ export const ALGERIAN_EXTRA_GRAMMAR_NOTES: GrammarNoteInsert[] = [
     pitfalls: [
       "Don't confuse خ (5/kh, raspy 'Bach' sound) with ح (7, crisp breathy throat h).",
       "In classic Algiers speech, يْعَيِّشَك ('may you live' = please/thank you) is warmer and more local than عَافَاك (widely used by youth and western Algeria).",
-      "Algiers writes `ch` (French influence) instead of `sh` for ش, and `ou` instead of `u` for و.",
+      "Algiers writes `ch` (French influence) instead of `sh` for ش, `ou` instead of `u` for و, and borrows `p` / `v` (often written پ/ب and ڤ/ف) in French loanwords alongside `g`.",
     ],
     contrastOtherDialect: {
       dialectId: "shami",

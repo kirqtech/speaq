@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { getSessionUser } from "@/lib/auth";
@@ -7,6 +8,7 @@ import { scheduleFsrsReview, Rating } from "@/lib/fsrs/scheduler";
 
 const saveSchema = z.object({
   dialectId: trackIdSchema,
+  lexemeId: z.string().trim().min(1).max(200).optional(),
   arabic: z.string().trim().min(1).max(160),
   plain: z.string().trim().optional(),
   translit: z.string().trim().min(1).max(160),
@@ -24,12 +26,62 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invalid vocab item." }, { status: 400 });
     }
 
+    const db = getDb();
+    const now = new Date();
+
+    // When an existing lexemeId is provided (e.g. from WordInspector), prioritize it directly
+    // instead of creating a detached duplicate `saved:...` row.
+    if (parsed.data.lexemeId) {
+      const [existingLexeme] = await db
+        .select({ id: schema.lexemes.id })
+        .from(schema.lexemes)
+        .where(
+          and(
+            eq(schema.lexemes.id, parsed.data.lexemeId),
+            eq(schema.lexemes.dialectId, parsed.data.dialectId)
+          )
+        )
+        .limit(1);
+
+      if (existingLexeme) {
+        const fsrs = await scheduleFsrsReview({ grade: Rating.Again });
+        await db
+          .insert(schema.userFsrsCards)
+          .values({
+            userId: user.id,
+            dialectId: parsed.data.dialectId,
+            lexemeId: existingLexeme.id,
+            skill: "recognition",
+            state: fsrs.state,
+            dueAt: now,
+            stability: fsrs.stability,
+            difficulty: fsrs.difficulty,
+            elapsedDays: 0,
+            scheduledDays: 0,
+            learningSteps: 0,
+            reps: 0,
+            lapses: 0,
+            harakatStage: 0,
+            rawCard: fsrs.rawCard,
+          })
+          .onConflictDoUpdate({
+            target: [
+              schema.userFsrsCards.userId,
+              schema.userFsrsCards.lexemeId,
+              schema.userFsrsCards.skill,
+            ],
+            set: { dueAt: now },
+          });
+
+        return NextResponse.json({ ok: true, lexemeId: existingLexeme.id });
+      }
+    }
+
     const pack = getPackForTrack(parsed.data.dialectId);
     const plain = parsed.data.plain || pack.scriptAdapter.stripDiacritics(parsed.data.arabic);
     const hash = Buffer.from(plain, "utf8").toString("base64url").slice(0, 18);
     const lexemeId = `saved:${parsed.data.dialectId}:${hash}`;
 
-    const db = getDb();
     await db
       .insert(schema.lexemes)
       .values({
@@ -56,7 +108,7 @@ export async function POST(req: Request) {
         lexemeId,
         skill: "recognition",
         state: fsrs.state,
-        dueAt: new Date(),
+        dueAt: now,
         stability: fsrs.stability,
         difficulty: fsrs.difficulty,
         elapsedDays: 0,

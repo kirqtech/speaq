@@ -3,6 +3,7 @@ import { GERMAN_LEXEMES } from "../src/data/german/lexemes";
 import { BULGARIAN_LEXEMES } from "../src/data/bulgarian/lexemes";
 import { LITHUANIAN_LEXEMES } from "../src/data/lithuanian/lexemes";
 import { UNIT00_PREVIEW_DATA } from "../src/data/unit00-preview";
+import { getScriptBootcampForTrack } from "../src/data/script-bootcamps";
 import { isExerciseKindSupported } from "../src/lib/engine/exercise-generator";
 import { bulgarianPack, stripBulgarianStress, transliterateBulgarian } from "../src/lib/languages/bulgarian";
 import { germanPack, matchGermanInput } from "../src/lib/languages/german";
@@ -194,6 +195,56 @@ describe("Bulgarian matcher & 2009 transliteration", () => {
     });
     expect(jVariant.complete).toBe(true);
     expect(jVariant.softNote).toContain("dovizhdane");
+
+    const breveVariant = bulgarianPack.matcher.gradeTextInput({
+      trackId: "bulgarian",
+      expectedTarget: "Добре съм",
+      expectedTranslit: ["dobre sam"],
+      userInput: "dobre săm",
+    });
+    expect(breveVariant.complete).toBe(true);
+    expect(breveVariant.softNote).toContain("dobre sam");
+  });
+
+  it("rejects unrelated vowel/consonant collisions in Bulgarian transliteration", () => {
+    expect(
+      bulgarianPack.matcher.gradeTextInput({
+        trackId: "bulgarian",
+        expectedTarget: "бут",
+        expectedTranslit: ["but"],
+        userInput: "bat",
+      }).complete
+    ).toBe(false);
+
+    expect(
+      bulgarianPack.matcher.gradeTextInput({
+        trackId: "bulgarian",
+        expectedTarget: "дума",
+        expectedTranslit: ["duma"],
+        userInput: "dama",
+      }).complete
+    ).toBe(false);
+
+    expect(
+      bulgarianPack.matcher.gradeTextInput({
+        trackId: "bulgarian",
+        expectedTarget: "драго",
+        expectedTranslit: ["drago"],
+        userInput: "drugo",
+      }).complete
+    ).toBe(false);
+  });
+});
+
+describe("Optional non-Latin script bootcamps", () => {
+  it("provides bootcamps for Arabic and Cyrillic tracks and returns null for Latin tracks", () => {
+    expect(getScriptBootcampForTrack("shami")?.key).toBe("arabic");
+    expect(getScriptBootcampForTrack("algerian")?.key).toBe("arabic");
+    expect(getScriptBootcampForTrack("bulgarian")?.key).toBe("cyrillic");
+    expect(getScriptBootcampForTrack("german")).toBeNull();
+    expect(getScriptBootcampForTrack("lithuanian")).toBeNull();
+    expect(getScriptBootcampForTrack("future-lang", "latin")).toBeNull();
+    expect(getScriptBootcampForTrack("future-lang", "arabic")?.key).toBe("arabic");
   });
 });
 

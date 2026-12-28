@@ -3,14 +3,21 @@ import { z } from "zod";
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getSessionUser } from "@/lib/auth";
-import { trackIdSchema } from "@/lib/languages/registry";
+import { getPackForTrack, trackIdSchema } from "@/lib/languages/registry";
 import { todayIsoDate } from "@/lib/ai/models";
 import {
   evaluatePlacementSkillResults,
   getStagePassThreshold,
   type PlacementAttempt,
 } from "@/lib/engine/adaptive-policy";
-import { Rating, scheduleFsrsReview } from "@/lib/fsrs/scheduler";
+import {
+  extractHintLevelFromLog,
+  extractSessionIdFromLog,
+  isRetryLog,
+  Rating,
+  scheduleFsrsReview,
+  type FSRSCardSkill,
+} from "@/lib/fsrs/scheduler";
 
 const completeSchema = z.object({
   sessionId: z.string().uuid().nullable().optional(),
@@ -31,6 +38,8 @@ const completeSchema = z.object({
       z.object({
         skillId: z.string().nullable().optional(),
         lexemeId: z.string().nullable().optional(),
+        fsrsSkill: z.enum(["recognition", "production", "reading_plain", "listening"]).optional(),
+        hintLevelUsed: z.number().int().min(0).max(3).optional(),
         wasCorrect: z.boolean(),
       })
     )
@@ -106,7 +115,7 @@ export async function POST(req: Request) {
           .limit(1);
 
         if (skill) {
-          const effectiveStageCount = Math.max(5, skill.stageCount);
+          const effectiveStageCount = Math.max(1, skill.stageCount);
           const [existing] = await db
             .select()
             .from(schema.userSkillProgress)
@@ -211,50 +220,100 @@ export async function POST(req: Request) {
       }
 
       let attempts: PlacementAttempt[] = [];
-      if (p.attempts && p.attempts.length > 0) {
-        attempts = p.attempts.map((a) => ({
-          lexemeId: a.lexemeId ?? null,
-          skillId:
-            a.skillId ??
-            (a.lexemeId
-              ? (planLexemeToSkill.get(a.lexemeId) ?? lexemeToSkillId.get(a.lexemeId) ?? null)
-              : null),
-          wasCorrect: a.wasCorrect,
-        }));
-      } else if (sessionRow?.startedAt) {
+      const testedSkillsByLexeme = new Map<string, Set<FSRSCardSkill>>();
+      const pack = getPackForTrack(p.dialectId);
+      const allowReadingPlain = pack.features.hasHarakatFading;
+
+      const recordTestedSkill = (lexemeId: string | null | undefined, fsrsSkill: string | null | undefined) => {
+        if (!lexemeId || !fsrsSkill) return;
+        if (fsrsSkill === "reading_plain" && !allowReadingPlain) return;
+        if (
+          fsrsSkill !== "recognition" &&
+          fsrsSkill !== "production" &&
+          fsrsSkill !== "reading_plain" &&
+          fsrsSkill !== "listening"
+        ) {
+          return;
+        }
+        const bucket = testedSkillsByLexeme.get(lexemeId) ?? new Set<FSRSCardSkill>();
+        bucket.add(fsrsSkill);
+        testedSkillsByLexeme.set(lexemeId, bucket);
+      };
+
+      // Prefer authoritative server-side reviewLogs whenever sessionId is present and matching logs exist
+      let usedServerLogs = false;
+      if (p.sessionId) {
         const logs = await db
           .select({
             lexemeId: schema.reviewLogs.lexemeId,
+            skill: schema.reviewLogs.skill,
             wasCorrect: schema.reviewLogs.wasCorrect,
+            fsrsLog: schema.reviewLogs.fsrsLog,
           })
           .from(schema.reviewLogs)
           .where(
-            and(
-              eq(schema.reviewLogs.userId, user.id),
-              eq(schema.reviewLogs.dialectId, p.dialectId),
-              gte(schema.reviewLogs.createdAt, sessionRow.startedAt)
-            )
+            sessionRow?.startedAt
+              ? and(
+                  eq(schema.reviewLogs.userId, user.id),
+                  eq(schema.reviewLogs.dialectId, p.dialectId),
+                  gte(schema.reviewLogs.createdAt, sessionRow.startedAt)
+                )
+              : and(
+                  eq(schema.reviewLogs.userId, user.id),
+                  eq(schema.reviewLogs.dialectId, p.dialectId)
+                )
           );
 
-        attempts = logs
-          .filter(
-            (log) =>
-              planLexemeToSkill.size === 0
-                ? unitLexemeIds.has(log.lexemeId)
-                : planLexemeToSkill.has(log.lexemeId)
-          )
-          .map((log) => ({
-            lexemeId: log.lexemeId,
-            skillId:
-              planLexemeToSkill.get(log.lexemeId) ?? lexemeToSkillId.get(log.lexemeId) ?? null,
-            wasCorrect: log.wasCorrect,
-          }));
+        const bySessionId = logs.filter(
+          (log) => extractSessionIdFromLog(log.fsrsLog) === p.sessionId
+        );
+        const sourceLogs = bySessionId.length > 0 ? bySessionId : sessionRow?.startedAt ? logs : [];
+        const filteredLogs = sourceLogs.filter(
+          (log) =>
+            !isRetryLog(log.fsrsLog) &&
+            extractHintLevelFromLog(log.fsrsLog) < 2 &&
+            (planLexemeToSkill.size === 0
+              ? unitLexemeIds.has(log.lexemeId)
+              : planLexemeToSkill.has(log.lexemeId))
+        );
+
+        if (filteredLogs.length > 0) {
+          usedServerLogs = true;
+          attempts = filteredLogs.map((log) => {
+            if (log.wasCorrect) recordTestedSkill(log.lexemeId, log.skill);
+            return {
+              lexemeId: log.lexemeId,
+              skillId:
+                planLexemeToSkill.get(log.lexemeId) ?? lexemeToSkillId.get(log.lexemeId) ?? null,
+              wasCorrect: log.wasCorrect,
+              hintLevelUsed: extractHintLevelFromLog(log.fsrsLog),
+            };
+          });
+        }
+      }
+
+      if (!usedServerLogs && p.attempts && p.attempts.length > 0) {
+        attempts = p.attempts
+          .filter((a) => (a.hintLevelUsed ?? 0) < 2)
+          .map((a) => {
+            if (a.wasCorrect) recordTestedSkill(a.lexemeId, a.fsrsSkill ?? "recognition");
+            return {
+              lexemeId: a.lexemeId ?? null,
+              skillId:
+                a.skillId ??
+                (a.lexemeId
+                  ? (planLexemeToSkill.get(a.lexemeId) ?? lexemeToSkillId.get(a.lexemeId) ?? null)
+                  : null),
+              wasCorrect: a.wasCorrect,
+              hintLevelUsed: a.hintLevelUsed ?? 0,
+            };
+          });
       }
 
       const evaluation = evaluatePlacementSkillResults({
         unitSkills: unitSkills.map((s) => ({ id: s.id, stageCount: s.stageCount })),
         attempts,
-        overallAccuracyPct: accuracyPct,
+        overallAccuracyPct: usedServerLogs ? undefined : accuracyPct,
         requiredOverallPct: requiredAccuracyPct,
       });
 
@@ -263,7 +322,7 @@ export async function POST(req: Request) {
       for (const s of passedSkills) {
         const skillOutcome = evaluation.skillOutcomes.find((o) => o.skillId === s.id);
         const skillAccuracy = skillOutcome?.accuracyPct ?? accuracyPct;
-        const effectiveStageCount = Math.max(5, s.stageCount);
+        const effectiveStageCount = Math.max(1, s.stageCount);
         await db
           .insert(schema.userSkillProgress)
           .values({
@@ -298,35 +357,37 @@ export async function POST(req: Request) {
         if (validSeedIds.length > 0) {
           const now = new Date();
           const seeded = await scheduleFsrsReview({ grade: Rating.Good, now });
-          const seededSkills = ["recognition", "production", "reading_plain"] as const;
-          await db
-            .insert(schema.userFsrsCards)
-            .values(
-              validSeedIds.flatMap((lex) =>
-                seededSkills.map((skill) => ({
-                  userId: user.id,
-                  dialectId: p.dialectId,
-                  lexemeId: lex.id,
-                  skill,
-                  state: seeded.state,
-                  dueAt: seeded.dueAt,
-                  stability: seeded.stability,
-                  difficulty: seeded.difficulty,
-                  elapsedDays: seeded.elapsedDays,
-                  scheduledDays: seeded.scheduledDays,
-                  learningSteps: seeded.learningSteps,
-                  reps: seeded.reps,
-                  lapses: seeded.lapses,
-                  lastReviewAt: seeded.lastReviewAt,
-                  harakatStage: seeded.harakatStage,
-                  correctStreak: 1,
-                  totalCorrect: 1,
-                  totalWrong: 0,
-                  rawCard: seeded.rawCard,
-                }))
-              )
-            )
-            .onConflictDoNothing();
+          const seedRows = validSeedIds.flatMap((lex) => {
+            const tested = testedSkillsByLexeme.get(lex.id);
+            const skillsToSeed: FSRSCardSkill[] =
+              tested && tested.size > 0 ? Array.from(tested) : ["recognition"];
+            return skillsToSeed
+              .filter((skill) => skill !== "reading_plain" || allowReadingPlain)
+              .map((skill) => ({
+                userId: user.id,
+                dialectId: p.dialectId,
+                lexemeId: lex.id,
+                skill,
+                state: seeded.state,
+                dueAt: seeded.dueAt,
+                stability: seeded.stability,
+                difficulty: seeded.difficulty,
+                elapsedDays: seeded.elapsedDays,
+                scheduledDays: seeded.scheduledDays,
+                learningSteps: seeded.learningSteps,
+                reps: seeded.reps,
+                lapses: seeded.lapses,
+                lastReviewAt: seeded.lastReviewAt,
+                harakatStage: seeded.harakatStage,
+                correctStreak: 1,
+                totalCorrect: 1,
+                totalWrong: 0,
+                rawCard: seeded.rawCard,
+              }));
+          });
+          if (seedRows.length > 0) {
+            await db.insert(schema.userFsrsCards).values(seedRows).onConflictDoNothing();
+          }
         }
       }
 

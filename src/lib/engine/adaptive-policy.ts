@@ -182,18 +182,78 @@ export function computeLexemeReinforcement(
   };
 }
 
+export interface LeechStatus {
+  isLeech: boolean;
+  lapses: number;
+  recentMisses: number;
+  reason: "high_lapses" | "recent_misses" | null;
+}
+
+const LEECH_LAPSE_THRESHOLD = 4;
+const LEECH_RECENT_MISS_THRESHOLD = 3;
+const LEECH_RECENT_WINDOW = 6;
+
 /**
- * Orders due review cards so fragile, hint-heavy, and under-reinforced words
- * surface ahead of solidly learned low-hint multi-day words.
+ * Detects leech cards (repeatedly forgotten items) so the session engine and UI
+ * can shift strategy (mnemonic/contrast/morphology) instead of spamming harder.
+ */
+export function computeLeechStatus(params: {
+  card: Pick<FsrsSnapshot, "lapses">;
+  recentLogs?: Array<{ wasCorrect: boolean }>;
+}): LeechStatus {
+  const lapses = Math.max(0, params.card.lapses);
+  const windowLogs = params.recentLogs ? params.recentLogs.slice(0, LEECH_RECENT_WINDOW) : [];
+  const recentMisses = windowLogs.filter((l) => !l.wasCorrect).length;
+  if (lapses >= LEECH_LAPSE_THRESHOLD) {
+    return { isLeech: true, lapses, recentMisses, reason: "high_lapses" };
+  }
+  if (recentMisses >= LEECH_RECENT_MISS_THRESHOLD) {
+    return { isLeech: true, lapses, recentMisses, reason: "recent_misses" };
+  }
+  return { isLeech: false, lapses, recentMisses, reason: null };
+}
+
+export function isLeechCard(
+  card: Pick<FsrsSnapshot, "lapses">,
+  recentLogs?: Array<{ wasCorrect: boolean }>
+): boolean {
+  return computeLeechStatus({ card, recentLogs }).isLeech;
+}
+
+/**
+ * Orders due review cards by blending overdue age with fragility/hint-rate
+ * so fragile words surface promptly while long-overdue solid words never
+ * permanently starve behind recent fragile items.
  */
 export function prioritizeReviewCards<T extends { lexemeId: string; dueAt?: Date }>(
   cards: T[],
-  reinforcementByLex: Map<string, LexemeReinforcement>
+  reinforcementByLex: Map<string, LexemeReinforcement>,
+  options?: { now?: Date }
 ): T[] {
+  let maxDueMs = 0;
+  if (options?.now) {
+    maxDueMs = options.now.getTime();
+  } else {
+    for (const c of cards) {
+      const t = c.dueAt?.getTime() ?? 0;
+      if (t > maxDueMs) maxDueMs = t;
+    }
+  }
+
+  const score = (c: T): number => {
+    const fragility = reinforcementByLex.get(c.lexemeId)?.reinforcementPriority ?? 1;
+    const overdueDays =
+      c.dueAt && maxDueMs > 0
+        ? Math.max(0, (maxDueMs - c.dueAt.getTime()) / 86_400_000)
+        : 0;
+    // Cap overdue boost so very stale cards bubble ahead without completely erasing fragility ordering
+    const overdueBoost = Math.min(8, overdueDays * 0.6);
+    return fragility + overdueBoost;
+  };
+
   return [...cards].sort((a, b) => {
-    const ra = reinforcementByLex.get(a.lexemeId)?.reinforcementPriority ?? 1;
-    const rb = reinforcementByLex.get(b.lexemeId)?.reinforcementPriority ?? 1;
-    if (Math.abs(rb - ra) > 0.001) return rb - ra;
+    const diff = score(b) - score(a);
+    if (Math.abs(diff) > 0.001) return diff;
     const da = a.dueAt?.getTime() ?? 0;
     const db = b.dueAt?.getTime() ?? 0;
     return da - db;
@@ -302,17 +362,27 @@ export interface LexemeTrackStatus {
   listening: boolean;
   coreThreeMastered: boolean;
   fullFourMastered: boolean;
+  allFourMastered: boolean;
+  ltrMastered: boolean;
   avgStability: number;
 }
 
 const SOLID_STABILITY_DAYS = 5;
 const SOLID_MIN_REPS = 2;
 
+export interface TrackMasteryOptions {
+  requireListening?: boolean;
+  requireReadingPlain?: boolean;
+}
+
 /**
  * Canonical mastery helper across all 4 FSRS tracks.
  * A track counts as solid at stability >= 5 days and reps >= 2.
  */
-export function getLexemeTrackStatus(cards: FsrsSnapshot[]): LexemeTrackStatus {
+export function getLexemeTrackStatus(
+  cards: FsrsSnapshot[],
+  _options?: TrackMasteryOptions
+): LexemeTrackStatus {
   const bySkill = new Map<string, FsrsSnapshot>();
   let stabilitySum = 0;
   for (const c of cards) {
@@ -327,7 +397,8 @@ export function getLexemeTrackStatus(cards: FsrsSnapshot[]): LexemeTrackStatus {
   const production = isSolid("production");
   const reading_plain = isSolid("reading_plain");
   const listening = isSolid("listening");
-  const coreThreeMastered = recognition && production && reading_plain;
+  const ltrMastered = recognition && production;
+  const coreThreeMastered = ltrMastered && reading_plain;
   const fullFourMastered = coreThreeMastered && listening;
   const avgStability = cards.length > 0 ? Number((stabilitySum / cards.length).toFixed(2)) : 0;
 
@@ -338,6 +409,8 @@ export function getLexemeTrackStatus(cards: FsrsSnapshot[]): LexemeTrackStatus {
     listening,
     coreThreeMastered,
     fullFourMastered,
+    allFourMastered: fullFourMastered,
+    ltrMastered,
     avgStability,
   };
 }
@@ -345,14 +418,25 @@ export function getLexemeTrackStatus(cards: FsrsSnapshot[]): LexemeTrackStatus {
 /**
  * True mastery check backed by getLexemeTrackStatus().
  * Defaults to requiring the core 3 tracks (recognition + production + reading_plain)
- * while allowing callers to require the 4th listening track explicitly.
+ * while allowing callers to require listening or skip reading_plain for LTR tracks.
  */
 export function isTrueMastered(
   cards: FsrsSnapshot[],
-  options?: { requireListening?: boolean; reinforcement?: LexemeReinforcement }
+  options?: {
+    requireListening?: boolean;
+    requireReadingPlain?: boolean;
+    reinforcement?: LexemeReinforcement;
+  }
 ): boolean {
-  const status = getLexemeTrackStatus(cards);
-  const trackOk = options?.requireListening ? status.fullFourMastered : status.coreThreeMastered;
+  const status = getLexemeTrackStatus(cards, options);
+  const requireReadingPlain = options?.requireReadingPlain ?? true;
+  const trackOk = requireReadingPlain
+    ? options?.requireListening
+      ? status.allFourMastered
+      : status.coreThreeMastered
+    : options?.requireListening
+      ? status.ltrMastered && status.listening
+      : status.ltrMastered;
   if (!trackOk) return false;
   if (options?.reinforcement) return options.reinforcement.isSolidlyLearned;
   return true;
@@ -548,6 +632,7 @@ export interface PlacementAttempt {
   skillId?: string | null;
   lexemeId?: string | null;
   wasCorrect: boolean;
+  hintLevelUsed?: number | null;
 }
 
 export interface PlacementSkillOutcome {
@@ -609,6 +694,10 @@ export function evaluatePlacementSkillResults(params: {
   let totalCorrect = 0;
 
   for (const a of params.attempts) {
+    // Ignore heavily hinted attempts (hintLevelUsed >= 2) during placement / test-out
+    if (typeof a.hintLevelUsed === "number" && a.hintLevelUsed >= 2) {
+      continue;
+    }
     totalAttempts += 1;
     if (a.wasCorrect) totalCorrect += 1;
 

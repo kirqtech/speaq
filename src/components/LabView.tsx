@@ -18,9 +18,11 @@ import {
   Swords,
   Zap,
 } from "lucide-react";
+import { getScriptBootcampForTrack } from "@/data/script-bootcamps";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TextDirection, TrackId } from "@/lib/languages/types";
 import { LibraryView } from "./LibraryView";
+import { ScriptBootcampModal } from "./ScriptBootcampModal";
 import {
   BidiText,
   type CurriculumPayload,
@@ -131,6 +133,7 @@ export function LabView({
 }) {
   const [section, setSection] = useState<LabSection>(() => sectionForTool(initialTool));
   const [isReadingPassage, setIsReadingPassage] = useState(false);
+  const [scriptBootcampOpen, setScriptBootcampOpen] = useState(false);
 
   useEffect(() => {
     setSection(sectionForTool(initialTool));
@@ -144,6 +147,11 @@ export function LabView({
 
   const activePack = getPackForTrack(dialectId);
   const activeMeta = getTrackMeta(dialectId);
+  const scriptBootcamp = getScriptBootcampForTrack(dialectId, activePack.script);
+  const unlockedUnitIds = new Set(
+    curriculum.units.filter((u) => u.unlocked).map((u) => u.id)
+  );
+  const unitById = new Map(curriculum.units.map((u) => [u.id, u]));
   const {
     hasMorphologyLab,
     hasDialectContrast,
@@ -155,14 +163,15 @@ export function LabView({
   const summary = curriculum.summary;
   const activeErrorCount = summary.activeErrorTagsCount ?? curriculum.activeErrors?.length ?? 0;
 
+  const sprintSceneCount = Math.min(4, curriculum.scenarios.length);
   const buildFluencyItems: LabListItem[] = [
     {
       key: "dialogue_sprint",
       title: "Dialogue Sprint",
       desc: "Quick spoken replies from everyday scenes.",
       countLabel:
-        curriculum.scenarios.length > 0
-          ? `${curriculum.scenarios.length} ${curriculum.scenarios.length === 1 ? "scene" : "scenes"}`
+        sprintSceneCount > 0
+          ? `Up to ${sprintSceneCount} ${sprintSceneCount === 1 ? "scene" : "scenes"}`
           : "10 rounds",
       icon: MessageSquare,
       iconColor: "var(--accent-strong)",
@@ -407,6 +416,40 @@ export function LabView({
           </div>
           )}
 
+          {/* Optional Script Basics card for non-Latin tracks */}
+          {scriptBootcamp && (
+            <button
+              type="button"
+              onClick={() => setScriptBootcampOpen(true)}
+              className="group flex w-full items-center justify-between gap-4 rounded-[16px] border border-[var(--border)] bg-white/[0.025] px-4 py-3.5 text-left transition-colors hover:border-[var(--accent-line)] hover:bg-white/[0.04] active:scale-[0.995]"
+            >
+              <div className="flex min-w-0 items-center gap-3.5">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-[rgba(var(--accent-rgb),0.12)] text-[var(--accent-strong)]">
+                  <BookOpen className="h-[18px] w-[18px]" strokeWidth={1.8} />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[0.94rem] font-semibold text-[var(--text)]">
+                      {scriptBootcamp.title}
+                    </span>
+                    <span className="rounded-full border border-[rgba(var(--accent-rgb),0.3)] bg-[rgba(var(--accent-rgb),0.08)] px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.06em] text-[var(--accent-strong)]">
+                      Optional · Script Basics
+                    </span>
+                  </div>
+                  <p className="m-0 mt-0.5 line-clamp-1 text-[12px] text-[var(--muted)]">
+                    {scriptBootcamp.subtitle}
+                  </p>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-2 text-[12px] text-[var(--muted)]">
+                <span className="hidden tabular-nums sm:inline">
+                  ~{scriptBootcamp.estimatedMinutes} min
+                </span>
+                <ChevronRight className="h-4 w-4 text-[var(--faint)] transition-transform group-hover:translate-x-0.5" />
+              </div>
+            </button>
+          )}
+
           {/* Two Grouped Hairline Lists (Things-3 / iOS style) */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">
             <LabGroupedList
@@ -443,27 +486,40 @@ export function LabView({
             </p>
           ) : (
             <div className="divide-y divide-[var(--border)] overflow-hidden rounded-[16px] bg-white/[0.022]">
-              {curriculum.scenarios.map((sc) => (
-                <button
-                  key={sc.id}
-                  type="button"
-                  onClick={() => onStartScenario(sc.id)}
-                  className="group flex min-h-[72px] w-full items-center justify-between gap-4 px-4 py-3.5 text-left transition-colors hover:bg-white/[0.035] active:bg-white/[0.05] sm:px-5"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[11px] font-medium uppercase tracking-[0.1em] text-[var(--accent-strong)] tabular-nums">
-                      {sc.turnCount} turns
+              {curriculum.scenarios.map((sc) => {
+                const isAhead =
+                  Boolean(sc.unitId) &&
+                  unitById.has(sc.unitId!) &&
+                  !unlockedUnitIds.has(sc.unitId!);
+                return (
+                  <button
+                    key={sc.id}
+                    type="button"
+                    onClick={() => onStartScenario(sc.id)}
+                    className="group flex min-h-[72px] w-full items-center justify-between gap-4 px-4 py-3.5 text-left transition-colors hover:bg-white/[0.035] active:bg-white/[0.05] sm:px-5"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-[var(--accent-strong)] tabular-nums">
+                          {sc.turnCount} turns
+                        </span>
+                        {isAhead && (
+                          <span className="rounded-full border border-[var(--border-glass)] bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-[var(--muted)]">
+                            Ahead of your level
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-0.5 text-[0.98rem] font-semibold text-[var(--text)]">
+                        {sc.title}
+                      </div>
+                      <div className="mt-1 line-clamp-2 text-[12.5px] leading-snug text-[var(--muted)]">
+                        <BidiText text={sc.objective || sc.setting} dir={activePack.dir} />
+                      </div>
                     </div>
-                    <div className="mt-0.5 text-[0.98rem] font-semibold text-[var(--text)]">
-                      {sc.title}
-                    </div>
-                    <div className="mt-1 line-clamp-2 text-[12.5px] leading-snug text-[var(--muted)]">
-                      <BidiText text={sc.objective || sc.setting} dir={activePack.dir} />
-                    </div>
-                  </div>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-[var(--faint)] transition-transform group-hover:translate-x-0.5" />
-                </button>
-              ))}
+                    <ChevronRight className="h-4 w-4 shrink-0 text-[var(--faint)] transition-transform group-hover:translate-x-0.5" />
+                  </button>
+                );
+              })}
             </div>
           )}
         </section>
@@ -475,6 +531,15 @@ export function LabView({
           initialSubTab={libraryInitialSubTab}
           onInspectWord={onInspectWord}
           onReadingChange={setIsReadingPassage}
+        />
+      )}
+
+      {scriptBootcamp && (
+        <ScriptBootcampModal
+          open={scriptBootcampOpen}
+          onClose={() => setScriptBootcampOpen(false)}
+          scriptKey={scriptBootcamp.key}
+          dialectId={dialectId}
         />
       )}
     </div>

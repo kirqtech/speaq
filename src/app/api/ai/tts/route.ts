@@ -54,6 +54,7 @@ export async function POST(req: Request) {
         "Content-Type": result.mimeType,
         "Content-Length": String(result.audioBuffer.byteLength),
         "Cache-Control": "private, max-age=31536000, immutable",
+        "X-TTS-Source": result.source,
         "X-Speaq-TTS-Model": result.modelUsed,
         "X-Speaq-TTS-Voice": result.voiceName,
         "X-Speaq-TTS-Cache": result.cached ? "HIT" : "MISS",

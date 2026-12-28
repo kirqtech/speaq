@@ -631,8 +631,9 @@ describe("Synthetic learner Monte Carlo simulation (real curriculum)", () => {
     });
 
     expect(rFresh).toBeGreaterThan(0.95);
-    expect(rLapsed).toBeLessThan(0.6);
-    expect(rLapsed).toBeLessThan(rFresh - 0.35);
+    // FSRS-6 w20=0.1542 decay curve gives ~0.668 after 30d (vs ~0.58 under FSRS-5).
+    expect(rLapsed).toBeLessThan(0.7);
+    expect(rLapsed).toBeLessThan(rFresh - 0.3);
 
     const candidate = {
       id: ALGERIAN_ROWS[0]!.id,

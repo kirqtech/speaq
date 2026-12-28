@@ -122,6 +122,9 @@ function computeLongestIsBestStats(items: ScenarioInsert[], stripArabic: boolean
   };
 }
 
+const SPOILER_EN_RE =
+  /\((?:fusha|algerian|wrong\b|bad\b|incorrect\b|missing\b|extra\b|double\b|unshortened\b|awkward\b)/i;
+
 describe("dialogue choice length balance and integrity", () => {
   it("keeps overall strictly-longest-is-best at or below 38%", () => {
     let total = 0;
@@ -136,6 +139,44 @@ describe("dialogue choice length balance and integrity", () => {
     expect(total).toBeGreaterThan(0);
     expect(strictRaw / total).toBeLessThanOrEqual(0.38);
     expect(strictPlain / total).toBeLessThanOrEqual(0.38);
+  });
+
+  it("guards overall choice.en strictly-longest-is-best against regressions", () => {
+    let total = 0;
+    let strictEn = 0;
+    for (const set of SCENARIO_SETS) {
+      for (const scenario of set.items) {
+        for (const turn of (scenario.turns ?? []) as ScenarioTurn[]) {
+          if (turn.speaker !== "user" || !turn.choices || turn.choices.length < 2) continue;
+          const bestChoices = turn.choices.filter((c) => c.isBest);
+          if (bestChoices.length !== 1) continue;
+          total += 1;
+          const maxLen = Math.max(...turn.choices.map((c) => c.en.trim().length));
+          const maxCount = turn.choices.filter((c) => c.en.trim().length === maxLen).length;
+          if (maxCount === 1 && turn.choices.some((c) => c.isBest && c.en.trim().length === maxLen)) {
+            strictEn += 1;
+          }
+        }
+      }
+    }
+    expect(total).toBeGreaterThan(0);
+    expect(strictEn / total).toBeLessThanOrEqual(0.45);
+  });
+
+  it("orders algerian scenarios by non-decreasing unit number", () => {
+    const sorted = [...ALGERIAN_SCENARIOS].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+    const unitNum = (unitId: string | null | undefined) => {
+      const m = /(\d+)$/.exec(unitId ?? "");
+      return m ? Number(m[1]) : -1;
+    };
+    for (let i = 1; i < sorted.length; i++) {
+      const prev = sorted[i - 1]!;
+      const curr = sorted[i]!;
+      expect(
+        unitNum(curr.unitId),
+        `${prev.id} (${prev.unitId}, sortOrder=${prev.sortOrder}) should not precede ${curr.id} (${curr.unitId}, sortOrder=${curr.sortOrder})`
+      ).toBeGreaterThanOrEqual(unitNum(prev.unitId));
+    }
   });
 
   it("keeps early Unit 00-01 NPC turns concise (<= 8 words)", () => {
@@ -188,23 +229,44 @@ describe("dialogue choice length balance and integrity", () => {
         }
       });
 
-      it("populates tr and en on every turn and keeps nextTurnId references valid", () => {
+      it("populates tr, en, and feedback, bans spoiler tags, and avoids user->user transitions", () => {
         for (const scenario of set.items) {
           const turns = (scenario.turns ?? []) as ScenarioTurn[];
-          const turnIds = new Set(turns.map((turn) => turn.id));
+          const turnIndexById = new Map(turns.map((turn, idx) => [turn.id, idx]));
 
-          for (const turn of turns) {
+          for (let i = 0; i < turns.length; i++) {
+            const turn = turns[i]!;
             expect(turn.tr?.trim().length, `${scenario.id}.${turn.id} missing tr`).toBeGreaterThan(0);
             expect(turn.en?.trim().length, `${scenario.id}.${turn.id} missing en`).toBeGreaterThan(0);
+
+            if (turn.speaker === "user" && turn.choices && turn.choices.length > 0) {
+              const bestCount = turn.choices.filter((c) => c.isBest).length;
+              expect(bestCount, `${scenario.id}.${turn.id} expected 1 best choice, got ${bestCount}`).toBe(1);
+            }
 
             for (const choice of turn.choices ?? []) {
               expect(choice.tr?.trim().length, `${scenario.id}.${turn.id}.${choice.id} missing tr`).toBeGreaterThan(0);
               expect(choice.en?.trim().length, `${scenario.id}.${turn.id}.${choice.id} missing en`).toBeGreaterThan(0);
+              expect(choice.feedback?.trim().length, `${scenario.id}.${turn.id}.${choice.id} missing feedback`).toBeGreaterThan(0);
+              expect(
+                SPOILER_EN_RE.test(choice.en),
+                `${scenario.id}.${turn.id}.${choice.id} has spoiler in choice.en: "${choice.en}"`
+              ).toBe(false);
+
               if (choice.nextTurnId) {
                 expect(
-                  turnIds.has(choice.nextTurnId),
+                  turnIndexById.has(choice.nextTurnId),
                   `${scenario.id}.${turn.id}.${choice.id} invalid nextTurnId "${choice.nextTurnId}"`
                 ).toBe(true);
+              }
+
+              const targetIdx = choice.nextTurnId ? turnIndexById.get(choice.nextTurnId) : i + 1;
+              const targetTurn = targetIdx !== undefined ? turns[targetIdx] : undefined;
+              if (turn.speaker === "user" && targetTurn) {
+                expect(
+                  targetTurn.speaker,
+                  `${scenario.id}.${turn.id}.${choice.id} transitions directly to user turn "${targetTurn.id}" (${choice.nextTurnId ? "explicit" : "implicit fallthrough"})`
+                ).not.toBe("user");
               }
             }
           }

@@ -7,6 +7,7 @@ import type { TrackId } from "@/lib/languages/types";
 import { friendlyMasteryLabel } from "@/lib/copy";
 import { useSheetDragDismiss } from "@/hooks/useSheetDragDismiss";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
+import { BidiText } from "./BidiText";
 import { SpeakButton } from "./SpeakButton";
 
 interface InspectData {
@@ -156,6 +157,7 @@ export function WordInspector({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           dialectId,
+          lexemeId: data.primary.id,
           arabic: data.primary.arabicVoweled,
           plain: data.primary.arabicPlain,
           translit: data.primary.translit[0] ?? data.primary.arabicPlain,
@@ -174,7 +176,7 @@ export function WordInspector({
 
   return (
     <div
-      className="overlay-backdrop fixed inset-0 z-50 flex items-end justify-center sm:items-stretch sm:justify-end"
+      className="overlay-backdrop fixed inset-0 z-[60] flex items-end justify-center sm:items-stretch sm:justify-end"
       style={drag.backdropStyle}
       onClick={onClose}
     >
@@ -282,7 +284,7 @@ export function WordInspector({
                 </div>
                 {data.primary.regionNote && (
                   <div className="mt-2.5 rounded-[11px] bg-white/[0.035] px-3 py-2 text-[0.76rem] leading-relaxed text-[var(--text-soft)]">
-                    {data.primary.regionNote}
+                    <BidiText text={data.primary.regionNote} dir={dir} />
                   </div>
                 )}
                 {data.primary.exampleAr && (
@@ -420,7 +422,7 @@ export function WordInspector({
                           className="rounded-[10px] bg-white/[0.035] px-2.5 py-2"
                         >
                           <span className="text-[11px] text-[var(--muted)]">
-                            {pronounLabels?.[p] ?? p}:{" "}
+                            <BidiText text={pronounLabels?.[p] ?? p} dir={dir} />:{" "}
                           </span>
                           <span
                             className={`${dir === "rtl" ? "arabic-inline" : "target-inline"} font-semibold`}
@@ -474,7 +476,9 @@ export function WordInspector({
                             />
                           </span>
                         </div>
-                        <p className="m-0 mt-1 text-[var(--muted)]">{c.trapNote}</p>
+                        <p className="m-0 mt-1 text-[var(--muted)]">
+                          <BidiText text={c.trapNote} dir="rtl" />
+                        </p>
                       </div>
                     ))}
                   </div>

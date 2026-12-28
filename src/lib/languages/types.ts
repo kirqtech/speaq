@@ -117,6 +117,8 @@ export interface PromptConfig {
   dialectPurityLabel?: string;
   chatSettingContext?: string;
   personaSystemPrompt(showGermanHints?: boolean): string;
+  /** Optional spoken-only system prompt for Live Voice (no JSON schema instructions). */
+  livePersonaPrompt?(): string;
   judgeCriteria(promptEn: string): JudgeCriteria;
   debriefPromptFraming: string;
   debriefScoringRules: string;

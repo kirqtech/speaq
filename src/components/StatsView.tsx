@@ -11,9 +11,9 @@ import {
   Mic,
 } from "lucide-react";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
-import type { TextDirection, TrackId } from "@/lib/languages/types";
-import { splitScriptSegments } from "@/lib/bidi";
+import type { TrackId } from "@/lib/languages/types";
 import { friendlyErrorTag, friendlyErrorTip } from "@/lib/copy";
+import { BidiText } from "./BidiText";
 
 export interface SkillBreakdownItem {
   skill: "recognition" | "production" | "reading_plain" | "listening";
@@ -156,34 +156,6 @@ interface StatsPayload {
     wpm: number | null;
     startedAt: string;
   }>;
-}
-
-function BidiText({
-  text,
-  className = "",
-  dir = "rtl",
-}: {
-  text: string;
-  className?: string;
-  dir?: TextDirection;
-}) {
-  const cleaned = text.replace(/`([^`]+)`/g, "$1");
-  const segments = splitScriptSegments(cleaned, dir);
-  return (
-    <span dir="ltr" className={className} style={{ unicodeBidi: "isolate" }}>
-      {segments.map((seg, i) =>
-        seg.isRtl ? (
-          <bdi key={i} dir="rtl" lang="ar" className="arabic-inline px-[0.12em]">
-            {seg.text}
-          </bdi>
-        ) : (
-          <bdi key={i} dir="ltr">
-            {seg.text}
-          </bdi>
-        )
-      )}
-    </span>
-  );
 }
 
 function clampPct(value: number): number {
@@ -1117,7 +1089,7 @@ export function StatsView({
       valClass: "text-[var(--text)]",
     },
     {
-      label: "Retention",
+      label: "Accuracy",
       val: `${stats.retentionPct}%`,
       sub: `${totalReviews.toLocaleString()} reviews`,
       valClass: "text-[var(--text)]",
@@ -1471,7 +1443,7 @@ export function StatsView({
               Your {activeMeta.name} Progress
             </h3>
             <p className="m-0 mt-1 text-[0.82rem] text-[var(--muted)]">
-              Core words mastered across listening, reading, and recall.
+              Core words mastered across recall tracks (reading, writing &amp; speaking).
             </p>
           </div>
           <span className="text-[0.82rem] font-medium text-[var(--correct-strong)] tabular-nums">
@@ -1728,7 +1700,9 @@ export function StatsView({
                           ) : (
                             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                           )}
-                          <span className="truncate">{friendlyErrorTag(rule.errorTag, dialectId)}</span>
+                          <span className="truncate">
+                            <BidiText text={friendlyErrorTag(rule.errorTag, dialectId)} dir={activePack.dir} />
+                          </span>
                         </div>
                         <div className="mt-0.5 text-[11px] text-[var(--muted)] tabular-nums">
                           {rule.totalMisses} {rule.totalMisses === 1 ? "miss" : "misses"} ·{" "}

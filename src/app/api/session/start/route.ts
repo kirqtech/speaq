@@ -147,6 +147,7 @@ const startSchema = z.object({
   stageNumber: z.number().int().min(1).max(5).optional(),
   count: z.number().int().min(4).max(40).optional(),
   harakatMode: z.enum(["adaptive", "full", "plain"]).optional(),
+  includeImmersion: z.boolean().optional(),
 });
 
 function shuffle<T>(arr: T[]): T[] {
@@ -285,8 +286,7 @@ export async function POST(req: Request) {
         .select()
         .from(schema.lexemes)
         .where(and(eq(schema.lexemes.dialectId, dialectId), eq(schema.lexemes.a1Tier, 1)))
-        .orderBy(asc(schema.lexemes.frequencyRank))
-        .limit(400),
+        .orderBy(asc(schema.lexemes.frequencyRank)),
     ]);
 
     const allTier1 = allTier1Rows as LexemeRow[];
@@ -336,14 +336,49 @@ export async function POST(req: Request) {
     }
 
     const seenTier1Pool = allTier1.filter((l) => seenLexIds.has(l.id));
+    const reviewedTier1Pool = allTier1.filter((l) => reviewedLexIds.has(l.id));
     const maxStartedUnitNumber = (() => {
       let max = 0;
-      for (const l of seenTier1Pool) {
+      for (const l of reviewedTier1Pool) {
         const un = l.unitId ? unitNumberMap.get(l.unitId) ?? 0 : 0;
         if (un > max) max = un;
       }
       return max;
     })();
+
+    const listenedLexIds = new Set<string>();
+    const minDueOrOldestByLex = new Map<string, number>();
+    const minStabilityByLex = new Map<string, number>();
+    for (const r of fsrsRows) {
+      if (r.skill === "listening" && r.reps >= 1) listenedLexIds.add(r.lexemeId);
+      const t = r.lastReviewAt ? r.lastReviewAt.getTime() : 0;
+      const prevT = minDueOrOldestByLex.get(r.lexemeId);
+      if (prevT === undefined || t < prevT) minDueOrOldestByLex.set(r.lexemeId, t);
+      const prevS = minStabilityByLex.get(r.lexemeId);
+      if (prevS === undefined || r.stability < prevS) minStabilityByLex.set(r.lexemeId, r.stability);
+    }
+
+    // Rank prior-unit reviewed lexemes by oldest review and lowest stability first (no arbitrary Set slice).
+    const getPriorSpiralIds = (excludeIds: Set<string>, limit = 120): string[] => {
+      return Array.from(reviewedLexIds)
+        .filter((id) => !excludeIds.has(id))
+        .sort((a, b) => {
+          const sa = minStabilityByLex.get(a) ?? 0;
+          const sb = minStabilityByLex.get(b) ?? 0;
+          if (Math.abs(sa - sb) > 0.25) return sa - sb;
+          const ta = minDueOrOldestByLex.get(a) ?? 0;
+          const tb = minDueOrOldestByLex.get(b) ?? 0;
+          return ta - tb;
+        })
+        .slice(0, limit);
+    };
+
+    const pickUnlistenedRotation = (items: LexemeRow[], maxCount: number): LexemeRow[] => {
+      const seenItems = items.filter((it) => seenLexIds.has(it.id));
+      const unlistened = seenItems.filter((it) => !listenedLexIds.has(it.id));
+      const alreadyListened = seenItems.filter((it) => listenedLexIds.has(it.id));
+      return [...unlistened, ...alreadyListened].slice(0, maxCount);
+    };
 
     const rankByAdaptivePriority = (items: LexemeRow[]) =>
       [...items].sort(
@@ -905,18 +940,40 @@ export async function POST(req: Request) {
       const safePool = buildSafePool(skillLexemes);
 
       if (stage === 1) {
-        // Teach in calm micro-waves of max 5 new items — NEVER slices off remaining items!
+        // Teach in calm micro-waves of max 5 new items; fold 1-word leftover waves into 6!
+        const stage1Pool = tier1SkillLex.length > 0 ? tier1SkillLex : allSkillLexemes;
+        const unseenStage1Count = stage1Pool.filter((it) => !seenLexIds.has(it.id)).length;
+        const effectiveWaveSize = unseenStage1Count <= 6 && unseenStage1Count > 0 ? 6 : 5;
         const result = buildGuidedZeroStage1Sequence({
-          items: tier1SkillLex.length > 0 ? tier1SkillLex : allSkillLexemes,
+          items: stage1Pool,
           pool: safePool,
           dialectId,
           alreadySeenIds: seenLexIds,
           harakatMode,
           unitNumber: currentUnitNumber,
-          waveSize: 5,
+          waveSize: effectiveWaveSize,
         });
         exercises = result.exercises;
         waveInfo = result.waveInfo;
+        // Add 1 audio_first_pick wrap-up in Stage 1 for Unit 1+ so listening starts immediately.
+        if (
+          currentUnitNumber >= 1 &&
+          isExerciseKindSupported(dialectId, "audio_first_pick") &&
+          stage1Pool.length > 0
+        ) {
+          const listenCandidate =
+            stage1Pool.find((it) => !listenedLexIds.has(it.id)) ?? stage1Pool[0]!;
+          exercises.push(
+            buildAudioFirstExercise({
+              item: listenCandidate,
+              pool: safePool,
+              dialectId,
+              harakatStage: 0,
+              harakatMode: "full",
+              index: 40,
+            })
+          );
+        }
       } else if (stage === 2) {
         // Stage 2 — Build: ONLY taught items (+ teach_card if any unseen!) + unit-scoped morphology & verbs!
         const allowedUnitIds = allowedUnitIdsUpTo(currentUnitNumber);
@@ -970,10 +1027,16 @@ export async function POST(req: Request) {
             .orderBy(asc(schema.verbParadigms.frequencyRank))
             .limit(4)) as VerbRow[];
 
-          const safeEligibleVerbs = eligibleVerbs.filter((v) => {
-            const vUnit = v.unitId ? unitNumberMap.get(v.unitId) ?? 99 : 99;
-            return vUnit <= currentUnitNumber;
-          });
+          const safeEligibleVerbs = eligibleVerbs
+            .filter((v) => {
+              const vUnit = v.unitId ? unitNumberMap.get(v.unitId) ?? 99 : 99;
+              return vUnit <= currentUnitNumber;
+            })
+            .sort((a, b) => {
+              const aExact = skill?.unitId && a.unitId === skill.unitId ? 0 : 1;
+              const bExact = skill?.unitId && b.unitId === skill.unitId ? 0 : 1;
+              return aExact - bExact;
+            });
           const allowedTenses = allowedVerbTensesForUnit(currentUnitNumber, dialectId);
           verbExercises = safeEligibleVerbs
             .slice(0, 2)
@@ -990,11 +1053,8 @@ export async function POST(req: Request) {
             .filter((x): x is ExerciseItem => Boolean(x));
         }
 
-        const buildBudget = Math.max(
-          4,
-          targetCount - morphExercises.length - verbExercises.length
-        );
-        const buildItems = skillLexemes.slice(0, buildBudget);
+        // Zero-drop Stage 2: do NOT subtract morph/verb count from the skill's lexeme coverage!
+        const buildItems = skillLexemes.slice(0, Math.min(skillLexemes.length, 7));
         const buildExercises: ExerciseItem[] = [];
         const typingKind = features.hasArabizi ? "type_arabizi" : "type_target";
         const tileCount = (txt: string) =>
@@ -1017,22 +1077,56 @@ export async function POST(req: Request) {
               harakatMode,
               forceKind: words >= 2 && idx % 2 === 0 ? "tile_build" : typingKind,
               index: idx,
+              cardStates: cardsByLex.get(item.id),
             }),
             reinforcementSource: "current" as const,
           });
         });
 
-        const seenStage2 = buildItems.filter((it) => seenLexIds.has(it.id));
-        const stage2AudioItem = seenStage2[0]
-          ? buildAudioFirstExercise({
-              item: seenStage2[0],
-              pool: safePool,
-              dialectId,
-              harakatStage: harakatMap.get(seenStage2[0].id) ?? 0,
-              harakatMode,
-              index: 30,
-            })
-          : null;
+        // Reserve 1–2 spiral revisit slots from oldest-due / lowest-stability prior-unit reviewed words.
+        const stage2Exclude = new Set(skillLexemes.map((s) => s.id));
+        const stage2SpiralIds = getPriorSpiralIds(stage2Exclude, 120);
+        const stage2SpiralLex = stage2SpiralIds.length
+          ? rankByAdaptivePriority(
+              (await db
+                .select()
+                .from(schema.lexemes)
+                .where(
+                  and(
+                    eq(schema.lexemes.dialectId, dialectId),
+                    inArray(schema.lexemes.id, stage2SpiralIds),
+                    parsed.data.skillId ? ne(schema.lexemes.skillId, parsed.data.skillId) : undefined
+                  )
+                )) as LexemeRow[]
+            ).slice(0, 2)
+          : [];
+        const stage2SpiralExercises = stage2SpiralLex.map((item, idx) => ({
+          ...buildLexemeExercise({
+            item,
+            pool: safePool,
+            dialectId,
+            stageNumber: 2,
+            harakatStage: harakatMap.get(item.id) ?? 0,
+            harakatMode,
+            index: 50 + idx,
+            cardStates: cardsByLex.get(item.id),
+          }),
+          reinforcementSource: "spiral_weak" as const,
+        }));
+
+        // Rotate up to 2 audio_first_pick items across un-listened lexemes.
+        const stage2AudioItems = isExerciseKindSupported(dialectId, "audio_first_pick")
+          ? pickUnlistenedRotation(buildItems, 2).map((item, idx) =>
+              buildAudioFirstExercise({
+                item,
+                pool: safePool,
+                dialectId,
+                harakatStage: harakatMap.get(item.id) ?? 0,
+                harakatMode,
+                index: 30 + idx,
+              })
+            )
+          : [];
 
         const canClitic =
           features.hasCliticSurgery && isExerciseKindSupported(dialectId, "clitic_surgery");
@@ -1058,7 +1152,8 @@ export async function POST(req: Request) {
 
         exercises = [
           ...buildExercises,
-          ...(stage2AudioItem ? [stage2AudioItem] : []),
+          ...stage2AudioItems,
+          ...stage2SpiralExercises,
           ...morphExercises,
           ...(cliticExercise ? [cliticExercise] : []),
           ...verbExercises,
@@ -1072,10 +1167,10 @@ export async function POST(req: Request) {
 
         const currentSlice = skillLexemes.slice(0, currentCount);
 
-        // STRICT: spiral review ONLY pulls lexemes the learner has actually reviewed before!
-        const reviewedOtherIds = Array.from(reviewedLexIds).filter(
-          (id) => !skillLexemes.some((sl) => sl.id === id)
-        );
+        // STRICT: spiral review ONLY pulls lexemes the learner has actually reviewed before,
+        // ranked by lowest stability and oldest review timestamp first!
+        const stage3Exclude = new Set(skillLexemes.map((sl) => sl.id));
+        const reviewedOtherIds = getPriorSpiralIds(stage3Exclude, 120);
         const otherUnitLex = reviewedOtherIds.length
           ? rankByAdaptivePriority(
               (await db
@@ -1084,7 +1179,7 @@ export async function POST(req: Request) {
                 .where(
                   and(
                     eq(schema.lexemes.dialectId, dialectId),
-                    inArray(schema.lexemes.id, reviewedOtherIds.slice(0, 120)),
+                    inArray(schema.lexemes.id, reviewedOtherIds),
                     parsed.data.skillId ? ne(schema.lexemes.skillId, parsed.data.skillId) : undefined
                   )
                 )) as LexemeRow[]
@@ -1124,6 +1219,7 @@ export async function POST(req: Request) {
               harakatStage: harakatMap.get(item.id) ?? 1,
               harakatMode,
               index: idx,
+              cardStates: cardsByLex.get(item.id),
             }),
             reinforcementSource: "current" as const,
           });
@@ -1139,6 +1235,7 @@ export async function POST(req: Request) {
               harakatStage: harakatMap.get(item.id) ?? 1,
               harakatMode,
               index: idx + 10,
+              cardStates: cardsByLex.get(item.id),
             }),
             reinforcementSource: "spiral_weak" as const,
           });
@@ -1160,19 +1257,22 @@ export async function POST(req: Request) {
             reinforcementSource: "tier2_explore" as const,
           });
         }
-        // Stage 3 — gently weave 1 ear-first pick (strictly from already-seen currentSlice!) + 1 minimal pair
-        const seenCurrent = currentSlice.filter((it) => seenLexIds.has(it.id));
-        if (seenCurrent[0]) {
-          stage3Items.push(
-            buildAudioFirstExercise({
-              item: seenCurrent[0],
-              pool: safePool,
-              dialectId,
-              harakatStage: harakatMap.get(seenCurrent[0].id) ?? 0,
-              harakatMode,
-              index: 30,
-            })
-          );
+        // Stage 3 — rotate 2 ear-first picks across un-listened seen currentSlice items + 1 minimal pair
+        if (isExerciseKindSupported(dialectId, "audio_first_pick")) {
+          const stage3AudioItems = pickUnlistenedRotation(currentSlice, 2);
+          for (let i = 0; i < stage3AudioItems.length; i += 1) {
+            const item = stage3AudioItems[i]!;
+            stage3Items.push(
+              buildAudioFirstExercise({
+                item,
+                pool: safePool,
+                dialectId,
+                harakatStage: harakatMap.get(item.id) ?? 0,
+                harakatMode,
+                index: 30 + i,
+              })
+            );
+          }
         }
         const canMinimalPairs =
           features.hasMinimalPairs && isExerciseKindSupported(dialectId, "minimal_pair_snipe");
@@ -1198,21 +1298,32 @@ export async function POST(req: Request) {
         exercises = stage3Items;
       } else if (stage === 4) {
         // Stage 4 — Street Reading (Arabic) / Fluency & Recall (LTR packs)
-        const stage4Harakat = features.hasHarakatFading
+        const stage4MaxHarakat = features.hasHarakatFading
           ? currentUnitNumber <= 2
             ? 1
             : 2
           : 0;
-        const stage4Mode: "adaptive" | "full" | "plain" = features.hasHarakatFading
-          ? currentUnitNumber <= 2
-            ? "adaptive"
-            : "plain"
-          : "full";
         const stage4Typing = features.hasArabizi ? "type_arabizi" : "type_target";
         const pick = skillLexemes.slice(0, Math.min(targetCount, 10));
         const stage4Items: ExerciseItem[] = [];
         for (let idx = 0; idx < pick.length; idx += 1) {
           const item = pick[idx]!;
+          const itemCards = cardsByLex.get(item.id) ?? [];
+          const maxReps = itemCards.reduce((m, c) => Math.max(m, c.reps), 0);
+          const itemHarakatStage = harakatMap.get(item.id) ?? 0;
+          // Respect item-level harakatStage for newer items (reps < 2) so plain Arabic never shocks too early.
+          const effectiveItemHarakat = features.hasHarakatFading
+            ? maxReps < 2
+              ? Math.min(stage4MaxHarakat, itemHarakatStage)
+              : stage4MaxHarakat
+            : 0;
+          const effectiveItemMode: "adaptive" | "full" | "plain" = features.hasHarakatFading
+            ? effectiveItemHarakat >= 2
+              ? "plain"
+              : effectiveItemHarakat === 1
+                ? "adaptive"
+                : "full"
+            : "full";
           if (!seenLexIds.has(item.id)) {
             stage4Items.push(buildTeachCard({ item, dialectId, index: idx }));
           }
@@ -1222,26 +1333,70 @@ export async function POST(req: Request) {
               pool: safePool,
               dialectId,
               stageNumber: 4,
-              harakatStage: stage4Harakat,
-              harakatMode: stage4Mode,
+              harakatStage: effectiveItemHarakat,
+              harakatMode: effectiveItemMode,
               forceKind: idx % 3 === 0 ? "cloze" : idx % 2 === 0 ? stage4Typing : "meaning_choice",
               index: idx,
+              cardStates: itemCards,
             }),
             reinforcementSource: "current" as const,
           });
         }
-        const seenStage4 = pick.filter((it) => seenLexIds.has(it.id));
-        if (seenStage4[0]) {
-          stage4Items.push(
-            buildAudioFirstExercise({
-              item: seenStage4[0],
+        // Rotate 2 audio_first_pick items across un-listened seen lexemes in Stage 4.
+        if (isExerciseKindSupported(dialectId, "audio_first_pick")) {
+          const stage4AudioItems = pickUnlistenedRotation(pick, 2);
+          for (let i = 0; i < stage4AudioItems.length; i += 1) {
+            const item = stage4AudioItems[i]!;
+            const itemHarakat = features.hasHarakatFading
+              ? Math.min(stage4MaxHarakat, harakatMap.get(item.id) ?? 0)
+              : 0;
+            stage4Items.push(
+              buildAudioFirstExercise({
+                item,
+                pool: safePool,
+                dialectId,
+                harakatStage: itemHarakat,
+                harakatMode: itemHarakat >= 2 ? "plain" : itemHarakat === 1 ? "adaptive" : "full",
+                index: 30 + i,
+              })
+            );
+          }
+        }
+        // Reserve 1–2 spiral revisit slots in Stage 4 as well.
+        const stage4Exclude = new Set(skillLexemes.map((s) => s.id));
+        const stage4SpiralIds = getPriorSpiralIds(stage4Exclude, 120);
+        const stage4SpiralLex = stage4SpiralIds.length
+          ? rankByAdaptivePriority(
+              (await db
+                .select()
+                .from(schema.lexemes)
+                .where(
+                  and(
+                    eq(schema.lexemes.dialectId, dialectId),
+                    inArray(schema.lexemes.id, stage4SpiralIds),
+                    parsed.data.skillId ? ne(schema.lexemes.skillId, parsed.data.skillId) : undefined
+                  )
+                )) as LexemeRow[]
+            ).slice(0, 2)
+          : [];
+        for (let idx = 0; idx < stage4SpiralLex.length; idx += 1) {
+          const item = stage4SpiralLex[idx]!;
+          const itemHarakat = features.hasHarakatFading
+            ? Math.min(stage4MaxHarakat, harakatMap.get(item.id) ?? 0)
+            : 0;
+          stage4Items.push({
+            ...buildLexemeExercise({
+              item,
               pool: safePool,
               dialectId,
-              harakatStage: stage4Harakat,
-              harakatMode: stage4Mode,
-              index: 30,
-            })
-          );
+              stageNumber: 4,
+              harakatStage: itemHarakat,
+              harakatMode: itemHarakat >= 2 ? "plain" : itemHarakat === 1 ? "adaptive" : "full",
+              index: 50 + idx,
+              cardStates: cardsByLex.get(item.id),
+            }),
+            reinforcementSource: "spiral_weak" as const,
+          });
         }
         const canStage4Clitic =
           features.hasCliticSurgery && isExerciseKindSupported(dialectId, "clitic_surgery");
@@ -1265,13 +1420,15 @@ export async function POST(req: Request) {
 
         exercises = stage4Items;
       } else {
-        // Stage 5 — Real Production (uses real unitNumber from units table!)
+        // Stage 5 — Real Production: cover ALL skill words (no silent cap at 6!),
+        // prioritizing un-translated/lowest-stability words first.
         const src =
           currentUnitNumber <= 3
-            ? skillLexemes.slice(0, 6)
+            ? skillLexemes
             : (() => {
                 const withEx = skillLexemes.filter((l) => l.exampleAr && l.exampleEn);
-                return (withEx.length >= 4 ? withEx : skillLexemes).slice(0, 6);
+                const withoutEx = skillLexemes.filter((l) => !(l.exampleAr && l.exampleEn));
+                return [...withEx, ...withoutEx];
               })();
         exercises = src.flatMap((item, idx) => {
           const drill = buildFreeTranslateExercise({
@@ -1319,7 +1476,8 @@ export async function POST(req: Request) {
 
       sessionTitle = skill ? `${skill.title} · Stage ${stage}` : `Lesson · Stage ${stage}`;
     } else if (mode === "review") {
-      // Track-aware FSRS review: exercise kind matches the exact overdue track!
+      // Track-aware FSRS review: wider fetch pool prevents long-overdue starvation,
+      // and explicitly saved ai_saved cards (reps === 0) are included when due.
       const now = new Date();
       const rawDueCards = await db
         .select({
@@ -1329,16 +1487,17 @@ export async function POST(req: Request) {
           reps: schema.userFsrsCards.reps,
         })
         .from(schema.userFsrsCards)
+        .innerJoin(schema.lexemes, eq(schema.userFsrsCards.lexemeId, schema.lexemes.id))
         .where(
           and(
             eq(schema.userFsrsCards.userId, user.id),
             eq(schema.userFsrsCards.dialectId, dialectId),
             lte(schema.userFsrsCards.dueAt, now),
-            sql`${schema.userFsrsCards.reps} >= 1`
+            sql`(${schema.userFsrsCards.reps} >= 1 OR ${schema.lexemes.source} = 'ai_saved')`
           )
         )
         .orderBy(asc(schema.userFsrsCards.dueAt))
-        .limit(Math.max(targetCount * 2, 30));
+        .limit(Math.max(targetCount * 4, 80));
 
       const dueCards = prioritizeReviewCards(rawDueCards, reinforcementByLex).slice(
         0,
@@ -1660,6 +1819,8 @@ export async function POST(req: Request) {
             : [buildTeachCard({ item, dialectId, index: idx }), drill];
         });
       } else {
+        // Respect level-matching: default to seenTier1Pool + a1Tier: 2; a1Tier: 3 only if includeImmersion is true.
+        const includeImmersion = Boolean(parsed.data.includeImmersion);
         const nateqItems = (await db
           .select()
           .from(schema.lexemes)
@@ -1667,19 +1828,30 @@ export async function POST(req: Request) {
             and(
               eq(schema.lexemes.dialectId, dialectId),
               dialectId === "shami"
-                ? eq(schema.lexemes.source, "nateq")
-                : eq(schema.lexemes.a1Tier, 2)
+                ? includeImmersion
+                  ? sql`(${schema.lexemes.source} = 'nateq' AND ${schema.lexemes.a1Tier} IN (2, 3))`
+                  : sql`(${schema.lexemes.source} = 'nateq' AND ${schema.lexemes.a1Tier} = 2)`
+                : includeImmersion
+                  ? sql`${schema.lexemes.a1Tier} IN (2, 3)`
+                  : eq(schema.lexemes.a1Tier, 2)
             )
           )
           .orderBy(sql`random()`)
           .limit(targetCount)) as LexemeRow[];
 
-        const orderedNateq = nateqItems.length
-          ? [
-              ...nateqItems.filter((item) => seenLexIds.has(item.id)),
-              ...nateqItems.filter((item) => !seenLexIds.has(item.id)),
-            ]
-          : shuffle(seenTier1Pool).slice(0, targetCount);
+        const orderedNateq =
+          seenTier1Pool.length > 0 && nateqItems.length > 0
+            ? [
+                ...rankByAdaptivePriority(seenTier1Pool).slice(0, Math.ceil(targetCount / 2)),
+                ...nateqItems.filter((item) => seenLexIds.has(item.id)),
+                ...nateqItems.filter((item) => !seenLexIds.has(item.id)),
+              ]
+            : nateqItems.length
+              ? [
+                  ...nateqItems.filter((item) => seenLexIds.has(item.id)),
+                  ...nateqItems.filter((item) => !seenLexIds.has(item.id)),
+                ]
+              : shuffle(seenTier1Pool).slice(0, targetCount);
 
         const selected: LexemeRow[] = [];
         let plannedCards = 0;
@@ -2044,6 +2216,7 @@ export async function POST(req: Request) {
       title: sessionTitle,
       dialectId,
       mode,
+      maxUnitNumber: maxStartedUnitNumber,
       grammarNote,
       waveInfo,
       exercises,

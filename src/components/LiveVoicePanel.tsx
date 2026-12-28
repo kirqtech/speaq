@@ -35,9 +35,74 @@ import { friendlyErrorTag } from "@/lib/copy";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 import { isNonLatinTrack, transliterateLiveText } from "@/lib/transliteration/live";
+import { BidiText } from "./BidiText";
 import { ClickableArabic } from "./ClickableArabic";
+import { SpeakButton } from "./SpeakButton";
 
 const LIVE_TRANSLIT_STORAGE_KEY = "speaq:live-translit";
+const VOICE_OVERRIDE_PREFIX = "speaq:voice-override:";
+const SOFT_LOCK_WORDS_THRESHOLD = 15;
+const SOFT_LOCK_BOSS_UNIT_PCT = 70;
+const BEGINNER_SLOW_PACE_THRESHOLD = 20;
+
+interface WakeLockSentinelLike {
+  release?: () => Promise<void>;
+}
+
+function readVoiceOverride(dialectId: TrackId): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(`${VOICE_OVERRIDE_PREFIX}${dialectId}`) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function supportsSetSinkId(): boolean {
+  if (typeof window === "undefined" || typeof HTMLMediaElement === "undefined") return false;
+  return "setSinkId" in HTMLMediaElement.prototype;
+}
+
+const GUIDED_ECHO_PHRASES: Record<
+  TrackId,
+  Array<{ target: string; tr: string; en: string }>
+> = {
+  shami: [
+    { target: "مَرْحَبَا! كِيفَك اليُوم؟", tr: "mar7aba! kifak el-yom?", en: "Hi! How are you today?" },
+    { target: "الحَمْدُ لِلَّه، تَمَام.", tr: "el-7amdulillah, tamam.", en: "All good, thanks." },
+    { target: "بِدِّي قَهْوَة، لَو سَمَحْت.", tr: "biddi 2ahwe, law sama7t.", en: "I'd like a coffee, please." },
+    { target: "مُمْكِن تِحْكِي أَبْطَأ؟", tr: "mumkin ti7ki abta2?", en: "Could you speak slower?" },
+    { target: "شُكْرًا كْتِير!", tr: "shukran ktir!", en: "Thanks a lot!" },
+  ],
+  algerian: [
+    { target: "سَلَام! وَاش رَاك اليُوم؟", tr: "salam! wach rak el-youm?", en: "Hi! How are you today?" },
+    { target: "لَابَاس الحَمْدُ لِلَّه.", tr: "labas el-7amdulillah.", en: "Doing great, thanks." },
+    { target: "نْحَبّ قَهْوَة، يْعَيّشَك.", tr: "n7abb 9ahwa, y3aychek.", en: "I'd like a coffee, please." },
+    { target: "تْقَدَّر تَهْضَر بْشْوِيَّة؟", tr: "t9edder tahder b-chwiya?", en: "Could you speak slowly?" },
+    { target: "صَحِّيت بَزَّاف!", tr: "sa77it bezzaf!", en: "Thanks a lot!" },
+  ],
+  german: [
+    { target: "Hallo! Wie geht's dir?", tr: "", en: "Hi! How are you?" },
+    { target: "Alles gut, danke!", tr: "", en: "All good, thanks!" },
+    { target: "Ich hätt gern einen Kaffee.", tr: "", en: "I'd like a coffee, please." },
+    { target: "Kannst du bitte langsamer sprechen?", tr: "", en: "Could you speak slower, please?" },
+    { target: "Vielen Dank!", tr: "", en: "Thanks a lot!" },
+  ],
+  bulgarian: [
+    { target: "Здравей! Как си днес?", tr: "zdravey! kak si dnes?", en: "Hi! How are you today?" },
+    { target: "Добре съм, благодаря.", tr: "dobre sam, blagodarya.", en: "I'm good, thanks." },
+    { target: "Едно кафе, моля.", tr: "edno kafe, molya.", en: "One coffee, please." },
+    { target: "Може ли по-бавно?", tr: "mozhe li po-bavno?", en: "Could you speak slower?" },
+    { target: "Много благодаря!", tr: "mnogo blagodarya!", en: "Thanks a lot!" },
+  ],
+  lithuanian: [
+    { target: "Labas! Kaip sekasi?", tr: "", en: "Hi! How is it going?" },
+    { target: "Gerai, ačiū!", tr: "", en: "Good, thanks!" },
+    { target: "Vieną kavą, prašau.", tr: "", en: "One coffee, please." },
+    { target: "Gal gali lėčiau?", tr: "", en: "Could you speak slower?" },
+    { target: "Labai ačiū!", tr: "", en: "Thanks a lot!" },
+  ],
+};
 
 interface AudioSessionLike {
   type?: "auto" | "playback" | "transient" | "transient-solo" | "ambient" | "play-and-record";
@@ -592,7 +657,7 @@ function ScorecardView({
 
       {scorecard.summary && (
         <p className="m-0 text-[0.86rem] leading-relaxed text-[var(--text-soft)]">
-          {scorecard.summary}
+          <BidiText text={scorecard.summary} dir={textDir} />
         </p>
       )}
 
@@ -631,7 +696,9 @@ function ScorecardView({
                 className="inline-flex items-start gap-1.5 rounded-[12px] border border-[var(--correct-line)] bg-[var(--correct-soft)] px-3 py-1.5 text-[0.8rem] leading-snug text-[var(--correct-strong)]"
               >
                 <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                <span>{s}</span>
+                <span>
+                  <BidiText text={s} dir={textDir} />
+                </span>
               </span>
             ))}
           </div>
@@ -656,13 +723,13 @@ function ScorecardView({
                   </span>
                   {fix.errorTag && (
                     <span className="rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--note)]">
-                      {friendlyErrorTag(fix.errorTag, dialectId)}
+                      <BidiText text={friendlyErrorTag(fix.errorTag, dialectId)} dir={textDir} />
                     </span>
                   )}
                 </div>
                 <div className="space-y-1 text-[0.86rem]">
                   <div className="text-[var(--muted)] line-through" dir={textDir}>
-                    {fix.said}
+                    <BidiText text={fix.said} dir={textDir} />
                   </div>
                   <div
                     className={`${
@@ -686,7 +753,7 @@ function ScorecardView({
                 </div>
                 {fix.why && (
                   <p className="m-0 text-[0.78rem] leading-relaxed text-[var(--text-soft)]">
-                    {fix.why}
+                    <BidiText text={fix.why} dir={textDir} />
                   </p>
                 )}
               </div>
@@ -721,7 +788,11 @@ function ScorecardView({
                       </span>
                     </div>
                     <div className="text-[0.88rem] text-[var(--text)]" dir={textDir} lang={htmlLang}>
-                      <span className="line-through opacity-75">{leak.token}</span>
+                      <span
+                        className={`${textDir === "rtl" ? "arabic-inline " : ""}line-through opacity-75`}
+                      >
+                        {leak.token}
+                      </span>
                       <span className="mx-2 opacity-60">→</span>
                       <strong className={textDir === "rtl" ? "leading-[1.7]" : "leading-[1.5]"}>
                         {onInspectWord ? (
@@ -775,7 +846,9 @@ function ScorecardView({
                   <div className="min-w-0">
                     <div
                       className={`${
-                        textDir === "rtl" ? "text-[1rem] leading-[1.65]" : "text-[0.94rem] leading-[1.45]"
+                        textDir === "rtl"
+                          ? "arabic-inline text-[1.04rem] leading-[1.65]"
+                          : "text-[0.94rem] leading-[1.45]"
                       } font-semibold`}
                       dir={textDir}
                       lang={htmlLang}
@@ -823,6 +896,8 @@ export function LiveVoicePanel({
   units,
   onInspectWord,
   forceBossCall = false,
+  seenWordsCount: seenWordsProp,
+  unitProgressPct: unitProgressProp,
 }: {
   dialectId: TrackId;
   liveUsed?: number;
@@ -831,6 +906,8 @@ export function LiveVoicePanel({
   units?: LiveUnitSummary[];
   onInspectWord?: (word: string) => void;
   forceBossCall?: boolean;
+  seenWordsCount?: number;
+  unitProgressPct?: number;
 }) {
   const [selectedPreset, setSelectedPreset] = useState<PresetKey>(() =>
     forceBossCall || activeUnitId ? "boss" : "cafe"
@@ -841,6 +918,23 @@ export function LiveVoicePanel({
   });
   const [registerMode, setRegisterMode] = useState<RegisterMode>("natural");
   const [pace, setPace] = useState<PaceMode>("natural");
+  const paceTouchedRef = useRef(false);
+  const [echoOpen, setEchoOpen] = useState(false);
+  const [voiceOverride, setVoiceOverride] = useState<boolean>(() =>
+    readVoiceOverride(dialectId)
+  );
+  const [readiness, setReadiness] = useState<{
+    seenWordsCount: number;
+    unitProgressPct: number;
+    loaded: boolean;
+  }>(() => ({
+    seenWordsCount: seenWordsProp ?? 0,
+    unitProgressPct: unitProgressProp ?? 0,
+    loaded: seenWordsProp !== undefined,
+  }));
+  const canSwitchSink = useMemo(() => supportsSetSinkId(), []);
+  const savedVocabCountRef = useRef(0);
+  const wakeLockRef = useRef<WakeLockSentinelLike | null>(null);
 
   const [phase, setPhase] = useState<"setup" | "connecting" | "active" | "debrief" | "error">(
     "setup"
@@ -896,9 +990,11 @@ export function LiveVoicePanel({
     turns: Array<{ speaker: "you" | "partner"; text: string; tsMs: number }>;
   } | null>(null);
 
-  const sessionRef = useRef<{ close?: () => void; sendRealtimeInput?: (p: unknown) => void } | null>(
-    null
-  );
+  const sessionRef = useRef<{
+    close?: () => void;
+    sendRealtimeInput?: (p: unknown) => void;
+    sendClientContent?: (p: unknown) => void;
+  } | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const ctxInRef = useRef<AudioContext | null>(null);
   const ctxOutRef = useRef<AudioContext | null>(null);
@@ -1101,6 +1197,11 @@ export function LiveVoicePanel({
     }
     safeTeardown(() => sessionRef.current?.close?.());
     sessionRef.current = null;
+    if (wakeLockRef.current) {
+      const wl = wakeLockRef.current;
+      wakeLockRef.current = null;
+      safeTeardown(() => void wl.release?.());
+    }
     safeTeardown(() => streamRef.current?.getTracks().forEach((t) => t.stop()));
     streamRef.current = null;
     safeTeardown(() => void ctxInRef.current?.close());
@@ -1124,6 +1225,109 @@ export function LiveVoicePanel({
       teardownMedia();
     };
   }, [teardownMedia]);
+
+  useEffect(() => {
+    setVoiceOverride(readVoiceOverride(dialectId));
+    savedVocabCountRef.current = 0;
+  }, [dialectId]);
+
+  useEffect(() => {
+    if (seenWordsProp !== undefined) {
+      setReadiness({
+        seenWordsCount: seenWordsProp,
+        unitProgressPct: unitProgressProp ?? 0,
+        loaded: true,
+      });
+      if (!paceTouchedRef.current && seenWordsProp < BEGINNER_SLOW_PACE_THRESHOLD) {
+        setPace("slow");
+      }
+      return;
+    }
+    const controller = new AbortController();
+    const qs = new URLSearchParams({ dialect: dialectId });
+    if (activeUnit?.id) qs.set("unitId", activeUnit.id);
+    fetch(`/api/ai/live-token?${qs.toString()}`, {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { seenWordsCount?: number; unitProgressPct?: number } | null) => {
+        if (!data || !mountedRef.current || controller.signal.aborted) return;
+        const count = Number(data.seenWordsCount ?? 0);
+        const pct = Number(data.unitProgressPct ?? 0);
+        setReadiness({ seenWordsCount: count, unitProgressPct: pct, loaded: true });
+        if (!paceTouchedRef.current && count < BEGINNER_SLOW_PACE_THRESHOLD) {
+          setPace("slow");
+        }
+      })
+      .catch(() => {
+        // Keep unlocked/default state if readiness check fails.
+      });
+    return () => controller.abort();
+  }, [dialectId, activeUnit?.id, seenWordsProp, unitProgressProp]);
+
+  useEffect(() => {
+    if (phase !== "active" || typeof navigator === "undefined") return;
+    if (!navigator.wakeLock?.request) return;
+    let cancelled = false;
+    navigator.wakeLock
+      .request("screen")
+      .then((sentinel) => {
+        if (cancelled) {
+          void sentinel.release?.().catch(() => undefined);
+          return;
+        }
+        wakeLockRef.current = sentinel;
+      })
+      .catch(() => {
+        // Wake lock may be denied on low-battery or unsupported browsers.
+      });
+    return () => {
+      cancelled = true;
+      if (wakeLockRef.current) {
+        const wl = wakeLockRef.current;
+        wakeLockRef.current = null;
+        void wl.release?.().catch(() => undefined);
+      }
+    };
+  }, [phase]);
+
+  const grantVoiceOverride = useCallback(() => {
+    setVoiceOverride(true);
+    try {
+      window.localStorage.setItem(`${VOICE_OVERRIDE_PREFIX}${dialectId}`, "1");
+    } catch {
+      // Ignore storage errors in private mode.
+    }
+  }, [dialectId]);
+
+  const sendSlowerHintCue = useCallback(() => {
+    const cue =
+      "Please repeat your last sentence more slowly in simple words, and give a one-sentence English hint/translation before continuing.";
+    if (sessionRef.current?.sendClientContent) {
+      safeTeardown(() => {
+        sessionRef.current?.sendClientContent?.({
+          turns: [{ role: "user", parts: [{ text: cue }] }],
+          turnComplete: true,
+        });
+      });
+    } else if (sessionRef.current?.sendRealtimeInput) {
+      safeTeardown(() => {
+        sessionRef.current?.sendRealtimeInput?.({ text: cue });
+      });
+    }
+    const tsMs = callStartMsRef.current > 0 ? Math.max(0, Date.now() - callStartMsRef.current) : 0;
+    const nextLine: TranscriptLine = {
+      id: lineIdRef.current++,
+      speaker: "system",
+      text: "Asked partner to repeat slower with an English hint.",
+      tsMs,
+      active: false,
+    };
+    const next = [...transcriptRef.current.slice(-119), nextLine];
+    transcriptRef.current = next;
+    setTranscript(next);
+  }, []);
 
   const checkKeyReadiness = useCallback(async () => {
     if (typeof window === "undefined") return;
@@ -1479,7 +1683,7 @@ export function LiveVoicePanel({
               tsMs: t.tsMs,
             })),
             targetWords: input.meta.targetWords.map((w) => w.ar).slice(0, 25),
-            savedVocabCount: 0,
+            savedVocabCount: savedVocabCountRef.current,
           }),
         });
         const data = (await res.json()) as {
@@ -1921,6 +2125,7 @@ export function LiveVoicePanel({
       sessionRef.current = liveSession as unknown as {
         close?: () => void;
         sendRealtimeInput?: (p: unknown) => void;
+        sendClientContent?: (p: unknown) => void;
       };
 
       // Use native device sample rate and downsample cleanly to 16kHz PCM for Gemini Live.
@@ -2018,7 +2223,12 @@ export function LiveVoicePanel({
             en: item.en,
           }),
         });
-        setSavedVocabMap((prev) => ({ ...prev, [key]: res.ok ? "saved" : "error" }));
+        setSavedVocabMap((prev) => {
+          if (res.ok && prev[key] !== "saved") {
+            savedVocabCountRef.current += 1;
+          }
+          return { ...prev, [key]: res.ok ? "saved" : "error" };
+        });
       } catch {
         setSavedVocabMap((prev) => ({ ...prev, [key]: "error" }));
       }
@@ -2264,7 +2474,10 @@ export function LiveVoicePanel({
                         <button
                           key={opt.value}
                           type="button"
-                          onClick={() => setPace(opt.value)}
+                          onClick={() => {
+                            paceTouchedRef.current = true;
+                            setPace(opt.value);
+                          }}
                           className={`min-h-[40px] rounded-[9px] px-2 text-[0.81rem] font-medium transition sm:min-h-[42px] ${
                             active
                               ? "bg-[var(--panel-raised)] text-[var(--text)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)]"
@@ -2277,6 +2490,99 @@ export function LiveVoicePanel({
                     })}
                   </div>
                 </div>
+              </div>
+
+              {readiness.loaded &&
+                !voiceOverride &&
+                (selectedPreset === "boss"
+                  ? readiness.seenWordsCount < SOFT_LOCK_WORDS_THRESHOLD &&
+                    readiness.unitProgressPct < SOFT_LOCK_BOSS_UNIT_PCT
+                  : readiness.seenWordsCount < SOFT_LOCK_WORDS_THRESHOLD) && (
+                  <div className="space-y-2.5 rounded-[16px] border border-[var(--note-line)] bg-[var(--note-soft)] p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[0.86rem] font-semibold text-[var(--text)]">
+                        {selectedPreset === "boss"
+                          ? `Boss Call · Unit progress ${readiness.unitProgressPct}%`
+                          : `Best after Unit 00 · ${readiness.seenWordsCount}/${SOFT_LOCK_WORDS_THRESHOLD} words seen`}
+                      </span>
+                      <span className="rounded-full border border-[var(--note-line)] px-2 py-0.5 text-[11px] font-medium text-[var(--note)]">
+                        Recommended
+                      </span>
+                    </div>
+                    <p className="m-0 text-[0.8rem] leading-relaxed text-[var(--text-soft)]">
+                      You can warm up right away with the Guided Intro phrases below, or jump into a slow call whenever you feel ready.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={grantVoiceOverride}
+                      className="inline-flex min-h-[44px] w-full items-center justify-center rounded-[12px] border border-[var(--border-strong)] bg-white/[0.04] px-3.5 text-[0.82rem] font-semibold text-[var(--text)] transition hover:bg-white/[0.08] sm:w-auto"
+                    >
+                      Try anyway — I know I haven&apos;t learned everything yet
+                    </button>
+                  </div>
+                )}
+
+              {/* Day-1 Guided Intro / Echo — works even without a Gemini key */}
+              <div className="rounded-[14px] border border-[var(--border)] bg-white/[0.025]">
+                <button
+                  type="button"
+                  aria-expanded={echoOpen}
+                  onClick={() => setEchoOpen((v) => !v)}
+                  className="flex min-h-[46px] w-full items-center justify-between gap-2 px-3.5 py-2 text-left text-[0.83rem] font-medium text-[var(--text-soft)] transition hover:text-[var(--text)]"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />
+                    Guided Intro / Echo (Day-1 phrases)
+                  </span>
+                  {echoOpen ? (
+                    <ChevronUp className="h-4 w-4 text-[var(--muted)]" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4 text-[var(--muted)]" />
+                  )}
+                </button>
+                {echoOpen && (
+                  <div className="space-y-2 border-t border-[var(--border)] p-3">
+                    <p className="m-0 text-[0.76rem] text-[var(--muted)]">
+                      Tap play, listen, and repeat aloud — great warm-up even before your first live call.
+                    </p>
+                    <div className="space-y-1.5">
+                      {GUIDED_ECHO_PHRASES[dialectId].map((phrase, idx) => (
+                        <div
+                          key={idx}
+                          className="flex items-center justify-between gap-2.5 rounded-[12px] bg-white/[0.03] px-3 py-2"
+                        >
+                          <div className="min-w-0">
+                            <div
+                              className={`${
+                                activePack.dir === "rtl"
+                                  ? "arabic-inline text-[1.02rem] leading-[1.6]"
+                                  : "text-[0.9rem] font-semibold"
+                              } text-[var(--text)]`}
+                              dir={activePack.dir}
+                              lang={activeMeta.tts.htmlLang}
+                            >
+                              {phrase.target}
+                            </div>
+                            <div className="text-[0.74rem] text-[var(--muted)]">
+                              {phrase.tr ? (
+                                <>
+                                  <span className="text-[var(--text-soft)]">{phrase.tr}</span> ·{" "}
+                                </>
+                              ) : null}
+                              {phrase.en}
+                            </div>
+                          </div>
+                          <SpeakButton
+                            text={phrase.target}
+                            dialectId={dialectId}
+                            variant="icon"
+                            className="h-10 w-10 shrink-0"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {keyStatus === "missing" && (
@@ -2314,17 +2620,23 @@ export function LiveVoicePanel({
                 </div>
               )}
 
-              {keyStatus !== "missing" && (
-                <button
-                  type="button"
-                  onClick={() => void startLive()}
-                  className="button button--primary w-full gap-2.5 px-5"
-                  style={{ minHeight: "52px", borderRadius: "14px", fontSize: "0.96rem" }}
-                >
-                  <Mic className="h-5 w-5" />
-                  Start Live Call
-                </button>
-              )}
+              {keyStatus !== "missing" &&
+                (!readiness.loaded ||
+                  voiceOverride ||
+                  (selectedPreset === "boss"
+                    ? readiness.seenWordsCount >= SOFT_LOCK_WORDS_THRESHOLD ||
+                      readiness.unitProgressPct >= SOFT_LOCK_BOSS_UNIT_PCT
+                    : readiness.seenWordsCount >= SOFT_LOCK_WORDS_THRESHOLD)) && (
+                  <button
+                    type="button"
+                    onClick={() => void startLive()}
+                    className="button button--primary w-full gap-2.5 px-5"
+                    style={{ minHeight: "52px", borderRadius: "14px", fontSize: "0.96rem" }}
+                  >
+                    <Mic className="h-5 w-5" />
+                    Start Live Call
+                  </button>
+                )}
             </div>
           )}
 
@@ -2424,7 +2736,9 @@ export function LiveVoicePanel({
                           >
                             {w.ar}
                           </span>
-                          <span className="text-[var(--muted)]">{w.en}</span>
+                          <span className="text-[var(--muted)]">
+                            <BidiText text={w.en} dir={activePack.dir} />
+                          </span>
                         </span>
                       ))}
                     </div>
@@ -2436,7 +2750,11 @@ export function LiveVoicePanel({
                           key={tag}
                           className="rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--note)]"
                         >
-                          Watch: {friendlyErrorTag(tag, dialectId)}
+                          Watch:{" "}
+                          <BidiText
+                            text={friendlyErrorTag(tag, dialectId)}
+                            dir={activePack.dir}
+                          />
                         </span>
                       ))}
                     </div>
@@ -2579,6 +2897,13 @@ export function LiveVoicePanel({
                   </button>
                   <button
                     type="button"
+                    onClick={sendSlowerHintCue}
+                    className="shrink-0 rounded-full border border-[var(--note-line)] bg-white/[0.06] px-2.5 py-1 text-[11px] font-semibold text-[var(--text)] transition hover:bg-white/[0.12]"
+                  >
+                    Say slower / Hint
+                  </button>
+                  <button
+                    type="button"
                     aria-label="Dismiss tip"
                     onClick={() => setRescueDismissed(true)}
                     className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[var(--muted)] hover:bg-white/[0.08] hover:text-[var(--text)]"
@@ -2626,7 +2951,7 @@ export function LiveVoicePanel({
                 ) : (
                   <VolumeX className="h-5 w-5" />
                 )}
-                <span>{speakerOn ? "Speaker" : "Earpiece"}</span>
+                <span>{speakerOn ? "Speaker" : canSwitchSink ? "Earpiece" : "Quiet"}</span>
               </button>
 
               <button

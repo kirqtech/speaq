@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, lte, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
 import {
@@ -63,6 +63,11 @@ const answerSchema = z.object({
   errorTagTarget: z.string().nullable().optional(),
   stageNumber: z.number().int().min(1).max(6).optional(),
   alreadyKnown: z.boolean().optional(),
+  sessionId: z.string().uuid().nullable().optional(),
+  isRetry: z.boolean().optional(),
+  usedVowelPeek: z.boolean().optional(),
+  maxUnitNumber: z.number().int().min(1).max(100).optional(),
+  practiceOnly: z.boolean().optional(),
   /** Set true when overriding a previously misgraded fuzzy answer ("My answer also works?") */
   isOverride: z.boolean().optional(),
 });
@@ -183,13 +188,16 @@ export async function POST(req: Request) {
       ? null
       : p.selectedTrapReason
         ? {
-            tag: (p.errorTagTarget || "dialect_leak") as string,
+            tag: (p.errorTagTarget ||
+              (p.exerciseKind === "dialogue_sprint" ? "pragmatics" : "dialect_leak")) as string,
             title:
               p.exerciseKind === "minimal_pair_snipe"
                 ? "Minimal pair mixup"
                 : p.exerciseKind === "register_swap"
                   ? "Register trap"
-                  : "Dialect trap",
+                  : p.exerciseKind === "dialogue_sprint"
+                    ? "Conversational choice"
+                    : "Dialect trap",
             explanation: p.selectedTrapReason,
           }
         : aiExplanation
@@ -219,16 +227,39 @@ export async function POST(req: Request) {
               scriptMode,
             });
 
-    // Preserve targeted error tags on minimal_pair_snipe & clitic_surgery misses
+    // Preserve targeted error tags on minimal_pair_snipe, clitic_surgery, register_swap & morphology_snap misses
     const diagnosis =
       rawDiagnosis &&
       p.errorTagTarget &&
       rawDiagnosis.tag === "vocab_recall" &&
       (p.exerciseKind === "minimal_pair_snipe" ||
         p.exerciseKind === "clitic_surgery" ||
-        p.exerciseKind === "register_swap")
+        p.exerciseKind === "register_swap" ||
+        p.exerciseKind === "morphology_snap")
         ? { ...rawDiagnosis, tag: p.errorTagTarget }
         : rawDiagnosis;
+
+    let effectiveHintLevel = p.hintLevelUsed ?? (p.usedHint ? 2 : 0);
+    if (p.usedVowelPeek && p.skill === "reading_plain") {
+      effectiveHintLevel = Math.max(effectiveHintLevel, 2);
+    }
+    const cleanCorrect = wasCorrect && effectiveHintLevel < 3;
+    const skipPersistence = Boolean(p.isRetry || p.practiceOnly);
+
+    if (skipPersistence) {
+      return NextResponse.json({
+        wasCorrect,
+        verdict,
+        aiJudged,
+        coachingQuotaBlocked,
+        softNote,
+        diagnosis,
+        remedialDrill: null,
+        nextDueDays: 0,
+        nextHarakatStage: 0,
+        grade: 0,
+      });
+    }
 
     const db = getDb();
 
@@ -268,7 +299,7 @@ export async function POST(req: Request) {
             lastSeenAt: new Date(),
           },
         });
-    } else if (wasCorrect && p.exerciseKind !== "teach_card") {
+    } else if (wasCorrect && effectiveHintLevel === 0 && p.exerciseKind !== "teach_card") {
       const cureTags = new Set<string>();
       if (p.errorTagTarget) cureTags.add(p.errorTagTarget);
       for (const t of getDiagnosticsForTrack(p.dialectId).errorTagsForGrammarTag(lexRow?.grammarTag)) cureTags.add(t);
@@ -293,18 +324,34 @@ export async function POST(req: Request) {
     // Live remedial rule-repair burst (Stage 2+ only so beginners aren't overwhelmed!)
     let remedialDrill = null;
     if (!wasCorrect && diagnosis && !isIntroStage && diagnosis.tag !== "other") {
-      const repairRows = (await db
-        .select()
-        .from(schema.morphologyDrills)
-        .where(
-          and(
-            eq(schema.morphologyDrills.dialectId, p.dialectId),
-            eq(schema.morphologyDrills.errorTagTarget, diagnosis.tag),
-            sql`${schema.morphologyDrills.id} != ${p.lexemeId}`
-          )
-        )
-        .orderBy(sql`random()`)
-        .limit(1)) as MorphologyRow[];
+      const repairRows = (p.maxUnitNumber != null
+        ? await db
+            .select({ drill: schema.morphologyDrills })
+            .from(schema.morphologyDrills)
+            .innerJoin(schema.units, eq(schema.morphologyDrills.unitId, schema.units.id))
+            .where(
+              and(
+                eq(schema.morphologyDrills.dialectId, p.dialectId),
+                eq(schema.morphologyDrills.errorTagTarget, diagnosis.tag),
+                sql`${schema.morphologyDrills.id} != ${p.lexemeId}`,
+                lte(schema.units.unitNumber, p.maxUnitNumber)
+              )
+            )
+            .orderBy(sql`random()`)
+            .limit(1)
+            .then((rows) => rows.map((r) => r.drill))
+        : await db
+            .select()
+            .from(schema.morphologyDrills)
+            .where(
+              and(
+                eq(schema.morphologyDrills.dialectId, p.dialectId),
+                eq(schema.morphologyDrills.errorTagTarget, diagnosis.tag),
+                sql`${schema.morphologyDrills.id} != ${p.lexemeId}`
+              )
+            )
+            .orderBy(sql`random()`)
+            .limit(1)) as MorphologyRow[];
 
       if (repairRows[0]) {
         remedialDrill = buildMorphologyExercise({
@@ -379,7 +426,7 @@ export async function POST(req: Request) {
           isNewCard = true;
         }
       } else {
-        const hintLevelUsed = p.hintLevelUsed ?? (p.usedHint ? 3 : 0);
+        const hintLevelUsed = effectiveHintLevel;
 
         const priorLogs = await db
           .select({
@@ -435,7 +482,10 @@ export async function POST(req: Request) {
         });
 
         nextDueDays = fsrsResult.scheduledDays;
-        nextHarakatStage = fsrsResult.harakatStage;
+        nextHarakatStage =
+          p.usedVowelPeek && p.skill === "reading_plain" && fsrsResult.harakatStage >= 2
+            ? Math.min(1, existing?.harakatStage ?? 0)
+            : fsrsResult.harakatStage;
 
         if (existing) {
           const [updated] = await db
@@ -449,12 +499,12 @@ export async function POST(req: Request) {
               scheduledDays: fsrsResult.scheduledDays,
               learningSteps: fsrsResult.learningSteps,
               reps: fsrsResult.reps,
-              lapses: fsrsResult.lapses,
+              lapses: p.isOverride ? existing.lapses : fsrsResult.lapses,
               lastReviewAt: fsrsResult.lastReviewAt,
-              harakatStage: fsrsResult.harakatStage,
-              correctStreak: wasCorrect ? existing.correctStreak + 1 : 0,
-              totalCorrect: existing.totalCorrect + (wasCorrect ? 1 : 0),
-              totalWrong: existing.totalWrong + (wasCorrect ? 0 : 1),
+              harakatStage: nextHarakatStage,
+              correctStreak: cleanCorrect ? existing.correctStreak + 1 : 0,
+              totalCorrect: existing.totalCorrect + (cleanCorrect ? 1 : 0),
+              totalWrong: existing.totalWrong + (p.isOverride ? 0 : cleanCorrect ? 0 : 1),
               rawCard: fsrsResult.rawCard,
             })
             .where(eq(schema.userFsrsCards.id, existing.id))
@@ -476,12 +526,12 @@ export async function POST(req: Request) {
               scheduledDays: fsrsResult.scheduledDays,
               learningSteps: fsrsResult.learningSteps,
               reps: fsrsResult.reps,
-              lapses: fsrsResult.lapses,
+              lapses: p.isOverride ? 0 : fsrsResult.lapses,
               lastReviewAt: fsrsResult.lastReviewAt,
-              harakatStage: fsrsResult.harakatStage,
-              correctStreak: wasCorrect ? 1 : 0,
-              totalCorrect: wasCorrect ? 1 : 0,
-              totalWrong: wasCorrect ? 0 : 1,
+              harakatStage: nextHarakatStage,
+              correctStreak: cleanCorrect ? 1 : 0,
+              totalCorrect: cleanCorrect ? 1 : 0,
+              totalWrong: p.isOverride ? 0 : cleanCorrect ? 0 : 1,
               rawCard: fsrsResult.rawCard,
             })
             .returning({ id: schema.userFsrsCards.id });
@@ -501,12 +551,19 @@ export async function POST(req: Request) {
           expected: p.expectedArabic.slice(0, 200),
           responseMs: p.responseMs,
           errorTag: diagnosis?.tag ?? null,
-          fsrsLog: { ...fsrsResult.fsrsLog, hintLevelUsed },
+          fsrsLog: {
+            ...fsrsResult.fsrsLog,
+            hintLevelUsed,
+            sessionId: p.sessionId ?? null,
+            usedVowelPeek: Boolean(p.usedVowelPeek),
+            isRetry: Boolean(p.isRetry),
+            ...(p.isOverride ? { isOverride: true } : {}),
+          },
         });
       }
     }
 
-    if (!wasCorrect && diagnosis && !isIntroStage) {
+    if (!wasCorrect && diagnosis && !isIntroStage && !p.isOverride) {
       await db.insert(schema.errorEvents).values({
         userId: user.id,
         dialectId: p.dialectId,
@@ -529,8 +586,8 @@ export async function POST(req: Request) {
           cardsReviewed: isNewCard ? 0 : 1,
           newCardsLearned: isNewCard ? 1 : 0,
           minutesStudied: Math.min(2, p.responseMs / 60000),
-          correctCount: wasCorrect ? 1 : 0,
-          wrongCount: wasCorrect ? 0 : 1,
+          correctCount: cleanCorrect ? 1 : 0,
+          wrongCount: cleanCorrect ? 0 : 1,
         })
         .onConflictDoUpdate({
           target: [
@@ -542,8 +599,8 @@ export async function POST(req: Request) {
             cardsReviewed: sql`${schema.dailyActivity.cardsReviewed} + ${isNewCard ? 0 : 1}`,
             newCardsLearned: sql`${schema.dailyActivity.newCardsLearned} + ${isNewCard ? 1 : 0}`,
             minutesStudied: sql`${schema.dailyActivity.minutesStudied} + ${Math.min(2, p.responseMs / 60000)}`,
-            correctCount: sql`${schema.dailyActivity.correctCount} + ${wasCorrect ? 1 : 0}`,
-            wrongCount: sql`${schema.dailyActivity.wrongCount} + ${wasCorrect ? 0 : 1}`,
+            correctCount: sql`${schema.dailyActivity.correctCount} + ${cleanCorrect ? 1 : 0}`,
+            wrongCount: sql`${schema.dailyActivity.wrongCount} + ${cleanCorrect ? 0 : 1}`,
           },
         });
     }

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
 import {
@@ -121,13 +121,62 @@ export async function POST(req: Request) {
       }
     }
 
-    const historyRows = sessionId
-      ? await db
-          .select()
-          .from(schema.aiChatMessages)
-          .where(eq(schema.aiChatMessages.sessionId, sessionId))
-          .orderBy(asc(schema.aiChatMessages.createdAt))
-      : [];
+    const [historyRows, seenLexemeRows, activeErrorRows, currentUnitRows] = await Promise.all([
+      sessionId
+        ? db
+            .select()
+            .from(schema.aiChatMessages)
+            .where(eq(schema.aiChatMessages.sessionId, sessionId))
+            .orderBy(asc(schema.aiChatMessages.createdAt))
+        : Promise.resolve([]),
+      db
+        .select({
+          ar: schema.lexemes.arabicVoweled,
+          translit: schema.lexemes.translit,
+          en: schema.lexemes.translationEn,
+        })
+        .from(schema.userFsrsCards)
+        .innerJoin(schema.lexemes, eq(schema.userFsrsCards.lexemeId, schema.lexemes.id))
+        .where(
+          and(
+            eq(schema.userFsrsCards.userId, user.id),
+            eq(schema.userFsrsCards.dialectId, dialectId),
+            sql`${schema.userFsrsCards.reps} >= 1`
+          )
+        )
+        .orderBy(desc(schema.userFsrsCards.stability), asc(schema.lexemes.id))
+        .limit(45),
+      db
+        .select({ errorTag: schema.userErrorMastery.errorTag })
+        .from(schema.userErrorMastery)
+        .where(
+          and(
+            eq(schema.userErrorMastery.userId, user.id),
+            eq(schema.userErrorMastery.dialectId, dialectId),
+            eq(schema.userErrorMastery.cured, false)
+          )
+        )
+        .orderBy(
+          desc(schema.userErrorMastery.totalMisses),
+          desc(schema.userErrorMastery.lastSeenAt)
+        )
+        .limit(3),
+      db
+        .select({ title: schema.units.title, unitNumber: schema.units.unitNumber })
+        .from(schema.units)
+        .where(eq(schema.units.dialectId, dialectId))
+        .orderBy(asc(schema.units.unitNumber))
+        .limit(1),
+    ]);
+
+    const knownWords = seenLexemeRows.map((row) => {
+      const tr = row.translit[0];
+      return tr ? `${row.ar} (${tr} = ${row.en})` : `${row.ar} (${row.en})`;
+    });
+    const activeErrorTags = activeErrorRows.map((row) => row.errorTag);
+    const unitTitle = currentUnitRows[0]
+      ? `Unit ${String(currentUnitRows[0].unitNumber).padStart(2, "0")}: ${currentUnitRows[0].title}`
+      : null;
 
     const resolvedKey = await resolveGeminiKey({ userId: user.id, req });
     if (!resolvedKey.apiKey || resolvedKey.source !== "byok") {
@@ -145,6 +194,9 @@ export async function POST(req: Request) {
       userId: user.id,
       dialectId,
       scenarioContext,
+      unitTitle,
+      knownWords,
+      activeErrorTags,
       history: historyRows
         .filter((m) => m.role === "user" || m.role === "assistant")
         .map((m) => ({

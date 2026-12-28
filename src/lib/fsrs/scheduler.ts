@@ -7,7 +7,11 @@ let schedulerPromise: ReturnType<typeof DefaultScheduler<"FSRS-6">> | null = nul
 
 export async function getFsrsScheduler() {
   if (!schedulerPromise) {
-    schedulerPromise = DefaultScheduler({ version: "FSRS-6" });
+    schedulerPromise = DefaultScheduler({
+      version: "FSRS-6",
+      enableFuzz: true,
+      maximumInterval: 180,
+    });
   }
   return schedulerPromise;
 }
@@ -69,14 +73,36 @@ export function computeHarakatStage(params: {
 
 /**
  * Safely reads persisted hint level (0..3) from reviewLogs.fsrsLog JSONB.
- * Returns 0 when absent (e.g., older logs created before hint-level tracking).
+ * Returns 2 (Hard) when legacy `usedHint: true` is present without `hintLevelUsed`,
+ * and 0 when absent.
  */
 export function extractHintLevelFromLog(fsrsLog: unknown): 0 | 1 | 2 | 3 {
   if (!fsrsLog || typeof fsrsLog !== "object") return 0;
-  const raw = (fsrsLog as Record<string, unknown>).hintLevelUsed;
-  if (typeof raw !== "number" || !Number.isFinite(raw)) return 0;
-  const clamped = Math.max(0, Math.min(3, Math.round(raw)));
-  return clamped as 0 | 1 | 2 | 3;
+  const record = fsrsLog as Record<string, unknown>;
+  const raw = record.hintLevelUsed;
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    const clamped = Math.max(0, Math.min(3, Math.round(raw)));
+    return clamped as 0 | 1 | 2 | 3;
+  }
+  if (record.usedHint === true) return 2;
+  return 0;
+}
+
+/**
+ * Safely reads persisted sessionId from reviewLogs.fsrsLog JSONB.
+ */
+export function extractSessionIdFromLog(fsrsLog: unknown): string | null {
+  if (!fsrsLog || typeof fsrsLog !== "object") return null;
+  const raw = (fsrsLog as Record<string, unknown>).sessionId;
+  return typeof raw === "string" && raw.length > 0 ? raw : null;
+}
+
+/**
+ * Safely checks whether a reviewLogs.fsrsLog entry represents a retry attempt.
+ */
+export function isRetryLog(fsrsLog: unknown): boolean {
+  if (!fsrsLog || typeof fsrsLog !== "object") return false;
+  return (fsrsLog as Record<string, unknown>).isRetry === true;
 }
 
 /**
@@ -245,6 +271,11 @@ export async function scheduleFsrsReview(params: {
   };
 }
 
+/** FSRS-6 default trainable power-law decay constant (w20). */
+export const FSRS6_DECAY = 0.1542;
+/** Derived FSRS-6 forgetting curve factor so R(t = S) = 0.9. */
+export const FSRS6_FACTOR = Math.pow(0.9, -1 / FSRS6_DECAY) - 1;
+
 export function estimateRetrievability(params: {
   stability: number;
   lastReviewAt: Date | null;
@@ -253,7 +284,7 @@ export function estimateRetrievability(params: {
   if (!params.lastReviewAt || params.stability <= 0) return 0;
   const now = params.now ?? new Date();
   const elapsedDays = Math.max(0, (now.getTime() - params.lastReviewAt.getTime()) / (1000 * 60 * 60 * 24));
-  // Standard FSRS power-law forgetting approximation (factor 19/81, decay -0.5)
-  const r = Math.pow(1 + (19 / 81) * (elapsedDays / params.stability), -0.5);
+  // FSRS-6 power-law forgetting curve using w20 = 0.1542
+  const r = Math.pow(1 + FSRS6_FACTOR * (elapsedDays / params.stability), -FSRS6_DECAY);
   return Math.max(0, Math.min(1, r));
 }

@@ -15,6 +15,7 @@ import {
   speakWithWebSpeech,
   stopWebSpeech,
 } from "@/lib/audio/web-speech";
+import { BidiText } from "./BidiText";
 
 interface Unit00PreviewProps {
   dialect: TrackId;
@@ -355,7 +356,10 @@ export function Unit00Preview({
 
                     {phrase.literalGloss && (
                       <p className="mt-1.5 mb-0 text-[0.8rem] text-[var(--muted)]">
-                        Literally: <span className="text-[var(--text-soft)]">{phrase.literalGloss}</span>
+                        Literally:{" "}
+                        <span className="text-[var(--text-soft)]">
+                          <BidiText text={phrase.literalGloss} dir={activePack.dir} />
+                        </span>
                       </p>
                     )}
 
@@ -364,7 +368,7 @@ export function Unit00Preview({
                         <span className="font-medium text-[var(--text-soft)]">
                           {phrase.noteLabel}:
                         </span>{" "}
-                        {formatPreviewNote(phrase.note)}
+                        <BidiText text={formatPreviewNote(phrase.note)} dir={activePack.dir} />
                       </p>
                     )}
                   </div>

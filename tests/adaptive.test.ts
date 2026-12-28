@@ -99,6 +99,8 @@ describe("Adaptive reinforcement & zero-to-A1 mastery policy", () => {
       listening: false,
       coreThreeMastered: false,
       fullFourMastered: false,
+      allFourMastered: false,
+      ltrMastered: true,
       avgStability: 9,
     });
 
@@ -122,6 +124,8 @@ describe("Adaptive reinforcement & zero-to-A1 mastery policy", () => {
       listening: true,
       coreThreeMastered: true,
       fullFourMastered: true,
+      allFourMastered: true,
+      ltrMastered: true,
       avgStability: 7.25,
     });
 

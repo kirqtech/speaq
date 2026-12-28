@@ -11,6 +11,7 @@ import {
 } from "@/lib/ai/byok";
 import { resolveTrackId, trackIdSchema } from "@/lib/languages/registry";
 import { generateMiniStory } from "@/lib/ai/gemini";
+import { todayIsoDate } from "@/lib/ai/models";
 
 const storySchema = z.object({
   dialectId: trackIdSchema.optional(),
@@ -44,36 +45,110 @@ export async function POST(req: Request) {
     const normalizedTopic = parsed.data.topic.toLowerCase();
     const db = getDb();
 
-    const [knownRows, candidateTargets] = await Promise.all([
-      db
-        .select({ plain: schema.lexemes.arabicPlain })
-        .from(schema.userFsrsCards)
-        .innerJoin(schema.lexemes, eq(schema.userFsrsCards.lexemeId, schema.lexemes.id))
-        .where(
-          and(
-            eq(schema.userFsrsCards.userId, user.id),
-            eq(schema.userFsrsCards.dialectId, dialectId),
-            sql`${schema.userFsrsCards.reps} >= 1`
+    const isWeakSpotsTopic = /weak\s*spot/i.test(normalizedTopic);
+    const [knownRows, candidateTargets, activeErrorRows, weakLexemeRows, currentUnitRows] =
+      await Promise.all([
+        db
+          .select({
+            ar: schema.lexemes.arabicVoweled,
+            plain: schema.lexemes.arabicPlain,
+            translit: schema.lexemes.translit,
+            en: schema.lexemes.translationEn,
+          })
+          .from(schema.userFsrsCards)
+          .innerJoin(schema.lexemes, eq(schema.userFsrsCards.lexemeId, schema.lexemes.id))
+          .where(
+            and(
+              eq(schema.userFsrsCards.userId, user.id),
+              eq(schema.userFsrsCards.dialectId, dialectId),
+              sql`${schema.userFsrsCards.reps} >= 1`
+            )
           )
-        )
-        .orderBy(desc(schema.userFsrsCards.stability), asc(schema.lexemes.id))
-        .limit(50),
-      db
-        .select({
-          id: schema.lexemes.id,
-          voweled: schema.lexemes.arabicVoweled,
-        })
-        .from(schema.lexemes)
-        .where(and(eq(schema.lexemes.dialectId, dialectId), eq(schema.lexemes.a1Tier, 1)))
-        .orderBy(asc(schema.lexemes.frequencyRank), asc(schema.lexemes.id))
-        .limit(40),
-    ]);
+          .orderBy(desc(schema.userFsrsCards.stability), asc(schema.lexemes.id))
+          .limit(50),
+        db
+          .select({
+            id: schema.lexemes.id,
+            voweled: schema.lexemes.arabicVoweled,
+            plain: schema.lexemes.arabicPlain,
+            translit: schema.lexemes.translit,
+            en: schema.lexemes.translationEn,
+          })
+          .from(schema.lexemes)
+          .where(and(eq(schema.lexemes.dialectId, dialectId), eq(schema.lexemes.a1Tier, 1)))
+          .orderBy(asc(schema.lexemes.frequencyRank), asc(schema.lexemes.id))
+          .limit(40),
+        db
+          .select({ errorTag: schema.userErrorMastery.errorTag })
+          .from(schema.userErrorMastery)
+          .where(
+            and(
+              eq(schema.userErrorMastery.userId, user.id),
+              eq(schema.userErrorMastery.dialectId, dialectId),
+              eq(schema.userErrorMastery.cured, false)
+            )
+          )
+          .orderBy(
+            desc(schema.userErrorMastery.totalMisses),
+            desc(schema.userErrorMastery.lastSeenAt)
+          )
+          .limit(3),
+        isWeakSpotsTopic
+          ? db
+              .select({
+                id: schema.lexemes.id,
+                voweled: schema.lexemes.arabicVoweled,
+                plain: schema.lexemes.arabicPlain,
+                translit: schema.lexemes.translit,
+                en: schema.lexemes.translationEn,
+              })
+              .from(schema.errorEvents)
+              .innerJoin(schema.lexemes, eq(schema.errorEvents.lexemeId, schema.lexemes.id))
+              .where(
+                and(
+                  eq(schema.errorEvents.userId, user.id),
+                  eq(schema.errorEvents.dialectId, dialectId)
+                )
+              )
+              .orderBy(desc(schema.errorEvents.createdAt))
+              .limit(12)
+          : Promise.resolve([]),
+        db
+          .select({ title: schema.units.title, unitNumber: schema.units.unitNumber })
+          .from(schema.units)
+          .where(eq(schema.units.dialectId, dialectId))
+          .orderBy(asc(schema.units.unitNumber))
+          .limit(1),
+      ]);
 
-    const targetRows = pickDeterministicTargets(
-      candidateTargets,
-      `${dialectId}:${normalizedTopic}`,
-      4
-    );
+    const activeErrorTags = activeErrorRows.map((row) => row.errorTag);
+    const unitTitle = currentUnitRows[0]
+      ? `Unit ${String(currentUnitRows[0].unitNumber).padStart(2, "0")}: ${currentUnitRows[0].title}`
+      : null;
+
+    const dedupWeakTargets = Array.from(
+      new Map(weakLexemeRows.map((r) => [r.id, r])).values()
+    ).slice(0, 4);
+
+    const targetRows =
+      isWeakSpotsTopic && dedupWeakTargets.length > 0
+        ? dedupWeakTargets
+        : pickDeterministicTargets(
+            candidateTargets,
+            `${dialectId}:${normalizedTopic}`,
+            4
+          );
+
+    const knownWords = knownRows.map((r) => {
+      const tr = r.translit[0];
+      return tr ? `${r.ar} (${tr} = ${r.en})` : `${r.ar} (${r.en})`;
+    });
+    const targetWordsPayload = targetRows.map((r) => ({
+      ar: r.voweled,
+      plain: r.plain,
+      tr: r.translit[0] ?? "",
+      en: r.en,
+    }));
 
     const resolvedKey = await resolveGeminiKey({ userId: user.id, req });
     if (!resolvedKey.apiKey || resolvedKey.source !== "byok") {
@@ -85,8 +160,10 @@ export async function POST(req: Request) {
     const story = await generateMiniStory({
       userId: user.id,
       dialectId,
-      knownWords: knownRows.map((r) => r.plain),
+      unitTitle,
+      knownWords,
       targetWords: targetRows.map((r) => r.voweled),
+      activeErrorTags,
       topic: parsed.data.topic,
       apiKey: resolvedKey.apiKey,
       keySource: "byok",
@@ -103,7 +180,24 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: story.notice, quotaBlocked: true }, { status: 429 });
     }
 
-    return NextResponse.json({ story });
+    await db
+      .insert(schema.dailyActivity)
+      .values({
+        userId: user.id,
+        dialectId,
+        date: todayIsoDate(),
+        aiTurns: 1,
+      })
+      .onConflictDoUpdate({
+        target: [
+          schema.dailyActivity.userId,
+          schema.dailyActivity.dialectId,
+          schema.dailyActivity.date,
+        ],
+        set: { aiTurns: sql`${schema.dailyActivity.aiTurns} + 1` },
+      });
+
+    return NextResponse.json({ story, targetWords: targetWordsPayload });
   } catch (err) {
     console.error("ai/story error:", err);
     return NextResponse.json({ error: "Failed to generate story." }, { status: 500 });

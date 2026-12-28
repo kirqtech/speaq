@@ -89,7 +89,7 @@ export const SHAMI_EXTRA_GRAMMAR_NOTES: GrammarNoteInsert[] = [
     slug: "sounds-arabizi-sun-letters",
     title: "Shami Sounds, Arabizi Digits & Sun Letters",
     summary:
-      "Before speaking sentences, lock in three fast sound habits: (1) Arabizi numbers represent throat sounds not in English, (2) emphatic letters deepen the vowel next to them, and (3) the article الْـ doubles into sun letters.",
+      "Before speaking sentences, lock in three fast sound habits: (1) Arabizi numbers represent throat sounds not in English, (2) emphatic letters deepen the vowel next to them, and (3) the article الْـ doubles into sun letters. Starting from zero on the alphabet? Check the optional Script Bootcamp anytime.",
     germanHook:
       "خ klingt wie deutsches ch in 'Bach', ع sitzt tiefer im Hals und ح (7) ist ein scharfer Hauch aus der Kehle. Und bei 'il-' + Sun-Letter gilt einfache Assimilation — genau wie deutsches 'in + möglich → immöglich' wird الْ + شَمْس zu ish-shams!",
     englishHook:

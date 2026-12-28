@@ -15,9 +15,40 @@ import type { ChatFeedback } from "@/db/schema";
 import { aiFetch } from "@/lib/ai/client";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
+import { BidiText } from "./BidiText";
 import { ClickableArabic } from "./ClickableArabic";
 import { LiveVoicePanel, type LiveUnitSummary } from "./LiveVoicePanel";
 import { SpeakButton } from "./SpeakButton";
+
+const ARABIC_CHAR_RE = /[\u0600-\u06FF]/;
+
+const STARTER_REPLY_HINTS: Record<TrackId, string[]> = {
+  shami: [
+    "مَرْحَبَا! تَمَام، الحَمْدُ لِلَّه",
+    "بِدِّي قَهْوَة، لَو سَمَحْت",
+    "مُمْكِن تِحْكِي أَبْطَأ؟",
+  ],
+  algerian: [
+    "سَلَام! لَابَاس الحَمْدُ لِلَّه",
+    "نْحَبّ قَهْوَة، يْعَيّشَك",
+    "تْقَدَّر تَهْضَر بْشْوِيَّة؟",
+  ],
+  german: [
+    "Hallo! Alles gut bei dir?",
+    "Ich hätt gern einen Kaffee.",
+    "Kannst du das bitte wiederholen?",
+  ],
+  bulgarian: [
+    "Здравей! Добре съм, мерси.",
+    "Едно кафе, моля.",
+    "Може ли по-бавно?",
+  ],
+  lithuanian: [
+    "Labas! Gerai, ačiū.",
+    "Vieną kavą, prašau.",
+    "Gal gali lėčiau?",
+  ],
+};
 
 interface ChatMessage {
   id?: string;
@@ -34,6 +65,7 @@ interface StoryState {
   lines: Array<{ speaker: string; ar: string; plain: string; tr: string; en: string }>;
   keyNotes: string[];
   question: { promptEn: string; answerEn: string };
+  targetWords?: Array<{ ar: string; plain: string; tr: string; en: string }>;
   cached?: boolean;
 }
 
@@ -53,6 +85,8 @@ export function ChatView({
   activeUnitId,
   units,
   forceBossCall = false,
+  seenWordsCount,
+  unitProgressPct,
 }: {
   dialectId: TrackId;
   scenarios: Array<{ id: string; title: string; setting: string; slug?: string }>;
@@ -60,6 +94,8 @@ export function ChatView({
   activeUnitId?: string;
   units?: LiveUnitSummary[];
   forceBossCall?: boolean;
+  seenWordsCount?: number;
+  unitProgressPct?: number;
 }) {
   const [subTab, setSubTab] = useState<"live" | "roleplay" | "story">("live");
   const [sessionId, setSessionId] = useState<string | undefined>();
@@ -67,6 +103,7 @@ export function ChatView({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
+  const [hideEn, setHideEn] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [quotaNotice, setQuotaNotice] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
@@ -128,7 +165,7 @@ export function ChatView({
         if (data.quotaBlocked || res.status === 429) {
           setQuotaNotice(
             data.reply?.notice ??
-              "You've reached today's text chat limit — Live Voice stays open anytime."
+              "Your Gemini API key hit today's text chat rate limit — wait a moment or try again shortly."
           );
           return;
         }
@@ -196,14 +233,21 @@ export function ChatView({
         if (data.quotaBlocked || res.status === 429) {
           setQuotaNotice(
             data.error ??
-              "You've reached today's story limit — Live Voice stays open anytime."
+              "Your Gemini API key hit today's story rate limit — wait a moment or try again shortly."
           );
           return;
         }
         setError(data.error ?? "Could not create story.");
         return;
       }
-      setStory(data.story);
+      setStory(
+        data.story
+          ? {
+              ...data.story,
+              targetWords: Array.isArray(data.targetWords) ? data.targetWords : undefined,
+            }
+          : null
+      );
     } catch {
       setError("Network error — could not create story.");
     } finally {
@@ -309,6 +353,8 @@ export function ChatView({
           units={units}
           onInspectWord={onInspectWord}
           forceBossCall={forceBossCall}
+          seenWordsCount={seenWordsCount}
+          unitProgressPct={unitProgressPct}
         />
       )}
 
@@ -329,24 +375,52 @@ export function ChatView({
                 Instant spoken-register feedback — natural everyday speech, never textbook.
               </p>
             </div>
-            <select
-              aria-label="Choose roleplay scenario"
-              value={scenarioId}
-              onChange={(e) => {
-                setScenarioId(e.target.value);
-                setMessages([]);
-                setSessionId(undefined);
-              }}
-              className="min-h-[46px] w-full rounded-[12px] border border-[var(--border)] bg-white/[0.04] px-3.5 text-[0.94rem] text-[var(--text-soft)] focus:border-[var(--accent-line)] focus:outline-none sm:w-auto sm:min-w-[12.5rem]"
-            >
-              <option value="">Free café chat</option>
-              {scenarios.map((sc) => (
-                <option key={sc.id} value={sc.id}>
-                  {sc.title}
-                </option>
-              ))}
-            </select>
+            <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+              <button
+                type="button"
+                aria-pressed={hideEn}
+                onClick={() => setHideEn((v) => !v)}
+                className={`min-h-[42px] rounded-full px-3.5 text-[0.78rem] font-medium transition ${
+                  hideEn
+                    ? "bg-[var(--accent-soft)] text-[var(--accent-strong)] ring-1 ring-[var(--accent-line)]"
+                    : "bg-white/[0.05] text-[var(--text-soft)] hover:bg-white/[0.09] hover:text-[var(--text)]"
+                }`}
+              >
+                {hideEn ? "Show EN" : "Hide EN"}
+              </button>
+              <select
+                aria-label="Choose roleplay scenario"
+                value={scenarioId}
+                onChange={(e) => {
+                  setScenarioId(e.target.value);
+                  setMessages([]);
+                  setSessionId(undefined);
+                }}
+                className="min-h-[46px] w-full rounded-[12px] border border-[var(--border)] bg-white/[0.04] px-3.5 text-[0.94rem] text-[var(--text-soft)] focus:border-[var(--accent-line)] focus:outline-none sm:w-auto sm:min-w-[12.5rem]"
+              >
+                <option value="">Free café chat</option>
+                {scenarios.map((sc) => (
+                  <option key={sc.id} value={sc.id}>
+                    {sc.title}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
+
+          {messages.length === 0 && (
+            <div className="relative z-[1] flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-[var(--border)] bg-white/[0.025] px-3.5 py-2.5 text-[0.79rem]">
+              <span className="text-[var(--text-soft)]">
+                <strong className="text-[var(--text)]">Goal:</strong>{" "}
+                {scenarioId
+                  ? (() => {
+                      const sc = scenarios.find((s) => s.id === scenarioId);
+                      return sc ? `${sc.title} — ${sc.setting}` : "Hold a natural short conversation.";
+                    })()
+                  : `Greet your partner, order something, and ask one follow-up in ${activeMeta.shortName}.`}
+              </span>
+            </div>
+          )}
 
           <div
             ref={messageScrollRef}
@@ -370,6 +444,26 @@ export function ChatView({
                     ? "Reply in Arabic or Arabizi — even broken. Get instant street-dialect feedback and save useful words for review."
                     : `Reply naturally in ${getTrackMeta(dialectId).shortName} — even broken. Get instant coaching and save useful words for review.`}
                 </p>
+                <div className="mt-4 flex flex-wrap justify-center gap-2">
+                  {STARTER_REPLY_HINTS[dialectId].map((hint, hi) => {
+                    const isRtlHint = ARABIC_CHAR_RE.test(hint);
+                    return (
+                      <button
+                        key={hi}
+                        type="button"
+                        onClick={() => {
+                          setInput(hint);
+                          composerInputRef.current?.focus();
+                        }}
+                        className="inline-flex min-h-[38px] items-center rounded-full border border-[var(--accent-line)] bg-white/[0.03] px-3 py-1 text-[0.82rem] text-[var(--text-soft)] transition hover:bg-[var(--accent-soft)] hover:text-[var(--text)]"
+                        dir={isRtlHint ? "rtl" : "ltr"}
+                        lang={isRtlHint ? htmlLang : undefined}
+                      >
+                        <span className={isRtlHint ? "arabic-inline" : ""}>{hint}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             ) : (
               messages.map((m, idx) => (
@@ -415,19 +509,28 @@ export function ChatView({
                           {m.translit}
                         </div>
                       )}
-                      <div className="text-[0.83rem] leading-relaxed text-[var(--text-soft)]">
-                        {m.english}
-                      </div>
+                      {!hideEn && (
+                        <div className="text-[0.83rem] leading-relaxed text-[var(--text-soft)]">
+                          {m.english}
+                        </div>
+                      )}
                     </>
                   ) : (
                     <>
-                      <div
-                        className="break-words text-[0.95rem] leading-[1.7] text-[var(--text)]"
-                        dir={textDir}
-                        lang={htmlLang}
-                      >
-                        {m.arabicPlain}
-                      </div>
+                      {(() => {
+                        const userHasArabic = ARABIC_CHAR_RE.test(m.arabicPlain ?? "");
+                        return (
+                          <div
+                            className={`break-words text-[0.95rem] leading-[1.7] text-[var(--text)] ${
+                              userHasArabic ? "arabic-inline" : ""
+                            }`}
+                            dir={userHasArabic ? "rtl" : "ltr"}
+                            lang={userHasArabic ? htmlLang : undefined}
+                          >
+                            {m.arabicPlain}
+                          </div>
+                        );
+                      })()}
                       {m.feedback && (
                         <div className="mt-1.5 space-y-2 border-t border-white/[0.07] pt-2.5 text-[0.8rem]">
                           <div className="flex flex-wrap gap-1.5">
@@ -438,20 +541,35 @@ export function ChatView({
                             )}
                             {m.feedback.fushaLeaks?.length ? (
                               <span className="rounded-full bg-[var(--error-soft)] px-2.5 py-0.5 text-[11px] text-[var(--error-strong)]">
-                                {registerLabel}: {m.feedback.fushaLeaks.join(", ")}
+                                {registerLabel}:{" "}
+                                <BidiText
+                                  text={m.feedback.fushaLeaks.join(", ")}
+                                  dir={textDir}
+                                />
                               </span>
                             ) : null}
                             {activePack.features.hasDialectContrast && m.feedback.dialectLeaks?.length ? (
                               <span className="rounded-full bg-[var(--note-soft)] px-2.5 py-0.5 text-[11px] text-[var(--note)]">
-                                {otherDialectLabel ?? "Other dialect"}: {m.feedback.dialectLeaks.join(", ")}
+                                {otherDialectLabel ?? "Other dialect"}:{" "}
+                                <BidiText
+                                  text={m.feedback.dialectLeaks.join(", ")}
+                                  dir={textDir}
+                                />
                               </span>
                             ) : null}
                           </div>
                           {m.feedback.corrections?.map((c, ci) => (
-                            <div key={ci} className="break-words leading-[1.7] text-[var(--text-soft)]" dir={textDir}>
-                              <span className="line-through opacity-65">{c.original}</span> →{" "}
-                              <strong className="text-[var(--accent-strong)]">{c.better}</strong>{" "}
-                              <span className="text-[var(--muted)]">({c.reason})</span>
+                            <div key={ci} className="break-words leading-[1.7] text-[var(--text-soft)]" dir="ltr">
+                              <span className="line-through opacity-65">
+                                <BidiText text={c.original} dir={textDir} />
+                              </span>{" "}
+                              →{" "}
+                              <strong className="text-[var(--accent-strong)]">
+                                <BidiText text={c.better} dir={textDir} />
+                              </strong>{" "}
+                              <span className="text-[var(--muted)]">
+                                (<BidiText text={c.reason} dir={textDir} />)
+                              </span>
                             </div>
                           ))}
                           {m.feedback.saveableVocab?.length ? (
@@ -526,14 +644,22 @@ export function ChatView({
               placeholder={
                 activeMeta.prompts.typingPlaceholder ?? `Type in ${activeMeta.shortName}...`
               }
-              dir={input.trim() ? textDir : "auto"}
-              lang={htmlLang}
+              dir={
+                !input.trim()
+                  ? "auto"
+                  : ARABIC_CHAR_RE.test(input)
+                    ? "rtl"
+                    : "ltr"
+              }
+              lang={ARABIC_CHAR_RE.test(input) ? htmlLang : undefined}
               inputMode="text"
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
               enterKeyHint="send"
-              className="min-h-[48px] min-w-0 flex-1 rounded-[14px] border border-[var(--border)] bg-white/[0.04] px-3.5 py-2.5 text-[1rem] text-[var(--text)] placeholder:text-[var(--muted)]/60 focus:border-[var(--accent-line)] focus:outline-none"
+              className={`min-h-[48px] min-w-0 flex-1 rounded-[14px] border border-[var(--border)] bg-white/[0.04] px-3.5 py-2.5 text-[1rem] text-[var(--text)] placeholder:text-[var(--muted)]/60 focus:border-[var(--accent-line)] focus:outline-none ${
+                ARABIC_CHAR_RE.test(input) ? "arabic-inline" : ""
+              }`}
             />
             <button
               type="submit"
@@ -616,18 +742,55 @@ export function ChatView({
             <div className="relative z-[1] flex flex-col gap-3.5 animate-fade-up">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
                 <h3 className="font-display-serif m-0 break-words text-[1.16rem] font-medium text-[var(--text)]">
-                  {story.title}
+                  <BidiText text={story.title} dir={textDir} />
                 </h3>
-                {hasHarakatFading && (
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setShowPlainStory((v) => !v)}
-                    className="min-h-[42px] rounded-full bg-white/[0.05] px-3.5 text-[0.78rem] font-medium text-[var(--text-soft)] transition hover:bg-white/[0.09] hover:text-[var(--text)]"
+                    aria-pressed={hideEn}
+                    onClick={() => setHideEn((v) => !v)}
+                    className={`min-h-[42px] rounded-full px-3.5 text-[0.78rem] font-medium transition ${
+                      hideEn
+                        ? "bg-[var(--accent-soft)] text-[var(--accent-strong)] ring-1 ring-[var(--accent-line)]"
+                        : "bg-white/[0.05] text-[var(--text-soft)] hover:bg-white/[0.09] hover:text-[var(--text)]"
+                    }`}
                   >
-                    {showPlainStory ? "Show vowels" : "Plain script"}
+                    {hideEn ? "Show EN" : "Hide EN"}
                   </button>
-                )}
+                  {hasHarakatFading && (
+                    <button
+                      type="button"
+                      onClick={() => setShowPlainStory((v) => !v)}
+                      className="min-h-[42px] rounded-full bg-white/[0.05] px-3.5 text-[0.78rem] font-medium text-[var(--text-soft)] transition hover:bg-white/[0.09] hover:text-[var(--text)]"
+                    >
+                      {showPlainStory ? "Show vowels" : "Plain script"}
+                    </button>
+                  )}
+                </div>
               </div>
+
+              {story.targetWords?.length ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--muted)]">
+                    Focus words:
+                  </span>
+                  {story.targetWords.map((tw, idx) => (
+                    <span
+                      key={`${tw.plain || tw.ar}-${idx}`}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-2.5 py-0.5 text-[0.76rem]"
+                    >
+                      <span
+                        className={`${textDir === "rtl" ? "arabic-inline " : ""}font-semibold text-[var(--text)]`}
+                        dir={textDir}
+                        lang={htmlLang}
+                      >
+                        {tw.ar}
+                      </span>
+                      {!hideEn && <span className="text-[var(--muted)]">{tw.en}</span>}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
 
               <div className="space-y-2.5">
                 {story.lines.map((line, i) => (
@@ -668,9 +831,11 @@ export function ChatView({
                         {line.tr}
                       </div>
                     )}
-                    <div className="mt-0.5 text-[0.83rem] leading-relaxed text-[var(--text-soft)]">
-                      {line.en}
-                    </div>
+                    {!hideEn && (
+                      <div className="mt-0.5 text-[0.83rem] leading-relaxed text-[var(--text-soft)]">
+                        {line.en}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -683,7 +848,7 @@ export function ChatView({
                   <ul className="m-0 list-disc space-y-1 pl-4 text-[var(--text-soft)]">
                     {story.keyNotes.map((note, ni) => (
                       <li key={ni} className="leading-relaxed">
-                        {note}
+                        <BidiText text={note} dir={textDir} />
                       </li>
                     ))}
                   </ul>
@@ -694,7 +859,7 @@ export function ChatView({
                 <div className="font-semibold text-[var(--text)]">
                   Quick check:{" "}
                   <span className="font-normal text-[var(--text-soft)]">
-                    {story.question.promptEn}
+                    <BidiText text={story.question.promptEn} dir={textDir} />
                   </span>
                 </div>
                 <div className="mt-2.5">
@@ -703,7 +868,11 @@ export function ChatView({
                     onClick={() => setShowStoryAnswer((v) => !v)}
                     className="min-h-[44px] w-full rounded-[12px] bg-white/[0.03] px-3.5 py-2 text-left text-[0.82rem] font-medium text-[var(--note)] transition hover:bg-white/[0.07] sm:w-auto"
                   >
-                    {showStoryAnswer ? story.question.answerEn : "Reveal answer"}
+                    {showStoryAnswer ? (
+                      <BidiText text={story.question.answerEn} dir={textDir} />
+                    ) : (
+                      "Reveal answer"
+                    )}
                   </button>
                 </div>
               </div>

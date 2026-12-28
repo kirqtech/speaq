@@ -133,7 +133,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var d=localStorage.getItem('speaq_dialect');if(!d){var m=document.cookie.match(/(?:^|; )speaq_dialect=([^;]*)/);if(m)d=decodeURIComponent(m[1]);}var ok={shami:1,algerian:1,german:1,bulgarian:1,lithuanian:1};var t=d&&ok[d]?d:'algerian';document.documentElement.dataset.dialect=t;document.documentElement.dataset.dir=(t==='shami'||t==='algerian')?'rtl':'ltr';}catch(e){document.documentElement.dataset.dialect='algerian';document.documentElement.dataset.dir='rtl';}})();`,
+            __html: `(function(){try{var d=localStorage.getItem('speaq_dialect');if(!d){var m=document.cookie.match(/(?:^|; )speaq_dialect=([^;]*)/);if(m)d=decodeURIComponent(m[1]);}var ok={shami:1,algerian:1,german:1,bulgarian:1,lithuanian:1};var t=d&&ok[d]?d:'algerian';var h=document.documentElement;h.dataset.dialect=t;h.dataset.dir=(t==='shami'||t==='algerian')?'rtl':'ltr';var f=localStorage.getItem('speaq_arabic_font');if(f==='modern'||f==='classical'||f==='display'){h.classList.remove('font-modern','font-classical','font-display');h.classList.add('font-'+f);}var sm={S:'clamp(1.6rem, 4.2vw, 2.2rem)',M:'clamp(1.9rem, 5vw, 2.75rem)',L:'clamp(2.25rem, 5.8vw, 3.25rem)',XL:'clamp(2.6rem, 6.6vw, 3.85rem)'};var sz=localStorage.getItem('speaq_arabic_size');if(sz&&sm[sz]){h.style.setProperty('--arabic-sample-size',sm[sz]);}}catch(e){document.documentElement.dataset.dialect='algerian';document.documentElement.dataset.dir='rtl';}})();`,
           }}
         />
       </head>

@@ -70,16 +70,45 @@ export function transliterateBulgarian(text: string): string {
   return out;
 }
 
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+const BG_TRANSLIT_VARIANT_PARTS: Record<string, string> = {
+  щ: "(?:sht|shch)",
+  ж: "(?:zh|j)",
+  й: "(?:y|i)",
+  ъ: "(?:a|u|ă)",
+};
+
 /**
- * Canonicalizes common learner Latin variants onto the 2009 baseline so
- * `ъ: a/u`, `й: y/i`, `щ: sht/shch`, and `ж: zh/j` are accepted flexibly.
+ * Builds a strict regex anchored to the actual Cyrillic `expectedTarget` so
+ * learner variants (`ъ: a/u/ă`, `й: y/i`, `щ: sht/shch`, `ж: zh/j`) are only
+ * accepted at positions where those exact Cyrillic letters occur — never
+ * collapsing unrelated vowels/consonants (e.g. `bat` must not match `but`).
  */
-function foldBulgarianTranslitVariants(text: string): string {
-  return normalizeLatinForComparison(text)
-    .replace(/shch/g, "sht")
-    .replace(/j/g, "zh")
-    .replace(/i(?=\b|[^a-z])/g, "y")
-    .replace(/u/g, "a");
+function buildBulgarianTranslitVariantRegex(expectedTarget: string): RegExp | null {
+  const clean = stripBulgarianStress(expectedTarget).toLowerCase();
+  if (!clean) return null;
+
+  let pattern = "";
+  for (const ch of clean) {
+    const variantPart = BG_TRANSLIT_VARIANT_PARTS[ch];
+    const mapped = BG_2009_MAP[ch];
+    if (variantPart !== undefined) {
+      pattern += variantPart;
+    } else if (mapped !== undefined) {
+      pattern += escapeRegExp(mapped);
+    } else if (/[.,!?;:"'()[\]{}…„“”«»—–]/.test(ch)) {
+      continue;
+    } else if (/\s/.test(ch)) {
+      pattern += "\\s+";
+    } else {
+      pattern += escapeRegExp(ch);
+    }
+  }
+
+  return pattern ? new RegExp(`^${pattern.trim()}$`) : null;
 }
 
 function matchBulgarianCyrillic(expected: string, userInput: string): ScriptMatchResult {
@@ -113,21 +142,12 @@ function matchBulgarianTranslit(
     };
   }
 
-  const foldedUser = foldBulgarianTranslitVariants(normUser);
-  if (foldBulgarianTranslitVariants(canonical) === foldedUser) {
+  const variantRe = buildBulgarianTranslitVariantRegex(expectedTarget);
+  if (variantRe && variantRe.test(normUser)) {
     return {
       complete: true,
       softNote: `Accepted — standard 2009 transliteration is "${canonical}" (ъ→a, й→y, щ→sht, ж→zh).`,
     };
-  }
-
-  for (const cand of candidates) {
-    if (foldBulgarianTranslitVariants(cand) === foldedUser) {
-      return {
-        complete: true,
-        softNote: `Accepted — standard 2009 transliteration is "${canonical}".`,
-      };
-    }
   }
 
   return { complete: false };

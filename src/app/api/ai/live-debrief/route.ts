@@ -1,12 +1,17 @@
 import { NextResponse } from "next/server";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
 import type { VoiceTranscriptEntry } from "@/db/schema";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
 import { BYOK_REQUIRED_CODE, resolveGeminiKey } from "@/lib/ai/byok";
 import { resolveTrackId, trackIdSchema } from "@/lib/languages/registry";
-import { generateVoiceCallDebrief, type VoiceDebriefTranscriptTurn } from "@/lib/ai/gemini";
+import {
+  buildFallbackVoiceScorecard,
+  generateVoiceCallDebrief,
+  type VoiceDebriefTranscriptTurn,
+} from "@/lib/ai/gemini";
+import { todayIsoDate } from "@/lib/ai/models";
 
 const transcriptItemSchema = z.union([
   z.object({
@@ -125,17 +130,63 @@ export async function POST(req: Request) {
     }));
 
     const resolvedKey = await resolveGeminiKey({ userId: user.id, req });
-    const debrief = await generateVoiceCallDebrief({
-      userId: user.id,
-      dialectId,
-      unitTitle: resolvedUnit?.title ?? null,
-      scenarioTitle: resolvedScenarioTitle,
-      targetWords,
-      activeErrorTags: activeErrorRows.map((row) => row.errorTag),
-      transcript: debriefTranscript,
-      apiKey: resolvedKey.apiKey,
-      keySource: resolvedKey.source,
-    });
+    let debrief: Awaited<ReturnType<typeof generateVoiceCallDebrief>>;
+    let mappedStatus = 200;
+    let errorCode: string | undefined;
+
+    try {
+      debrief = await generateVoiceCallDebrief({
+        userId: user.id,
+        dialectId,
+        unitTitle: resolvedUnit?.title ?? null,
+        scenarioTitle: resolvedScenarioTitle,
+        targetWords,
+        activeErrorTags: activeErrorRows.map((row) => row.errorTag),
+        transcript: debriefTranscript,
+        apiKey: resolvedKey.apiKey,
+        keySource: resolvedKey.source,
+      });
+    } catch (aiErr) {
+      const status =
+        aiErr && typeof aiErr === "object"
+          ? Number((aiErr as { status?: unknown }).status ?? 0)
+          : 0;
+      const rawMsg =
+        aiErr && typeof aiErr === "object"
+          ? String((aiErr as { message?: unknown }).message ?? "")
+          : "";
+
+      let reason =
+        "Detailed AI coaching is temporarily unavailable — your raw transcript and fallback score have been saved.";
+      if (status === 429 || /429|RESOURCE_EXHAUSTED|rate[- ]?limit|quota/i.test(rawMsg)) {
+        mappedStatus = 429;
+        errorCode = "RATE_LIMITED";
+        reason =
+          "Your Gemini API key hit a temporary rate limit — your call transcript has been saved with a basic score.";
+      } else if (
+        status === 401 ||
+        status === 403 ||
+        /API_KEY_INVALID|invalid api key|expired|PERMISSION_DENIED|UNAUTHENTICATED/i.test(rawMsg)
+      ) {
+        mappedStatus = 403;
+        errorCode = "BYOK_INVALID";
+        reason =
+          "Google AI Studio rejected your Gemini API key — your call transcript has been saved with a basic score.";
+      }
+
+      debrief = {
+        scorecard: buildFallbackVoiceScorecard({
+          dialectId,
+          transcript: debriefTranscript,
+          targetWords,
+          reason,
+        }),
+        cached: false,
+        quotaBlocked: mappedStatus === 429,
+        configError: mappedStatus === 403,
+        notice: reason,
+      };
+    }
 
     const [inserted] = await db
       .insert(schema.voiceSessions)
@@ -157,13 +208,43 @@ export async function POST(req: Request) {
       })
       .returning({ id: schema.voiceSessions.id });
 
-    return NextResponse.json({
-      sessionId: inserted?.id ?? null,
-      scorecard: debrief.scorecard,
-      ...(debrief.quotaBlocked ? { quotaBlocked: true } : {}),
-      ...(debrief.configError ? { configError: true, code: BYOK_REQUIRED_CODE } : {}),
-      ...(debrief.notice ? { notice: debrief.notice } : {}),
-    });
+    const minutesToAdd =
+      parsed.data.durationSec >= 30
+        ? Math.max(1, Math.round(parsed.data.durationSec / 60))
+        : 0;
+    if (minutesToAdd > 0) {
+      await db
+        .insert(schema.dailyActivity)
+        .values({
+          userId: user.id,
+          dialectId,
+          date: todayIsoDate(),
+          minutesStudied: minutesToAdd,
+        })
+        .onConflictDoUpdate({
+          target: [
+            schema.dailyActivity.userId,
+            schema.dailyActivity.dialectId,
+            schema.dailyActivity.date,
+          ],
+          set: { minutesStudied: sql`${schema.dailyActivity.minutesStudied} + ${minutesToAdd}` },
+        });
+    }
+
+    return NextResponse.json(
+      {
+        sessionId: inserted?.id ?? null,
+        scorecard: debrief.scorecard,
+        ...(debrief.quotaBlocked ? { quotaBlocked: true } : {}),
+        ...(debrief.configError
+          ? { configError: true, code: errorCode ?? BYOK_REQUIRED_CODE }
+          : errorCode
+            ? { code: errorCode }
+            : {}),
+        ...(debrief.notice ? { notice: debrief.notice } : {}),
+      },
+      { status: mappedStatus }
+    );
   } catch (err) {
     console.error("ai/live-debrief error:", err);
     return NextResponse.json({ error: "Could not debrief voice session." }, { status: 500 });
