@@ -159,7 +159,9 @@ export async function GET(req: Request) {
               eq(schema.verbParadigms.lexemeId, primary.id),
               eq(schema.verbParadigms.lemmaPlain, primary.arabicPlain),
               sql`LOWER(${schema.verbParadigms.lemmaPlain}) = LOWER(${primary.arabicPlain})`,
-              ...(primary.root ? [eq(schema.verbParadigms.root, primary.root)] : [])
+              ...(primary.root && primary.pos === "verb"
+                ? [eq(schema.verbParadigms.root, primary.root)]
+                : [])
             )
           )
         )

@@ -31,14 +31,16 @@ export async function GET() {
     .where(
       and(
         eq(schema.userFsrsCards.userId, user.id),
-        eq(schema.userFsrsCards.dialectId, "shami")
+        eq(schema.userFsrsCards.dialectId, "shami"),
+        eq(schema.userFsrsCards.skill, "reading_plain")
       )
     );
 
   const mastery: Record<string, number> = {};
   for (const r of rows) {
     const key = r.nateqKey ?? `levantine:${r.arabicPlain}`;
-    const score = r.stability >= 7 ? 3 : r.reps >= 2 ? 2 : r.reps >= 1 ? 1 : 0;
+    const score =
+      r.stability >= 7 && r.reps >= 2 ? 3 : r.reps >= 2 ? 2 : r.reps >= 1 ? 1 : 0;
     mastery[key] = Math.max(mastery[key] ?? 0, score);
   }
 
@@ -83,70 +85,91 @@ export async function POST(req: Request) {
     }
 
     const db = getDb();
-    const matchedLexemes = await db
-      .select({ id: schema.lexemes.id, arabicPlain: schema.lexemes.arabicPlain })
-      .from(schema.lexemes)
-      .where(
-        and(
-          eq(schema.lexemes.dialectId, "shami"),
-          inArray(schema.lexemes.arabicPlain, plains.slice(0, 500))
-        )
-      );
+    const CHUNK_SIZE = 500;
+    const matchedLexemes: Array<{ id: string; arabicPlain: string }> = [];
+    for (let i = 0; i < plains.length; i += CHUNK_SIZE) {
+      const chunk = plains.slice(i, i + CHUNK_SIZE);
+      const rows = await db
+        .select({ id: schema.lexemes.id, arabicPlain: schema.lexemes.arabicPlain })
+        .from(schema.lexemes)
+        .where(
+          and(
+            eq(schema.lexemes.dialectId, "shami"),
+            inArray(schema.lexemes.arabicPlain, chunk)
+          )
+        );
+      matchedLexemes.push(...rows);
+    }
 
-    let seeded = 0;
-    for (const lex of matchedLexemes) {
-      const score = parsed.data.nateqMastery[`levantine:${lex.arabicPlain}`] ?? 2;
-      const existing = await db
-        .select({ id: schema.userFsrsCards.id })
+    const existingLexemeIds = new Set<string>();
+    const matchedIds = matchedLexemes.map((lex) => lex.id);
+    for (let i = 0; i < matchedIds.length; i += CHUNK_SIZE) {
+      const idChunk = matchedIds.slice(i, i + CHUNK_SIZE);
+      const existingRows = await db
+        .select({ lexemeId: schema.userFsrsCards.lexemeId })
         .from(schema.userFsrsCards)
         .where(
           and(
             eq(schema.userFsrsCards.userId, user.id),
-            eq(schema.userFsrsCards.lexemeId, lex.id),
-            eq(schema.userFsrsCards.skill, "reading_plain")
+            eq(schema.userFsrsCards.skill, "reading_plain"),
+            inArray(schema.userFsrsCards.lexemeId, idChunk)
           )
-        )
-        .limit(1);
-      if (existing[0]) continue;
-
-      const fsrs = await scheduleFsrsReview({
-        grade: score >= 3 ? Rating.Easy : Rating.Good,
-      });
-
-      await db.insert(schema.userFsrsCards).values({
-        userId: user.id,
-        dialectId: "shami",
-        lexemeId: lex.id,
-        skill: "reading_plain",
-        state: fsrs.state,
-        dueAt: fsrs.dueAt,
-        stability: fsrs.stability,
-        difficulty: fsrs.difficulty,
-        elapsedDays: fsrs.elapsedDays,
-        scheduledDays: fsrs.scheduledDays,
-        learningSteps: fsrs.learningSteps,
-        reps: fsrs.reps,
-        lapses: fsrs.lapses,
-        lastReviewAt: fsrs.lastReviewAt,
-        harakatStage: score >= 3 ? 2 : 1,
-        correctStreak: score >= 3 ? 3 : 1,
-        totalCorrect: score,
-        totalWrong: 0,
-        rawCard: fsrs.rawCard,
-      });
-      seeded += 1;
+        );
+      for (const row of existingRows) {
+        existingLexemeIds.add(row.lexemeId);
+      }
     }
 
+    const toSeed = matchedLexemes.filter((lex) => !existingLexemeIds.has(lex.id));
+    let seeded = 0;
+    if (toSeed.length > 0) {
+      // Cap imported mastery at Rating.Good (never Easy) so cards aren't pushed out to +8d
+      // without real review logs in Speaq.
+      const fsrs = await scheduleFsrsReview({ grade: Rating.Good });
+      for (let i = 0; i < toSeed.length; i += CHUNK_SIZE) {
+        const chunk = toSeed.slice(i, i + CHUNK_SIZE);
+        const inserted = await db
+          .insert(schema.userFsrsCards)
+          .values(
+            chunk.map((lex) => ({
+              userId: user.id,
+              dialectId: "shami" as const,
+              lexemeId: lex.id,
+              skill: "reading_plain" as const,
+              state: fsrs.state,
+              dueAt: fsrs.dueAt,
+              stability: fsrs.stability,
+              difficulty: fsrs.difficulty,
+              elapsedDays: fsrs.elapsedDays,
+              scheduledDays: fsrs.scheduledDays,
+              learningSteps: fsrs.learningSteps,
+              reps: fsrs.reps,
+              lapses: fsrs.lapses,
+              lastReviewAt: fsrs.lastReviewAt,
+              harakatStage: 1,
+              correctStreak: 0,
+              totalCorrect: 0,
+              totalWrong: 0,
+              rawCard: fsrs.rawCard,
+            }))
+          )
+          .onConflictDoNothing()
+          .returning({ id: schema.userFsrsCards.id });
+        seeded += inserted.length;
+      }
+    }
+
+    const entriesProcessed = Object.keys(parsed.data.nateqMastery).length;
     await db.insert(schema.nateqSyncLog).values({
       userId: user.id,
       direction: "import",
-      entriesProcessed: Object.keys(parsed.data.nateqMastery).length,
+      entriesProcessed,
       entriesMatched: matchedLexemes.length,
       entriesSeeded: seeded,
     });
 
     return NextResponse.json({
-      processed: Object.keys(parsed.data.nateqMastery).length,
+      processed: entriesProcessed,
       matched: matchedLexemes.length,
       seeded,
     });

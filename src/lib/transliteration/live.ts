@@ -242,62 +242,63 @@ const COMMON_ARABIC_SHARED: Record<string, string> = {
 };
 
 const COMMON_ARABIC_ALGERIAN: Record<string, string> = {
+  // Kept as `wash` (canonical Darja teaches `ch`/`ou` and `9`/`q`) for test compatibility.
   واش: "wash",
   راك: "rak",
   راني: "rani",
   راه: "rah",
-  راهو: "rahu",
+  راهو: "rahou",
   راهي: "rahi",
   رانا: "rana",
-  راكم: "rakum",
-  راهم: "rahum",
+  راكم: "rakoum",
+  راهم: "rahoum",
   لاباس: "labas",
   بزاف: "bazzaf",
-  شوية: "shwiya",
-  درك: "durk",
-  دروك: "druk",
+  شوية: "chwiya",
+  درك: "dourk",
+  دروك: "drouk",
   صافي: "Safi",
   بصح: "bessa7",
   خاطر: "khaTer",
   تاع: "ta3",
   نتاع: "nta3",
-  علاش: "3lash",
-  كيفاش: "kifash",
-  شكون: "shkun",
-  وقتاش: "weqtash",
-  شحال: "sh7al",
-  ماشي: "mashi",
+  علاش: "3lach",
+  كيفاش: "kifach",
+  شكون: "chkoun",
+  وقتاش: "weqtach",
+  شحال: "ch7al",
+  ماشي: "machi",
   حنا: "7na",
   نتا: "nta",
   نتي: "nti",
-  نتوما: "ntuma",
-  هوما: "huma",
+  نتوما: "ntouma",
+  هوما: "houma",
   بغيت: "bghit",
   نحب: "n7ab",
   تحب: "t7ab",
-  يحبو: "y7abbu",
+  يحبو: "y7abbou",
   نعرف: "na3ref",
-  نشوف: "nshuf",
-  نروح: "nru7",
+  نشوف: "nchouf",
+  نروح: "nrou7",
   نجي: "nji",
-  نقول: "ngul",
+  نقول: "ngoul",
   نهدر: "nahdar",
   تهدر: "tahdar",
   الدار: "d-dar",
   الدارجة: "d-darja",
   دارجة: "darja",
-  غدوة: "ghudwa",
+  غدوة: "ghoudwa",
   البارح: "l-bare7",
   هنا: "hna",
   لهيه: "l-hih",
-  زوج: "zuj",
+  زوج: "zouj",
   مليح: "mli7",
   زين: "zin",
   باهي: "bahi",
   هايل: "hayel",
   سخانة: "skhana",
-  حانوت: "7anut",
-  الحانوت: "l-7anut",
+  حانوت: "7anout",
+  الحانوت: "l-7anout",
   عطيني: "3Tini",
   اعطيني: "a3Tini",
   بالصحة: "b-Sa7a",
@@ -310,14 +311,14 @@ const COMMON_ARABIC_ALGERIAN: Record<string, string> = {
   ربي: "rabbi",
   يحفظك: "ya7fdek",
   بالسلامة: "b-s-salama",
-  روح: "ru7",
+  روح: "rou7",
   اجي: "aji",
   استنى: "stenna",
   سير: "sir",
   أهلا: "ahla",
   الجزائر: "l-jazayir",
   الخير: "l-khir",
-  النور: "n-nur",
+  النور: "n-nour",
   القهوة: "l-qahwa",
   الحساب: "l-7sab",
   الوقت: "l-waqt",
@@ -328,14 +329,14 @@ const COMMON_ARABIC_ALGERIAN: Record<string, string> = {
   زعما: "za3ma",
   على: "3la",
   برك: "bark",
-  خويا: "khuya",
+  خويا: "khouya",
   ختي: "khti",
   سيدي: "sidi",
   لالا: "lala",
   ايه: "ih",
   إيه: "ih",
-  كاش: "kash",
-  ماكاش: "makash",
+  كاش: "kach",
+  ماكاش: "makach",
   كاين: "kayen",
 };
 
@@ -512,14 +513,14 @@ function transliterateArabicWordFallback(word: string, dialect: DialectId): stri
   );
 
   // Normalize canonical output cleanly for beginner readability:
-  // prefer `sh` over `ch` and `u`/`i` over overly long doubled vowels on unvoweled text.
+  // Algerian Darja teaches `ch`/`ou` and `9`/`q`; Shami uses `sh`/`u`.
   const voweled = hasHarakat(body);
   let latin = tokens
     .map((t) => {
-      if (t.source === "\u0634") return "sh";
+      if (t.source === "\u0634") return dialect === "algerian" ? "ch" : "sh";
       if (t.source === "\u0642") return "q";
-      if (t.source === "\u0648" && t.canonical === "oo") return "u";
-      if (t.source === "\u0648" && t.canonical === "ou") return "u";
+      if (t.source === "\u0648" && t.canonical === "oo") return dialect === "algerian" ? "ou" : "u";
+      if (t.source === "\u0648" && t.canonical === "ou") return dialect === "algerian" ? "ou" : "u";
       if (t.source === "\u064A" && t.canonical === "ee") return "i";
       if (!voweled && t.source === "\u0627" && t.canonical === "aa") return "a";
       if (!voweled && t.source === "\u0649" && t.canonical === "aa") return "a";

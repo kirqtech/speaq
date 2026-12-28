@@ -224,7 +224,10 @@ export function NateqTypingTrainer({
 
   const [scriptMode, setScriptMode] = useState<ScriptMode>(prefs.scriptMode === "arabic" ? "arabic" : "latin");
   const [harakatMode, setHarakatMode] = useState<HarakatToggle>(
-    prefs.harakatMode === "plain" ? "plain" : "full"
+    mode === "reading_plain" ? "plain" : prefs.harakatMode === "plain" ? "plain" : "full"
+  );
+  const [teachPreviewDismissedIds, setTeachPreviewDismissedIds] = useState<Set<string>>(
+    () => new Set()
   );
   const [inkEnabled, setInkEnabled] = useState(prefs.invisibleInkDefault);
   const [autoAdvance, setAutoAdvance] = useState(false);
@@ -279,6 +282,7 @@ export function NateqTypingTrainer({
   const wordErrorCountRef = useRef<number>(0);
   const wordHadErrorRef = useRef<boolean>(false);
   const wordUsedHintRef = useRef<boolean>(false);
+  const wordHintLevelRef = useRef<0 | 1 | 2 | 3>(0);
   const wordReportedRef = useRef<boolean>(false);
   const hintTimerRef = useRef<number | null>(null);
   const inkPeekTimerRef = useRef<number | null>(null);
@@ -288,6 +292,9 @@ export function NateqTypingTrainer({
   const autoAdvanceLockRef = useRef<boolean>(false);
 
   const current = roundExercises[index];
+  const showingTeachPreview = Boolean(
+    current && current.kind === "teach_card" && !teachPreviewDismissedIds.has(current.id)
+  );
   const upcomingWords = useMemo(
     () => roundExercises.slice(index + 1, index + 7),
     [roundExercises, index]
@@ -423,6 +430,11 @@ export function NateqTypingTrainer({
     (auto: boolean) => {
       if (!current || status === "finished") return;
       wordUsedHintRef.current = true;
+      // Keep Nateq hints at level 1 (manual nudge) or 2 (auto-hint) so they don't escalate to Rating.Again (level 3)
+      const nextLevel: 1 | 2 = auto ? 2 : 1;
+      if (nextLevel > wordHintLevelRef.current) {
+        wordHintLevelRef.current = nextLevel;
+      }
       if (hintTimerRef.current) window.clearTimeout(hintTimerRef.current);
       setHintState({ visible: true, auto });
 
@@ -489,7 +501,13 @@ export function NateqTypingTrainer({
   );
 
   const fireAnswerInBackground = useCallback(
-    (item: ExerciseItem, userInput: string, responseMs: number, usedHint: boolean) => {
+    (
+      item: ExerciseItem,
+      userInput: string,
+      responseMs: number,
+      usedHint: boolean,
+      hintLevelUsed: 0 | 1 | 2 | 3
+    ) => {
       const kind = scriptMode === "arabic" ? "type_arabic" : "type_arabizi";
       const skill =
         scriptMode === "arabic" || harakatMode === "plain" ? "reading_plain" : item.skill;
@@ -508,6 +526,8 @@ export function NateqTypingTrainer({
           expectedTranslit: item.expectedTranslit,
           expectedEn: item.expectedEn,
           usedHint,
+          hintLevelUsed,
+          stageNumber: item.kind === "teach_card" ? 1 : 2,
           responseMs: Math.max(150, Math.min(300000, Math.round(responseMs))),
           allowAiJudge: false,
         }),
@@ -609,7 +629,13 @@ export function NateqTypingTrainer({
       // Record answer asynchronously ONLY if we haven't already reported this word attempt
       if (!wordReportedRef.current) {
         wordReportedRef.current = true;
-        fireAnswerInBackground(item, submittedInput, responseMs, usedHint);
+        fireAnswerInBackground(
+          item,
+          submittedInput,
+          responseMs,
+          usedHint,
+          wordHintLevelRef.current
+        );
       }
 
       const entry: ReviewEntry = {
@@ -644,6 +670,7 @@ export function NateqTypingTrainer({
       wordErrorCountRef.current = 0;
       wordHadErrorRef.current = false;
       wordUsedHintRef.current = false;
+      wordHintLevelRef.current = 0;
       wordReportedRef.current = false;
       autoAdvanceLockRef.current = false;
       setTypedInput("");
@@ -826,7 +853,13 @@ export function NateqTypingTrainer({
       if (!wordReportedRef.current) {
         wordReportedRef.current = true;
         const responseMs = Math.max(150, Date.now() - cardStartTimeRef.current);
-        fireAnswerInBackground(current, trimmed, responseMs, wordUsedHintRef.current);
+        fireAnswerInBackground(
+          current,
+          trimmed,
+          responseMs,
+          wordUsedHintRef.current,
+          wordHintLevelRef.current
+        );
       }
     }
   }, [
@@ -914,10 +947,12 @@ export function NateqTypingTrainer({
     wordErrorCountRef.current = 0;
     wordHadErrorRef.current = false;
     wordUsedHintRef.current = false;
+    wordHintLevelRef.current = 0;
     wordReportedRef.current = false;
     autoAdvanceLockRef.current = false;
 
     setRoundExercises(items);
+    setTeachPreviewDismissedIds(new Set());
     setIsRepeatRound(repeatMode);
     setIndex(0);
     setStatus("ready");
@@ -1397,7 +1432,7 @@ export function NateqTypingTrainer({
         <div className="relative my-3 flex w-full items-center justify-center sm:my-5">
           <InvisibleInk
             text={displayedArabic}
-            enabled={inkEnabled}
+            enabled={inkEnabled && !showingTeachPreview}
             concealed={isVeiled}
             dialect={dialectId}
           >
@@ -1407,7 +1442,8 @@ export function NateqTypingTrainer({
               className="block text-center font-semibold tracking-normal"
               style={{
                 fontFamily: "var(--font-arabic)",
-                fontSize: "var(--arabic-sample-size, clamp(2.4rem, 1.5rem + 2.8vw, 3.6rem))",
+                fontSize:
+                  "calc(var(--arabic-sample-size, clamp(2.4rem, 1.5rem + 2.8vw, 3.6rem)) * var(--arabic-scale, 1))",
                 lineHeight: 1.65,
               }}
             >
@@ -1416,6 +1452,48 @@ export function NateqTypingTrainer({
           </InvisibleInk>
         </div>
 
+        {showingTeachPreview ? (
+          <div
+            className="mt-2 flex w-full max-w-[26rem] flex-col items-center gap-3 rounded-[16px] border border-[var(--accent-line)] bg-[var(--accent-soft)]/50 px-5 py-4 text-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-strong)]">
+              New word · Preview
+            </span>
+            {canonicalTranslit && (
+              <div className="text-[1rem] font-medium text-[var(--accent-strong)]">
+                {canonicalTranslit}
+              </div>
+            )}
+            <div className="text-[1.1rem] font-semibold text-[var(--text)]">
+              {current.expectedEn || current.promptEn}
+            </div>
+            <div className="mt-1 flex items-center gap-2">
+              <SpeakButton
+                text={current.expectedArabic}
+                dialectId={dialectId}
+                variant="pill"
+                stopPropagation
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setTeachPreviewDismissedIds((prev) => {
+                    const next = new Set(prev);
+                    next.add(current.id);
+                    return next;
+                  });
+                  cardStartTimeRef.current = Date.now();
+                  focusInput();
+                }}
+                className="button button--accent min-h-[40px] px-4"
+              >
+                Start typing
+              </button>
+            </div>
+          </div>
+        ) : (
+        <>
         {/* Active Typing Display + Overlaid Transparent Focus Input + Floating `?` Hint Tooltip */}
         <div className="relative mt-7 flex min-h-[3.2rem] w-full items-baseline justify-center sm:mt-9">
           {/* Overlaid transparent input anchors Android/iOS keyboards right to the active prompt */}
@@ -1587,6 +1665,8 @@ export function NateqTypingTrainer({
             </span>
           )}
         </div>
+        </>
+        )}
 
         {/* Blurred RTL "up next" Word Queue */}
         {upcomingWords.length > 0 && (
