@@ -67,18 +67,86 @@ export function computeHarakatStage(params: {
   return Math.max(0, params.previousStage);
 }
 
+/**
+ * Safely reads persisted hint level (0..3) from reviewLogs.fsrsLog JSONB.
+ * Returns 0 when absent (e.g., older logs created before hint-level tracking).
+ */
+export function extractHintLevelFromLog(fsrsLog: unknown): 0 | 1 | 2 | 3 {
+  if (!fsrsLog || typeof fsrsLog !== "object") return 0;
+  const raw = (fsrsLog as Record<string, unknown>).hintLevelUsed;
+  if (typeof raw !== "number" || !Number.isFinite(raw)) return 0;
+  const clamped = Math.max(0, Math.min(3, Math.round(raw)));
+  return clamped as 0 | 1 | 2 | 3;
+}
+
+/**
+ * Hint- & reinforcement-aware FSRS rating helper.
+ *
+ * Hint ladder policy:
+ * - 0 (clean recall): Good by default; Easy only for fast non-MC recall AND
+ *   (when history is provided) only after >= 2 prior reps across >= 2 distinct days.
+ * - 1 (nudge): downgrades Easy -> Good, or Good -> Hard if recentHintRate >= 0.4.
+ * - 2 (skeleton / heavy hint): caps correct answers at Hard so intervals stay short.
+ * - 3 (full answer reveal): grades as Again — the learner didn't recall it cold.
+ */
+export function computeEffectiveFsrsRating(params: {
+  wasCorrect: boolean;
+  hintLevel?: number;
+  usedHint?: boolean;
+  responseMs: number;
+  isRecognitionMc?: boolean;
+  recentHintRate?: number;
+  reps?: number;
+  distinctDays?: number;
+}): Grade {
+  if (!params.wasCorrect) return Rating.Again;
+
+  const hintLevel =
+    typeof params.hintLevel === "number" && Number.isFinite(params.hintLevel)
+      ? Math.max(0, Math.min(3, Math.round(params.hintLevel)))
+      : params.usedHint
+        ? 2
+        : 0;
+
+  if (hintLevel >= 3) return Rating.Again;
+  if (hintLevel === 2) return Rating.Hard;
+
+  // Determine base clean rating
+  let rating: Grade;
+  if (params.isRecognitionMc) {
+    // Recognition MC clicks should never auto-promote to Easy just for clicking fast!
+    rating = Rating.Good;
+  } else if (params.responseMs > 0 && params.responseMs <= 3800) {
+    // Early-exposure guard: when history metrics are supplied, require spaced reps
+    // across >= 2 distinct days before allowing Easy intervals.
+    const hasHistoryGuard =
+      typeof params.reps === "number" || typeof params.distinctDays === "number";
+    const enoughSpacedExposure =
+      (params.reps ?? 0) >= 2 && (params.distinctDays ?? 0) >= 2;
+    rating = !hasHistoryGuard || enoughSpacedExposure ? Rating.Easy : Rating.Good;
+  } else {
+    rating = Rating.Good;
+  }
+
+  if (hintLevel === 1) {
+    if (rating === Rating.Easy) return Rating.Good;
+    if ((params.recentHintRate ?? 0) >= 0.4) return Rating.Hard;
+  }
+
+  return rating;
+}
+
 export function ratingFromOutcome(params: {
   wasCorrect: boolean;
   usedHint: boolean;
+  hintLevel?: number;
   responseMs: number;
   isRecognitionMc?: boolean;
+  recentHintRate?: number;
+  reps?: number;
+  distinctDays?: number;
 }): Grade {
-  if (!params.wasCorrect) return Rating.Again;
-  if (params.usedHint) return Rating.Hard;
-  // Recognition MC clicks should never auto-promote to Easy just for clicking fast!
-  if (params.isRecognitionMc) return Rating.Good;
-  if (params.responseMs > 0 && params.responseMs <= 3800) return Rating.Easy;
-  return Rating.Good;
+  return computeEffectiveFsrsRating(params);
 }
 
 /**
