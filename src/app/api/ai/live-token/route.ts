@@ -11,6 +11,69 @@ import {
 import { getTrackMeta, resolveTrackId, trackIdSchema } from "@/lib/languages/registry";
 import { createLiveVoiceToken } from "@/lib/ai/gemini";
 
+export async function GET(req: Request) {
+  try {
+    const user = await getSessionUser();
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    const { searchParams } = new URL(req.url);
+    const prefs = await ensureUserPreferences(user.id);
+    const dialectId = resolveTrackId(searchParams.get("dialect"), prefs.activeDialect);
+    const unitIdParam = searchParams.get("unitId")?.trim() || null;
+    const db = getDb();
+
+    const [seenCountRows, unitProgressRows] = await Promise.all([
+      db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(schema.userFsrsCards)
+        .where(
+          and(
+            eq(schema.userFsrsCards.userId, user.id),
+            eq(schema.userFsrsCards.dialectId, dialectId),
+            sql`${schema.userFsrsCards.reps} >= 1`
+          )
+        ),
+      unitIdParam
+        ? db
+            .select({
+              total: sql<number>`count(distinct ${schema.lexemes.id})::int`,
+              seen: sql<number>`count(distinct case when ${schema.userFsrsCards.reps} >= 1 then ${schema.lexemes.id} end)::int`,
+            })
+            .from(schema.lexemes)
+            .leftJoin(
+              schema.userFsrsCards,
+              and(
+                eq(schema.userFsrsCards.lexemeId, schema.lexemes.id),
+                eq(schema.userFsrsCards.userId, user.id),
+                eq(schema.userFsrsCards.dialectId, dialectId)
+              )
+            )
+            .where(
+              and(
+                eq(schema.lexemes.unitId, unitIdParam),
+                eq(schema.lexemes.dialectId, dialectId)
+              )
+            )
+        : Promise.resolve([]),
+    ]);
+
+    const seenWordsCount = Number(seenCountRows[0]?.count ?? 0);
+    const unitTotal = Number(unitProgressRows[0]?.total ?? 0);
+    const unitSeen = Number(unitProgressRows[0]?.seen ?? 0);
+    const unitProgressPct =
+      unitTotal > 0 ? Math.min(100, Math.round((unitSeen / unitTotal) * 100)) : 0;
+
+    return NextResponse.json({
+      dialectId,
+      seenWordsCount,
+      unitProgressPct,
+    });
+  } catch (err) {
+    console.error("ai/live-token GET error:", err);
+    return NextResponse.json({ error: "Could not load voice readiness." }, { status: 500 });
+  }
+}
+
 const liveSchema = z.object({
   dialectId: trackIdSchema.optional(),
   unitId: z.string().trim().min(1).max(100).optional(),
@@ -40,7 +103,7 @@ export async function POST(req: Request) {
     const dialectId = resolveTrackId(parsed.data.dialectId, prefs.activeDialect);
     const db = getDb();
 
-    const [unitRows, unitLexemeRows, scenarioRows, seenLexemeRows, activeErrorRows] =
+    const [unitRows, unitLexemeRows, scenarioRows, seenLexemeRows, seenCountRows, activeErrorRows] =
       await Promise.all([
         parsed.data.unitId
           ? db
@@ -108,6 +171,16 @@ export async function POST(req: Request) {
           .orderBy(desc(schema.userFsrsCards.stability), asc(schema.lexemes.id))
           .limit(45),
         db
+          .select({ count: sql<number>`count(*)::int` })
+          .from(schema.userFsrsCards)
+          .where(
+            and(
+              eq(schema.userFsrsCards.userId, user.id),
+              eq(schema.userFsrsCards.dialectId, dialectId),
+              sql`${schema.userFsrsCards.reps} >= 1`
+            )
+          ),
+        db
           .select({ errorTag: schema.userErrorMastery.errorTag })
           .from(schema.userErrorMastery)
           .where(
@@ -130,12 +203,16 @@ export async function POST(req: Request) {
     const unitGoal = unit?.goalSummary ?? null;
     const scenarioTitle = scenario?.title ?? null;
     const activeErrorTags = activeErrorRows.map((row) => row.errorTag);
+    const knownWordsCount = Number(seenCountRows[0]?.count ?? seenLexemeRows.length);
     const targetWords = unitLexemeRows.map((row) => ({
       ar: row.ar,
       plain: row.plain,
       tr: row.translit[0] ?? "",
       en: row.en,
     }));
+    const targetWordStrings = targetWords.map((w) =>
+      w.tr ? `${w.ar} (${w.tr} = ${w.en})` : `${w.ar} (${w.en})`
+    );
     const knownWords = seenLexemeRows.map((row) => {
       const tr = row.translit[0];
       return tr ? `${row.ar} (${tr} = ${row.en})` : `${row.ar} (${row.en})`;
@@ -179,8 +256,11 @@ export async function POST(req: Request) {
       scenarioContext,
       unitTitle,
       unitGoal,
+      targetWords: targetWordStrings,
       knownWords,
+      knownWordsCount,
       activeErrorTags,
+      mode: parsed.data.mode,
       registerMode: parsed.data.registerMode,
       pace: parsed.data.pace,
       apiKey: resolvedKey.apiKey,
@@ -193,6 +273,7 @@ export async function POST(req: Request) {
       targetWords,
       activeErrorTags,
       scenarioTitle,
+      knownWordsCount,
     };
 
     if (tokenData.configError) {

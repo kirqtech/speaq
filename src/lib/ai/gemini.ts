@@ -146,8 +146,11 @@ export interface LiveBossPromptParams {
   dialectId: TrackId;
   unitTitle?: string | null;
   unitGoal?: string | null;
+  targetWords?: string[];
   knownWords?: string[];
+  knownWordsCount?: number;
   activeErrorTags?: string[];
+  mode?: "boss" | "scenario" | "free";
   scenarioContext: string;
   registerMode?: LiveRegisterMode;
   pace?: LivePace;
@@ -162,6 +165,12 @@ export function buildLiveBossSystemPrompt(params: LiveBossPromptParams): string 
     getDiagnosticsForTrack(params.dialectId).errorTagElicitationHints ??
     {};
 
+  const knownCount =
+    typeof params.knownWordsCount === "number"
+      ? params.knownWordsCount
+      : (params.knownWords?.length ?? 0);
+  const isBeginnerCaller = knownCount < 15;
+
   const registerGuide = pack.features.hasDialectContrast
     ? params.registerMode === "street"
       ? "REGISTER: Relaxed, friendly street-level speech with a peer — natural contractions, warmth, zero stiffness, ZERO Fusha."
@@ -174,12 +183,17 @@ export function buildLiveBossSystemPrompt(params: LiveBossPromptParams): string 
         ? `REGISTER: Warm, polite everyday spoken ${meta.shortName} (like speaking to a shopkeeper, elder, or new acquaintance) — natural and unforced.`
         : `REGISTER: Balanced everyday spoken ${meta.shortName} — natural, warm, and unforced.`;
 
-  const paceGuide =
-    params.pace === "brisk"
+  const paceGuide = isBeginnerCaller
+    ? "BEGINNER RAMP: This caller is very new (< 15 known words). Speak slowly and warmly in ultra-short 3-5 word turns, and add a tiny 1-clause English framing or reassurance when introducing anything unfamiliar."
+    : params.pace === "brisk"
       ? "PACE: Lively natural native rhythm with smooth contractions. Still keep turns short (1-2 spoken sentences)."
       : params.pace === "natural"
         ? "PACE: Relaxed everyday conversational speed with clear enunciation. Keep turns to 1-2 short spoken sentences."
         : "PACE: Slow, calm, clearly articulated A1-A2 learner pace with gentle pauses. Keep turns to 1 short spoken sentence.";
+
+  const cleanedTargets = Array.from(
+    new Set((params.targetWords ?? []).map((w) => w.trim()).filter(Boolean))
+  ).slice(0, 12);
 
   const cleanedKnown = Array.from(
     new Set((params.knownWords ?? []).map((w) => w.trim()).filter(Boolean))
@@ -197,17 +211,20 @@ export function buildLiveBossSystemPrompt(params: LiveBossPromptParams): string 
     });
 
   const liveRoleRule = pack.features.hasDialectContrast
-    ? `LIVE VOICE BOSS CALL RULES: You are speaking LIVE in ${dialectLabel}. Stay 100% in natural spoken dialect with ZERO Fusha (MSA) bleed and zero cross-dialect bleed.`
-    : `LIVE VOICE CALL RULES: You are speaking LIVE in ${dialectLabel}. Stay 100% in natural spoken ${meta.shortName} without stiff textbook phrasing.`;
+    ? `LIVE VOICE ${params.mode === "boss" ? "BOSS CALL " : ""}RULES: You are speaking LIVE in ${dialectLabel}. Stay 100% in natural spoken dialect with ZERO Fusha (MSA) bleed and zero cross-dialect bleed.`
+    : `LIVE VOICE ${params.mode === "boss" ? "BOSS CALL " : ""}RULES: You are speaking LIVE in ${dialectLabel}. Stay 100% in natural spoken ${meta.shortName} without stiff textbook phrasing.`;
 
   const rescueRule = pack.features.hasDialectContrast
     ? "ENGLISH RESCUE: If the learner asks for help in English, says 'rescue' or 'what does that mean', or sounds stuck, give ONE crisp English hint/translation (max 1 sentence) and smoothly resume the roleplay in natural spoken dialect."
     : `ENGLISH RESCUE: If the learner asks for help in English, says 'rescue' or 'what does that mean', or sounds stuck, give ONE crisp English hint/translation (max 1 sentence) and smoothly resume the roleplay in natural ${meta.shortName}.`;
 
+  const livePersona =
+    meta.prompts.livePersonaPrompt?.() ?? dialectPersonaPrompt(params.dialectId);
+
   const sections = [
-    dialectPersonaPrompt(params.dialectId),
+    livePersona,
     liveRoleRule,
-    "SPOKEN OUTPUT ONLY: Reply like a real person on a phone call — no markdown, no bullet lists, no transliteration, no meta-commentary.",
+    "SPOKEN OUTPUT ONLY: Reply like a real person on a phone call — no markdown, no bullet lists, no transliteration, no JSON, no meta-commentary.",
     registerGuide,
     paceGuide,
     `SCENARIO: ${params.scenarioContext}`,
@@ -216,6 +233,14 @@ export function buildLiveBossSystemPrompt(params: LiveBossPromptParams): string 
   if (params.unitTitle || params.unitGoal) {
     sections.push(
       `UNIT MISSION: ${[params.unitTitle, params.unitGoal ? `Goal: ${params.unitGoal}` : ""].filter(Boolean).join(" — ")}`
+    );
+  }
+
+  if (cleanedTargets.length > 0) {
+    sections.push(
+      params.mode === "boss"
+        ? `BOSS CALL TARGET LEXEMES (elicit naturally — invite the learner to say/use these): ${cleanedTargets.join(", ")}.`
+        : `HELPFUL UNIT TARGETS (weave in lightly when natural): ${cleanedTargets.join(", ")}.`
     );
   }
 
@@ -340,6 +365,9 @@ export async function generateRoleplayTurn(params: {
   scenarioContext: string;
   history: Array<{ role: "user" | "assistant"; text: string }>;
   userMessage: string;
+  unitTitle?: string | null;
+  knownWords?: string[];
+  activeErrorTags?: string[];
   showGermanHints?: boolean;
   apiKey?: string | null;
   keySource?: AiUsageKeySource;
@@ -348,6 +376,9 @@ export async function generateRoleplayTurn(params: {
   const keySource: AiUsageKeySource = params.keySource ?? "byok";
   const cacheKey = makeCacheKey(model, "roleplay", params.dialectId, {
     scenarioContext: params.scenarioContext,
+    unitTitle: params.unitTitle ?? "",
+    knownCount: Math.floor((params.knownWords?.length ?? 0) / 10),
+    activeErrorTags: [...(params.activeErrorTags ?? [])].sort().slice(0, 3),
     tail: params.history.slice(-4),
     userMessage: params.userMessage.trim(),
   });
@@ -392,6 +423,13 @@ export async function generateRoleplayTurn(params: {
     const pack = getPackForTrack(params.dialectId);
     const prompt = [
       `Scenario: ${params.scenarioContext}`,
+      params.unitTitle ? `Current learner unit: ${params.unitTitle}` : "",
+      params.knownWords?.length
+        ? `Words learner has already seen (favor these for i+1 comprehension): ${params.knownWords.slice(0, 45).join(", ")}`
+        : "",
+      params.activeErrorTags?.length
+        ? `Active weak spots to gently elicit or coach on (do not lecture): ${params.activeErrorTags.slice(0, 3).join(", ")}`
+        : "",
       historyBlock ? `Recent turns:\n${historyBlock}` : "",
       `Learner just wrote: ${params.userMessage}`,
       "Reply naturally in character as the partner AND give concise coaching feedback on the learner's message.",
@@ -636,6 +674,8 @@ export async function generateMiniStory(params: {
   knownWords: string[];
   targetWords: string[];
   topic: string;
+  unitTitle?: string | null;
+  activeErrorTags?: string[];
   showGermanHints?: boolean;
   apiKey?: string | null;
   keySource?: AiUsageKeySource;
@@ -644,8 +684,11 @@ export async function generateMiniStory(params: {
   const keySource: AiUsageKeySource = params.keySource ?? "byok";
   const cacheKey = makeCacheKey(model, "story", params.dialectId, {
     topic: params.topic,
+    unitTitle: params.unitTitle ?? "",
     targets: [...params.targetWords].sort().slice(0, 5),
-    knownCount: Math.floor(params.knownWords.length / 10),
+    knownBucket: Math.floor(params.knownWords.length / 10),
+    knownSample: [...params.knownWords].sort().slice(0, 12),
+    activeErrorTags: [...(params.activeErrorTags ?? [])].sort().slice(0, 3),
   });
 
   const cached = await readAiCache<Omit<GeneratedStory, "cached">>(cacheKey);
@@ -682,7 +725,11 @@ export async function generateMiniStory(params: {
     const meta = getTrackMeta(params.dialectId);
     const prompt = [
       `Write a natural 6-line everyday mini-dialogue about: "${params.topic}".`,
+      params.unitTitle ? `Current learner unit: ${params.unitTitle}.` : "",
       `Target words to weave in naturally: ${params.targetWords.join(", ")}.`,
+      params.activeErrorTags?.length
+        ? `Learner weak spots to gently model in the dialogue: ${params.activeErrorTags.slice(0, 3).join(", ")}.`
+        : "",
       params.knownWords.length
         ? `Prefer words the learner already knows: ${params.knownWords.slice(0, 45).join(", ")}.`
         : "",
@@ -778,8 +825,11 @@ export async function createLiveVoiceToken(params: {
   showGermanHints?: boolean;
   unitTitle?: string | null;
   unitGoal?: string | null;
+  targetWords?: string[];
   knownWords?: string[];
+  knownWordsCount?: number;
   activeErrorTags?: string[];
+  mode?: "boss" | "scenario" | "free";
   registerMode?: LiveRegisterMode;
   pace?: LivePace;
   apiKey?: string | null;
@@ -812,8 +862,11 @@ export async function createLiveVoiceToken(params: {
       dialectId: params.dialectId,
       unitTitle: params.unitTitle,
       unitGoal: params.unitGoal,
+      targetWords: params.targetWords,
       knownWords: params.knownWords,
+      knownWordsCount: params.knownWordsCount,
       activeErrorTags: params.activeErrorTags,
+      mode: params.mode,
       scenarioContext: params.scenarioContext,
       registerMode: params.registerMode,
       pace: params.pace,
@@ -879,17 +932,24 @@ export type VoiceCallDebriefResult = {
   notice?: string;
 };
 
-function buildFallbackVoiceScorecard(params: {
+export function buildFallbackVoiceScorecard(params: {
   dialectId: TrackId;
   transcript: VoiceDebriefTranscriptTurn[];
   targetWords?: string[];
   reason?: string;
 }): VoiceCallScorecard {
+  const pack = getPackForTrack(params.dialectId);
+  const strip = (s: string) =>
+    pack.scriptAdapter.stripDiacritics(s).toLowerCase().replace(/\s+/g, " ").trim();
   const userTurns = params.transcript.filter((t) => t.role === "user");
   const userText = userTurns.map((t) => t.text).join(" ");
+  const normUserText = strip(userText);
   const wordCount = userText.trim() ? userText.trim().split(/\s+/).length : 0;
   const targets = (params.targetWords ?? []).map((t) => t.trim()).filter(Boolean);
-  const matchedTargets = targets.filter((t) => userText.includes(t));
+  const matchedTargets = targets.filter((t) => {
+    const nt = strip(t);
+    return nt.length > 0 && normUserText.includes(nt);
+  });
   const vocabReuseScore =
     targets.length > 0
       ? Math.min(100, Math.round((matchedTargets.length / targets.length) * 100))
