@@ -137,9 +137,9 @@ export const BULGARIAN_SCENARIOS: ScenarioInsert[] = [
           ),
           c(
             "c4",
-            "Няма проблем, благодаря и довиждане!",
-            "nyama problem, blagodarya i dovizhdane!",
-            "No problem, thank you and goodbye!",
+            "Няма проблем, благодаря много и довиждане!",
+            "nyama problem, blagodarya mnogo i dovizhdane!",
+            "No problem, thank you very much and goodbye!",
             false,
             "You still need to ask the price and pay first!",
             "t5"
