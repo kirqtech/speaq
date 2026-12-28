@@ -9,12 +9,22 @@ import type { TrackId } from "@/lib/languages/types";
 import {
   ALLOWED_GEMINI_MODELS,
   finalizeQuotaSlot,
+  getDailyTtsUsageCount,
+  getTtsDailyCap,
   logAiUsage,
-  refundQuotaSlot,
   reserveQuotaSlot,
   type AiUsageKeySource,
   type AllowedGeminiModel,
 } from "./models";
+import { synthesizeWithLiveTts } from "./live-tts";
+
+export type TtsSource = "static" | "cache" | "tts" | "live-fallback";
+
+function normalizeLoggedTtsModel(raw?: string | null): AllowedGeminiModel {
+  if (raw === ALLOWED_GEMINI_MODELS.TTS_FLASH) return ALLOWED_GEMINI_MODELS.TTS_FLASH;
+  if (raw === ALLOWED_GEMINI_MODELS.LIVE) return ALLOWED_GEMINI_MODELS.LIVE;
+  return ALLOWED_GEMINI_MODELS.TTS_LITE;
+}
 
 export const TTS_VOICES = {
   shami: "Kore",
@@ -162,17 +172,14 @@ async function readFromStaticTtsPack(cacheKey: string): Promise<TtsResult | null
         if (res.ok) {
           const audioBuffer = Buffer.from(await res.arrayBuffer());
           if (audioBuffer.byteLength > 0) {
-            const modelUsed: AllowedGeminiModel =
-              entry.modelUsed === ALLOWED_GEMINI_MODELS.TTS_FLASH
-                ? ALLOWED_GEMINI_MODELS.TTS_FLASH
-                : ALLOWED_GEMINI_MODELS.TTS_LITE;
             return {
               ok: true,
               audioBuffer,
               mimeType: entry.mimeType || "audio/wav",
-              modelUsed,
+              modelUsed: normalizeLoggedTtsModel(entry.modelUsed),
               voiceName: entry.voiceName,
               cached: true,
+              source: "static",
             };
           }
         }
@@ -191,17 +198,14 @@ async function readFromStaticTtsPack(cacheKey: string): Promise<TtsResult | null
       if (fullPath.startsWith(rootDir + path.sep)) {
         const audioBuffer = await fs.readFile(fullPath);
         if (audioBuffer.byteLength > 0) {
-          const modelUsed: AllowedGeminiModel =
-            localEntry.modelUsed === ALLOWED_GEMINI_MODELS.TTS_FLASH
-              ? ALLOWED_GEMINI_MODELS.TTS_FLASH
-              : ALLOWED_GEMINI_MODELS.TTS_LITE;
           return {
             ok: true,
             audioBuffer,
             mimeType: localEntry.mimeType || "audio/wav",
-            modelUsed,
+            modelUsed: normalizeLoggedTtsModel(localEntry.modelUsed),
             voiceName: localEntry.voiceName,
             cached: true,
+            source: "static",
           };
         }
       }
@@ -243,6 +247,7 @@ export type TtsResult =
       modelUsed: AllowedGeminiModel;
       voiceName: string;
       cached: boolean;
+      source: TtsSource;
     }
   | {
       ok: false;
@@ -341,6 +346,7 @@ async function synthesizeAndCacheWithSlot(params: {
         modelUsed: params.model,
         voiceName: params.voiceName,
         cached: false,
+        source: "tts",
       },
     };
   } catch (err) {
@@ -381,10 +387,7 @@ async function synthesizeUncachedTts(params: {
       .update(schema.ttsAudioCache)
       .set({ hits: sql`${schema.ttsAudioCache.hits} + 1` })
       .where(eq(schema.ttsAudioCache.cacheKey, params.cacheKey));
-    const loggedModel: AllowedGeminiModel =
-      hit.modelUsed === ALLOWED_GEMINI_MODELS.TTS_FLASH
-        ? ALLOWED_GEMINI_MODELS.TTS_FLASH
-        : ALLOWED_GEMINI_MODELS.TTS_LITE;
+    const loggedModel = normalizeLoggedTtsModel(hit.modelUsed);
     if (params.keySource === "byok" || params.keySource === "server") {
       await logAiUsage({
         userId: params.userId,
@@ -402,6 +405,7 @@ async function synthesizeUncachedTts(params: {
       modelUsed: loggedModel,
       voiceName: hit.voiceName,
       cached: true,
+      source: "cache",
     };
   }
 
@@ -415,29 +419,10 @@ async function synthesizeUncachedTts(params: {
     };
   }
 
-  // 2. Atomically reserve isolated TTS_LITE slot before calling AI Studio.
-  //    If TTS_LITE's daily cap (10 RPD free tier) is exhausted, fall through to TTS_FLASH.
-  const liteSlot = await reserveQuotaSlot({
-    model: ALLOWED_GEMINI_MODELS.TTS_LITE,
-    task: "tts",
-    userId: params.userId,
-    keySource: params.keySource,
-  });
-  if (!liteSlot.allowed && liteSlot.configError) {
-    return {
-      ok: false,
-      quotaBlocked: false,
-      status: 403,
-      code: BYOK_REQUIRED_CODE,
-      error: liteSlot.reason ?? BYOK_REQUIRED_MESSAGE,
-    };
-  }
-
   let ai: GoogleGenAI;
   try {
     ai = getTtsClient(params.apiKey);
   } catch (err) {
-    if (liteSlot.allowed) await refundQuotaSlot(liteSlot.slotId, "config_error");
     return {
       ok: false,
       quotaBlocked: false,
@@ -447,68 +432,170 @@ async function synthesizeUncachedTts(params: {
     };
   }
 
-  if (liteSlot.allowed) {
-    const liteOutcome = await synthesizeAndCacheWithSlot({
-      ai,
-      model: ALLOWED_GEMINI_MODELS.TTS_LITE,
-      slotId: liteSlot.slotId,
-      dialectId: params.dialectId,
-      cleaned: params.cleaned,
-      voiceName: params.voiceName,
-      cacheKey: params.cacheKey,
-    });
-    if (liteOutcome.ok) return liteOutcome.result;
+  // 2. Strict per-user daily RPD check (default 10 RPD) for TTS_LITE across BYOK + server calls.
+  //    If under cap, reserve isolated slot and call AI Studio; on cap hit or 429/transient error, fall through.
+  const liteCap = getTtsDailyCap(ALLOWED_GEMINI_MODELS.TTS_LITE);
+  const liteUsed = await getDailyTtsUsageCount({
+    model: ALLOWED_GEMINI_MODELS.TTS_LITE,
+    userId: params.userId,
+  });
 
-    // Only fall back to TTS_FLASH on rate-limit/transient TTS_LITE error.
-    if (!isRateLimitOrTransientTtsError(liteOutcome.err)) {
+  if (liteUsed < liteCap) {
+    const liteSlot = await reserveQuotaSlot({
+      model: ALLOWED_GEMINI_MODELS.TTS_LITE,
+      task: "tts",
+      userId: params.userId,
+      keySource: params.keySource,
+    });
+    if (!liteSlot.allowed && liteSlot.configError) {
       return {
         ok: false,
         quotaBlocked: false,
-        status: 502,
-        error: "Could not synthesize Arabic audio.",
+        status: 403,
+        code: BYOK_REQUIRED_CODE,
+        error: liteSlot.reason ?? BYOK_REQUIRED_MESSAGE,
       };
+    }
+
+    if (liteSlot.allowed) {
+      const liteOutcome = await synthesizeAndCacheWithSlot({
+        ai,
+        model: ALLOWED_GEMINI_MODELS.TTS_LITE,
+        slotId: liteSlot.slotId,
+        dialectId: params.dialectId,
+        cleaned: params.cleaned,
+        voiceName: params.voiceName,
+        cacheKey: params.cacheKey,
+      });
+      if (liteOutcome.ok) return liteOutcome.result;
+
+      // Only fall back on rate-limit/transient TTS_LITE error.
+      if (!isRateLimitOrTransientTtsError(liteOutcome.err)) {
+        return {
+          ok: false,
+          quotaBlocked: false,
+          status: 502,
+          error: "Could not synthesize audio.",
+        };
+      }
     }
   }
 
-  // 3. Fall back to TTS_FLASH when TTS_LITE is daily-capped or transiently rate-limited.
-  const flashSlot = await reserveQuotaSlot({
+  // 3. Strict per-user daily RPD check (default 10 RPD) for TTS_FLASH fallback.
+  const flashCap = getTtsDailyCap(ALLOWED_GEMINI_MODELS.TTS_FLASH);
+  const flashUsed = await getDailyTtsUsageCount({
     model: ALLOWED_GEMINI_MODELS.TTS_FLASH,
-    task: "tts_fallback",
     userId: params.userId,
-    keySource: params.keySource,
   });
-  if (!flashSlot.allowed) {
-    return {
-      ok: false,
-      quotaBlocked: !flashSlot.configError,
-      status: flashSlot.configError ? 403 : 429,
-      ...(flashSlot.configError ? { code: BYOK_REQUIRED_CODE } : {}),
-      error:
-        flashSlot.reason ??
-        "Both TTS daily budgets are exhausted. Cached clips still play free.",
-    };
+
+  if (flashUsed < flashCap) {
+    const flashSlot = await reserveQuotaSlot({
+      model: ALLOWED_GEMINI_MODELS.TTS_FLASH,
+      task: "tts_fallback",
+      userId: params.userId,
+      keySource: params.keySource,
+    });
+    if (!flashSlot.allowed && flashSlot.configError) {
+      return {
+        ok: false,
+        quotaBlocked: false,
+        status: 403,
+        code: BYOK_REQUIRED_CODE,
+        error: flashSlot.reason ?? BYOK_REQUIRED_MESSAGE,
+      };
+    }
+
+    if (flashSlot.allowed) {
+      const flashOutcome = await synthesizeAndCacheWithSlot({
+        ai,
+        model: ALLOWED_GEMINI_MODELS.TTS_FLASH,
+        slotId: flashSlot.slotId,
+        dialectId: params.dialectId,
+        cleaned: params.cleaned,
+        voiceName: params.voiceName,
+        cacheKey: params.cacheKey,
+      });
+      if (flashOutcome.ok) return flashOutcome.result;
+
+      if (!isRateLimitOrTransientTtsError(flashOutcome.err)) {
+        return {
+          ok: false,
+          quotaBlocked: false,
+          status: 502,
+          error: "Could not synthesize audio.",
+        };
+      }
+    }
   }
 
-  const flashOutcome = await synthesizeAndCacheWithSlot({
-    ai,
-    model: ALLOWED_GEMINI_MODELS.TTS_FLASH,
-    slotId: flashSlot.slotId,
-    dialectId: params.dialectId,
-    cleaned: params.cleaned,
-    voiceName: params.voiceName,
-    cacheKey: params.cacheKey,
-  });
-  if (flashOutcome.ok) return flashOutcome.result;
+  // 4. Automatic one-shot gemini-4-live read-aloud fallback when both TTS models hit
+  //    their 10 RPD cap or return 429/transient errors. Cached identically in ttsAudioCache
+  //    and logged under model="gemini-4-live" so it never consumes TTS RPD budget.
+  const liveStart = Date.now();
+  try {
+    const live = await synthesizeWithLiveTts({
+      apiKey: params.apiKey,
+      dialectId: params.dialectId,
+      text: params.cleaned,
+      voiceName: params.voiceName,
+    });
 
-  const rateLimited = isRateLimitOrTransientTtsError(flashOutcome.err);
-  return {
-    ok: false,
-    quotaBlocked: rateLimited,
-    status: rateLimited ? 429 : 502,
-    error: rateLimited
-      ? "Both TTS models are temporarily rate-limited. Try again in a moment."
-      : "Could not synthesize Arabic audio.",
-  };
+    await db
+      .insert(schema.ttsAudioCache)
+      .values({
+        cacheKey: params.cacheKey,
+        dialectId: params.dialectId,
+        textArabic: params.cleaned,
+        voiceName: params.voiceName,
+        modelUsed: ALLOWED_GEMINI_MODELS.LIVE,
+        mimeType: live.mimeType,
+        audioBase64: live.audioBase64,
+        byteLength: live.audioBuffer.byteLength,
+        hits: 0,
+      })
+      .onConflictDoNothing({ target: schema.ttsAudioCache.cacheKey });
+
+    await logAiUsage({
+      userId: params.userId,
+      model: ALLOWED_GEMINI_MODELS.LIVE,
+      task: "tts_live_fallback",
+      keySource: params.keySource,
+      cached: false,
+      latencyMs: live.latencyMs,
+      status: "ok",
+    });
+
+    return {
+      ok: true,
+      audioBuffer: live.audioBuffer,
+      mimeType: live.mimeType,
+      modelUsed: ALLOWED_GEMINI_MODELS.LIVE,
+      voiceName: params.voiceName,
+      cached: false,
+      source: "live-fallback",
+    };
+  } catch (err) {
+    await logAiUsage({
+      userId: params.userId,
+      model: ALLOWED_GEMINI_MODELS.LIVE,
+      task: "tts_live_fallback",
+      keySource: params.keySource,
+      cached: false,
+      latencyMs: Date.now() - liveStart,
+      status: "error",
+    });
+    const rateLimited = isRateLimitOrTransientTtsError(err);
+    return {
+      ok: false,
+      quotaBlocked: rateLimited,
+      status: rateLimited ? 429 : 502,
+      error: rateLimited
+        ? "TTS and Live fallback are temporarily rate-limited. Try again in a moment."
+        : err instanceof Error && err.message.trim()
+          ? err.message
+          : "Could not synthesize audio.",
+    };
+  }
 }
 
 /**

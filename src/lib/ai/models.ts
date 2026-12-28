@@ -26,6 +26,44 @@ export type AiUsageStatus =
 
 export type AiUsageKeySource = "server" | "byok";
 
+export const DEFAULT_TTS_RPD_CAP = 10;
+
+export function getTtsDailyCap(model: AllowedGeminiModel): number {
+  const globalCap = envOptionalInt("GEMINI_TTS_DAILY_CAP");
+  if (globalCap !== null) return globalCap;
+  const limits = getQuotaLimits();
+  if (model === ALLOWED_GEMINI_MODELS.TTS_LITE) return limits.ttsLiteCalls;
+  if (model === ALLOWED_GEMINI_MODELS.TTS_FLASH) return limits.ttsFlashCalls;
+  return DEFAULT_TTS_RPD_CAP;
+}
+
+/**
+ * Counts today's (UTC) uncached Gemini TTS calls for a specific model and user,
+ * across BOTH BYOK and server calls, so we never burn quota past the 10 RPD cap.
+ */
+export async function getDailyTtsUsageCount(params: {
+  model: AllowedGeminiModel;
+  userId?: string | null;
+  date?: string;
+}): Promise<number> {
+  const db = getDb();
+  const date = params.date ?? todayIsoDate();
+  const conditions = [
+    eq(schema.aiUsageLog.date, date),
+    eq(schema.aiUsageLog.model, params.model),
+    eq(schema.aiUsageLog.cached, false),
+    sql`(${schema.aiUsageLog.status} in ('ok', 'error') or (${schema.aiUsageLog.status} = 'reserved' and ${schema.aiUsageLog.createdAt} >= now() - interval '5 minutes'))`,
+  ];
+  if (params.userId) {
+    conditions.push(eq(schema.aiUsageLog.userId, params.userId));
+  }
+  const rows = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(schema.aiUsageLog)
+    .where(and(...conditions));
+  return Number(rows[0]?.count ?? 0);
+}
+
 export function isTtsModel(model: AllowedGeminiModel): boolean {
   return model === ALLOWED_GEMINI_MODELS.TTS_LITE || model === ALLOWED_GEMINI_MODELS.TTS_FLASH;
 }
