@@ -35,8 +35,13 @@ import {
 import { getCliticTemplatesForDialect } from "@/lib/arabic/morphology-engine";
 import {
   computeAdaptivePriority,
+  computeLexemeReinforcement,
+  prioritizeReviewCards,
   type FsrsSnapshot,
+  type LexemeReinforcement,
+  type ReviewLogSnapshot,
 } from "@/lib/engine/adaptive-policy";
+import { extractHintLevelFromLog } from "@/lib/fsrs/scheduler";
 import type { ExerciseItem, LexemeRow, MorphologyRow, VerbRow } from "@/lib/engine/types";
 
 const PHONOLOGICAL_ERROR_TAGS = new Set([
@@ -223,8 +228,8 @@ export async function POST(req: Request) {
 
     const db = getDb();
 
-    // Load user FSRS cards, active errors, unit map, and latency telemetry in parallel
-    const [fsrsRows, activeErrorRows, allUnitsRows, latencyRows, allTier1Rows] = await Promise.all([
+    // Load user FSRS cards, active errors, unit map, and recent review telemetry in parallel
+    const [fsrsRows, activeErrorRows, allUnitsRows, recentLogRows, allTier1Rows] = await Promise.all([
       db
         .select({
           lexemeId: schema.userFsrsCards.lexemeId,
@@ -262,7 +267,10 @@ export async function POST(req: Request) {
       db
         .select({
           lexemeId: schema.reviewLogs.lexemeId,
-          avgMs: sql<number>`avg(${schema.reviewLogs.responseMs})::int`,
+          wasCorrect: schema.reviewLogs.wasCorrect,
+          responseMs: schema.reviewLogs.responseMs,
+          fsrsLog: schema.reviewLogs.fsrsLog,
+          createdAt: schema.reviewLogs.createdAt,
         })
         .from(schema.reviewLogs)
         .where(
@@ -271,7 +279,8 @@ export async function POST(req: Request) {
             eq(schema.reviewLogs.dialectId, dialectId)
           )
         )
-        .groupBy(schema.reviewLogs.lexemeId),
+        .orderBy(desc(schema.reviewLogs.createdAt))
+        .limit(2000),
       db
         .select()
         .from(schema.lexemes)
@@ -283,7 +292,35 @@ export async function POST(req: Request) {
     const allTier1 = allTier1Rows as LexemeRow[];
     const unitNumberMap = new Map(allUnitsRows.map((u) => [u.id, u.unitNumber]));
     const activeErrorTags = new Set(activeErrorRows.map((e) => e.errorTag));
-    const latencyByLex = new Map(latencyRows.map((l) => [l.lexemeId, l.avgMs ?? 0]));
+
+    const logsByLex = new Map<string, ReviewLogSnapshot[]>();
+    const latencyAccum = new Map<string, { sum: number; count: number }>();
+    for (const r of recentLogRows) {
+      const bucket = logsByLex.get(r.lexemeId) ?? [];
+      bucket.push({
+        lexemeId: r.lexemeId,
+        wasCorrect: r.wasCorrect,
+        responseMs: r.responseMs,
+        hintLevelUsed: extractHintLevelFromLog(r.fsrsLog),
+        createdAt: r.createdAt,
+      });
+      logsByLex.set(r.lexemeId, bucket);
+
+      const lat = latencyAccum.get(r.lexemeId) ?? { sum: 0, count: 0 };
+      lat.sum += r.responseMs ?? 0;
+      lat.count += 1;
+      latencyAccum.set(r.lexemeId, lat);
+    }
+
+    const latencyByLex = new Map<string, number>();
+    for (const [lexId, acc] of latencyAccum.entries()) {
+      latencyByLex.set(lexId, acc.count > 0 ? Math.round(acc.sum / acc.count) : 0);
+    }
+
+    const reinforcementByLex = new Map<string, LexemeReinforcement>();
+    for (const [lexId, logs] of logsByLex.entries()) {
+      reinforcementByLex.set(lexId, computeLexemeReinforcement(logs));
+    }
 
     const cardsByLex = new Map<string, FsrsSnapshot[]>();
     const harakatMap = new Map<string, number>();
@@ -316,6 +353,7 @@ export async function POST(req: Request) {
             cards: cardsByLex.get(b.id) ?? [],
             activeErrorTags,
             avgLatencyMs: latencyByLex.get(b.id) ?? 0,
+            reinforcement: reinforcementByLex.get(b.id),
             trackId: dialectId,
           }) -
           computeAdaptivePriority({
@@ -323,6 +361,7 @@ export async function POST(req: Request) {
             cards: cardsByLex.get(a.id) ?? [],
             activeErrorTags,
             avgLatencyMs: latencyByLex.get(a.id) ?? 0,
+            reinforcement: reinforcementByLex.get(a.id),
             trackId: dialectId,
           })
       );
@@ -1282,7 +1321,7 @@ export async function POST(req: Request) {
     } else if (mode === "review") {
       // Track-aware FSRS review: exercise kind matches the exact overdue track!
       const now = new Date();
-      const dueCards = await db
+      const rawDueCards = await db
         .select({
           lexemeId: schema.userFsrsCards.lexemeId,
           skill: schema.userFsrsCards.skill,
@@ -1299,7 +1338,12 @@ export async function POST(req: Request) {
           )
         )
         .orderBy(asc(schema.userFsrsCards.dueAt))
-        .limit(targetCount);
+        .limit(Math.max(targetCount * 2, 30));
+
+      const dueCards = prioritizeReviewCards(rawDueCards, reinforcementByLex).slice(
+        0,
+        targetCount
+      );
 
       const dueIds = Array.from(new Set(dueCards.map((c) => c.lexemeId)));
       const lexRows = dueIds.length
@@ -1431,10 +1475,12 @@ export async function POST(req: Request) {
           : [];
 
       const items = ids.length
-        ? ((await db
-            .select()
-            .from(schema.lexemes)
-            .where(inArray(schema.lexemes.id, ids))) as LexemeRow[])
+        ? rankByAdaptivePriority(
+            (await db
+              .select()
+              .from(schema.lexemes)
+              .where(inArray(schema.lexemes.id, ids))) as LexemeRow[]
+          )
         : rankByAdaptivePriority(seenTier1Pool).slice(0, Math.min(8, targetCount));
 
       // Targeted remedial drills for phonological, clitic, and register errors

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
 import {
@@ -9,11 +9,13 @@ import {
   trackIdSchema,
 } from "@/lib/languages/registry";
 import {
+  computeEffectiveFsrsRating,
   createIntroducedCardSnapshot,
-  ratingFromOutcome,
+  extractHintLevelFromLog,
   scheduleFsrsReview,
   Rating,
 } from "@/lib/fsrs/scheduler";
+import { computeLexemeReinforcement } from "@/lib/engine/adaptive-policy";
 import { resolveGeminiKey } from "@/lib/ai/byok";
 import { evaluateFreeTranslation, judgeAnswerWithDecisionModel } from "@/lib/ai/gemini";
 import { todayIsoDate } from "@/lib/ai/models";
@@ -55,6 +57,7 @@ const answerSchema = z.object({
   expectedEn: z.string(),
   expectedTileOrder: z.array(z.string()).optional(),
   usedHint: z.boolean().default(false),
+  hintLevelUsed: z.number().int().min(0).max(3).optional(),
   responseMs: z.number().int().min(0).max(300000).default(4000),
   allowAiJudge: z.boolean().default(false),
   errorTagTarget: z.string().nullable().optional(),
@@ -376,16 +379,51 @@ export async function POST(req: Request) {
           isNewCard = true;
         }
       } else {
+        const hintLevelUsed = p.hintLevelUsed ?? (p.usedHint ? 3 : 0);
+
+        const priorLogs = await db
+          .select({
+            lexemeId: schema.reviewLogs.lexemeId,
+            wasCorrect: schema.reviewLogs.wasCorrect,
+            responseMs: schema.reviewLogs.responseMs,
+            fsrsLog: schema.reviewLogs.fsrsLog,
+            createdAt: schema.reviewLogs.createdAt,
+          })
+          .from(schema.reviewLogs)
+          .where(
+            and(
+              eq(schema.reviewLogs.userId, user.id),
+              eq(schema.reviewLogs.dialectId, p.dialectId),
+              eq(schema.reviewLogs.lexemeId, p.lexemeId)
+            )
+          )
+          .orderBy(desc(schema.reviewLogs.createdAt))
+          .limit(30);
+
+        const priorReinforcement = computeLexemeReinforcement(
+          priorLogs.map((l) => ({
+            lexemeId: l.lexemeId,
+            wasCorrect: l.wasCorrect,
+            responseMs: l.responseMs,
+            hintLevelUsed: extractHintLevelFromLog(l.fsrsLog),
+            createdAt: l.createdAt,
+          }))
+        );
+
         const grade =
           p.exerciseKind === "teach_card" && p.alreadyKnown
             ? Rating.Good
             : verdict === "almost"
               ? Rating.Hard
-              : ratingFromOutcome({
+              : computeEffectiveFsrsRating({
                   wasCorrect,
+                  hintLevel: hintLevelUsed,
                   usedHint: p.usedHint,
                   responseMs: p.responseMs,
                   isRecognitionMc,
+                  recentHintRate: priorReinforcement.recentHintRate,
+                  reps: existing?.reps ?? 0,
+                  distinctDays: priorReinforcement.distinctDays,
                 });
         gradeNum = Number(grade);
         isNewCard = !existing || existing.reps === 0;
@@ -463,7 +501,7 @@ export async function POST(req: Request) {
           expected: p.expectedArabic.slice(0, 200),
           responseMs: p.responseMs,
           errorTag: diagnosis?.tag ?? null,
-          fsrsLog: fsrsResult.fsrsLog,
+          fsrsLog: { ...fsrsResult.fsrsLog, hintLevelUsed },
         });
       }
     }

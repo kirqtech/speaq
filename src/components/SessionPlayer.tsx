@@ -424,8 +424,9 @@ export function SessionPlayer({
         errorTagTarget: submittedCard.morphMeta?.errorTagTarget ?? null,
         stageNumber,
         alreadyKnown: override?.alreadyKnown,
-        // Only full reveal (level 3) grades as Hard; nudge and shape stay guilt-free
+        // Only full reveal (level 3) sets legacy usedHint; exact hintLevelUsed (0..3) is always persisted
         usedHint: hintLevel >= 3,
+        hintLevelUsed: hintLevel,
         responseMs,
         allowAiJudge,
         isOverride: allowAiJudge,

@@ -64,6 +64,142 @@ export function getStageLabel(
   return STAGE_LABELS[stage] ?? STAGE_LABELS[1]!;
 }
 
+export interface ReviewLogSnapshot {
+  lexemeId: string;
+  wasCorrect: boolean;
+  responseMs?: number | null;
+  hintLevelUsed?: number | null;
+  createdAt: Date;
+}
+
+export interface LexemeReinforcement {
+  totalReviews: number;
+  cleanRecalls: number;
+  hintedReviews: number;
+  hintRate: number;
+  recentHintRate: number;
+  distinctDays: number;
+  isSolidlyLearned: boolean;
+  reinforcementPriority: number;
+}
+
+const SOLID_MIN_CLEAN_RECALLS = 3;
+const SOLID_MIN_DISTINCT_DAYS = 2;
+const SOLID_MAX_HINT_RATE = 0.25;
+const SOLID_MAX_RECENT_HINT_RATE = 0.2;
+
+/**
+ * Computes per-lexeme reinforcement strength and hint dependence from reviewLogs.
+ * Seeing a word 2-3 times in one day (or with hints) does NOT count as solidly learned.
+ */
+export function computeLexemeReinforcement(
+  logs: ReviewLogSnapshot[]
+): LexemeReinforcement {
+  const totalReviews = logs.length;
+  if (totalReviews === 0) {
+    return {
+      totalReviews: 0,
+      cleanRecalls: 0,
+      hintedReviews: 0,
+      hintRate: 0,
+      recentHintRate: 0,
+      distinctDays: 0,
+      isSolidlyLearned: false,
+      reinforcementPriority: 0,
+    };
+  }
+
+  let cleanRecalls = 0;
+  let hintedReviews = 0;
+  let correctCount = 0;
+  const days = new Set<string>();
+
+  for (const log of logs) {
+    const hintLevel =
+      typeof log.hintLevelUsed === "number" && Number.isFinite(log.hintLevelUsed)
+        ? Math.max(0, Math.min(3, Math.round(log.hintLevelUsed)))
+        : 0;
+    const usedHint = hintLevel > 0;
+    if (usedHint) hintedReviews += 1;
+    if (log.wasCorrect) {
+      correctCount += 1;
+      if (!usedHint) cleanRecalls += 1;
+    }
+    if (log.createdAt instanceof Date && Number.isFinite(log.createdAt.getTime())) {
+      days.add(log.createdAt.toISOString().slice(0, 10));
+    }
+  }
+
+  const hintRate = Number((hintedReviews / totalReviews).toFixed(3));
+
+  // Recent window (most recent 6 attempts, sorted newest first)
+  const sortedRecent = [...logs]
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .slice(0, 6);
+  let recentHintSum = 0;
+  for (const log of sortedRecent) {
+    const hintLevel =
+      typeof log.hintLevelUsed === "number" && Number.isFinite(log.hintLevelUsed)
+        ? Math.max(0, Math.min(3, Math.round(log.hintLevelUsed)))
+        : 0;
+    if (hintLevel >= 3) recentHintSum += 1;
+    else if (hintLevel === 2) recentHintSum += 0.85;
+    else if (hintLevel === 1) recentHintSum += 0.5;
+  }
+  const recentHintRate = Number(
+    Math.min(1, recentHintSum / Math.max(1, sortedRecent.length)).toFixed(3)
+  );
+
+  const distinctDays = days.size;
+  const accuracy = correctCount / totalReviews;
+
+  const isSolidlyLearned =
+    cleanRecalls >= SOLID_MIN_CLEAN_RECALLS &&
+    distinctDays >= SOLID_MIN_DISTINCT_DAYS &&
+    hintRate <= SOLID_MAX_HINT_RATE &&
+    recentHintRate <= SOLID_MAX_RECENT_HINT_RATE;
+
+  const hintPressure = hintRate * 3.0 + recentHintRate * 2.5;
+  const fragilityPressure = (1 - accuracy) * 2.5;
+  const exposureGap =
+    (distinctDays < SOLID_MIN_DISTINCT_DAYS ? 1.5 : 0) +
+    (totalReviews < SOLID_MIN_CLEAN_RECALLS ? 1.0 : 0);
+  const solidDiscount = isSolidlyLearned ? 2.0 : 0;
+
+  const reinforcementPriority = Number(
+    Math.max(0, hintPressure + fragilityPressure + exposureGap - solidDiscount).toFixed(3)
+  );
+
+  return {
+    totalReviews,
+    cleanRecalls,
+    hintedReviews,
+    hintRate,
+    recentHintRate,
+    distinctDays,
+    isSolidlyLearned,
+    reinforcementPriority,
+  };
+}
+
+/**
+ * Orders due review cards so fragile, hint-heavy, and under-reinforced words
+ * surface ahead of solidly learned low-hint multi-day words.
+ */
+export function prioritizeReviewCards<T extends { lexemeId: string; dueAt?: Date }>(
+  cards: T[],
+  reinforcementByLex: Map<string, LexemeReinforcement>
+): T[] {
+  return [...cards].sort((a, b) => {
+    const ra = reinforcementByLex.get(a.lexemeId)?.reinforcementPriority ?? 1;
+    const rb = reinforcementByLex.get(b.lexemeId)?.reinforcementPriority ?? 1;
+    if (Math.abs(rb - ra) > 0.001) return rb - ra;
+    const da = a.dueAt?.getTime() ?? 0;
+    const db = b.dueAt?.getTime() ?? 0;
+    return da - db;
+  });
+}
+
 /**
  * Computes an RL/UCB-inspired weakness priority score for every lexeme so the
  * learner spends time on their exact memory gaps and unrecovered error patterns.
@@ -73,10 +209,19 @@ export function computeAdaptivePriority(params: {
   cards: FsrsSnapshot[];
   activeErrorTags: Set<string>;
   avgLatencyMs?: number;
+  reinforcement?: LexemeReinforcement;
   now?: Date;
   trackId?: string | null;
 }): number {
-  const { item, cards, activeErrorTags, avgLatencyMs = 0, now = new Date(), trackId } = params;
+  const {
+    item,
+    cards,
+    activeErrorTags,
+    avgLatencyMs = 0,
+    reinforcement,
+    now = new Date(),
+    trackId,
+  } = params;
 
   // Unseen item gets strong exploration bonus, prioritizing core A1 high frequency first
   if (cards.length === 0) {
@@ -131,6 +276,12 @@ export function computeAdaptivePriority(params: {
     errorTagBoost += 1.2;
   }
 
+  const hintBoost = reinforcement
+    ? reinforcement.hintRate * 1.6 +
+      reinforcement.recentHintRate * 1.4 +
+      (reinforcement.isSolidlyLearned ? -1.0 : 0.4)
+    : 0;
+
   return Number(
     (
       forgettingPressure +
@@ -138,7 +289,8 @@ export function computeAdaptivePriority(params: {
       accuracyPressure +
       latencyPenalty +
       trackBonus +
-      errorTagBoost
+      errorTagBoost +
+      hintBoost
     ).toFixed(3)
   );
 }
@@ -197,10 +349,13 @@ export function getLexemeTrackStatus(cards: FsrsSnapshot[]): LexemeTrackStatus {
  */
 export function isTrueMastered(
   cards: FsrsSnapshot[],
-  options?: { requireListening?: boolean }
+  options?: { requireListening?: boolean; reinforcement?: LexemeReinforcement }
 ): boolean {
   const status = getLexemeTrackStatus(cards);
-  return options?.requireListening ? status.fullFourMastered : status.coreThreeMastered;
+  const trackOk = options?.requireListening ? status.fullFourMastered : status.coreThreeMastered;
+  if (!trackOk) return false;
+  if (options?.reinforcement) return options.reinforcement.isSolidlyLearned;
+  return true;
 }
 
 export interface AxisReadinessInput {
