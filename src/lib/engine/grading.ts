@@ -157,7 +157,8 @@ function buildDeterministicDiagnosis(params: {
     rawDiagnosis.tag === "vocab_recall" &&
     (params.exerciseKind === "minimal_pair_snipe" ||
       params.exerciseKind === "clitic_surgery" ||
-      params.exerciseKind === "register_swap")
+      params.exerciseKind === "register_swap" ||
+      params.exerciseKind === "morphology_snap")
   ) {
     return { ...rawDiagnosis, tag: params.errorTagTarget };
   }
