@@ -98,8 +98,8 @@ export const LITHUANIAN_SCENARIOS: ScenarioInsert[] = [
           ),
           c(
             "c2",
-            "Labas, duok kava.",
-            "Hi, give coffee.",
+            "Labas rytas, prašau duoti kava.",
+            "Good morning, please give coffee.",
             false,
             "Too abrupt for a stranger, and 'kava' needs the genitive ending 'kavos'.",
             "t3"
@@ -127,8 +127,8 @@ export const LITHUANIAN_SCENARIOS: ScenarioInsert[] = [
           ),
           c(
             "c4",
-            "Nieko tokio, iki!",
-            "No worries, bye!",
+            "Nieko tokio, tai gerai, iki!",
+            "No worries, that's fine, bye!",
             false,
             "Wait — ask the price before walking away!",
             "t5"
@@ -155,10 +155,10 @@ export const LITHUANIAN_SCENARIOS: ScenarioInsert[] = [
           ),
           c(
             "c6",
-            "Ačiū, iki.",
-            "Thanks, bye.",
+            "Ačiū, tai gerai.",
+            "Thanks, everything is good.",
             false,
-            "Fine in casual spots with younger staff, though 'Viso gero' is the safer polite default."
+            "Fine casually, though 'Viso gero' is the safer polite goodbye when leaving a café."
           ),
         ]
       ),

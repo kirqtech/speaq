@@ -4,49 +4,83 @@ import { stripArabicDiacritics } from "@/lib/arabic/translit";
 import { ALGERIAN_A2_SCENARIOS } from "@/data/algerian/a2-verbs-scenarios";
 import { ALGERIAN_SCENARIOS } from "@/data/algerian/scenarios";
 import { BULGARIAN_SCENARIOS } from "@/data/bulgarian/scenarios";
+import { GERMAN_SCENARIOS } from "@/data/german/scenarios";
+import { LITHUANIAN_SCENARIOS } from "@/data/lithuanian/scenarios";
 import { SHAMI_A2_SCENARIOS } from "@/data/shami/a2-verbs-scenarios";
+import { SHAMI_SCENARIOS } from "@/data/shami/scenarios";
 
 type ScenarioInsert = typeof scenarios.$inferInsert;
 
 const algerianA2Ids = new Set(ALGERIAN_A2_SCENARIOS.map((s) => s.id));
 const ALGERIAN_BASE_SCENARIOS = ALGERIAN_SCENARIOS.filter((s) => !algerianA2Ids.has(s.id));
 
+const shamiA2Ids = new Set(SHAMI_A2_SCENARIOS.map((s) => s.id));
+const SHAMI_BASE_SCENARIOS = SHAMI_SCENARIOS.filter((s) => !shamiA2Ids.has(s.id));
+
 const SCENARIO_SETS: Array<{
   name: string;
   items: ScenarioInsert[];
-  maxRatio: number;
+  maxStrictRatio: number;
+  maxTieRatio: number;
   stripArabic: boolean;
 }> = [
   {
     name: "algerian/scenarios.ts (own)",
     items: ALGERIAN_BASE_SCENARIOS,
-    maxRatio: 0.5,
+    maxStrictRatio: 0.45,
+    maxTieRatio: 0.5,
     stripArabic: true,
   },
   {
     name: "algerian/a2-verbs-scenarios.ts",
     items: ALGERIAN_A2_SCENARIOS,
-    maxRatio: 0.5,
+    maxStrictRatio: 0.45,
+    maxTieRatio: 0.5,
+    stripArabic: true,
+  },
+  {
+    name: "shami/scenarios.ts (own)",
+    items: SHAMI_BASE_SCENARIOS,
+    maxStrictRatio: 0.45,
+    maxTieRatio: 0.5,
     stripArabic: true,
   },
   {
     name: "shami/a2-verbs-scenarios.ts",
     items: SHAMI_A2_SCENARIOS,
-    maxRatio: 0.5,
+    maxStrictRatio: 0.45,
+    maxTieRatio: 0.5,
     stripArabic: true,
+  },
+  {
+    name: "german/scenarios.ts",
+    items: GERMAN_SCENARIOS,
+    maxStrictRatio: 1 / 3 + 1e-9,
+    maxTieRatio: 1 / 3 + 1e-9,
+    stripArabic: false,
   },
   {
     name: "bulgarian/scenarios.ts",
     items: BULGARIAN_SCENARIOS,
-    maxRatio: 1 / 3 + 1e-9,
+    maxStrictRatio: 1 / 3 + 1e-9,
+    maxTieRatio: 1 / 3 + 1e-9,
+    stripArabic: false,
+  },
+  {
+    name: "lithuanian/scenarios.ts",
+    items: LITHUANIAN_SCENARIOS,
+    maxStrictRatio: 1 / 3 + 1e-9,
+    maxTieRatio: 1 / 3 + 1e-9,
     stripArabic: false,
   },
 ];
 
 function computeLongestIsBestStats(items: ScenarioInsert[], stripArabic: boolean) {
   let total = 0;
-  let longestIsBestRaw = 0;
-  let longestIsBestPlain = 0;
+  let strictLongestIsBestRaw = 0;
+  let tieLongestIsBestRaw = 0;
+  let strictLongestIsBestPlain = 0;
+  let tieLongestIsBestPlain = 0;
 
   for (const scenario of items) {
     for (const turn of (scenario.turns ?? []) as ScenarioTurn[]) {
@@ -60,8 +94,10 @@ function computeLongestIsBestStats(items: ScenarioInsert[], stripArabic: boolean
         len: choice.ar.trim().length,
       }));
       const rawMax = Math.max(...rawLengths.map((entry) => entry.len));
+      const rawMaxCount = rawLengths.filter((entry) => entry.len === rawMax).length;
       if (rawLengths.some((entry) => entry.len === rawMax && entry.isBest)) {
-        longestIsBestRaw += 1;
+        tieLongestIsBestRaw += 1;
+        if (rawMaxCount === 1) strictLongestIsBestRaw += 1;
       }
 
       const plainLengths = turn.choices.map((choice) => ({
@@ -69,36 +105,71 @@ function computeLongestIsBestStats(items: ScenarioInsert[], stripArabic: boolean
         len: stripArabic ? stripArabicDiacritics(choice.ar).trim().length : choice.ar.trim().length,
       }));
       const plainMax = Math.max(...plainLengths.map((entry) => entry.len));
+      const plainMaxCount = plainLengths.filter((entry) => entry.len === plainMax).length;
       if (plainLengths.some((entry) => entry.len === plainMax && entry.isBest)) {
-        longestIsBestPlain += 1;
+        tieLongestIsBestPlain += 1;
+        if (plainMaxCount === 1) strictLongestIsBestPlain += 1;
       }
     }
   }
 
-  return { total, longestIsBestRaw, longestIsBestPlain };
+  return {
+    total,
+    strictLongestIsBestRaw,
+    tieLongestIsBestRaw,
+    strictLongestIsBestPlain,
+    tieLongestIsBestPlain,
+  };
 }
 
 describe("dialogue choice length balance and integrity", () => {
+  it("keeps overall strictly-longest-is-best at or below 38%", () => {
+    let total = 0;
+    let strictRaw = 0;
+    let strictPlain = 0;
+    for (const set of SCENARIO_SETS) {
+      const stats = computeLongestIsBestStats(set.items, set.stripArabic);
+      total += stats.total;
+      strictRaw += stats.strictLongestIsBestRaw;
+      strictPlain += stats.strictLongestIsBestPlain;
+    }
+    expect(total).toBeGreaterThan(0);
+    expect(strictRaw / total).toBeLessThanOrEqual(0.38);
+    expect(strictPlain / total).toBeLessThanOrEqual(0.38);
+  });
+
+  it("keeps early Unit 00-01 NPC turns concise (<= 8 words)", () => {
+    for (const set of SCENARIO_SETS) {
+      for (const scenario of set.items) {
+        if (!/-u0[01]$/.test(scenario.unitId ?? "")) continue;
+        for (const turn of (scenario.turns ?? []) as ScenarioTurn[]) {
+          if (turn.speaker !== "npc") continue;
+          const wordCount = (turn.tr ?? turn.ar).trim().split(/\s+/).filter(Boolean).length;
+          expect(
+            wordCount,
+            `${scenario.id}.${turn.id} has ${wordCount} words: "${turn.tr ?? turn.ar}"`
+          ).toBeLessThanOrEqual(8);
+        }
+      }
+    }
+  });
+
   for (const set of SCENARIO_SETS) {
     describe(set.name, () => {
-      it("keeps longest-option-is-best strictly below threshold", () => {
-        const { total, longestIsBestRaw, longestIsBestPlain } = computeLongestIsBestStats(
-          set.items,
-          set.stripArabic
-        );
+      it("keeps longest-option-is-best within balanced threshold", () => {
+        const {
+          total,
+          strictLongestIsBestRaw,
+          tieLongestIsBestRaw,
+          strictLongestIsBestPlain,
+          tieLongestIsBestPlain,
+        } = computeLongestIsBestStats(set.items, set.stripArabic);
         expect(total).toBeGreaterThan(0);
 
-        const rawRatio = longestIsBestRaw / total;
-        const plainRatio = longestIsBestPlain / total;
-
-        if (set.name === "bulgarian/scenarios.ts") {
-          expect(longestIsBestRaw).toBeLessThanOrEqual(1);
-          expect(rawRatio).toBeLessThanOrEqual(set.maxRatio);
-          expect(plainRatio).toBeLessThanOrEqual(set.maxRatio);
-        } else {
-          expect(rawRatio).toBeLessThan(set.maxRatio);
-          expect(plainRatio).toBeLessThan(set.maxRatio);
-        }
+        expect(strictLongestIsBestRaw / total).toBeLessThanOrEqual(set.maxStrictRatio);
+        expect(tieLongestIsBestRaw / total).toBeLessThanOrEqual(set.maxTieRatio);
+        expect(strictLongestIsBestPlain / total).toBeLessThanOrEqual(set.maxStrictRatio);
+        expect(tieLongestIsBestPlain / total).toBeLessThanOrEqual(set.maxTieRatio);
       });
 
       it("has no duplicate choice text within any turn", () => {

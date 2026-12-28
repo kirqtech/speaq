@@ -115,23 +115,23 @@ export const GERMAN_SCENARIOS: ScenarioInsert[] = [
       ),
       user(
         "t4",
-        "Gibt's hier WLAN?",
-        "Is there Wi-Fi here?",
+        "Entschuldigung, gibt's hier WLAN?",
+        "Excuse me, is there Wi-Fi here?",
         [
           c(
             "c3",
-            "Gibt's hier WLAN?",
-            "Is there Wi-Fi here?",
+            "Entschuldigung, gibt's hier WLAN?",
+            "Excuse me, is there Wi-Fi here?",
             true,
             "Natural spoken German! Using 'gibt's' and 'WLAN' sounds completely everyday.",
             "t5"
           ),
           c(
             "c4",
-            "Haben Sie hier drahtloses Internet?",
-            "Do you have wireless internet here?",
+            "Gibt es hier Internet?",
+            "Is there internet here?",
             false,
-            "Everyone in Germany just says 'WLAN' — 'drahtloses Internet' sounds like a manual.",
+            "In Germany everyone says 'WLAN' for Wi-Fi, and 'gibt's' sounds much more natural than 'gibt es'.",
             "t5"
           ),
         ]
@@ -139,25 +139,25 @@ export const GERMAN_SCENARIOS: ScenarioInsert[] = [
       npc(
         "t5",
         "Barista",
-        "Ja, klar — das Passwort steht da vorn am Tresen. Und das macht drei Euro fünfzig.",
-        "Yes, sure — the password is right there at the counter. And that'll be 3.50 euros."
+        "Ja, klar! Drei Euro, bitte.",
+        "Yes, sure! Three euros, please."
       ),
       user(
         "t6",
-        "Super, vielen Dank! Tschüss!",
-        "Great, thanks a lot! Bye!",
+        "Danke dir! Tschüss!",
+        "Thanks! Bye!",
         [
           c(
             "c5",
-            "Super, vielen Dank! Tschüss!",
-            "Great, thanks a lot! Bye!",
+            "Danke dir! Tschüss!",
+            "Thanks! Bye!",
             true,
             "Friendly and completely natural for leaving a café counter."
           ),
           c(
             "c6",
-            "Ich bedanke mich. Auf Wiedersehen.",
-            "I thank you. Farewell.",
+            "Vielen Dank und auf Wiedersehen!",
+            "Many thanks and farewell!",
             false,
             "A bit stiff for a corner café — save 'Auf Wiedersehen' for formal offices."
           ),
