@@ -854,7 +854,7 @@ export function SpeaqApp() {
         )}
       </main>
 
-      {/* Mobile 5-Tab Bottom Bar — single crisp top active indicator */}
+      {/* Mobile 5-Tab Bottom Bar */}
       {!inFocusMode && (
         <nav className="mobile-tab-bar" aria-label="Main navigation">
           <div className="grid grid-cols-5 gap-1">
@@ -872,12 +872,6 @@ export function SpeaqApp() {
                       : "text-[var(--muted)] hover:text-[var(--text-soft)]"
                   }`}
                 >
-                  <span
-                    aria-hidden="true"
-                    className={`absolute top-[3px] h-[3px] rounded-full bg-[var(--accent)] transition-all duration-200 ${
-                      active ? "w-5 opacity-100" : "w-0 opacity-0"
-                    }`}
-                  />
                   <span className="relative inline-flex items-center justify-center">
                     <Icon className="h-[18px] w-[18px]" />
                     {id === "today" && dueCount > 0 && (
