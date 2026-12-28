@@ -44,6 +44,7 @@ export interface ScenarioRow {
     tr: string;
     en: string;
     hint?: string;
+    nextTurnId?: string;
     choices?: Array<{
       id: string;
       ar: string;
@@ -52,6 +53,7 @@ export interface ScenarioRow {
       en: string;
       isBest: boolean;
       feedback: string;
+      nextTurnId?: string;
     }>;
   }>;
 }
@@ -497,8 +499,18 @@ export function buildLexemeExercise(params: {
   harakatMode: "adaptive" | "full" | "plain";
   forceKind?: ExerciseKind;
   index: number;
+  cardStates?: Array<{ skill: string; stability: number; reps: number }>;
 }): ExerciseItem {
-  const { item, pool, dialectId, stageNumber = 1, harakatStage, harakatMode, index } = params;
+  const {
+    item,
+    pool,
+    dialectId,
+    stageNumber = 1,
+    harakatStage,
+    harakatMode,
+    index,
+    cardStates,
+  } = params;
   const pack = getPackForTrack(dialectId);
   const effectiveStage =
     pack.features.hasHarakatFading && stageNumber >= 4 ? Math.max(2, harakatStage) : harakatStage;
@@ -544,12 +556,53 @@ export function buildLexemeExercise(params: {
     else if (roll === 3 && canExactCloze) kind = "cloze";
     else kind = "meaning_choice";
   } else if (stageNumber === 3) {
-    const roll = index % 5;
-    if (roll === 0 && canExactCloze) kind = "cloze";
-    else if (roll === 1) kind = typingKind;
-    else if (roll === 2 && words.length >= 2 && words.length <= 8) kind = "tile_build";
-    else if (roll === 3) kind = nativeTypingKind;
-    else kind = "arabic_choice";
+    // Per-word mastery ladder: pick exercise kind from the item's weakest/missing FSRS axis when available
+    if (cardStates && cardStates.length >= 0) {
+      const bySkill = new Map(cardStates.map((c) => [c.skill, c]));
+      const scoreAxis = (skillName: string) => {
+        const c = bySkill.get(skillName);
+        if (!c || c.reps === 0) return -1;
+        return c.stability;
+      };
+      const candidates: Array<{ skill: string; score: number }> = [
+        { skill: "recognition", score: scoreAxis("recognition") },
+        { skill: "production", score: scoreAxis("production") },
+        { skill: "listening", score: scoreAxis("listening") },
+      ];
+      if (pack.features.hasHarakatFading) {
+        candidates.push({ skill: "reading_plain", score: scoreAxis("reading_plain") });
+      }
+      candidates.sort((a, b) => a.score - b.score);
+      const weakest = candidates[0]?.skill;
+      if (weakest === "listening" && isExerciseKindSupported(dialectId, "audio_first_pick")) {
+        kind = "audio_first_pick";
+      } else if (weakest === "reading_plain") {
+        kind = canExactCloze ? "cloze" : index % 2 === 0 ? typingKind : "meaning_choice";
+      } else if (weakest === "recognition") {
+        kind = index % 2 === 0 ? "arabic_choice" : "meaning_choice";
+      } else if (weakest === "production") {
+        if (words.length >= 2 && words.length <= 8) kind = "tile_build";
+        else if (index % 3 === 1 && isExerciseKindSupported(dialectId, nativeTypingKind)) {
+          kind = nativeTypingKind;
+        } else {
+          kind = typingKind;
+        }
+      } else {
+        const roll = index % 5;
+        if (roll === 0 && canExactCloze) kind = "cloze";
+        else if (roll === 1) kind = typingKind;
+        else if (roll === 2 && words.length >= 2 && words.length <= 8) kind = "tile_build";
+        else if (roll === 3) kind = nativeTypingKind;
+        else kind = "arabic_choice";
+      }
+    } else {
+      const roll = index % 5;
+      if (roll === 0 && canExactCloze) kind = "cloze";
+      else if (roll === 1) kind = typingKind;
+      else if (roll === 2 && words.length >= 2 && words.length <= 8) kind = "tile_build";
+      else if (roll === 3) kind = nativeTypingKind;
+      else kind = "arabic_choice";
+    }
   } else {
     const roll = index % 4;
     if (roll === 0) kind = typingKind;
@@ -627,7 +680,7 @@ export function buildLexemeExercise(params: {
       pool,
       item.id,
       3,
-      (c) => c.kind === item.kind,
+      (c) => c.pos === item.pos,
       dedupeFn,
       new Set(dedupeFn(item))
     );
@@ -642,7 +695,7 @@ export function buildLexemeExercise(params: {
     return {
       id: baseId,
       kind,
-      skill: "production",
+      skill: "recognition",
       dialectId,
       lexemeId: item.id,
       promptBadge: `Pick ${targetLabel}`,
@@ -1282,32 +1335,124 @@ export function buildGuidedZeroStage1Sequence(params: {
     }
   }
 
-  // Step 3: Gentle interleaved production wrap-up (tile_build for phrases, scaffolded typing for single words!)
-  // In Unit 0, keep active typing gentle (at most 2 single-word items with full hints available).
-  const wrapTargets = shuffle(focus).slice(0, Math.min(unitNumber === 0 ? 2 : 3, focus.length));
+  // Step 3: Gentle wrap-up check for EVERY word in the wave!
+  // On Unit 0 (Lesson 1), avoid overwhelming beginners with cold Arabizi typing:
+  // use audio_first_pick / arabic_choice / tile_build, with at most 1 gentle typing prompt
+  // that includes the Arabizi legend.
   const typingKind: ExerciseKind = pack.features.hasArabizi ? "type_arabizi" : "type_target";
-  for (const item of wrapTargets) {
+  let unit0TypingUsed = false;
+  for (let wIdx = 0; wIdx < focus.length; wIdx += 1) {
+    const item = focus[wIdx]!;
     const wordCount = tokenizeForTiles(pack, item.arabicVoweled).length;
-    const kind: ExerciseKind = wordCount >= 2 ? "tile_build" : typingKind;
-    out.push({
-      ...buildLexemeExercise({
-        item,
-        pool: safePool,
-        dialectId,
-        stageNumber: 1,
-        harakatStage: 0,
-        harakatMode: harakatMode === "plain" ? "plain" : "full",
-        forceKind: kind,
-        index: seqIdx++,
-      }),
-      promptBadge:
-        kind === "tile_build"
-          ? "Build It"
-          : pack.features.hasArabizi
-            ? "Type Sound"
-            : `Type ${targetLabel}`,
-      reinforcementSource: "current",
-    });
+    if (unitNumber === 0) {
+      let wrapEx: ExerciseItem;
+      if (wordCount >= 2) {
+        wrapEx = {
+          ...buildLexemeExercise({
+            item,
+            pool: safePool,
+            dialectId,
+            stageNumber: 1,
+            harakatStage: 0,
+            harakatMode: harakatMode === "plain" ? "plain" : "full",
+            forceKind: "tile_build",
+            index: seqIdx++,
+          }),
+          promptBadge: "Build It",
+          reinforcementSource: "current",
+        };
+      } else if (!unit0TypingUsed && wIdx === focus.length - 1) {
+        unit0TypingUsed = true;
+        wrapEx = {
+          ...buildLexemeExercise({
+            item,
+            pool: safePool,
+            dialectId,
+            stageNumber: 1,
+            harakatStage: 0,
+            harakatMode: harakatMode === "plain" ? "plain" : "full",
+            forceKind: typingKind,
+            index: seqIdx++,
+          }),
+          promptBadge: pack.features.hasArabizi ? "Try Typing" : `Type ${targetLabel}`,
+          reinforcementSource: "current",
+        };
+      } else if (wIdx % 2 === 0 && isExerciseKindSupported(dialectId, "audio_first_pick")) {
+        wrapEx = {
+          ...buildAudioFirstExercise({
+            item,
+            pool: safePool,
+            dialectId,
+            harakatStage: 0,
+            harakatMode: "full",
+            index: seqIdx++,
+            reinforcementSource: "current",
+          }),
+          promptBadge: "Ear Check",
+        };
+      } else {
+        wrapEx = {
+          ...buildLexemeExercise({
+            item,
+            pool: safePool,
+            dialectId,
+            stageNumber: 1,
+            harakatStage: 0,
+            harakatMode: harakatMode === "plain" ? "plain" : "full",
+            forceKind: "arabic_choice",
+            index: seqIdx++,
+          }),
+          promptBadge: `Pick ${targetLabel}`,
+          reinforcementSource: "current",
+        };
+      }
+      out.push(wrapEx);
+    } else {
+      const kind: ExerciseKind =
+        wordCount >= 2
+          ? "tile_build"
+          : wIdx < 3
+            ? typingKind
+            : isExerciseKindSupported(dialectId, "audio_first_pick")
+              ? "audio_first_pick"
+              : "arabic_choice";
+      if (kind === "audio_first_pick") {
+        out.push({
+          ...buildAudioFirstExercise({
+            item,
+            pool: safePool,
+            dialectId,
+            harakatStage: 0,
+            harakatMode: "full",
+            index: seqIdx++,
+            reinforcementSource: "current",
+          }),
+          promptBadge: "Ear Check",
+        });
+      } else {
+        out.push({
+          ...buildLexemeExercise({
+            item,
+            pool: safePool,
+            dialectId,
+            stageNumber: 1,
+            harakatStage: 0,
+            harakatMode: harakatMode === "plain" ? "plain" : "full",
+            forceKind: kind,
+            index: seqIdx++,
+          }),
+          promptBadge:
+            kind === "tile_build"
+              ? "Build It"
+              : kind === typingKind
+                ? pack.features.hasArabizi
+                  ? "Type Sound"
+                  : `Type ${targetLabel}`
+                : `Pick ${targetLabel}`,
+          reinforcementSource: "current",
+        });
+      }
+    }
   }
 
   return { exercises: out, waveInfo };
@@ -1338,13 +1483,15 @@ export function buildAudioFirstExercise(params: {
   const baseId = `audio:${item.id}:${index}:${Date.now().toString(36).slice(-4)}`;
   const pack = getPackForTrack(dialectId);
   const dedupeFn = makeDedupeKeys(dialectId);
+  const targetLen = item.translationEn.trim().length;
   const distractors = pickDistractors(
     pool,
     item.id,
     3,
     (c) => c.pos === item.pos,
     dedupeFn,
-    new Set(dedupeFn(item))
+    new Set(dedupeFn(item)),
+    (cands) => orderByEnglishLengthProximity(cands, targetLen)
   );
   const options: ExerciseOption[] = shuffle([item, ...distractors]).map((c, optIdx) => ({
     id: `${baseId}:opt:${optIdx}:${c.id}`,
@@ -1627,12 +1774,39 @@ export function buildDialogueSprintExercise(params: {
   const baseId = `sprint:${scenario.id}:${index}:${Date.now().toString(36).slice(-4)}`;
   const pack = getPackForTrack(dialectId);
 
-  const builtTurns: NonNullable<ExerciseItem["dialogueTurns"]> = [];
+  type BuiltTurn = NonNullable<ExerciseItem["dialogueTurns"]>[number] & { hint?: string };
+  const builtTurns: BuiltTurn[] = [];
   let userDecisions = 0;
   let lastBestUserTurn: ScenarioRow["turns"][number] | null = null;
+  let firstUserTurn: ScenarioRow["turns"][number] | null = null;
 
-  for (let tIdx = 0; tIdx < scenario.turns.length; tIdx += 1) {
-    const turn = scenario.turns[tIdx]!;
+  // Follow nextTurnId along the happy path instead of stitching recovery turns or mutually exclusive branches.
+  const turnById = new Map(scenario.turns.map((t) => [t.id, t]));
+  const hasGraphLinks = scenario.turns.some(
+    (t) => Boolean(t.nextTurnId) || Boolean(t.choices?.some((c) => Boolean(c.nextTurnId)))
+  );
+  const visitedIds = new Set<string>();
+  const pathTurns: ScenarioRow["turns"] = [];
+  if (hasGraphLinks && scenario.turns.length > 0) {
+    let cursor: ScenarioRow["turns"][number] | undefined = scenario.turns[0];
+    while (cursor && !visitedIds.has(cursor.id) && pathTurns.length < scenario.turns.length + 2) {
+      visitedIds.add(cursor.id);
+      pathTurns.push(cursor);
+      let nextId: string | undefined;
+      if (cursor.speaker === "user" && cursor.choices && cursor.choices.length > 0) {
+        const bestChoice = cursor.choices.find((c) => c.isBest) ?? cursor.choices[0];
+        nextId = bestChoice?.nextTurnId ?? cursor.nextTurnId;
+      } else {
+        nextId = cursor.nextTurnId;
+      }
+      cursor = nextId ? turnById.get(nextId) : undefined;
+    }
+  } else {
+    pathTurns.push(...scenario.turns);
+  }
+
+  for (let tIdx = 0; tIdx < pathTurns.length; tIdx += 1) {
+    const turn = pathTurns[tIdx]!;
     if (turn.speaker === "user" && turn.choices && turn.choices.length >= 2) {
       if (userDecisions >= maxUserTurns) break;
       const hasBest = turn.choices.some((c) => c.isBest);
@@ -1658,8 +1832,10 @@ export function buildDialogueSprintExercise(params: {
         plain: turn.plain,
         tr: turn.tr,
         en: turn.en,
+        hint: turn.hint,
         options,
       });
+      if (!firstUserTurn) firstUserTurn = turn;
       userDecisions += 1;
       lastBestUserTurn = turn;
     } else if (userDecisions < maxUserTurns) {
@@ -1675,6 +1851,7 @@ export function buildDialogueSprintExercise(params: {
   }
 
   if (userDecisions === 0 || !lastBestUserTurn) return null;
+  const activeHintTurn = firstUserTurn ?? lastBestUserTurn;
 
   return {
     id: baseId,
@@ -1691,7 +1868,20 @@ export function buildDialogueSprintExercise(params: {
     expectedPlain: lastBestUserTurn.plain,
     expectedTranslit: [lastBestUserTurn.tr],
     expectedEn: lastBestUserTurn.en,
-    ...makeHintMeta(lastBestUserTurn.ar, lastBestUserTurn.tr, dialectId),
+    ...makeHintMeta(activeHintTurn.ar, activeHintTurn.tr, dialectId),
+    ...(activeHintTurn.hint
+      ? {
+          hintLevels: {
+            nudge: activeHintTurn.hint,
+            skeleton:
+              makeHintMeta(activeHintTurn.ar, activeHintTurn.tr, dialectId).hintLevels?.skeleton ??
+              activeHintTurn.tr,
+            full:
+              makeHintMeta(activeHintTurn.ar, activeHintTurn.tr, dialectId).hintLevels?.full ??
+              activeHintTurn.ar,
+          },
+        }
+      : {}),
     reinforcementSource,
     invisibleInkEligible: false,
     source: "speaq",

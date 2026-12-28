@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, asc, desc, eq, lte, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
-import { resolveTrackId } from "@/lib/languages/registry";
+import { getPackForTrack, resolveTrackId } from "@/lib/languages/registry";
 import { todayIsoDate } from "@/lib/ai/models";
 import {
   computeUnitUnlockMap,
@@ -18,6 +18,8 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const prefs = await ensureUserPreferences(user.id);
     const dialectId = resolveTrackId(searchParams.get("dialect"), prefs.activeDialect);
+    const pack = getPackForTrack(dialectId);
+    const hasHarakatFading = pack.features.hasHarakatFading;
 
     const db = getDb();
     const now = new Date();
@@ -187,18 +189,27 @@ export async function GET(req: Request) {
     let trueMasteredCount = 0;
     let tier1MasteredCount = 0;
     let a1Tier1MasteredCount = 0;
+    let fullFourMasteredCount = 0;
+    let tier1FullFourMasteredCount = 0;
     for (const [lexId, list] of cardsByLex.entries()) {
       const status = getLexemeTrackStatus(list);
       if (status.recognition) trackMastery.recognition += 1;
       if (status.production) trackMastery.production += 1;
       if (status.reading_plain) trackMastery.reading_plain += 1;
       if (status.listening) trackMastery.listening += 1;
-      if (status.coreThreeMastered) {
+      const isMasteredForTrack = hasHarakatFading
+        ? status.coreThreeMastered
+        : status.recognition && status.production;
+      if (isMasteredForTrack) {
         trueMasteredCount += 1;
         if (tier1Ids.has(lexId)) {
           tier1MasteredCount += 1;
           if (a1Tier1Ids.has(lexId)) a1Tier1MasteredCount += 1;
         }
+      }
+      if (hasHarakatFading && status.fullFourMastered) {
+        fullFourMasteredCount += 1;
+        if (tier1Ids.has(lexId)) tier1FullFourMasteredCount += 1;
       }
     }
 
@@ -226,15 +237,16 @@ export async function GET(req: Request) {
       if (row.source === "nateq") nateqPoolTotal += row.count;
     }
 
-    const totalStages = skillRows.reduce((acc, s) => acc + Math.max(5, s.stageCount), 0);
+    // Respect declared stageCount instead of forcing Math.max(5, s.stageCount) on starter packs.
+    const totalStages = skillRows.reduce((acc, s) => acc + Math.max(1, s.stageCount), 0);
     const completedStages = skillRows.reduce(
-      (acc, s) => acc + Math.min(Math.max(5, s.stageCount), progressMap.get(s.id)?.stageCompleted ?? 0),
+      (acc, s) => acc + Math.min(Math.max(1, s.stageCount), progressMap.get(s.id)?.stageCompleted ?? 0),
       0
     );
     const a1Skills = skillRows.filter((s) => a1SkillIds.has(s.id));
-    const a1TotalStages = a1Skills.reduce((acc, s) => acc + Math.max(5, s.stageCount), 0);
+    const a1TotalStages = a1Skills.reduce((acc, s) => acc + Math.max(1, s.stageCount), 0);
     const a1CompletedStages = a1Skills.reduce(
-      (acc, s) => acc + Math.min(Math.max(5, s.stageCount), progressMap.get(s.id)?.stageCompleted ?? 0),
+      (acc, s) => acc + Math.min(Math.max(1, s.stageCount), progressMap.get(s.id)?.stageCompleted ?? 0),
       0
     );
 
@@ -243,7 +255,7 @@ export async function GET(req: Request) {
         .filter((s) => s.unitId === u.id)
         .map((s) => {
           const p = progressMap.get(s.id);
-          const effectiveStageCount = Math.max(5, s.stageCount);
+          const effectiveStageCount = Math.max(1, s.stageCount);
           const skillTotal = totalBySkill.get(s.id) ?? s.targetLexemeCount;
           const skillIntroduced = introducedBySkill.get(s.id) ?? 0;
           return {
@@ -323,11 +335,15 @@ export async function GET(req: Request) {
         passageCount: passageCountRows[0]?.count ?? 0,
         contrastCount: contrastCountRows[0]?.count ?? 0,
         dueCount: dueLexemeCount,
+        dueLexemeCount,
         dueCardCount: dueRows.length,
         recentMistakesCount: activeErrorRows.reduce((acc, e) => acc + e.totalMisses, 0),
         activeErrorTagsCount: activeErrorRows.length,
         seenCount: cardsByLex.size,
         masteredCount: tier1MasteredCount,
+        coreThreeMastered: tier1MasteredCount,
+        fullFourMastered: tier1FullFourMasteredCount,
+        fullFourMasteredAllTiers: fullFourMasteredCount,
         totalMasteredAllTiers: trueMasteredCount,
         plainReadyCount: plainReadyLexIds.size,
         trackMastery,

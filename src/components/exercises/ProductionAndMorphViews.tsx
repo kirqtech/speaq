@@ -45,6 +45,8 @@ export function ProductionAndMorphViews({
   onTileCue,
   onOutcomeCue,
   onSkipCard,
+  onPeekScript,
+  onActiveDialogueHintChange,
   soundEffects = true,
   reducedMotion = false,
 }: {
@@ -73,6 +75,8 @@ export function ProductionAndMorphViews({
   onTileCue?: () => void;
   onOutcomeCue?: (ok: boolean) => void;
   onSkipCard?: () => void;
+  onPeekScript?: () => void;
+  onActiveDialogueHintChange?: (hint: string | null) => void;
   soundEffects?: boolean;
   reducedMotion?: boolean;
 }) {
@@ -166,6 +170,19 @@ export function ProductionAndMorphViews({
       onSetDialogueAudioText(undefined);
     }
   }, [isDialogueSprint, activeNpcTurn?.ar, onSetDialogueAudioText]);
+
+  // Point HintLadderBar at the active user turn during dialogue_sprint
+  useEffect(() => {
+    if (!onActiveDialogueHintChange) return;
+    if (!isDialogueSprint || activeUserTurnIdx < 0) {
+      onActiveDialogueHintChange(null);
+      return;
+    }
+    const activeTurn = turns[activeUserTurnIdx] as
+      | (NonNullable<ExerciseItem["dialogueTurns"]>[number] & { hint?: string })
+      | undefined;
+    onActiveDialogueHintChange(activeTurn?.hint ?? activeTurn?.tr ?? null);
+  }, [isDialogueSprint, activeUserTurnIdx, turns, onActiveDialogueHintChange]);
 
   const liveMatch = useMemo(() => {
     if (!isTyping) return null;
@@ -596,6 +613,7 @@ export function ProductionAndMorphViews({
               type="button"
               onClick={() => {
                 onTapCue?.();
+                onPeekScript?.();
                 setPeekDictationArabic(true);
               }}
               className="inline-flex min-h-[2.5rem] items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--panel)] px-4 py-1.5 text-[0.78rem] font-medium text-[var(--muted)] transition hover:border-[var(--voice-line)] hover:text-[var(--text)]"
@@ -643,8 +661,20 @@ export function ProductionAndMorphViews({
           <input
             ref={inputRef}
             type="text"
-            dir={isArabiziDictation ? "ltr" : dir}
-            lang={isArabiziDictation ? "en" : htmlLang}
+            dir={
+              isArabiziDictation
+                ? /[\u0600-\u06FF]/.test(typedInput)
+                  ? "rtl"
+                  : "ltr"
+                : dir
+            }
+            lang={
+              isArabiziDictation
+                ? /[\u0600-\u06FF]/.test(typedInput)
+                  ? "ar"
+                  : "en"
+                : htmlLang
+            }
             inputMode="text"
             value={typedInput}
             disabled={feedback}
@@ -659,6 +689,11 @@ export function ProductionAndMorphViews({
             autoCapitalize="none"
             spellCheck={false}
             enterKeyHint="done"
+            style={
+              /[\u0600-\u06FF]/.test(typedInput)
+                ? { fontFamily: "var(--font-arabic)" }
+                : undefined
+            }
             className={`w-full rounded-[14px] border bg-white/[0.03] px-4 py-3 text-center text-[1.125rem] focus:outline-none ${
               isArabiziDictation ? "tracking-[0.02em]" : "tracking-normal"
             } ${
@@ -961,18 +996,28 @@ export function ProductionAndMorphViews({
             dir={
               current.kind === "type_arabic"
                 ? "rtl"
-                : current.kind === "type_target" ||
-                    (current.kind === "free_translate" && !pack.features.hasArabizi)
-                  ? dir
-                  : "ltr"
+                : current.kind === "free_translate"
+                  ? /[\u0600-\u06FF]/.test(typedInput)
+                    ? "rtl"
+                    : !pack.features.hasArabizi
+                      ? dir
+                      : "ltr"
+                  : current.kind === "type_target"
+                    ? dir
+                    : "ltr"
             }
             lang={
               current.kind === "type_arabic"
                 ? "ar"
-                : current.kind === "type_target" ||
-                    (current.kind === "free_translate" && !pack.features.hasArabizi)
-                  ? htmlLang
-                  : "en"
+                : current.kind === "free_translate"
+                  ? /[\u0600-\u06FF]/.test(typedInput)
+                    ? "ar"
+                    : !pack.features.hasArabizi
+                      ? htmlLang
+                      : "en"
+                  : current.kind === "type_target"
+                    ? htmlLang
+                    : "en"
             }
             inputMode="text"
             value={typedInput}
@@ -995,7 +1040,8 @@ export function ProductionAndMorphViews({
             spellCheck={false}
             enterKeyHint="done"
             style={
-              current.kind === "type_arabic"
+              current.kind === "type_arabic" ||
+              (current.kind === "free_translate" && /[\u0600-\u06FF]/.test(typedInput))
                 ? { fontFamily: "var(--font-arabic)" }
                 : undefined
             }

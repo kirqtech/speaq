@@ -13,13 +13,15 @@ import {
   Target,
   X,
 } from "lucide-react";
-import { splitScriptSegments } from "@/lib/bidi";
+import { BidiText } from "@/components/BidiText";
+import { ScriptBootcampModal } from "@/components/ScriptBootcampModal";
+import { getScriptBootcampForTrack } from "@/data/script-bootcamps";
 import { friendlyErrorTag } from "@/lib/copy";
 import { getStageLabel } from "@/lib/engine/adaptive-policy";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TextDirection, TrackId } from "@/lib/languages/types";
 import { resolveReadinessMilestone, type UserPrefsDTO } from "@/lib/types-client";
-export { resolveReadinessMilestone };
+export { BidiText, resolveReadinessMilestone };
 
 export type TabId = "today" | "path" | "converse" | "lab" | "progress";
 export type LabToolId = "typing" | "scenarios" | "passages" | "verbs" | "roots" | "contrast";
@@ -142,31 +144,6 @@ export interface StartSessionParams {
   unitId?: string;
   stageNumber?: number;
   count?: number;
-}
-
-export function BidiText({
-  text,
-  dir = "rtl",
-}: {
-  text: string;
-  dir?: TextDirection;
-}) {
-  const cleaned = text.replace(/`([^`]+)`/g, "$1");
-  return (
-    <span dir="ltr" style={{ unicodeBidi: "isolate" }}>
-      {splitScriptSegments(cleaned, dir).map((seg, idx) =>
-        seg.isRtl ? (
-          <bdi key={idx} dir="rtl" lang="ar" className="arabic-inline font-semibold">
-            {seg.text}
-          </bdi>
-        ) : (
-          <bdi key={idx} dir="ltr">
-            {seg.text}
-          </bdi>
-        )
-      )}
-    </span>
-  );
 }
 
 type CefrFilter = "ALL" | "A0" | "A1" | "A2";
@@ -316,9 +293,11 @@ export function PathView({
 }) {
   const [cefrFilter, setCefrFilter] = useState<CefrFilter>("ALL");
   const [openGrammarUnitIds, setOpenGrammarUnitIds] = useState<Record<string, boolean>>({});
+  const [scriptBootcampOpen, setScriptBootcampOpen] = useState(false);
 
   const activePack = getPackForTrack(curriculum.dialectId);
   const activeMeta = getTrackMeta(curriculum.dialectId);
+  const scriptBootcamp = getScriptBootcampForTrack(curriculum.dialectId);
   const summary = curriculum.summary;
   const milestone = resolveReadinessMilestone(targetCefr, summary);
   const readinessPct = milestone.pct;
@@ -408,9 +387,24 @@ export function PathView({
           })}
         </div>
 
-        <span className="hidden text-[12px] tabular-nums text-[var(--muted)] sm:inline">
-          {filteredUnits.length} {filteredUnits.length === 1 ? "unit" : "units"}
-        </span>
+        <div className="flex items-center gap-2.5">
+          {scriptBootcamp && (
+            <button
+              type="button"
+              onClick={() => setScriptBootcampOpen(true)}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[rgba(var(--accent-rgb),0.28)] bg-[rgba(var(--accent-rgb),0.08)] px-3 text-[12px] font-medium text-[var(--accent-strong)] transition-colors hover:bg-[rgba(var(--accent-rgb),0.14)]"
+            >
+              <BookOpen className="h-3.5 w-3.5" />
+              <span>{scriptBootcamp.title}</span>
+              <span className="rounded-full bg-black/25 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-[var(--text-soft)]">
+                Optional
+              </span>
+            </button>
+          )}
+          <span className="hidden text-[12px] tabular-nums text-[var(--muted)] sm:inline">
+            {filteredUnits.length} {filteredUnits.length === 1 ? "unit" : "units"}
+          </span>
+        </div>
       </div>
 
       {/* Active Gap Banner with Humanized Error Tags */}
@@ -711,6 +705,8 @@ export function PathView({
                           {unit.skills.map((skill) => {
                             const nextStage = Math.min(skill.stageCount, skill.stageCompleted + 1);
                             const done = skill.stageCompleted >= skill.stageCount;
+                            const isWeakDone = done && skill.bestAccuracy > 0 && skill.bestAccuracy < 80;
+                            const isStrongDone = done && !isWeakDone;
                             const isLoading = startingMode === skill.id;
                             const hasMoreWaves =
                               nextStage === 1 &&
@@ -720,23 +716,30 @@ export function PathView({
                             const stageInfo = getStageLabel(nextStage, activePack.features);
                             const metaText = done
                               ? skill.bestAccuracy > 0
-                                ? `Completed · ${Math.round(skill.bestAccuracy)}%`
-                                : "Completed"
+                                ? `${isWeakDone ? "Review recommended" : "Completed"} · ${Math.round(skill.bestAccuracy)}%${skill.crownLevel > 0 ? ` · Crown ${skill.crownLevel}` : ""}`
+                                : skill.crownLevel > 0
+                                  ? `Completed · Crown ${skill.crownLevel}`
+                                  : "Completed"
                               : hasMoreWaves && (skill.introducedCount ?? 0) > 0
                                 ? `${stageInfo.short} · ${skill.introducedCount}/${skill.tier1Count} words`
-                                : `${stageInfo.short} · ${skill.stageCompleted}/${skill.stageCount}${skill.bestAccuracy > 0 ? ` · ${Math.round(skill.bestAccuracy)}%` : ""}`;
+                                : `${stageInfo.short} · ${skill.stageCompleted}/${skill.stageCount}${skill.bestAccuracy > 0 ? ` · ${Math.round(skill.bestAccuracy)}%` : ""}${skill.crownLevel > 0 ? ` · Crown ${skill.crownLevel}` : ""}`;
 
                             return (
                               <div
                                 key={skill.id}
                                 className="flex min-h-[52px] items-center justify-between gap-2 rounded-[12px] bg-white/[0.025] pr-1.5 transition-colors hover:bg-white/[0.045]"
                                 style={
-                                  done
+                                  isStrongDone
                                     ? {
                                         background:
                                           "color-mix(in srgb, var(--correct) 6%, rgba(245, 241, 234, 0.015))",
                                       }
-                                    : undefined
+                                    : isWeakDone
+                                      ? {
+                                          background:
+                                            "color-mix(in srgb, var(--warn) 7%, rgba(245, 241, 234, 0.015))",
+                                        }
+                                      : undefined
                                 }
                               >
                                 <button
@@ -803,7 +806,11 @@ export function PathView({
                                           className="block h-2 w-2 rounded-full transition-colors"
                                           style={
                                             cleared
-                                              ? { background: "var(--correct)" }
+                                              ? {
+                                                  background: isWeakDone
+                                                    ? "var(--warn)"
+                                                    : "var(--correct)",
+                                                }
                                               : isNext && isUntouchedFirst
                                                 ? {
                                                     border: "1.5px solid var(--accent)",
@@ -830,6 +837,15 @@ export function PathView({
             );
           })}
         </div>
+      )}
+
+      {scriptBootcamp && (
+        <ScriptBootcampModal
+          open={scriptBootcampOpen}
+          onClose={() => setScriptBootcampOpen(false)}
+          scriptKey={scriptBootcamp.key}
+          dialectId={curriculum.dialectId}
+        />
       )}
     </div>
   );

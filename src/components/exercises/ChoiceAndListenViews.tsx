@@ -36,6 +36,7 @@ export function ChoiceAndListenViews({
   onInspectWord,
   onTapCue,
   onSkipCard,
+  onPeekScript,
 }: {
   current: ExerciseItem;
   dialectId: TrackId;
@@ -56,6 +57,7 @@ export function ChoiceAndListenViews({
   onInspectWord?: (word: string) => void;
   onTapCue?: () => void;
   onSkipCard?: () => void;
+  onPeekScript?: () => void;
 }) {
   const [peekArabic, setPeekArabic] = useState(false);
 
@@ -183,6 +185,7 @@ export function ChoiceAndListenViews({
                   type="button"
                   onClick={() => {
                     onTapCue?.();
+                    onPeekScript?.();
                     setPeekArabic(true);
                   }}
                   className="inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--panel)] px-4 py-1.5 text-[0.78rem] font-medium text-[var(--muted)] transition hover:border-[var(--voice-line)] hover:text-[var(--text)]"
@@ -309,7 +312,8 @@ export function ChoiceAndListenViews({
               )}
             </div>
           )}
-          {current.exampleAr && (
+          {/* Hide cloze audio before answering so it never leaks the blanked word */}
+          {feedback && current.exampleAr && (
             <div className="flex items-center gap-2">
               <SpeakButton
                 text={current.exampleAr}
@@ -333,7 +337,7 @@ export function ChoiceAndListenViews({
       {current.kind === "verb_drill" && current.verbMeta && (
         <div className="my-2 flex w-full min-w-0 flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-center">
           <span className="text-[0.84rem] font-medium text-[var(--note)]">
-            {current.verbMeta.pronounLabel} · {current.verbMeta.tenseLabel}
+            <BidiText text={current.verbMeta.pronounLabel} dir={dir} /> · {current.verbMeta.tenseLabel}
           </span>
           <span
             className={`${dir === "rtl" ? "arabic-inline" : "target-inline"} text-[1.22rem] text-[var(--text-soft)]`}

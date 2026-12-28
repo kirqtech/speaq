@@ -21,6 +21,8 @@ import {
   resolveReadinessMilestone,
 } from "@/lib/types-client";
 import { DailyRing } from "./DailyRing";
+import { ScriptBootcampModal } from "./ScriptBootcampModal";
+import { getScriptBootcampForTrack } from "@/data/script-bootcamps";
 import {
   BidiText,
   type CurriculumPayload,
@@ -96,6 +98,8 @@ export function TodayView({
   const heroGreetingDefault =
     activePack.id === "arabic" ? "Marhaba" : dialectMeta.nativeName;
   const [heroGreeting, setHeroGreeting] = useState(heroGreetingDefault);
+  const [scriptBootcampOpen, setScriptBootcampOpen] = useState(false);
+  const scriptBootcamp = getScriptBootcampForTrack(activeDialect);
 
   useEffect(() => {
     setHeroGreeting(getLocalizedGreetingForHour(activeDialect, new Date().getHours()));
@@ -130,40 +134,60 @@ export function TodayView({
       loadingKey: "review",
       onStart: () => onStartSession({ mode: "review", count: waveSize }),
       secondary: nextIncompleteSkill
-        ? {
-            label: "Jump to lesson instead",
-            onClick: () =>
-              onStartSession({
-                mode: "lesson",
-                skillId: nextIncompleteSkill.id,
-                stageNumber: Math.min(nextIncompleteSkill.stageCount, nextIncompleteSkill.stageCompleted + 1),
-                count: 10,
-              }),
-          }
+        ? (() => {
+            const nextStage = Math.min(
+              nextIncompleteSkill.stageCount,
+              nextIncompleteSkill.stageCompleted + 1
+            );
+            return {
+              label: "Jump to lesson instead",
+              onClick: () =>
+                onStartSession({
+                  mode: "lesson",
+                  skillId: nextIncompleteSkill.id,
+                  stageNumber: nextStage,
+                  count: nextStage === 5 ? 6 : 10,
+                }),
+            };
+          })()
         : undefined,
     };
-  } else if (summary.seenCount < 25 && firstUnit?.skills[0]) {
-    const firstSkill = firstUnit.skills[0];
+  } else if (summary.seenCount < 25 && (nextIncompleteSkill ?? firstUnit?.skills[0])) {
+    const targetSkill = nextIncompleteSkill ?? firstUnit!.skills[0]!;
+    const targetStage = Math.min(targetSkill.stageCount, targetSkill.stageCompleted + 1);
+    const ownerUnit =
+      curriculum.units.find((u) => u.id === targetSkill.unitId) ?? firstUnit ?? activeUnit;
+    const isVeryFirst = summary.seenCount === 0 && targetStage === 1;
     hero = {
-      eyebrow: `Unit ${String(firstUnit.unitNumber).padStart(2, "0")} · ${firstUnit.cefrBand} · 3 min`,
-      title: `Your first ${dialectMeta.shortName} conversation`,
+      eyebrow: `Unit ${String(ownerUnit?.unitNumber ?? 0).padStart(2, "0")} · ${ownerUnit?.cefrBand ?? "A0"} · ${isVeryFirst ? "3 min" : `Stage ${targetStage}`}`,
+      title: isVeryFirst
+        ? `Your first ${dialectMeta.shortName} conversation`
+        : targetSkill.title,
       description:
         "Sounds, audio, and meaning first — gentle guided steps from your first word.",
-      ctaLabel: "Start First Lesson",
-      progressLabel: `${Math.min(summary.seenCount, 10)} / 10 survival phrases`,
-      progressPct: Math.min(100, Math.round((summary.seenCount / 10) * 100)),
-      loadingKey: firstSkill.id,
+      ctaLabel: isVeryFirst ? "Start First Lesson" : "Continue Lesson",
+      progressLabel:
+        targetStage === 1
+          ? `${Math.min(summary.seenCount, 10)} / 10 survival phrases`
+          : `${targetSkill.stageCompleted} / ${targetSkill.stageCount} stages cleared`,
+      progressPct:
+        targetStage === 1
+          ? Math.min(100, Math.round((summary.seenCount / 10) * 100))
+          : Math.round((targetSkill.stageCompleted / Math.max(1, targetSkill.stageCount)) * 100),
+      loadingKey: targetSkill.id,
       onStart: () =>
         onStartSession({
           mode: "lesson",
-          skillId: firstSkill.id,
-          stageNumber: 1,
-          count: 10,
+          skillId: targetSkill.id,
+          stageNumber: targetStage,
+          count: targetStage === 5 ? 6 : 10,
         }),
-      secondary: {
-        label: "I know basics — test out",
-        onClick: () => onStartSession({ mode: "placement", unitId: firstUnit.id, count: 14 }),
-      },
+      secondary: ownerUnit
+        ? {
+            label: "I know basics — test out",
+            onClick: () => onStartSession({ mode: "placement", unitId: ownerUnit.id, count: 14 }),
+          }
+        : undefined,
     };
   } else if (nextIncompleteSkill) {
     const nextStage = Math.min(nextIncompleteSkill.stageCount, nextIncompleteSkill.stageCompleted + 1);
@@ -519,6 +543,27 @@ export function TodayView({
               <ChevronRight className="h-4 w-4 shrink-0 text-[var(--faint)] transition-transform group-hover:translate-x-0.5" />
             </button>
 
+            {scriptBootcamp && (
+              <button
+                type="button"
+                onClick={() => setScriptBootcampOpen(true)}
+                className="group flex min-h-[64px] w-full items-center justify-between gap-4 px-1 py-3 text-left transition-colors hover:bg-white/[0.02] lg:px-2"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 text-[11.5px] text-[var(--muted)]">
+                    <span className="rounded-full border border-[rgba(var(--accent-rgb),0.3)] bg-[rgba(var(--accent-rgb),0.1)] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-[var(--accent-strong)]">
+                      Optional
+                    </span>
+                    <span>~{scriptBootcamp.estimatedMinutes} min primer</span>
+                  </div>
+                  <div className="mt-1 truncate text-[0.92rem] font-semibold text-[var(--text)]">
+                    {scriptBootcamp.title}
+                  </div>
+                </div>
+                <ChevronRight className="h-4 w-4 shrink-0 text-[var(--faint)] transition-transform group-hover:translate-x-0.5" />
+              </button>
+            )}
+
             {siblingDialect && siblingMeta && (
             <button
               type="button"
@@ -561,6 +606,15 @@ export function TodayView({
           </section>
         </div>
       </div>
+
+      {scriptBootcamp && (
+        <ScriptBootcampModal
+          open={scriptBootcampOpen}
+          onClose={() => setScriptBootcampOpen(false)}
+          scriptKey={scriptBootcamp.key}
+          dialectId={activeDialect}
+        />
+      )}
     </div>
   );
 }

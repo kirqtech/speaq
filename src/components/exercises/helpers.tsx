@@ -20,36 +20,11 @@ import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId, TextDirection } from "@/lib/languages/types";
 import type { ExerciseItem, ExerciseKind } from "@/lib/engine/types";
 import { friendlyErrorTag } from "@/lib/copy";
-import { splitScriptSegments } from "@/lib/bidi";
+import { BidiText } from "@/components/BidiText";
 import { ClickableArabic } from "../ClickableArabic";
 import { SpeakButton } from "../SpeakButton";
 
-export function BidiText({
-  text,
-  className = "",
-  dir = "rtl",
-}: {
-  text: string;
-  className?: string;
-  dir?: TextDirection;
-}) {
-  const cleaned = text.replace(/`([^`]+)`/g, "$1");
-  return (
-    <span dir="ltr" className={className} style={{ unicodeBidi: "isolate" }}>
-      {splitScriptSegments(cleaned, dir).map((seg, idx) =>
-        seg.isRtl ? (
-          <bdi key={idx} dir="rtl" lang="ar" className="arabic-inline font-semibold">
-            {seg.text}
-          </bdi>
-        ) : (
-          <bdi key={idx} dir="ltr">
-            {seg.text}
-          </bdi>
-        )
-      )}
-    </span>
-  );
-}
+export { BidiText };
 
 export interface DeepCoachState {
   ruleTitle: string;
@@ -705,7 +680,7 @@ export function StageMetaHeader({
                 ? "border-white/[0.14] bg-white/[0.06] text-[var(--text)]"
                 : "border-white/[0.08] bg-white/[0.03] text-[var(--muted)] hover:border-white/[0.15] hover:bg-white/[0.06] hover:text-[var(--text-soft)]"
             }`}
-            title="Show hint (Tab)"
+            title="Show hint (?)"
           >
             <HelpCircle className="h-3.5 w-3.5 shrink-0" />
             <span>
@@ -888,10 +863,33 @@ export function AnswerFeedbackBanner({
               </span>
             </div>
 
+            {/* Un-collapsed critical miss feedback: error tag title + concise explanation + tip visible immediately */}
+            {!feedback.wasCorrect && feedback.diagnosis?.tag && (
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.78rem]">
+                <span className="font-semibold text-[var(--error-strong)]">
+                  <BidiText
+                    text={friendlyErrorTag(feedback.diagnosis.tag, dialectId)}
+                    dir={dir}
+                  />
+                </span>
+                {feedback.diagnosis.title && (
+                  <span className="text-[var(--muted)]">
+                    · <BidiText text={feedback.diagnosis.title} dir={dir} />
+                  </span>
+                )}
+              </div>
+            )}
+
             {/* At most 1 concise explanation line on misses / soft notes */}
             {oneLineExplanation && (
               <p className="m-0 mt-1 line-clamp-2 text-[0.82rem] leading-snug text-[var(--text-soft)]">
                 <BidiText text={oneLineExplanation} dir={dir} />
+              </p>
+            )}
+
+            {!feedback.wasCorrect && current.memoryTip && (
+              <p className="m-0 mt-1 line-clamp-2 text-[0.78rem] leading-snug text-[var(--note)]">
+                Tip: <BidiText text={current.memoryTip} dir={dir} />
               </p>
             )}
           </div>
@@ -933,10 +931,15 @@ export function AnswerFeedbackBanner({
           {!feedback.wasCorrect && feedback.diagnosis?.tag && (
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
               <span className="font-medium text-[var(--text-soft)]">
-                {friendlyErrorTag(feedback.diagnosis.tag, dialectId)}
+                <BidiText
+                  text={friendlyErrorTag(feedback.diagnosis.tag, dialectId)}
+                  dir={dir}
+                />
               </span>
               {feedback.diagnosis.title && (
-                <span className="text-[var(--muted)]">{feedback.diagnosis.title}</span>
+                <span className="text-[var(--muted)]">
+                  <BidiText text={feedback.diagnosis.title} dir={dir} />
+                </span>
               )}
             </div>
           )}
@@ -993,11 +996,15 @@ export function AnswerFeedbackBanner({
 
           {deepCoach && (
             <div className="rounded-[12px] border border-white/[0.07] border-l-2 border-l-[var(--accent)] bg-white/[0.03] p-3.5 text-[0.82rem]">
-              <div className="font-semibold text-[var(--text)]">{deepCoach.ruleTitle}</div>
-              <p className="m-0 mt-1 text-[var(--text-soft)]">{deepCoach.whyWrong}</p>
+              <div className="font-semibold text-[var(--text)]">
+                <BidiText text={deepCoach.ruleTitle} dir={dir} />
+              </div>
+              <p className="m-0 mt-1 text-[var(--text-soft)]">
+                <BidiText text={deepCoach.whyWrong} dir={dir} />
+              </p>
               {deepCoach.memoryHook && (
                 <p className="m-0 mt-1 text-[0.78rem] text-[var(--note)]">
-                  Hook: {deepCoach.memoryHook}
+                  Hook: <BidiText text={deepCoach.memoryHook} dir={dir} />
                 </p>
               )}
             </div>

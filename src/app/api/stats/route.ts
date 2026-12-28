@@ -226,6 +226,9 @@ export async function GET(req: Request) {
       crossLangVoiceRows,
       passageAggRows,
       passageTotalRows,
+      morphTotalRows,
+      morphCompletedRows,
+      spacedRetentionRows,
       recentSessions,
       syncHistory,
       quota,
@@ -477,6 +480,38 @@ export async function GET(req: Request) {
         .from(schema.readingPassages)
         .where(eq(schema.readingPassages.dialectId, dialectId)),
       db
+        .select({
+          total: sql<number>`count(*)::int`,
+        })
+        .from(schema.morphologyDrills)
+        .where(eq(schema.morphologyDrills.dialectId, dialectId)),
+      db
+        .select({
+          completed: sql<number>`count(distinct ${schema.reviewLogs.lexemeId})::int`,
+        })
+        .from(schema.reviewLogs)
+        .where(
+          and(
+            eq(schema.reviewLogs.userId, user.id),
+            eq(schema.reviewLogs.dialectId, dialectId),
+            eq(schema.reviewLogs.exerciseType, "morphology_snap"),
+            eq(schema.reviewLogs.wasCorrect, true)
+          )
+        ),
+      db
+        .select({
+          total: sql<number>`count(*)::int`,
+          cleanCorrect: sql<number>`count(*) filter (where ${schema.reviewLogs.wasCorrect} = true and coalesce((${schema.reviewLogs.fsrsLog}->>'hintLevelUsed')::int, 0) = 0)::int`,
+        })
+        .from(schema.reviewLogs)
+        .where(
+          and(
+            eq(schema.reviewLogs.userId, user.id),
+            eq(schema.reviewLogs.dialectId, dialectId),
+            sql`coalesce((${schema.reviewLogs.fsrsLog}->>'elapsed_days')::numeric, 0) >= 1`
+          )
+        ),
+      db
         .select()
         .from(schema.learningSessions)
         .where(
@@ -537,6 +572,12 @@ export async function GET(req: Request) {
     let tier1Mastered = 0;
     let tier1MasteredLast14 = 0;
     let learning = 0;
+    const masteryBuckets = {
+      introduced: 0,
+      learning: 0,
+      recalledCold: 0,
+      retained14d: 0,
+    };
 
     for (const [lexId, list] of cardsByLex.entries()) {
       const status = getLexemeTrackStatus(list);
@@ -546,6 +587,14 @@ export async function GET(req: Request) {
       if (status.production) trackMastery.production += 1;
       if (status.reading_plain) trackMastery.reading_plain += 1;
       if (status.listening) trackMastery.listening += 1;
+
+      const hasReps = list.some((c) => c.reps >= 1);
+      const hasColdRecall = list.some((c) => c.reps >= 1 && c.totalCorrect >= 1 && c.lapses === 0);
+      const hasRetained14d = list.some((c) => c.stability >= 14 && c.reps >= 2);
+      if (!hasReps) masteryBuckets.introduced += 1;
+      else if (hasRetained14d) masteryBuckets.retained14d += 1;
+      else if (hasColdRecall) masteryBuckets.recalledCold += 1;
+      else masteryBuckets.learning += 1;
 
       if (status.coreThreeMastered) {
         mastered += 1;
@@ -567,6 +616,12 @@ export async function GET(req: Request) {
     const avgStability = totalCards > 0 ? Number((stabilitySum / totalCards).toFixed(2)) : 0;
     const totalAttempts = totalCorrect + totalWrong;
     const retentionPct = totalAttempts > 0 ? Math.round((totalCorrect / totalAttempts) * 100) : 0;
+    const spacedRow = spacedRetentionRows[0];
+    const spacedRetentionTotal = spacedRow?.total ?? 0;
+    const spacedRetentionPct =
+      spacedRetentionTotal > 0
+        ? Math.round(((spacedRow?.cleanCorrect ?? 0) / spacedRetentionTotal) * 100)
+        : null;
     const lexTotals = lexTotalRows[0] ?? { tier1: 0, total: 0 };
 
     // Unit band progress (A0 / A1 / A2) on Tier-1 core lexemes
@@ -824,11 +879,16 @@ export async function GET(req: Request) {
       avgFluencyScore,
     });
 
+    const morphologyTotal = morphTotalRows[0]?.total ?? 0;
+    const morphologyCompleted = morphCompletedRows[0]?.completed ?? 0;
+
     const axisReadiness = computeAxisReadiness({
       cards: userCards,
       passagesCompleted: completedPlain,
       passagesTotal: totalPassages,
       grammarAccuracyPct,
+      morphologyCompleted,
+      morphologyTotal,
       activeErrorCount,
       curedErrorCount,
       voiceSessionsCount: voiceCount,
@@ -873,6 +933,9 @@ export async function GET(req: Request) {
       },
       lexTotals,
       retentionPct,
+      spacedRetentionPct,
+      spacedRetentionTotal,
+      masteryBuckets,
       axisReadiness,
       unitBands,
       cefrForecast,

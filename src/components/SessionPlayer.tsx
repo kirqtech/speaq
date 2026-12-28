@@ -20,6 +20,7 @@ import { SessionSummaryView } from "./exercises/SessionSummaryView";
 import { TeachCardView } from "./exercises/TeachCardView";
 import {
   AnswerFeedbackBanner,
+  BidiText,
   CLITIC_ROLE_ORDER,
   HintLadderBar,
   RuleIntroBanner,
@@ -47,6 +48,7 @@ export function SessionPlayer({
   skillId,
   unitId,
   stageNumber,
+  maxUnitNumber,
   exercises: initialExercises,
   grammarNote,
   waveInfo,
@@ -62,6 +64,7 @@ export function SessionPlayer({
   skillId?: string | null;
   unitId?: string | null;
   stageNumber?: number;
+  maxUnitNumber?: number;
   exercises: ExerciseItem[];
   grammarNote?: GrammarNoteDTO | null;
   waveInfo?: WaveInfoDTO | null;
@@ -80,8 +83,10 @@ export function SessionPlayer({
   const [inkEnabled, setInkEnabled] = useState(prefs.invisibleInkDefault);
   const [inkRevealed, setInkRevealed] = useState(false);
   const [showFullHarakatPeek, setShowFullHarakatPeek] = useState(false);
-  // Progressive 3-level hint ladder: 0 = hidden, 1 = nudge (free), 2 = shape (free), 3 = reveal (Hard)
+  // Progressive 3-level hint ladder: 0 = hidden, 1 = nudge (penalty), 2 = shape (penalty), 3 = full reveal (Hard / not first-try clean)
   const [hintLevel, setHintLevel] = useState<0 | 1 | 2 | 3>(0);
+  const [activeDialogueHint, setActiveDialogueHint] = useState<string | null>(null);
+  const isPlacement = mode === "placement";
 
   const [typedInput, setTypedInput] = useState("");
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
@@ -195,6 +200,7 @@ export function SessionPlayer({
     setPickedTileIds([]);
     setCliticAssignments({});
     setDialogueAudioText(undefined);
+    setActiveDialogueHint(null);
     setHintLevel(0);
     setInkRevealed(false);
     setShowFullHarakatPeek(false);
@@ -424,6 +430,9 @@ export function SessionPlayer({
         errorTagTarget: submittedCard.morphMeta?.errorTagTarget ?? null,
         stageNumber,
         alreadyKnown: override?.alreadyKnown,
+        isRetry: isRetryCard,
+        usedVowelPeek: showFullHarakatPeek,
+        maxUnitNumber,
         // Only full reveal (level 3) sets legacy usedHint; exact hintLevelUsed (0..3) is always persisted
         usedHint: hintLevel >= 3,
         hintLevelUsed: hintLevel,
@@ -466,14 +475,15 @@ export function SessionPlayer({
         });
 
         const wasCorrect = local.wasCorrect;
-        const nextStreak = wasCorrect ? streak + 1 : 0;
+        const firstTryClean = wasCorrect && hintLevel < 3;
+        const nextStreak = firstTryClean ? streak + 1 : 0;
         if (isTypingKind(submittedCard)) {
           inputRef.current?.blur();
         }
         playTactile(
           wasCorrect ? "correct" : "wrong",
           sfx,
-          wasCorrect ? { streak: nextStreak } : undefined
+          firstTryClean ? { streak: nextStreak } : undefined
         );
         setInkRevealed(true);
         setFeedback({
@@ -505,11 +515,12 @@ export function SessionPlayer({
           setFirstAttempts((prev) => {
             if (prev.has(key)) return prev;
             const next = new Map(prev);
-            next.set(key, wasCorrect);
+            // Full hint reveal (hintLevel >= 3) is NOT first-try clean.
+            next.set(key, firstTryClean);
             return next;
           });
         }
-        if (wasCorrect) {
+        if (firstTryClean) {
           setStreak((s) => {
             const next = s + 1;
             setBestStreak((b) => Math.max(b, next));
@@ -613,7 +624,8 @@ export function SessionPlayer({
         }
 
         const wasCorrect = Boolean(data.wasCorrect);
-        const nextStreak = wasCorrect ? streak + 1 : 0;
+        const firstTryClean = wasCorrect && hintLevel < 3;
+        const nextStreak = firstTryClean ? streak + 1 : 0;
         if (isTypingKind(submittedCard)) {
           inputRef.current?.blur();
         }
@@ -652,11 +664,11 @@ export function SessionPlayer({
             setFirstAttempts((prev) => {
               if (prev.has(key)) return prev;
               const next = new Map(prev);
-              next.set(key, wasCorrect);
+              next.set(key, firstTryClean);
               return next;
             });
           }
-          if (wasCorrect) {
+          if (firstTryClean) {
             setStreak((s) => {
               const next = s + 1;
               setBestStreak((b) => Math.max(b, next));
@@ -812,7 +824,7 @@ export function SessionPlayer({
           setShowFullHarakatPeek((v) => !v);
           return;
         }
-        if (e.key === "?" && current && current.kind !== "teach_card" && !feedback) {
+        if (e.key === "?" && !isPlacement && current && current.kind !== "teach_card" && !feedback) {
           e.preventDefault();
           advanceHint();
           return;
@@ -981,13 +993,15 @@ export function SessionPlayer({
   const visiblePromptQuestion = getVisiblePromptQuestion(current);
 
   const hintText =
-    hintLevel === 1
-      ? current.hintLevels?.nudge ?? current.expectedTranslit[0] ?? null
-      : hintLevel === 2
-        ? current.hintLevels?.skeleton ?? current.expectedTranslit[0] ?? null
-        : hintLevel === 3
-          ? current.hintLevels?.full ?? current.expectedTranslit[0] ?? null
-          : null;
+    current.kind === "dialogue_sprint" && activeDialogueHint && hintLevel === 1
+      ? activeDialogueHint
+      : hintLevel === 1
+        ? current.hintLevels?.nudge ?? current.expectedTranslit[0] ?? null
+        : hintLevel === 2
+          ? current.hintLevels?.skeleton ?? current.expectedTranslit[0] ?? null
+          : hintLevel === 3
+            ? current.hintLevels?.full ?? current.expectedTranslit[0] ?? null
+            : null;
 
   const manualSubmitDisabled =
     submitting ||
@@ -1159,9 +1173,13 @@ export function SessionPlayer({
       {showGrammarDrawer && grammarNote && (
         <div className="surface-card nateq-card border-[var(--accent-line)] p-4 text-[0.82rem] animate-fade-up">
           <div className="mb-1 font-semibold text-[var(--accent-strong)]">{grammarNote.title}</div>
-          <p className="m-0 text-[var(--text-soft)]">{grammarNote.summary}</p>
+          <p className="m-0 text-[var(--text-soft)]">
+            <BidiText text={grammarNote.summary} dir={pack.dir} />
+          </p>
           {grammarNote.englishHook && (
-            <p className="m-0 mt-1.5 text-[0.78rem] text-[var(--muted)]">{grammarNote.englishHook}</p>
+            <p className="m-0 mt-1.5 text-[0.78rem] text-[var(--muted)]">
+              <BidiText text={grammarNote.englishHook} dir={pack.dir} />
+            </p>
           )}
           {grammarNote.rules.length > 0 && (
             <div className="mt-3 flex flex-col divide-y divide-[var(--border)] border-t border-[var(--border)]">
@@ -1177,7 +1195,10 @@ export function SessionPlayer({
                     <div className="min-w-0 flex-1">
                       <div className="text-[0.8rem] font-semibold text-[var(--text)]">{r.label}</div>
                       <div className="text-[0.75rem] text-[var(--muted)]">
-                        {showRuleTr ? `${r.pattern} · ${r.exampleTr}` : r.pattern}
+                        <BidiText
+                          text={showRuleTr ? `${r.pattern} · ${r.exampleTr}` : r.pattern}
+                          dir={pack.dir}
+                        />
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -1198,7 +1219,9 @@ export function SessionPlayer({
           {grammarNote.pitfalls?.length > 0 && (
             <ul className="m-0 mt-2.5 list-disc space-y-1 border-t border-[var(--border)] pl-4 pt-2.5 text-[0.78rem] text-[var(--muted)]">
               {grammarNote.pitfalls.map((p, i) => (
-                <li key={i}>{p}</li>
+                <li key={i}>
+                  <BidiText text={p} dir={pack.dir} />
+                </li>
               ))}
             </ul>
           )}
@@ -1216,7 +1239,7 @@ export function SessionPlayer({
             playTactile("tap", sfx);
             setShowFullHarakatPeek((v) => !v);
           }}
-          canHint={current.kind !== "teach_card" && !feedback}
+          canHint={!isPlacement && current.kind !== "teach_card" && !feedback}
           hintLevel={hintLevel}
           onAdvanceHint={advanceHint}
         />
@@ -1227,7 +1250,7 @@ export function SessionPlayer({
 
         {visiblePromptQuestion && (
           <p className="m-0 mb-2.5 text-center text-[0.9rem] text-[var(--muted)]">
-            {visiblePromptQuestion}
+            <BidiText text={visiblePromptQuestion} dir={pack.dir} />
           </p>
         )}
 
@@ -1264,6 +1287,7 @@ export function SessionPlayer({
             onInspectWord={onInspectWord}
             onTapCue={() => playTactile("tap", sfx)}
             onSkipCard={goNext}
+            onPeekScript={() => setHintLevel((prev) => (prev >= 2 ? prev : 2))}
           />
         ) : (
           <ProductionAndMorphViews
@@ -1304,6 +1328,8 @@ export function SessionPlayer({
               )
             }
             onSkipCard={goNext}
+            onPeekScript={() => setHintLevel((prev) => (prev >= 2 ? prev : 2))}
+            onActiveDialogueHintChange={setActiveDialogueHint}
             soundEffects={sfx}
             reducedMotion={Boolean(prefs.reducedMotion)}
           />
