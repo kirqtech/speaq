@@ -80,7 +80,7 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
     roleplayPrompt:
       "You are a friendly café waiter in Algiers Centre speaking pure urban Algerian Darja (no Fusha, no Shami).",
     vocabFocus: ["قَهْوَة", "نُصْ نُصْ", "مَا بَارَد", "تْعَيِّش", "بْصَحَّتَك", "لَادِيسْيُون"],
-    sortOrder: 1,
+    sortOrder: 6,
     turns: [
       npc("t1", "Serveur", "السَّلَام خُويَا، صَبَاح الْخِير! وَاش تَشْرَب؟", "ssalam khouya, sba7 lkhir! wach techreb?", "Peace brother, good morning! What'll you drink?"),
       user(
@@ -90,10 +90,11 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
         "Morning, one half-milk coffee without sugar please.",
         [
           c("c1", "صَبَاح النُّور، تْعَيِّش وَحْدَة نُصْ نُصْ بْلَا سُكَّر.", "sba7 nnour, t3ayyech wa7da nouss nouss bla soukker.", "Morning, one nouss-nouss without sugar please.", true, "Spot on! Feminine وَحْدَة matches قَهْوَة, and تْعَيِّش sounds effortlessly local in Algiers.", "t3"),
-          c("c2", "صَبَاح الْخِير خُويَا، جِيبْلِي وَحْدَة قَهْوَة كَحْلَة تْعَيِّش.", "sba7 lkhir khouya, jibli wa7da 9ahwa ka7la t3ayyech.", "Good morning brother, bring me one black coffee please.", false, "Very natural Darja too! Switch to نُصْ نُصْ next if you want half-milk.", "t2b"),
-          c("c3", "أَعْطِينِي قَهْوَة، لَوْ سَمَحْت.", "a3Tini 9ahwa, law sama7t.", "Give me coffee, if you please.", false, "لَوْ سَمَحْت feels stiff/Fusha — switch to تْعَيِّش or يَرْحَم بَابَاك in Algiers cafés."),
+          c("c2", "صَبَاح الْخِير خُويَا، جِيبْلِي وَحْدَة قَهْوَة كَحْلَة تْعَيِّش.", "sba7 lkhir khouya, jibli wa7da 9ahwa ka7la t3ayyech.", "Good morning brother, bring me one black coffee please.", false, "Very natural Darja too! Switch to نُصْ نُصْ next if you want half-milk.", "t2_rec"),
+          c("c3", "أَعْطِينِي قَهْوَة، لَوْ سَمَحْت.", "a3Tini 9ahwa, law sama7t.", "Give me coffee, if you please.", false, "لَوْ سَمَحْت feels stiff/Fusha — switch to تْعَيِّش or يَرْحَم بَابَاك in Algiers cafés.", "t3"),
         ]
       ),
+      npc("t2_rec", "Serveur", "وَحْدَة كَحْلَة، مْتْأَكَّد خُويَا وَلَّا تَحَبّ نُصْ نُصْ؟", "wa7da ka7la, mt'ekked khouya wella t7ebb nouss nouss?", "One black coffee, sure brother or do you want half-milk?"),
       user(
         "t2b",
         "سْمَحْلِي، بْدَّلْت رَايِي — وَحْدَة نُصْ نُصْ تْعَيِّش.",
@@ -157,7 +158,7 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
     roleplayPrompt:
       "You are an Algiers taxi/Yassir driver chatting naturally in urban Algerian Darja about traffic and directions.",
     vocabFocus: ["كُورْسَا", "سِيرْكُولَاسْيُون", "نِيشَان", "حْبَس هْنَا", "الصَّرْف", "خَلَّص"],
-    sortOrder: 2,
+    sortOrder: 4,
     turns: [
       npc("t1", "Chauffeur", "السَّلَام، وِين رَاك رَايَح خُويَا؟", "ssalam, win rak raye7 khouya?", "Peace, where are you headed brother?"),
       user(
@@ -191,10 +192,11 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
         "Go straight a bit and stop here on the right.",
         [
           c("c1", "رُوح نِيشَان شْوِيَّة وَحْبَس هْنَا عْلَى لِيمِين.", "rou7 nichan chwiya w 7bes hna 3la limin.", "Go straight a bit and stop here on the right.", true, "Flawless Algiers street directions! نِيشَان + حْبَس هْنَا.", "t7"),
-          c("c2", "دُور عْلَى لِيسَار هْنَا وَحْبَسْ قُدَّام الْمَحَلّ الْكْبِير.", "dour 3la lisar hna w 7bes 9oudam lma7all lkbir.", "Turn left here and stop in front of the big shop.", false, "Valid Darja for turning left — clarify to stop on the right next.", "t6b"),
-          c("c3", "خْلَاص هْنَا!", "khlas hna!", "Enough here!", false, "Understandable, though حْبَس هْنَا sounds much clearer and more natural."),
+          c("c2", "دُور عْلَى لِيسَار هْنَا وَحْبَسْ قُدَّام الْمَحَلّ الْكْبِير.", "dour 3la lisar hna w 7bes 9oudam lma7all lkbir.", "Turn left here and stop in front of the big shop.", false, "Valid Darja for turning left — clarify to stop on the right next.", "t6_rec"),
+          c("c3", "خْلَاص هْنَا!", "khlas hna!", "Enough here!", false, "Understandable, though حْبَس هْنَا sounds much clearer and more natural.", "t7"),
         ]
       ),
+      npc("t6_rec", "Chauffeur", "عْلَى لِيسَار خُويَا؟ كَايْنَة سِيرْكُولَاسْيُون تَمَّا!", "3la lisar khouya? kayna sirkoulasyoun temma!", "On the left brother? There's traffic over there!"),
       user(
         "t6b",
         "لَالَا سْمَحْلِي، عْلَى لِيمِين وَحْبَس هْنَا!",
@@ -234,7 +236,7 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
     roleplayPrompt:
       "You are a warm friend from Algiers doing a beginner-friendly labas greeting and introduction.",
     vocabFocus: ["وَاش رَاك", "لَابَاس", "الْحَمْدُ لِلَّه", "إِسْمِي", "مْن وِين", "تَبْقَى عَلَى خِير"],
-    sortOrder: 3,
+    sortOrder: 1,
     turns: [
       npc("t1", "Karim", "سَلَام! صَبَاح الْخِير، وَاش رَاك؟", "ssalam! sba7 lkhir, wach rak?", "Peace! Good morning, how are you?"),
       user(
@@ -300,7 +302,7 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
     roleplayPrompt:
       "You are Amine texting casually in unvoweled Algerian Darja on WhatsApp. Keep texts snappy and realistic.",
     vocabFocus: ["مِيسَاج", "نَتْلَاقَاو", "عْلَى قَدَّاش", "نْعَطِّل شْوِيَّة", "صَافِي"],
-    sortOrder: 4,
+    sortOrder: 12,
     turns: [
       npc("t1", "Amine (WhatsApp)", "واش خويا راك فارغ الليلة؟ نخرجو نتعشاو برا", "wach khouya rak faragh llila? nakherjou net3achaw barra", "Hey bro, free tonight? Let's go out for dinner", "Unvoweled text practice: واش / راك / نخرجو / نتعشاو"),
       user(
@@ -354,7 +356,7 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
     roleplayPrompt:
       "You run a cozy neighborhood حَانُوت in Algiers. Answer warmly using كَايْن / مَاكَايْنْش.",
     vocabFocus: ["حَانُوت", "خُبْز", "كَايْن", "مَاكَايْنْش", "شْحَال", "صَحَّا"],
-    sortOrder: 5,
+    sortOrder: 9,
     turns: [
       npc("t1", "Moul l-hanout", "السَّلَام خُويَا، مَرْحْبَا بْك، وَاش تَسْحَق؟", "ssalam khouya, mar7ba bik, wach tes7a9?", "Peace brother, welcome, what do you need?"),
       user(
@@ -364,10 +366,11 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
         "Peace, please is there warm bread right now?",
         [
           c("c1", "السَّلَام، تْعَيِّش كَايْن خُبْز سْخُون دُرْك؟", "ssalam, t3ayyech kayen khobz skhoun dourk?", "Peace, please is there warm bread right now?", true, "Super idiomatic! كَايْن + دُرْك is everyday hanout gold.", "t3"),
-          c("c2", "كَايْن خُبْز سْخُون عَنْدَك دُرْك، وَلَّا خْلَاص الْيُوم الصَّبَاح؟", "kayen khobz skhoun 3andek dourk, wella khlas lyoum sba7?", "Do you have warm bread right now, or did it run out this morning?", false, "Works, though adding السَّلَام and تْعَيِّش is essential Algiers politeness.", "t2b"),
-          c("c3", "فِيه خُبْز هَلَّق؟", "fih khobz halla9?", "Is there bread right now?", false, "Shami leak! Swap فِيه/هَلَّق for كَايْن/دُرْك."),
+          c("c2", "كَايْن خُبْز سْخُون عَنْدَك دُرْك، وَلَّا خْلَاص الْيُوم الصَّبَاح؟", "kayen khobz skhoun 3andek dourk, wella khlas lyoum sba7?", "Do you have warm bread right now, or did it run out this morning?", false, "Works, though adding السَّلَام and تْعَيِّش is essential Algiers politeness.", "t2_rec"),
+          c("c3", "فِيه خُبْز هَلَّق؟", "fih khobz halla9?", "Is there bread right now?", false, "Shami leak! Swap فِيه/هَلَّق for كَايْن/دُرْك.", "t3"),
         ]
       ),
+      npc("t2_rec", "Moul l-hanout", "السَّلَام خُويَا! قُول السَّلَام قْبَل، مَازَال كَايْن!", "ssalam khouya! 9oul ssalam 9bel, mazal kayen!", "Peace brother! Say peace first — there's still some!"),
       user(
         "t2b",
         "سْمَحْلِي، السَّلَام خُويَا، تْعَيِّش كَايْن خُبْز سْخُون؟",
@@ -431,7 +434,7 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
     roleplayPrompt:
       "You are a cheerful server at a traditional Algiers restaurant offering couscous, chorba, and bourek.",
     vocabFocus: ["كُسْكْسِي", "شُورْبَة", "بُورَاك", "بْلَا", "حَارّ", "بْنِين"],
-    sortOrder: 6,
+    sortOrder: 7,
     turns: [
       npc("t1", "Serveur", "مَرْحْبَا بْكُم! وَاش كَايْن الْيُوم؟ عَنْدْنَا كُسْكْسِي وَشُورْبَة وَبُورَاك.", "mar7ba bikoum! wach kayen lyoum? 3andna kousksi w chorba w bourek.", "Welcome! Today we have couscous, chorba, and bourek."),
       user(
@@ -497,7 +500,7 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
     roleplayPrompt:
       "You are an affectionate Algerian mother welcoming a guest into your home with endless hospitality.",
     vocabFocus: ["الْوَالِدَة", "دَار", "شَبْعَان", "شَابَّة", "رَبِّي يْخَلِّيك", "تَاعْكُم"],
-    sortOrder: 7,
+    sortOrder: 8,
     turns: [
       npc("t1", "Yasmine's Mom", "أَهْلًا بْك وْلِيدِي، مَرْحْبَا بْك فِي دَارْنَا! تَفْضَل ادْخُل.", "ahlan bik wlidi, mar7ba bik f darna! tfaDDel edkhoul.", "Welcome my son, welcome to our home! Please come in."),
       user(
@@ -563,7 +566,7 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
     roleplayPrompt:
       "You are a helpful Algiers pedestrian giving concise directions toward the metro station.",
     vocabFocus: ["سْمَحْلِي", "وِين", "الْمِيتْرُو", "قْرِيب", "بْعِيد", "نِيشَان"],
-    sortOrder: 8,
+    sortOrder: 5,
     turns: [
       user(
         "t1",
@@ -628,7 +631,7 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
     roleplayPrompt:
       "You are a caring Algerian pharmacist explaining dosing simply in Algiers Darja.",
     vocabFocus: ["فَارْمَاسِي", "رَاسِي يْضُرْنِي", "السْخَانَة", "دْوَا", "طْبِيب", "رَبِّي يْشَافِيك"],
-    sortOrder: 9,
+    sortOrder: 13,
     turns: [
       npc("t1", "Pharmacien", "مَرْحْبَا بْك خُويَا، وَاش بْك؟ خِير إِنْ شَاءَ اللَّه؟", "mar7ba bik khouya, wach bik? khir nchallah?", "Welcome brother, what's wrong? Everything okay God willing?"),
       user(
@@ -662,10 +665,11 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
         "Got it, understood — how much is it please?",
         [
           c("c1", "صَافِي فْهَمْت، شْحَال الْحْسَاب تْعَيِّش؟", "safi fhemt, ch7al l7sab t3ayyech?", "Got it, understood — how much is it please?", true, "Clear confirmation + polite payment check.", "t7"),
-          c("c2", "وَقْتَاش نَاخُد الدْوَا؟ قْبَل الْمَاكْلَة وَلَّا بَعْد الْمَاكْلَة؟", "wa9tach nakhoud ddwa? 9bel lmakla wella ba3d lmakla?", "When do I take the medicine? Before eating or after eating?", false, "Good check! Confirm the timing and ask the price next.", "t6b"),
-          c("c3", "أَدِّيش الدْوَا؟", "addich ddwa?", "How much is the medicine?", false, "Shami أَدِّيش leak — always شْحَال!"),
+          c("c2", "وَقْتَاش نَاخُد الدْوَا؟ قْبَل الْمَاكْلَة وَلَّا بَعْد الْمَاكْلَة؟", "wa9tach nakhoud ddwa? 9bel lmakla wella ba3d lmakla?", "When do I take the medicine? Before eating or after eating?", false, "Good check! Confirm the timing and ask the price next.", "t6_rec"),
+          c("c3", "أَدِّيش الدْوَا؟", "addich ddwa?", "How much is the medicine?", false, "Shami أَدِّيش leak — always شْحَال!", "t7"),
         ]
       ),
+      npc("t6_rec", "Pharmacien", "بَعْد الْمَاكْلَة خُويَا، بَاش مَا يْضُرَّكْش كَرْشَك.", "ba3d lmakla khouya, bach ma yDorrekch kerchek.", "After eating brother, so it doesn't upset your stomach."),
       user(
         "t6b",
         "مْرَّة الصَّبَاح وَمْرَّة فِي اللِّيل، صَحّ؟ شْحَال الْحْسَاب؟",
@@ -705,7 +709,7 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
     roleplayPrompt:
       "You are an energetic friend from Algiers planning a beach weekend in Tipaza using natural Darja.",
     vocabFocus: ["الْوِيكَاند", "رَاح نَرُوحُو", "الْبْحَر", "الْحَال سْخُون", "الطُّومُوبِيل", "إِنْ شَاءَ اللَّه"],
-    sortOrder: 10,
+    sortOrder: 11,
     turns: [
       npc("t1", "Meriem", "وَاش الْبْرُوقْرَام تَاع الْوِيكَاند؟ نَرُوحُو لَلْبْحَر فِي تِيبَازَا؟", "wach lprogram ta3 lweekend? nrou7ou l lb7ar f tipaza?", "What's the weekend plan? Shall we go to the beach in Tipaza?"),
       user(
@@ -715,10 +719,11 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
         "Awesome idea! When is the weather going to be hot?",
         [
           c("c1", "فِكْرَة هَايْلَة! وَقْتَاش غَادِي يْكُون الْحَال سْخُون؟", "fikra hayla! wa9tach ghadi ykoun l7al skhoun?", "Awesome idea! When is the weather going to be hot?", true, "Great Algiers weather grammar: غَادِي يْكُون + الْحَال سْخُون!", "t3"),
-          c("c2", "سَوْفَ نَذْهَب لَلْبَحْر فِي تِيبَازَا هَذَا الأُسْبُوع إِنْ شَاءَ اللَّه.", "sawfa nadhhab l lba7r f tipaza hada l'ousbou3 nchallah.", "We will go to the sea in Tipaza this week God willing.", false, "Fusha leak (سَوْفَ)! Switch to رَاح نَرُوحُو / غَادِي نَرُوحُو next.", "t2b"),
-          c("c3", "الطَّقْس شُوب؟", "TTa9s choub?", "Is the weather hot?", false, "Shami phrasing — Algiers always says الْحَال سْخُون!"),
+          c("c2", "سَوْفَ نَذْهَب لَلْبَحْر فِي تِيبَازَا هَذَا الأُسْبُوع إِنْ شَاءَ اللَّه.", "sawfa nadhhab l lba7r f tipaza hada l'ousbou3 nchallah.", "We will go to the sea in Tipaza this week God willing.", false, "Fusha leak (سَوْفَ)! Switch to رَاح نَرُوحُو / غَادِي نَرُوحُو next.", "t2_rec"),
+          c("c3", "الطَّقْس شُوب؟", "TTa9s choub?", "Is the weather hot?", false, "Shami phrasing — Algiers always says الْحَال سْخُون!", "t3"),
         ]
       ),
+      npc("t2_rec", "Meriem", "هَاهَا سَوْفَ؟ اهْدَر دَارْجَة خُويَا!", "haha sawfa? hder darja khouya!", "Haha 'sawfa'? Speak Darja brother!"),
       user(
         "t2b",
         "يَعْنِي رَاح نَرُوحُو لَلْبْحَر كِي يْكُون الْحَال سْخُون!",
@@ -782,7 +787,7 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
     roleplayPrompt:
       "You are Reda in Algiers chatting simply with a friend using Unit 02 core words: رَانِي, كَايْن, عَنْد-, نَحَبّ, مَاشِي, and مَا...ش.",
     vocabFocus: ["رَانِي", "عَنْدِي", "مَا عَنْدِيش", "مَاكَايْنْش", "مَاشِي", "نَحَبّ"],
-    sortOrder: 11,
+    sortOrder: 2,
     turns: [
       npc("t1", "Reda", "سَلَام! وِين رَاك؟ رَانِي هْنَا.", "ssalam! win rak? rani hna.", "Peace! Where are you? I'm here."),
       user(
@@ -836,7 +841,7 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
     roleplayPrompt:
       "You are Lina, an Algiers uni student talking casually about everyday routines using ن- / ن-...-و present tense.",
     vocabFocus: ["نَخْدَم", "نَقْرَا", "نَرُوحُو", "نَشْرْبُو", "كُلّ يُوم", "بْكَرِي"],
-    sortOrder: 12,
+    sortOrder: 3,
     turns: [
       npc("t1", "Lina", "وَاش رَاك؟ كُلّ يُوم تْجِي بْكَرِي لَلْجَامْعَة؟", "wach rak? koul youm tji bekri l ljam3a?", "How are you? Do you come early to uni every day?"),
       user(
@@ -890,7 +895,7 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
     roleplayPrompt:
       "You are Samir asking a friend how yesterday went in pure Algiers Darja past tense.",
     vocabFocus: ["الْبَارَح", "رُحْت", "كْلِيت", "شُفْت", "مَا رُحْتْش", "ضْحَكْنَا"],
-    sortOrder: 13,
+    sortOrder: 10,
     turns: [
       npc("t1", "Samir", "صَبَاح الْخِير! وَاش دَرْت الْبَارَح فِي اللِّيل؟", "sba7 lkhir! wach dert lbare7 f llil?", "Morning! What did you do last night?"),
       user(

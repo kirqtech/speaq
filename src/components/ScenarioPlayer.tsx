@@ -53,14 +53,46 @@ function BidiText({
   );
 }
 
+function hashSeed(str: string): number {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h >>> 0;
+}
+
+function shuffleChoicesDeterministically(
+  choices: ScenarioTurnChoice[],
+  seed: string
+): ScenarioTurnChoice[] {
+  const result = choices.slice();
+  let state = hashSeed(seed) || 1;
+  for (let i = result.length - 1; i > 0; i--) {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    const j = (state >>> 0) % (i + 1);
+    const tmp = result[i];
+    const swap = result[j];
+    if (tmp !== undefined && swap !== undefined) {
+      result[i] = swap;
+      result[j] = tmp;
+    }
+  }
+  return result;
+}
+
 export function ScenarioPlayer({
   scenarioId,
   dialectId,
+  harakatMode = "full",
   onExit,
   onInspectWord,
 }: {
   scenarioId: string;
   dialectId: TrackId;
+  harakatMode?: "adaptive" | "full" | "plain";
   onExit: () => void;
   onInspectWord?: (word: string) => void;
 }) {
@@ -77,12 +109,16 @@ export function ScenarioPlayer({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [turnIdx, setTurnIdx] = useState(0);
   const [selectedChoice, setSelectedChoice] = useState<ScenarioTurnChoice | null>(null);
-  const [showTranslations, setShowTranslations] = useState(true);
+  const [showTranslations, setShowTranslations] = useState(false);
   const [history, setHistory] = useState<
     Array<{ speaker: string; ar: string; plain: string; tr: string; en: string; isUser: boolean }>
   >([]);
-  const [showPlain, setShowPlain] = useState(false);
+  const [showPlain, setShowPlain] = useState(harakatMode === "plain");
   const transcriptEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setShowPlain(harakatMode === "plain");
+  }, [harakatMode]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -366,8 +402,15 @@ export function ScenarioPlayer({
               ) : null}
             </div>
 
-            {currentTurn?.choices?.map((ch) => {
+            {(currentTurn?.choices
+              ? shuffleChoicesDeterministically(
+                  currentTurn.choices,
+                  `${scenario.id}:${currentTurn.id}`
+                )
+              : []
+            ).map((ch) => {
               const picked = selectedChoice?.id === ch.id;
+              const choiceDisplay = hasHarakatFading && showPlain ? ch.plain : ch.ar;
               const rowClass = !selectedChoice
                 ? "border-[var(--border)] bg-[var(--panel)] hover:border-[var(--border-hover)] hover:bg-[var(--panel-raised)]"
                 : ch.isBest
@@ -381,13 +424,23 @@ export function ScenarioPlayer({
                   key={ch.id}
                   className={`flex items-start gap-2 rounded-[16px] border px-3.5 py-3 transition-colors ${rowClass}`}
                 >
-                  <button
-                    type="button"
-                    disabled={Boolean(selectedChoice)}
+                  <div
+                    role="button"
+                    tabIndex={selectedChoice ? -1 : 0}
+                    aria-disabled={Boolean(selectedChoice)}
                     onClick={() => {
                       if (!selectedChoice) setSelectedChoice(ch);
                     }}
-                    className="flex min-h-[44px] min-w-0 flex-1 flex-col items-start gap-1 border-0 bg-transparent p-0 text-left disabled:cursor-default"
+                    onKeyDown={(e) => {
+                      if (selectedChoice) return;
+                      if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                        e.preventDefault();
+                        setSelectedChoice(ch);
+                      }
+                    }}
+                    className={`flex min-h-[44px] min-w-0 flex-1 flex-col items-start gap-1 text-left ${
+                      selectedChoice ? "cursor-default" : "cursor-pointer"
+                    }`}
                   >
                     <div className="flex w-full items-center justify-between gap-2">
                       <span
@@ -397,7 +450,17 @@ export function ScenarioPlayer({
                         dir={textDir}
                         lang={htmlLang}
                       >
-                        <bdi dir={textDir}>{hasHarakatFading && showPlain ? ch.plain : ch.ar}</bdi>
+                        {onInspectWord ? (
+                          <ClickableArabic
+                            text={choiceDisplay}
+                            dir={textDir}
+                            lang={htmlLang}
+                            wordCharRegex={wordCharRegex}
+                            onInspect={onInspectWord}
+                          />
+                        ) : (
+                          <bdi dir={textDir}>{choiceDisplay}</bdi>
+                        )}
                       </span>
                       {selectedChoice && ch.isBest && (
                         <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--correct)]" />
@@ -406,20 +469,20 @@ export function ScenarioPlayer({
                         <XCircle className="h-4 w-4 shrink-0 text-[var(--error-strong)]" />
                       )}
                     </div>
+                    {showTranslit && ch.tr && ch.tr !== ch.ar && (
+                      <span className="text-[12px] text-[var(--text-soft)]">{ch.tr}</span>
+                    )}
                     {(selectedChoice || showTranslations) && (
                       <span className="text-[0.82rem] leading-snug text-[var(--muted)]">
                         <BidiText text={ch.en} dir={textDir} />
                       </span>
-                    )}
-                    {selectedChoice && showTranslit && ch.tr && ch.tr !== ch.ar && (
-                      <span className="text-[12px] text-[var(--text-soft)]">{ch.tr}</span>
                     )}
                     {selectedChoice && (picked || ch.isBest) && (
                       <span className="mt-1 text-[0.8rem] leading-relaxed text-[var(--text-soft)]">
                         <BidiText text={ch.feedback} dir={textDir} />
                       </span>
                     )}
-                  </button>
+                  </div>
                   <SpeakButton
                     text={ch.ar}
                     dialectId={dialectId}

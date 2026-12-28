@@ -150,7 +150,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t4b",
             "اسْمِي كُولِين، كَيْفَ حَالُكِ الْيَوْم؟",
             "ismi Colin, kayfa 7aaluki il-yawm?",
-            "My name is Colin, how are you today? (Fusha)",
+            "My name is Colin, how are you today?",
             false,
             "Fusha leak! كَيْفَ حَالُكِ sounds textbook-stiff in a coworking space; always say كِيفِك؟."
           ),
@@ -190,7 +190,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t6b",
             "لَا أَفْهَمُ مَاذَا تَقُولِينَ الْآن.",
             "laa afhamu maadhaa taqooleena al-aan.",
-            "I do not understand what you are saying now. (Fusha)",
+            "I do not understand what you are saying now.",
             false,
             "Too formal! Replace لَا أَفْهَمُ مَاذَا with مَا فْهِمْت / شْوَيّ شْوَيّ."
           ),
@@ -252,7 +252,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t2b",
             "شُكْراً كْتِير، أُرِيدُ قَهْوَةً مِنْ فَضْلِكَ الْآن.",
             "shukran kteer, ureedo qahwatan min faDlika al-aan.",
-            "Thanks a lot, I want a coffee please now. (Fusha)",
+            "Thanks a lot, I want a coffee please now.",
             false,
             "Pure Fusha! In a Hamra café always use بِدِّي and لَوْ سَمَحْت.",
             "t2_rec"
@@ -300,7 +300,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t4b",
             "سْمَحْلِي، كَايِن مَا بَارِد عَنْدَك هْنَا؟",
             "sma7li, kaayin ma baarid 3andak hna?",
-            "Excuse me, is there cold water here? (Algerian)",
+            "Excuse me, is there cold water here?",
             false,
             "Dialect leak! كَايِن is Algerian Darja — Shami uses فِيه (fee)."
           ),
@@ -347,7 +347,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t6c",
             "لَيْسَ هُنَاكَ مُشْكِلَة، شُكْراً.",
             "laysa hunaaka mushkila, shukran.",
-            "There is no problem, thank you. (Fusha)",
+            "There is no problem, thank you.",
             false,
             "Replace Fusha لَيْسَ هُنَاكَ with crisp spoken مَا فِيه مُشْكِلِة."
           ),
@@ -400,7 +400,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t2b",
             "السَّلَام عَلَيْكُم، أَذْهَبُ إِلَى الشَّارِعِ الرَّئِيسِي. كَمِ السِّعْرُ مِنْ فَضْلِك؟",
             "as-salaamu 3alaykum, adhhabu ila sh-shaari3 ir-ra2eesi. kam is-si3ru min faDlik?",
-            "Peace be upon you, I am going to the main street. What is the price please? (Fusha)",
+            "Peace be upon you, I am going to the main street. What is the price please?",
             false,
             "Sounds like a news broadcast — drivers expect عَ + place and أَدِّيش الْأُجْرَة؟."
           ),
@@ -408,7 +408,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t2c",
             "شْحَال لَبْسَك الْيُوم؟ مَرْحَبَا خُويَا، كِيفَاش رَاك دُرْك؟",
             "sh7aal labsak il-yoom? mar7aba khouya, keefaash raak durk?",
-            "How much is your outfit today? Hi bro, how are you now? (Algerian)",
+            "How much is your outfit today? Hi bro, how are you now?",
             false,
             "Wrong dialect (شْحَال is Algerian) and wrong topic! Ask أَدِّيش الْأُجْرَة؟."
           ),
@@ -488,7 +488,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t6b",
             "قَفْ هُنَا مِنْ فَضْلِكَ وَشُكْراً جَزِيلاً عَلَى التَّوْصِيلِ الْجَمِيلِ.",
             "qif huna min faDlika wa shukran jazeelan 3ala t-tawSeel il-jameel.",
-            "Halt here please and thank you very much for the lovely ride. (Fusha)",
+            "Halt here please and thank you very much for the lovely ride.",
             false,
             "Way too stiff — use وَقِّف هُون."
           ),
@@ -588,7 +588,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t4b",
             "مَشِي، طَعْمُهُ لَذِيذٌ جِدّاً وَفِي قِمَّةِ الرَّوْعَةِ.",
             "mashi, Ta3muhu ladheedhun jiddan wa fee qimmati r-raw3a.",
-            "Okay, its taste is very delicious and at the height of greatness. (Fusha)",
+            "Okay, its taste is very delicious and at the height of greatness.",
             false,
             "Too bookish (لَذِيذٌ جِدّاً) and misses the صَحَّتِين → عَلَى قَلْبِك echo."
           ),
@@ -696,7 +696,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t2c",
             "لَيْسَ عِنْدِي أُسْرَة هُنَا فِي الْبَلَدِ، كُلُّهُمْ فِي أَلْمَانْيَا.",
             "laysa 3indi usra huna fil-balad, kulluhum fee almaanya.",
-            "I do not have family here in the country, all of them are in Germany. (Fusha)",
+            "I do not have family here in the country, all of them are in Germany.",
             false,
             "Too stiff! Spoken Shami says مَا عِنْدِي أَهِل هُون."
           ),
@@ -727,7 +727,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t4b",
             "إِيه خُويَا، الطُّومُوبِيل تَاعِي! رَانِي عَايَش هْنَا قْرِيب بَزَّاف.",
             "ee khouya, iT-Toomoobeel taa3i! raani 3aayesh hna 2reeb bizzaaf.",
-            "Yes bro, the car is mine! I live right here very close. (Algerian)",
+            "Yes bro, the car is mine! I live right here very close.",
             false,
             "Algerian leak! Both الطُّومُوبِيل and تَاعِي are Maghrebi — in Shami say السَّيَّارَة تَبَعِي."
           ),
@@ -827,7 +827,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t2b",
             "لَمْ آتِ أَمْسِ لِأَنَّنِي كُنْتُ مَشْغُولاً فِي الْعَمَلِ طَوَالَ الْيَوْمِ.",
             "lam aati amsi li2annani kuntu mashghoolan fil-3amal Tawaal al-yawm.",
-            "I did not come yesterday because I was busy at work all day. (Fusha)",
+            "I did not come yesterday because I was busy at work all day.",
             false,
             "Never use لَمْ + verb or أَمْسِ with a friend — use مَا إِجِيت and مْبَارِح."
           ),
@@ -835,7 +835,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t2c",
             "سْمَحْلِي خُويَا، مَا رُحْتْش بَارِح خَاطَر كُنْت مَشْغُول بَزَّاف.",
             "sma7li khouya, ma ru7tsh baari7 khaaTir kunt mashghool bizzaaf.",
-            "Sorry bro, I didn't go yesterday because I was super busy. (Algerian)",
+            "Sorry bro, I didn't go yesterday because I was super busy.",
             false,
             "Algerian circumfix -ش! Shami negates past strictly with مَا + verb (مَا رِحْت)."
           ),
@@ -866,7 +866,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t4b",
             "أَنَا رَاحْت عَ الْمَكْتَب الصُّبْح بَكِّير وَشَافْت صَاحْبِي هُنَاك قْبَل الضُّهُر.",
             "ana raa7t 3al-maktab iS-Sub7 bakkeer w shaaft Saa7bi hunaak 2abl iD-Duhr.",
-            "I went to the office early morning and saw my friend there before noon (unshortened vowel error).",
+            "I went to the office early morning and saw my friend there before noon.",
             false,
             "Remember hollow vowel shortening! 'I went / I saw' shrink to رِحْت / شِفْت (or ru7t / shuft)."
           ),
@@ -974,7 +974,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t2c",
             "مَاذَا حَدَثَ مَعَكِ الْيَوْم؟ هَلْ أَنْتِ بِخَيْرٍ؟",
             "maadhaa 7adatha ma3aki al-yawm? hal anti bikhayrin?",
-            "What happened with you today? Are you well? (Fusha)",
+            "What happened with you today? Are you well?",
             false,
             "Too stiff between friends — use شَبِك؟ or مَالِك؟."
           ),
@@ -1105,7 +1105,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t2b",
             "لَأ، سَوْفَ لَا أَذْهَبُ مَعَكُمْ يَوْمَ الْجُمْعَة، أَنَا مَشْغُولٌ جِدّاً فِي الْبَيْت.",
             "la2, sawfa laa adhhabu ma3akum yawm al-jum3a, ana mashghoolun jiddan fil-bayt.",
-            "No, I shall not go with you on Friday, I am very busy at home. (Fusha)",
+            "No, I shall not go with you on Friday, I am very busy at home.",
             false,
             "Double miss: blunt refusal AND Fusha سَوْفَ! Use مَا رَح قْدَر / مُرْتَبِط."
           ),
@@ -1113,7 +1113,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t2c",
             "آسِف، الْجُمْعَة رَح بْرُوح مَع الْأَهِل بْسُرْعَة وَمَا بِقْدَر أَشُوفَك الْيُوم.",
             "aasif, il-jum3a ra7 broo7 ma3 il-ahil bsur3a w ma bi2dar ashoofak il-yoom.",
-            "Sorry, Friday I will go (wrong ب after رَح) with family quickly and can't see you.",
+            "Sorry, Friday I will go with family quickly and can't see you.",
             false,
             "Never keep بـ after رَح! Say رَح رُوح, not رَح بْرُوح."
           ),
@@ -1144,7 +1144,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t4b",
             "الْحَال سْخُون بَزَّاف الْيُوم وَالشَّمْس قْوِيَّة بَزَّاف بَرَّا يَا خُويَا.",
             "il-7aal skhoon bizzaaf il-yoom wish-shams 2wiyye bizzaaf barra ya khouya.",
-            "The weather is very hot today and the sun is super strong outside bro. (Algerian)",
+            "The weather is very hot today and the sun is super strong outside bro.",
             false,
             "Algerian leak! Shami uses الْجَوّ شُوب (not الْحَال سْخُون) and كْتِير (not بَزَّاف)."
           ),
@@ -1252,7 +1252,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t2c",
             "آسِف، أَنَا كِنْت نَاسِي الْهَاتِف بَسّ لَمْ أَرُدّ عَلَيْكِ أَمْسِ أَوِ الْيَوْم.",
             "aasif, ana kint naasi al-haatif bas lam arudd 3alayki amsi aw al-yawm.",
-            "Sorry, I forgot the phone but I did not reply to you yesterday or today. (Fusha leak)",
+            "Sorry, I forgot the phone but I did not reply to you yesterday or today.",
             false,
             "Swap Fusha لَمْ أَرُدّ for spoken مَا رَدِّيت."
           ),
@@ -1283,7 +1283,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t4b",
             "عَنْجَدّ؟ الْمَقْهَى الَّذِي كَانَ هُنَاكَ جَيِّدٌ جِدّاً وَأَنَا أُحِبُّ الْقَهْوَةَ فِيهِ.",
             "3anjadd? il-ma2ha alladhi kaana hunaaka jayyidun jiddan wa ana u7ibbu il-qahwata feeh.",
-            "Really? The café that was there was very good and I like the coffee in it. (Fusha)",
+            "Really? The café that was there was very good and I like the coffee in it.",
             false,
             "Avoid Fusha الَّذِي and جَيِّد in WhatsApp Shami — always يَلِّي and مْنِيح / حِلُو!"
           ),
@@ -1383,7 +1383,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t2b",
             "مَرْحَبَا يَا دُكْتُور، عِنْدِي صُدَاعٌ شَدِيدٌ وَأَلَمٌ كَبِيرٌ فِي الْحَلْقِ مُنْذُ أَمْسِ.",
             "mar7aba ya duktoor, 3indi Sudaa3un shadeedun wa alamun kabeerun fil-7alqi mundhu amsi.",
-            "Hello doctor, I have a severe headache and big pain in the throat since yesterday. (Fusha)",
+            "Hello doctor, I have a severe headache and big pain in the throat since yesterday.",
             false,
             "Way too formal for a neighborhood pharmacy — locals say رَاسِي بْيُوجَعْنِي and حَلْقِي بْيُوجَعْنِي."
           ),
@@ -1391,7 +1391,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t2c",
             "صَحِّيت خُويَا، رَاسِي يْضُرْنِي بَزَّاف الْيُوم وَعَنْدِي السْخَانَة.",
             "sa77it khouya, raasi yDorni bizzaaf il-yoom w 3andi is-skhaana.",
-            "Thanks bro, my head hurts a lot today and I have a fever. (Algerian)",
+            "Thanks bro, my head hurts a lot today and I have a fever.",
             false,
             "Algerian leak! Switch back to Shami بْيُوجَعْنِي, حَرَارَة, and كْتِير."
           ),
@@ -1422,7 +1422,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t4b",
             "مَعْلِش يَا دُكْتُور، أَدِّيش سِعْر هَاد دَوَا عَشَان أَشْتَرِيه هَلَّق؟",
             "ma3lish ya duktoor, 2addeesh si3r haad dawa 3ashaan ashtareeh halla2?",
-            "Excuse me doctor, how much is this medicine so I can buy it now? (missing إِلْـ)",
+            "Excuse me doctor, how much is this medicine so I can buy it now?",
             false,
             "Tiny grammar slip: always keep إِلْـ after هَاد when pointing to a specific noun (هَاد الدَّوَا)."
           ),
@@ -1469,7 +1469,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t6c",
             "أُرِيدُ أَنْ أَدْفَعَ بِالْبِطَاقَةِ الْمَصْرِفِيَّةِ مِنْ فَضْلِكَ.",
             "ureedu an adfa3a bil-biTaaqa al-maSrafiyya min faDlika.",
-            "I want to pay by bank card, please. (Fusha)",
+            "I want to pay by bank card, please.",
             false,
             "Fusha leak! Simply say بِطَاقَة لَوْ سَمَحْت or بِدِّي ادْفَع بِطَاقَة."
           ),
@@ -1524,7 +1524,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t2b",
             "وَلَّه رَانِي نَشْرَب قَهْوَة وَنَخْدَم شْوِيَّة دُرْك.",
             "walla raani nashrab 9ahwa w nakhdam shwiyya durk.",
-            "Honestly I'm drinking coffee and working a bit now. (Algerian)",
+            "Honestly I'm drinking coffee and working a bit now.",
             false,
             "Algerian leak! Swap رَانِي نـ and دُرْك for Shami عَم بَشْرَب and هَلَّق.",
             "t2_rec"
@@ -1677,7 +1677,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t2b",
             "شُكْراً كْتِير، هُنَاكَ غُرْفَةٌ كَبِيرَةٌ وَمَطْبَخٌ جَمِيلٌ فِي الْبَيْتِ الْجَدِيدِ.",
             "shukran kteer, hunaaka ghurfatun kabeeratun wa maTbakhun jameelun fil-bayt il-jadeed.",
-            "Thanks a lot, there is a big room and a nice kitchen in the new house. (Fusha)",
+            "Thanks a lot, there is a big room and a nice kitchen in the new house.",
             false,
             "Too stiff! Use فِيه and echo مَبْرُوك with اللَّه يْبَارِك فِيكِي.",
             "t2_rec"
@@ -1726,7 +1726,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t4b",
             "أَذْهَبُ إِلَى الْمَكْتَبِ فِي الصَّبَاحِ ثُمَّ أَسْتَرِيحُ فِي الْبَيْتِ.",
             "adhhabu ila l-maktabi fiS-Sabaa7 thumma astaree7u fil-bayt.",
-            "I go to the office in the morning then I rest at home. (Fusha)",
+            "I go to the office in the morning then I rest at home.",
             false,
             "Swap أَذْهَبُ إِلَى for natural spoken بَطْلَع عَ / بْرُوح عَ.",
             "t5"
@@ -1759,7 +1759,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t6b",
             "مَا مَشْغُول بُكْرَا، بَسّ مَا عِنْدِي وَقْت نْطْبُخ سَوَا بِالْمَطْبَخ.",
             "ma mashghool bukra, bas ma 3andi wa2t nTbukh sawa bil-maTbakh.",
-            "Not busy tomorrow (wrong مَا), but I have no time to cook together in the kitchen.",
+            "Not busy tomorrow, but I have no time to cook together in the kitchen.",
             false,
             "Use مِش before adjectives (مِش مَشْغُول) — and that contradicts 'I have no time'!",
             "t7"
@@ -1814,7 +1814,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t2b",
             "السَّلَام عَلَيْكُم، لَدَيَّ حَجْزٌ بِاسْمِي وَهَذَا جَوَازُ السَّفَرِ تَفَضَّلْ.",
             "as-salaamu 3alaykum, ladayya 7ajzun b-ismi wa haadha jawaaz is-safar tafaDDal.",
-            "Peace be upon you, I have a reservation under my name and here is the passport. (Fusha)",
+            "Peace be upon you, I have a reservation under my name and here is the passport.",
             false,
             "Switch formal لَدَيَّ to spoken عِنْدِي!",
             "t2_rec"
@@ -1823,7 +1823,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t2c",
             "سَلَام خُويَا، الْبَاسْبُور تَاعِي هَاوَا وَعَنْدِي رِيزِيرْفَاسْيُون.",
             "salaam khouya, il-baasboor taa3i haawa w 3andi reezerfaasyoon.",
-            "Peace bro, here's my passport and I have a reservation. (Algerian)",
+            "Peace bro, here's my passport and I have a reservation.",
             false,
             "Algerian leak! Shami uses جَوَاز سَفَرِي and تَبَعِي (not تَاعِي).",
             "t2_rec"
@@ -1863,7 +1863,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t4b",
             "سْمَحْلِي خُويَا، وَذَّرْت السُّوفِيت تَاعِي بِالْمَطَار، تْقَدْر تْعَاوِنِّي دُرْك؟",
             "sma7li khouya, waddart is-sooveet taa3i bil-maTaar, t2edr t3aawinni durk?",
-            "Excuse me bro, I lost my bag at the airport, can you help me now? (Algerian)",
+            "Excuse me bro, I lost my bag at the airport, can you help me now?",
             false,
             "Algerian leak! Use ضَيَّعْت (lost), الشَّنْتَايَة (suitcase), and تْسَاعِدْنِي (help me).",
             "t4_rec"
@@ -1903,7 +1903,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
             "t6b",
             "أَسْوَدِة وَكْبِير! يَسْلَمُو كْتِير عَ الْمُسَاعَدِة، بْسُرْعَة بْرِنّ عَ الشُّرْطَة كَمَان.",
             "aswade w kbeer! yislamu kteer 3al-musaa3ade, bsur3a brinn 3ash-shurTa kamaan.",
-            "Black (wrong form) and big (m)! Thanks a lot for the help, I'll quickly call the police too.",
+            "Black and big (m)! Thanks a lot for the help, I'll quickly call the police too.",
             false,
             "Remember the color pattern أَفْعَل → فَعْلَا: feminine of أَسْوَد is سُودَا, and شَنْتَايَة is feminine!",
             "t7"
