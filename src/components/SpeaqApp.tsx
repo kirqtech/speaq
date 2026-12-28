@@ -276,6 +276,12 @@ export function SpeaqApp() {
     const html = document.documentElement;
     if (user && prefsSynced) {
       persistDialectPreference(prefs.activeDialect);
+      try {
+        localStorage.setItem("speaq_arabic_font", prefs.arabicFont);
+        localStorage.setItem("speaq_arabic_size", prefs.arabicSize);
+      } catch {
+        // ignore storage errors
+      }
     }
     html.classList.remove("font-modern", "font-classical", "font-display");
     html.classList.add(`font-${prefs.arabicFont}`);

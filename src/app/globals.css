@@ -320,6 +320,21 @@ html.font-display {
   --arabic-scale: 0.96;
 }
 
+/* Normalize Amiri (400/700 only) weight jumps across Arabic helpers */
+@layer utilities {
+  html.font-classical .arabic-inline,
+  html.font-classical .arabic-reading,
+  html.font-classical .arabic-display {
+    font-weight: 400;
+  }
+
+  html.font-classical .arabic-inline.font-bold,
+  html.font-classical .arabic-reading.font-bold,
+  html.font-classical .arabic-display.font-bold {
+    font-weight: 700;
+  }
+}
+
 @layer base {
   *,
   *::before,
@@ -394,6 +409,7 @@ html.font-display {
 
   [lang^="ar"] {
     font-family: var(--font-arabic);
+    font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
     unicode-bidi: isolate;
   }
 
@@ -1208,6 +1224,7 @@ html[data-kb-open="true"] .thumb-dock {
 
 .arabic-inline {
   font-family: var(--font-arabic);
+  font-size: calc(1em * var(--arabic-scale));
   line-height: 1.65;
   font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
   direction: rtl;
@@ -1216,6 +1233,7 @@ html[data-kb-open="true"] .thumb-dock {
 
 .arabic-reading {
   font-family: var(--font-arabic);
+  font-size: calc(1em * var(--arabic-scale));
   line-height: 1.88;
   font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
   direction: rtl;
@@ -1599,6 +1617,8 @@ html[data-kb-open="true"] .main-pb-mobile {
   color: transparent;
   -webkit-text-fill-color: transparent;
   text-shadow: none;
+  padding-block: 0.22em;
+  margin-block: -0.22em;
 }
 
 .arabic-letter.is-wrong,
@@ -1669,7 +1689,7 @@ html[data-kb-open="true"] .main-pb-mobile {
 
 .prompt-hint.is-arabic {
   font-family: var(--font-arabic);
-  font-size: 1.05rem;
+  font-size: calc(1.05rem * var(--arabic-scale));
   font-weight: 600;
   letter-spacing: 0;
 }
@@ -1707,7 +1727,7 @@ html[data-kb-open="true"] .main-pb-mobile {
   align-items: center;
   color: var(--next);
   font-family: var(--font-arabic);
-  font-size: 1.2rem;
+  font-size: calc(1.2rem * var(--arabic-scale));
   font-weight: 500;
   font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
   line-height: 1.65;
@@ -1735,10 +1755,16 @@ html[data-kb-open="true"] .main-pb-mobile {
   animation: fade-up 180ms ease both;
 }
 
-.review-line code {
+.review-line code:not(.arabic-inline) {
   color: var(--text);
   font-family: var(--font-ui);
   font-size: 0.82rem;
+}
+
+.review-line code.arabic-inline {
+  color: var(--text);
+  font-family: var(--font-arabic);
+  font-size: calc(1.05rem * var(--arabic-scale));
 }
 
 .word-feedback-pill {

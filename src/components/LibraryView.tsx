@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, BookOpen, CheckCircle2, ChevronDown, GitCompare, Loader2, Network, Swords } from "lucide-react";
 import type { PassageLine, PassageQuestion } from "@/db/schema";
 import { applyHarakatStage } from "@/lib/arabic/translit";
-import { splitScriptSegments } from "@/lib/bidi";
 import { friendlyPassageFormat, friendlyVerbTense, splitCulturalNote } from "@/lib/copy";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
-import type { TextDirection, TrackId } from "@/lib/languages/types";
+import type { TrackId } from "@/lib/languages/types";
+import { BidiText } from "./BidiText";
 import { ClickableArabic } from "./ClickableArabic";
 import { SpeakButton } from "./SpeakButton";
 
@@ -49,34 +49,6 @@ interface ContrastDTO {
   algerianTr: string;
   english: string;
   trapNote: string;
-}
-
-function BidiText({
-  text,
-  className = "",
-  dir = "rtl",
-}: {
-  text: string;
-  className?: string;
-  dir?: TextDirection;
-}) {
-  const cleaned = text.replace(/`([^`]+)`/g, "$1");
-  const segments = splitScriptSegments(cleaned, dir);
-  return (
-    <span dir="ltr" className={className} style={{ unicodeBidi: "isolate" }}>
-      {segments.map((seg, i) =>
-        seg.isRtl ? (
-          <bdi key={i} dir="rtl" lang="ar" className="arabic-inline px-[0.12em]">
-            {seg.text}
-          </bdi>
-        ) : (
-          <bdi key={i} dir="ltr">
-            {seg.text}
-          </bdi>
-        )
-      )}
-    </span>
-  );
 }
 
 const HARAKAT_LABELS: Record<0 | 1 | 2, string> = {
@@ -786,7 +758,7 @@ export function LibraryView({
                             : "text-[11px] font-medium uppercase tracking-[0.1em] text-[var(--muted)]"
                         }
                       >
-                        {pronounLabel ?? pronoun}
+                        <BidiText text={pronounLabel ?? pronoun} dir={textDir} />
                       </div>
                       {showFormTr && (
                         <div className="mt-0.5 text-[0.82rem] text-[var(--accent-strong)]">
