@@ -9,14 +9,14 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     id: "alg-l481", skill: "algerian-u00-s1", kind: "word", ar: "حَاجَة", tr: ["7aja", "haja", "7adja"],
     en: "thing / something", de: "Sache / etwas", pos: "noun", root: "ح-و-ج", gender: "f",
     literalGloss: "a need / a thing",
-    exAr: "هَذِي حَاجَة مْلِيحَة بَزَّاف.", exTr: "hadi 7aja mli7a bezzaf.", exEn: "This is a really good thing.",
+    exAr: "سْلَام، حَاجَة مَعَ كْتَاب.", exTr: "slam, 7aja m3a ktab.", exEn: "Hi, something with a book.",
     notes: "Arabizi `7` = ح: crisp breathy 'h' deep in the throat, stronger than English 'h'."
   },
   {
     id: "alg-l482", skill: "algerian-u00-s1", kind: "word", ar: "عَسَل", tr: ["3sel", "3asal", "asel"],
     en: "honey", de: "Honig", pos: "noun", root: "ع-س-ل", gender: "m",
     literalGloss: "honey",
-    exAr: "عَنْدْنَا عَسَل طَبِيعِي فِي الدَّار.", exTr: "3andna 3sel Tabi3i f ddar.", exEn: "We have natural honey at home.",
+    exAr: "عَسَل مَعَ شِي، بْالصَّحَّة!", exTr: "3sel m3a chi, bSSa77a!", exEn: "Honey with something, enjoy!",
     notes: "Arabizi `3` = ع: a tight squeezed throat sound. Darja trims the first vowel into crisp `3sel`."
   },
   {
@@ -37,7 +37,7 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     id: "alg-l485", skill: "algerian-u00-s1", kind: "word", ar: "غَلْطَة", tr: ["ghalTa", "8alta", "ghalta"],
     en: "mistake / error", de: "Fehler / Irrtum", pos: "noun", root: "غ-ل-ط", gender: "f",
     literalGloss: "an error / slip",
-    exAr: "سْمَحْلِي، هَذِي غَلْطَة صْغِيرَة.", exTr: "sma7li, hadi ghalTa sghira.", exEn: "Sorry, that's a small mistake.",
+    exAr: "مَا عْلِيش، غَلْطَة مَعَ النَّاس.", exTr: "ma 3lich, ghalTa m3a nnas.", exEn: "No worries, a mistake with people.",
     notes: "Arabizi `gh` (sometimes `8`) = غ: gargled French 'r' sound."
   },
   {
@@ -74,21 +74,21 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     id: "alg-l490", skill: "algerian-u00-s2", kind: "word", ar: "ظُلْمَة", tr: ["Zoulma", "Dalma", "dolma"],
     en: "darkness / dark", de: "Dunkelheit / Finsternis", pos: "noun", root: "ظ-ل-م", gender: "f",
     literalGloss: "darkness",
-    exAr: "فِي اللِّيل كَايْن ظُلْمَة هْنَا.", exTr: "f llil kayen Zoulma hna.", exEn: "At night it's dark here.",
+    exAr: "ظُلْمَة فِي اللِّيل، مَا عْلِيش.", exTr: "Zoulma f llil, ma 3lich.", exEn: "Darkness at night, no worries.",
     notes: "Capital `Z` = emphatic ظ: heavy 'z/th' — in everyday Algiers speech it often merges with emphatic ض (`Dalma`)."
   },
   {
     id: "alg-l491", skill: "algerian-u00-s2", kind: "word", ar: "كْتَاب", tr: ["ktab", "ketab", "ktabb"],
     en: "book", de: "Buch", pos: "noun", root: "ك-ت-ب", gender: "m",
     literalGloss: "book",
-    exAr: "هَذَا كْتَاب جْدِيد وَمْلِيح.", exTr: "hada ktab jdid w mli7.", exEn: "This is a new and good book.",
+    exAr: "كْتَاب عْلَى طْرِيق، يْعَيِّشَك.", exTr: "ktab 3la Tri9, y3aychek.", exEn: "A book on the road, please.",
     notes: "Textbook Darja vowel drop: classical *kitab* squeezes down to one punchy syllable `ktab`."
   },
   {
     id: "alg-l492", skill: "algerian-u00-s2", kind: "word", ar: "بْلَاد", tr: ["blad", "bilad", "bled"],
     en: "country / hometown", de: "Land / Heimatstadt", pos: "noun", root: "ب-ل-د", gender: "f",
     literalGloss: "homeland / country",
-    exAr: "هَذِي بْلَاد شَابَّة بَزَّاف.", exTr: "hadi blad chabba bezzaf.", exEn: "This is a really beautiful country.",
+    exAr: "مْرَحْبَا فِي بْلَاد النَّاس!", exTr: "mer7ba f blad nnas!", exEn: "Welcome to the people's country!",
     notes: "Classical *bilad* shrinks to `blad` (`bled`) — feminine noun, so adjectives take `-a`."
   },
 
@@ -97,35 +97,35 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     id: "alg-l493", skill: "algerian-u00-s3", kind: "word", ar: "النَّاس", tr: ["nnas", "ennas", "nas"],
     en: "the people / everyone", de: "die Leute / Menschen", pos: "noun", root: "أ-ن-س", gender: "pl",
     literalGloss: "the people",
-    exAr: "النَّاس هْنَا مْلَاح بَزَّاف.", exTr: "nnas hna mla7 bezzaf.", exEn: "The people here are really nice.",
+    exAr: "مْرَحْبَا، النَّاس فِي اللِّيل.", exTr: "mer7ba, nnas f llil.", exEn: "Welcome, the people at night.",
     notes: "Sun letter ن swallows the `l` of `el-` and doubles cleanly: `el-nas` → `nnas`."
   },
   {
     id: "alg-l494", skill: "algerian-u00-s3", kind: "word", ar: "الْوَقْت", tr: ["lwa9t", "elwa9t", "lwaqt"],
     en: "the time", de: "die Zeit", pos: "noun", root: "و-ق-ت", gender: "m",
     literalGloss: "the time",
-    exAr: "الْوَقْت دُرْك مْلِيح.", exTr: "lwa9t dourk mli7.", exEn: "The time right now is good.",
+    exAr: "الْوَقْت فِي اللِّيل، مَا عْلِيش.", exTr: "lwa9t f llil, ma 3lich.", exEn: "The time at night, no worries.",
     notes: "Moon letter و keeps a crisp `l-` right in front: `l-wa9t` (no doubling)."
   },
   {
     id: "alg-l495", skill: "algerian-u00-s3", kind: "word", ar: "الصُّبْح", tr: ["SSoub7", "SSob7", "ssob7"],
     en: "the morning / early morning", de: "der Morgen / frühmorgens", pos: "noun", root: "ص-ب-ح", gender: "m",
     literalGloss: "the morning / dawn",
-    exAr: "الصُّبْح الْحَال بَارَد شْوِيَّة.", exTr: "SSoub7 l7al bared chwiya.", exEn: "In the early morning the weather is a bit cool.",
+    exAr: "سْلَام فِي الصُّبْح، مْرَحْبَا!", exTr: "slam f SSoub7, mer7ba!", exEn: "Hi in the morning, welcome!",
     notes: "Sun letter ص assimilates `el-`: say `SSoub7` with a strong doubled emphatic `S`."
   },
   {
     id: "alg-l496", skill: "algerian-u00-s3", kind: "word", ar: "الطَّاكْسِي", tr: ["TTaksi", "ttaxi", "taksi"],
     en: "the taxi", de: "das Taxi", pos: "noun", gender: "m",
     literalGloss: "the taxi",
-    exAr: "الطَّاكْسِي رَاهُو قُدَّام الْبَاب.", exTr: "TTaksi rahou 9oudam lbab.", exEn: "The taxi is right in front of the door.",
+    exAr: "الطَّاكْسِي فِي اللِّيل، يْعَيِّشَك.", exTr: "TTaksi f llil, y3aychek.", exEn: "The taxi at night, please.",
     notes: "Even French loans follow sun-letter assimilation! `el-taksi` turns into `TTaksi`."
   },
   {
     id: "alg-l497", skill: "algerian-u00-s3", kind: "word", ar: "اللِّيل", tr: ["llil", "ellil", "lil"],
     en: "the night", de: "die Nacht", pos: "noun", root: "ل-ي-ل", gender: "m",
     literalGloss: "the night",
-    exAr: "فِي اللِّيل الْبْلَاصَة تْرَانْكِيل.", exTr: "f llil lblaSa trankil.", exEn: "At night the place is quiet.",
+    exAr: "سْلَام فِي اللِّيل، مَا عْلِيش.", exTr: "slam f llil, ma 3lich.", exEn: "Hi at night, no worries.",
     notes: "Doubled `ll` in `llil` — hold the `l` slightly longer than plain `lil`."
   },
 
@@ -134,42 +134,42 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     id: "alg-l498", skill: "algerian-u00-s4", kind: "word", ar: "مَعَ", tr: ["m3a", "ma3a", "mea"],
     en: "with", de: "mit", pos: "prep",
     literalGloss: "with",
-    exAr: "أَنَا مَعَ خُويَا فِي الْقَهْوَة.", exTr: "ana m3a khouya f l9ahwa.", exEn: "I'm with my brother at the cafe.",
+    exAr: "النَّاس مَعَ الطَّاكْسِي فِي اللِّيل.", exTr: "nnas m3a TTaksi f llil.", exEn: "The people with the taxi at night.",
     notes: "Essential standalone glue word! Attaches pronouns smoothly: `m3aya` (with me), `m3ak` (with you)."
   },
   {
     id: "alg-l499", skill: "algerian-u00-s4", kind: "word", ar: "شِي", tr: ["chi", "chiy", "shi"],
     en: "thing / some-", de: "Sache / Ding / etwas", pos: "particle",
     literalGloss: "thing",
-    exAr: "كُلّ شِي مْلِيح الْحَمْدُ لِلَّه.", exTr: "koul chi mli7 l7amdoullah.", exEn: "Everything is good, thank God.",
+    exAr: "شِي مَعَ عَسَل، بْالصَّحَّة!", exTr: "chi m3a 3sel, bSSa77a!", exEn: "Something with honey, enjoy!",
     notes: "Powers `koul chi` (everything) and forms the closing `-ch` of Algerian `ma...ch` negation!"
   },
   {
     id: "alg-l500", skill: "algerian-u00-s4", kind: "word", ar: "مِن", tr: ["men", "min", "m"],
     en: "from / of / since", de: "von / aus / seit", pos: "prep",
     literalGloss: "from",
-    exAr: "أَنَا مِن دْزَايَر.", exTr: "ana men dzayer.", exEn: "I'm from Algiers/Algeria.",
+    exAr: "النَّاس مِن بْلَاد، مْرَحْبَا!", exTr: "nnas men blad, mer7ba!", exEn: "People from a country, welcome!",
     notes: "In rapid Algiers speech often clips right down to `m-` before `l-` (`mel dar` = from home)."
   },
   {
     id: "alg-l501", skill: "algerian-u00-s4", kind: "word", ar: "فِي", tr: ["fi", "f", "fee"],
     en: "in / at / inside", de: "in / bei / an", pos: "prep",
     literalGloss: "in",
-    exAr: "حْنَا فِي السُّونْتْر دُرْك.", exTr: "7na f ssountr dourk.", exEn: "We're downtown right now.",
+    exAr: "النَّاس فِي الطَّاكْسِي، سْلَام!", exTr: "nnas f TTaksi, slam!", exEn: "People in the taxi, hi!",
     notes: "Shortens to a single `f` right before the article `l-` (`f ddar` = at home)."
   },
   {
     id: "alg-l502", skill: "algerian-u00-s4", kind: "word", ar: "عْلَى", tr: ["3la", "ala", "3ala"],
     en: "on / about / for", de: "auf / über / wegen", pos: "prep",
     literalGloss: "on / upon",
-    exAr: "الْكْتَاب عْلَى الطَّابْلَة.", exTr: "lktab 3la TTabla.", exEn: "The book is on the table.",
+    exAr: "كْتَاب عْلَى الْوَقْت، يْعَيِّشَك.", exTr: "ktab 3la lwa9t, y3aychek.", exEn: "A book about time, please.",
     notes: "Takes suffixes as `3liya` (on me), `3lik` (on you), `3lih` (on him)."
   },
   {
     id: "alg-l503", skill: "algerian-u00-s4", kind: "word", ar: "بَيْن", tr: ["bin", "bayn", "ben"],
     en: "between / among", de: "zwischen / unter", pos: "prep",
     literalGloss: "between",
-    exAr: "الدَّار بَيْن الْقَهْوَة وَالْمَحَطَّة.", exTr: "ddar bin l9ahwa w lma7aTTa.", exEn: "The house is between the cafe and the station.",
+    exAr: "الْوَقْت بَيْن الصُّبْح و اللِّيل.", exTr: "lwa9t bin SSoub7 w llil.", exEn: "The time between morning and night.",
     notes: "Pronounced clean `bin` in Algiers."
   },
 
@@ -179,14 +179,14 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     en: "please / thank you (classic Algiers)", de: "bitte / danke (klassisch Algier)", pos: "interj", root: "ع-ي-ش",
     literalGloss: "may He keep you alive",
     regionNote: "Classic Algiers default is يْعَيِّشَك (y3aychek); عَافَاك (3afak) is very common in western Algeria and among younger urban speakers.",
-    exAr: "يْعَيِّشَك خُويَا، شْحَال السَّاعَة؟", exTr: "y3aychek khouya, ch7al ssa3a?", exEn: "Please brother, what time is it?",
+    exAr: "يْعَيِّشَك، سْلَام فِي الصُّبْح!", exTr: "y3aychek, slam f SSoub7!", exEn: "Thank you, hi in the morning!",
     notes: "Warm, respectful, and unmistakably Algiers — works both before a request and as a heartfelt thank-you."
   },
   {
     id: "alg-l505", skill: "algerian-u00-s5", kind: "word", ar: "سْلَام", tr: ["slam", "salam", "slem"],
     en: "hi / bye (casual clip)", de: "hi / ciao (locker)", pos: "interj", root: "س-ل-م",
     literalGloss: "peace",
-    exAr: "سْلَام يَا صَاحْبِي، وَاش رَاك؟", exTr: "slam ya sa7bi, wach rak?", exEn: "Hi my friend, how are you?",
+    exAr: "سْلَام، مْرَحْبَا مَعَ النَّاس!", exTr: "slam, mer7ba m3a nnas!", exEn: "Hi, welcome with the people!",
     notes: "Snappier than full السَّلَام — great for peers, texting, and quick departures."
   },
   {
@@ -200,7 +200,7 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     id: "alg-l507", skill: "algerian-u00-s5", kind: "word", ar: "مْرَحْبَا", tr: ["mer7ba", "mar7ba", "marhba"],
     en: "welcome / hello warmly", de: "willkommen / herzlich willkommen", pos: "interj", root: "ر-ح-ب",
     literalGloss: "spaciousness / welcome",
-    exAr: "مْرَحْبَا خُويَا، تَفْضَل!", exTr: "mer7ba khouya, tfaDDel!", exEn: "Welcome brother, come on in!",
+    exAr: "مْرَحْبَا فِي الصُّبْح، بْالصَّحَّة!", exTr: "mer7ba f SSoub7, bSSa77a!", exEn: "Welcome in the morning, cheers!",
     notes: "Shopkeepers and hosts open with `mer7ba` immediately."
   },
   {
@@ -214,7 +214,7 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     id: "alg-l509", skill: "algerian-u00-s5", kind: "phrase", ar: "بْالصَّحَّة", tr: ["bSSa77a", "bsa7a", "bessa7a"],
     en: "cheers / enjoy / nice one!", de: "zum Wohl / lass es dir schmecken / schick!", pos: "phrase", root: "ص-ح-ح",
     literalGloss: "with health",
-    exAr: "بْالصَّحَّة الْقَهْوَة خُويَا!", exTr: "bSSa77a l9ahwa khouya!", exEn: "Enjoy the coffee, brother!",
+    exAr: "بْالصَّحَّة عَسَل فِي الصُّبْح!", exTr: "bSSa77a 3sel f SSoub7!", exEn: "Enjoy honey in the morning!",
     notes: "General version without `-tek`; reply with اللَّه يْسَلْمَك or صَحِّيت."
   },
 

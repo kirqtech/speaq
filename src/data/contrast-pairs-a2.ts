@@ -899,10 +899,10 @@ const CONTRAST_PAIRS_A2_RAW: RawContrastPair[] = [
   {
     concept: "because",
     category: "grammar",
-    shamiAr: "لَأَنُّو / عَشَان",
-    shamiTr: "la2anno / 3ashaan",
-    algerianAr: "عْلَاخَاطَر / بَاسْكُو",
-    algerianTr: "3lakhaTer / baskou",
+    shamiAr: "لَأَنُّو",
+    shamiTr: "la2anno",
+    algerianAr: "عْلَاخَاطَر",
+    algerianTr: "3lakhaTer",
     english: "because",
     trapNote:
       "Algiers joins عْلَى + خَاطَر ('for the sake of') into عْلَاخَاطَر, or drops straight into French-loan بَاسْكُو (parce que). Shami uses لَأَنُّو or عَشَان.",
@@ -1191,8 +1191,8 @@ const CONTRAST_PAIRS_A2_RAW: RawContrastPair[] = [
     category: "vocab",
     shamiAr: "حَمَّام",
     shamiTr: "7ammaam",
-    algerianAr: "دُوش / طْوَالِيت",
-    algerianTr: "douch / Twalit",
+    algerianAr: "دُوش",
+    algerianTr: "douch",
     english: "bathroom / toilet",
     trapNote:
       "In Algiers, حَمَّام usually means the traditional public bathhouse! Inside an apartment, people say دُوش (shower room) or طْوَالِيت (toilet).",
@@ -1356,8 +1356,8 @@ const CONTRAST_PAIRS_A2_RAW: RawContrastPair[] = [
     category: "vocab",
     shamiAr: "حَرَارَة",
     shamiTr: "7araara",
-    algerianAr: "سْخَانَة / حُمَّى",
-    algerianTr: "skhana / 7oumma",
+    algerianAr: "سْخَانَة",
+    algerianTr: "skhana",
     english: "fever / high temperature",
     trapNote:
       "Shami asks عِنْدَك حَرَارَة؟ ('do you have a temperature?'). Algiers says عَنْدِي السّْخَانَة or simple حُمَّى.",
@@ -1453,10 +1453,10 @@ const CONTRAST_PAIRS_A2_RAW: RawContrastPair[] = [
   {
     concept: "bag / suitcase",
     category: "vocab",
-    shamiAr: "شَنْطَة",
-    shamiTr: "shanTa",
-    algerianAr: "فَالِيزَة / صَاك",
-    algerianTr: "valiza / sak",
+    shamiAr: "شَنْتَايَة",
+    shamiTr: "shantaaye",
+    algerianAr: "فَالِيزَة",
+    algerianTr: "valiza",
     english: "bag / suitcase",
     trapNote:
       "Shami covers backpacks, purses, and suitcases under شَنْطَة. Algiers separates صَاك (bag/tote) from فَالِيزَة (suitcase).",

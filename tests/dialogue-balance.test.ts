@@ -163,6 +163,93 @@ describe("dialogue choice length balance and integrity", () => {
     expect(strictEn / total).toBeLessThanOrEqual(0.45);
   });
 
+  it("enforces per-scenario strict-longest <= 50% and mean ratio <= 1.25x across ar, tr, and en", () => {
+    for (const [dialectName, items] of [
+      ["algerian", ALGERIAN_SCENARIOS],
+      ["shami", SHAMI_SCENARIOS],
+    ] as const) {
+      for (const scenario of items) {
+        let n = 0;
+        let strictAr = 0;
+        let strictTr = 0;
+        let strictEn = 0;
+        let sumRatioAr = 0;
+        let sumRatioTr = 0;
+        let sumRatioEn = 0;
+
+        for (const turn of (scenario.turns ?? []) as ScenarioTurn[]) {
+          if (turn.speaker !== "user" || !turn.choices || turn.choices.length < 2) continue;
+          const bestChoices = turn.choices.filter((c) => c.isBest);
+          const distractors = turn.choices.filter((c) => !c.isBest);
+          if (bestChoices.length !== 1 || distractors.length === 0) continue;
+          const best = bestChoices[0]!;
+
+          const arLen = (c: typeof best) => stripArabicDiacritics(c.ar).trim().length;
+          const trLen = (c: typeof best) => c.tr.trim().length;
+          const enLen = (c: typeof best) => c.en.trim().length;
+
+          const isStrict = (fn: (c: typeof best) => number) =>
+            distractors.every((d) => fn(best) > fn(d));
+          const ratio = (fn: (c: typeof best) => number) => {
+            const avgD = distractors.reduce((s, d) => s + fn(d), 0) / distractors.length;
+            return avgD > 0 ? fn(best) / avgD : 1;
+          };
+
+          n += 1;
+          if (isStrict(arLen)) strictAr += 1;
+          if (isStrict(trLen)) strictTr += 1;
+          if (isStrict(enLen)) strictEn += 1;
+          sumRatioAr += ratio(arLen);
+          sumRatioTr += ratio(trLen);
+          sumRatioEn += ratio(enLen);
+        }
+
+        if (n === 0) continue;
+        expect(strictAr / n, `${dialectName} ${scenario.id} strictAr=${strictAr}/${n}`).toBeLessThanOrEqual(0.5);
+        expect(strictTr / n, `${dialectName} ${scenario.id} strictTr=${strictTr}/${n}`).toBeLessThanOrEqual(0.5);
+        expect(strictEn / n, `${dialectName} ${scenario.id} strictEn=${strictEn}/${n}`).toBeLessThanOrEqual(0.5);
+        expect(sumRatioAr / n, `${dialectName} ${scenario.id} meanRatioAr`).toBeLessThanOrEqual(1.25);
+        expect(sumRatioTr / n, `${dialectName} ${scenario.id} meanRatioTr`).toBeLessThanOrEqual(1.25);
+        expect(sumRatioEn / n, `${dialectName} ${scenario.id} meanRatioEn`).toBeLessThanOrEqual(1.25);
+      }
+    }
+  });
+
+  it("keeps '!' exclamation-mark rate within ±12pp between best replies and distractors", () => {
+    for (const [dialectName, items] of [
+      ["algerian", ALGERIAN_SCENARIOS],
+      ["shami", SHAMI_SCENARIOS],
+    ] as const) {
+      let bestBang = 0;
+      let bestTotal = 0;
+      let distBang = 0;
+      let distTotal = 0;
+
+      for (const scenario of items) {
+        for (const turn of (scenario.turns ?? []) as ScenarioTurn[]) {
+          if (turn.speaker !== "user" || !turn.choices || turn.choices.length < 2) continue;
+          const bestChoices = turn.choices.filter((c) => c.isBest);
+          const distractors = turn.choices.filter((c) => !c.isBest);
+          if (bestChoices.length !== 1 || distractors.length === 0) continue;
+          bestTotal += 1;
+          if (bestChoices[0]!.ar.includes("!")) bestBang += 1;
+          for (const d of distractors) {
+            distTotal += 1;
+            if (d.ar.includes("!")) distBang += 1;
+          }
+        }
+      }
+
+      expect(bestTotal).toBeGreaterThan(0);
+      expect(distTotal).toBeGreaterThan(0);
+      const diffPp = Math.abs((bestBang / bestTotal - distBang / distTotal) * 100);
+      expect(
+        diffPp,
+        `${dialectName} '!' skew: best=${bestBang}/${bestTotal}, dist=${distBang}/${distTotal}, diff=${diffPp.toFixed(1)}pp`
+      ).toBeLessThanOrEqual(12);
+    }
+  });
+
   it("orders algerian scenarios by non-decreasing unit number", () => {
     const sorted = [...ALGERIAN_SCENARIOS].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
     const unitNum = (unitId: string | null | undefined) => {
