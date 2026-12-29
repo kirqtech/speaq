@@ -40,8 +40,22 @@ export function reviveDateFields(raw: Record<string, unknown> | null | undefined
   const copy: Record<string, unknown> = { ...raw };
   for (const key of ["dueAt", "lastReviewAt", "due", "last_review"]) {
     const val = copy[key];
+    if (val === undefined || val === null) continue;
+    const isDueKey = key === "dueAt" || key === "due";
     if (typeof val === "string" || typeof val === "number") {
-      copy[key] = new Date(val);
+      const parsed = new Date(val);
+      if (Number.isNaN(parsed.getTime())) {
+        if (isDueKey) return null;
+        delete copy[key];
+      } else {
+        copy[key] = parsed;
+      }
+    } else if (val instanceof Date && Number.isNaN(val.getTime())) {
+      if (isDueKey) return null;
+      delete copy[key];
+    } else if (!(val instanceof Date)) {
+      if (isDueKey) return null;
+      delete copy[key];
     }
   }
   return copy as unknown as SchedulerCardInput;

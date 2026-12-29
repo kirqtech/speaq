@@ -8,6 +8,9 @@ import { checkRateLimit, extractClientIp } from "@/lib/rate-limit";
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_IP_MAX = 20;
 const LOGIN_USER_MAX = 10;
+// Pre-shaped scrypt hash (16-byte hex salt + 64-byte hex derived key) used when
+// the username does not exist so timing stays comparable to a real verification.
+const DUMMY_PASSWORD_HASH = `${"0".repeat(32)}:${"0".repeat(128)}`;
 
 const loginSchema = z.object({
   username: z.string().trim().min(1),
@@ -52,7 +55,11 @@ export async function POST(req: Request) {
       .where(eq(schema.users.username, username))
       .limit(1);
 
-    if (!user || !(await verifyPassword(parsed.data.password, user.passwordHash))) {
+    if (!user) {
+      await verifyPassword(parsed.data.password, DUMMY_PASSWORD_HASH);
+      return NextResponse.json({ error: "Invalid username or password." }, { status: 401 });
+    }
+    if (!(await verifyPassword(parsed.data.password, user.passwordHash))) {
       return NextResponse.json({ error: "Invalid username or password." }, { status: 401 });
     }
 

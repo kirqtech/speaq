@@ -43,16 +43,35 @@ describe("in-memory sliding-window rate limiter", () => {
     });
   });
 
-  it("extracts client IP safely from forwarding headers", () => {
+  it("extracts client IP safely from forwarding headers without trusting spoofed first hop", () => {
+    // With default 1 trusted proxy hop, the rightmost hop is trusted over a spoofed leftmost value.
     const fwd = new Request("http://localhost/api/auth/login", {
-      headers: { "x-forwarded-for": "203.0.113.10, 10.0.0.1" },
+      headers: { "x-forwarded-for": "1.2.3.4, 203.0.113.10" },
     });
     expect(extractClientIp(fwd)).toBe("203.0.113.10");
 
+    // Multi-hop reverse proxy + CDN setup can pick the appropriate hop from the right.
+    const multiHop = new Request("http://localhost/api/auth/login", {
+      headers: { "x-forwarded-for": "9.9.9.9, 198.51.100.42, 10.0.0.1" },
+    });
+    expect(extractClientIp(multiHop, { trustedProxyHops: 2 })).toBe("198.51.100.42");
+
+    // Bracketed IPv6 literal is normalized cleanly.
+    const ipv6 = new Request("http://localhost/api/auth/login", {
+      headers: { "x-forwarded-for": "[2001:db8::1]" },
+    });
+    expect(extractClientIp(ipv6)).toBe("2001:db8::1");
+
+    // Falls back to x-real-ip when X-Forwarded-For is absent or contains invalid tokens.
     const real = new Request("http://localhost/api/auth/login", {
       headers: { "x-real-ip": "198.51.100.7" },
     });
     expect(extractClientIp(real)).toBe("198.51.100.7");
+
+    const garbage = new Request("http://localhost/api/auth/login", {
+      headers: { "x-forwarded-for": "not-an-ip, <script>", "x-real-ip": "198.51.100.9" },
+    });
+    expect(extractClientIp(garbage)).toBe("198.51.100.9");
 
     expect(extractClientIp(new Request("http://localhost/api/auth/login"))).toBe("unknown");
   });

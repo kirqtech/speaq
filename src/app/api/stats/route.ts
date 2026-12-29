@@ -5,6 +5,7 @@ import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
 import { resolveGeminiKey } from "@/lib/ai/byok";
 import { getQuotaStatus } from "@/lib/ai/models";
 import { friendlyErrorTag } from "@/lib/copy";
+import { addIsoDays, computeCurrentStreak, resolveLocalIsoDate } from "@/lib/date";
 import { getPackForTrack, resolveTrackId } from "@/lib/languages/registry";
 import {
   computeAxisReadiness,
@@ -203,8 +204,10 @@ export async function GET(req: Request) {
 
     const db = getDb();
     const today = new Date();
-    const start84 = new Date(today.getTime() - 83 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const start14 = new Date(today.getTime() - 13 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const tzParam = searchParams.get("tz") ?? searchParams.get("tzOffset");
+    const todayIso = resolveLocalIsoDate(today, tzParam);
+    const start84 = addIsoDays(todayIso, -83);
+    const start14 = addIsoDays(todayIso, -13);
     const cutoff14Ms = today.getTime() - 14 * 24 * 60 * 60 * 1000;
 
     const [
@@ -214,6 +217,7 @@ export async function GET(req: Request) {
       lexTotalRows,
       forecastRows,
       heatmapRows,
+      streakDateRows,
       errorBreakdown,
       allErrorEventMeta,
       errorMasteryRows,
@@ -306,6 +310,18 @@ export async function GET(req: Request) {
           )
         )
         .orderBy(schema.dailyActivity.date),
+      db
+        .select({
+          date: schema.dailyActivity.date,
+        })
+        .from(schema.dailyActivity)
+        .where(
+          and(
+            eq(schema.dailyActivity.userId, user.id),
+            eq(schema.dailyActivity.dialectId, dialectId),
+            sql`(${schema.dailyActivity.cardsReviewed} + ${schema.dailyActivity.newCardsLearned}) > 0`
+          )
+        ),
       db
         .select({
           errorTag: schema.errorEvents.errorTag,
@@ -664,14 +680,9 @@ export async function GET(req: Request) {
       };
     });
 
-    // Compute active streak from heatmap
-    const activeDates = new Set(heatmapRows.filter((r) => r.cards > 0).map((r) => r.date));
-    let streak = 0;
-    for (let i = 0; i < 84; i += 1) {
-      const d = new Date(today.getTime() - i * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-      if (activeDates.has(d)) streak += 1;
-      else if (i > 0) break;
-    }
+    // Compute active streak across all recorded activity dates (no 84-day cap)
+    const activeDates = new Set(streakDateRows.map((r) => r.date));
+    const streak = computeCurrentStreak(activeDates, todayIso);
 
     // Honest A1 / A2 forecast from last 14 days
     const recent14 = heatmapRows.filter((r) => r.date >= start14 && r.cards > 0);
@@ -854,7 +865,6 @@ export async function GET(req: Request) {
       });
 
     // Forecast overdue / due-today counts for Focus Next recommendations
-    const todayIso = today.toISOString().slice(0, 10);
     let overdueCount = 0;
     let dueTodayCount = 0;
     for (const row of forecastRows) {

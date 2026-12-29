@@ -95,14 +95,56 @@ export function checkRateLimit(key: string, options: SlidingWindowOptions): Rate
   };
 }
 
-export function extractClientIp(req: Request): string {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first.slice(0, 64);
+export interface ExtractClientIpOptions {
+  /**
+   * Number of trusted reverse-proxy hops appending to `X-Forwarded-For` from the right.
+   * Defaults to `TRUSTED_PROXY_HOPS` env var (or `1`), avoiding blindly trusting the
+   * client-spoofable leftmost hop.
+   */
+  trustedProxyHops?: number;
+}
+
+function normalizeIpCandidate(raw: string | undefined): string | null {
+  if (!raw) return null;
+  let cleaned = raw.trim();
+  if (!cleaned) return null;
+  // Strip brackets on IPv6 literal (e.g. "[::1]").
+  if (cleaned.startsWith("[") && cleaned.includes("]")) {
+    cleaned = cleaned.slice(1, cleaned.indexOf("]"));
   }
-  const realIp = req.headers.get("x-real-ip")?.trim();
-  if (realIp) return realIp.slice(0, 64);
+  if (!/^[a-fA-F0-9:.]+$/.test(cleaned)) return null;
+  return cleaned.slice(0, 64);
+}
+
+function resolveTrustedProxyHops(override?: number): number {
+  if (typeof override === "number" && Number.isFinite(override) && override >= 1) {
+    return Math.floor(override);
+  }
+  const envRaw = process.env.TRUSTED_PROXY_HOPS?.trim();
+  if (envRaw && /^\d+$/.test(envRaw)) {
+    const parsed = Number(envRaw);
+    if (parsed >= 1) return Math.floor(parsed);
+  }
+  return 1;
+}
+
+export function extractClientIp(req: Request, options?: ExtractClientIpOptions): string {
+  const realIp = normalizeIpCandidate(req.headers.get("x-real-ip") ?? undefined);
+  const forwarded = req.headers.get("x-forwarded-for");
+
+  if (forwarded) {
+    const hops = forwarded
+      .split(",")
+      .map((part) => normalizeIpCandidate(part))
+      .filter((ip): ip is string => Boolean(ip));
+    if (hops.length > 0) {
+      const trustedHops = resolveTrustedProxyHops(options?.trustedProxyHops);
+      const index = Math.max(0, hops.length - trustedHops);
+      return hops[index]!;
+    }
+  }
+
+  if (realIp) return realIp;
   return "unknown";
 }
 

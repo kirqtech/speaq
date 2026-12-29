@@ -57,7 +57,8 @@ export async function GET(req: Request) {
     return NextResponse.json({ messages });
   }
 
-  const dialectId = resolveTrackId(searchParams.get("dialect"));
+  const prefs = await ensureUserPreferences(user.id);
+  const dialectId = resolveTrackId(searchParams.get("dialect"), prefs.activeDialect);
   const sessions = await db
     .select()
     .from(schema.aiChatSessions)

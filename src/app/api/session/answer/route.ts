@@ -95,6 +95,18 @@ export async function POST(req: Request) {
     let softNote: string | null = null;
     let scriptMode: "arabic" | "latin" | "tiles" = "latin";
 
+    const isMcKind =
+      p.exerciseKind === "meaning_choice" ||
+      p.exerciseKind === "arabic_choice" ||
+      p.exerciseKind === "cloze" ||
+      p.exerciseKind === "verb_drill" ||
+      p.exerciseKind === "contrast_pick" ||
+      p.exerciseKind === "audio_first_pick" ||
+      p.exerciseKind === "minimal_pair_snipe" ||
+      p.exerciseKind === "dialogue_sprint" ||
+      p.exerciseKind === "register_swap";
+    const safeSelectedOptionCorrect = isMcKind ? p.selectedOptionCorrect : undefined;
+
     if (p.exerciseKind === "free_translate") {
       const graded = pack.matcher.gradeTextInput({
         trackId: p.dialectId,
@@ -136,7 +148,7 @@ export async function POST(req: Request) {
         dialectId: p.dialectId,
         exerciseKind: p.exerciseKind,
         userInput: p.userInput,
-        selectedOptionCorrect: p.selectedOptionCorrect,
+        selectedOptionCorrect: safeSelectedOptionCorrect,
         selectedTrapReason: p.selectedTrapReason,
         expectedArabic: p.expectedArabic,
         expectedTranslit: p.expectedTranslit,
@@ -238,6 +250,23 @@ export async function POST(req: Request) {
         p.exerciseKind === "morphology_snap")
         ? { ...rawDiagnosis, tag: p.errorTagTarget }
         : rawDiagnosis;
+
+    // Only honor isOverride when the server's AI judge actually overturned the answer.
+    const isOverrideEligible =
+      p.exerciseKind === "free_translate" ||
+      p.exerciseKind === "type_arabizi" ||
+      p.exerciseKind === "type_arabic" ||
+      p.exerciseKind === "type_target" ||
+      p.exerciseKind === "tile_build" ||
+      p.exerciseKind === "dictation_arabizi" ||
+      p.exerciseKind === "dictation" ||
+      (p.exerciseKind === "register_swap" && safeSelectedOptionCorrect === undefined);
+    const effectiveOverride =
+      Boolean(p.isOverride) &&
+      Boolean(p.allowAiJudge) &&
+      isOverrideEligible &&
+      aiJudged &&
+      wasCorrect;
 
     let effectiveHintLevel = p.hintLevelUsed ?? (p.usedHint ? 2 : 0);
     if (p.usedVowelPeek && p.skill === "reading_plain") {
@@ -421,9 +450,16 @@ export async function POST(req: Request) {
               totalWrong: 0,
               rawCard: intro.rawCard,
             })
+            .onConflictDoNothing({
+              target: [
+                schema.userFsrsCards.userId,
+                schema.userFsrsCards.lexemeId,
+                schema.userFsrsCards.skill,
+              ],
+            })
             .returning({ id: schema.userFsrsCards.id });
           cardId = inserted?.id ?? null;
-          isNewCard = true;
+          isNewCard = Boolean(inserted);
         }
       } else {
         const hintLevelUsed = effectiveHintLevel;
@@ -487,10 +523,38 @@ export async function POST(req: Request) {
             ? Math.min(1, existing?.harakatStage ?? 0)
             : fsrsResult.harakatStage;
 
-        if (existing) {
-          const [updated] = await db
-            .update(schema.userFsrsCards)
-            .set({
+        // Atomic upsert eliminates HTTP 500 unique-violation races on rapid double-taps.
+        const [upserted] = await db
+          .insert(schema.userFsrsCards)
+          .values({
+            userId: user.id,
+            dialectId: p.dialectId,
+            lexemeId: p.lexemeId,
+            skill: p.skill,
+            state: fsrsResult.state,
+            dueAt: fsrsResult.dueAt,
+            stability: fsrsResult.stability,
+            difficulty: fsrsResult.difficulty,
+            elapsedDays: fsrsResult.elapsedDays,
+            scheduledDays: fsrsResult.scheduledDays,
+            learningSteps: fsrsResult.learningSteps,
+            reps: fsrsResult.reps,
+            lapses: effectiveOverride ? (existing?.lapses ?? 0) : fsrsResult.lapses,
+            lastReviewAt: fsrsResult.lastReviewAt,
+            harakatStage: nextHarakatStage,
+            correctStreak: cleanCorrect ? (existing?.correctStreak ?? 0) + 1 : 0,
+            totalCorrect: (existing?.totalCorrect ?? 0) + (cleanCorrect ? 1 : 0),
+            totalWrong:
+              (existing?.totalWrong ?? 0) + (effectiveOverride ? 0 : cleanCorrect ? 0 : 1),
+            rawCard: fsrsResult.rawCard,
+          })
+          .onConflictDoUpdate({
+            target: [
+              schema.userFsrsCards.userId,
+              schema.userFsrsCards.lexemeId,
+              schema.userFsrsCards.skill,
+            ],
+            set: {
               state: fsrsResult.state,
               dueAt: fsrsResult.dueAt,
               stability: fsrsResult.stability,
@@ -499,44 +563,19 @@ export async function POST(req: Request) {
               scheduledDays: fsrsResult.scheduledDays,
               learningSteps: fsrsResult.learningSteps,
               reps: fsrsResult.reps,
-              lapses: p.isOverride ? existing.lapses : fsrsResult.lapses,
+              lapses: effectiveOverride ? sql`${schema.userFsrsCards.lapses}` : fsrsResult.lapses,
               lastReviewAt: fsrsResult.lastReviewAt,
               harakatStage: nextHarakatStage,
-              correctStreak: cleanCorrect ? existing.correctStreak + 1 : 0,
-              totalCorrect: existing.totalCorrect + (cleanCorrect ? 1 : 0),
-              totalWrong: existing.totalWrong + (p.isOverride ? 0 : cleanCorrect ? 0 : 1),
+              correctStreak: cleanCorrect
+                ? sql`${schema.userFsrsCards.correctStreak} + 1`
+                : 0,
+              totalCorrect: sql`${schema.userFsrsCards.totalCorrect} + ${cleanCorrect ? 1 : 0}`,
+              totalWrong: sql`${schema.userFsrsCards.totalWrong} + ${effectiveOverride || cleanCorrect ? 0 : 1}`,
               rawCard: fsrsResult.rawCard,
-            })
-            .where(eq(schema.userFsrsCards.id, existing.id))
-            .returning({ id: schema.userFsrsCards.id });
-          cardId = updated?.id ?? existing.id;
-        } else {
-          const [inserted] = await db
-            .insert(schema.userFsrsCards)
-            .values({
-              userId: user.id,
-              dialectId: p.dialectId,
-              lexemeId: p.lexemeId,
-              skill: p.skill,
-              state: fsrsResult.state,
-              dueAt: fsrsResult.dueAt,
-              stability: fsrsResult.stability,
-              difficulty: fsrsResult.difficulty,
-              elapsedDays: fsrsResult.elapsedDays,
-              scheduledDays: fsrsResult.scheduledDays,
-              learningSteps: fsrsResult.learningSteps,
-              reps: fsrsResult.reps,
-              lapses: p.isOverride ? 0 : fsrsResult.lapses,
-              lastReviewAt: fsrsResult.lastReviewAt,
-              harakatStage: nextHarakatStage,
-              correctStreak: cleanCorrect ? 1 : 0,
-              totalCorrect: cleanCorrect ? 1 : 0,
-              totalWrong: p.isOverride ? 0 : cleanCorrect ? 0 : 1,
-              rawCard: fsrsResult.rawCard,
-            })
-            .returning({ id: schema.userFsrsCards.id });
-          cardId = inserted?.id ?? null;
-        }
+            },
+          })
+          .returning({ id: schema.userFsrsCards.id });
+        cardId = upserted?.id ?? existing?.id ?? null;
 
         await db.insert(schema.reviewLogs).values({
           userId: user.id,
@@ -557,13 +596,13 @@ export async function POST(req: Request) {
             sessionId: p.sessionId ?? null,
             usedVowelPeek: Boolean(p.usedVowelPeek),
             isRetry: Boolean(p.isRetry),
-            ...(p.isOverride ? { isOverride: true } : {}),
+            ...(effectiveOverride ? { isOverride: true } : {}),
           },
         });
       }
     }
 
-    if (!wasCorrect && diagnosis && !isIntroStage && !p.isOverride) {
+    if (!wasCorrect && diagnosis && !isIntroStage && !effectiveOverride) {
       await db.insert(schema.errorEvents).values({
         userId: user.id,
         dialectId: p.dialectId,
@@ -576,7 +615,7 @@ export async function POST(req: Request) {
     }
 
     // Only count real recall attempts toward dailyActivity reviewed/newCardsLearned/correct/wrong
-    if (!isTeachIntro && !p.isOverride) {
+    if (!isTeachIntro && !effectiveOverride) {
       await db
         .insert(schema.dailyActivity)
         .values({

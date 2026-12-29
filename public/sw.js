@@ -1,6 +1,7 @@
-const SHELL_CACHE = "speaq-shell-v3";
+const SHELL_CACHE = "speaq-shell-v4";
 const TTS_CACHE = "speaq-tts-v1";
 const MAX_TTS_ENTRIES = 250;
+const MAX_SHELL_ENTRIES = 120;
 const KEEP_CACHES = new Set([SHELL_CACHE, TTS_CACHE]);
 
 const PRECACHE_URLS = [
@@ -56,29 +57,70 @@ async function trimTtsCache(cache) {
   }
 }
 
+async function trimShellCache(cache) {
+  const keys = await cache.keys();
+  if (keys.length <= MAX_SHELL_ENTRIES) return;
+  const precacheSet = new Set(
+    PRECACHE_URLS.map((path) => new URL(path, self.location.origin).href)
+  );
+  let overflow = keys.length - MAX_SHELL_ENTRIES;
+  for (let i = 0; i < keys.length && overflow > 0; i++) {
+    if (precacheSet.has(keys[i].url)) continue;
+    await cache.delete(keys[i]);
+    overflow -= 1;
+  }
+}
+
+function offlineJsonResponse() {
+  return new Response(JSON.stringify({ error: "Offline" }), {
+    status: 503,
+    statusText: "Offline",
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
 async function handleTtsRequest(request) {
   let cacheUrl = null;
   try {
     const body = await request.clone().json();
     cacheUrl = buildTtsCacheUrl(body);
   } catch {
-    return fetch(request);
+    try {
+      return await fetch(request);
+    } catch {
+      return offlineJsonResponse();
+    }
   }
 
   if (!cacheUrl) {
-    return fetch(request);
+    try {
+      return await fetch(request);
+    } catch {
+      return offlineJsonResponse();
+    }
   }
 
   const cacheKeyReq = new Request(cacheUrl, { method: "GET" });
-  const cache = await caches.open(TTS_CACHE);
-  const cached = await cache.match(cacheKeyReq);
-  if (cached) {
-    return cached;
+  let cache = null;
+  try {
+    cache = await caches.open(TTS_CACHE);
+    const cached = await cache.match(cacheKeyReq);
+    if (cached) {
+      return cached;
+    }
+  } catch {
+    // Proceed to network fetch if Cache Storage is unavailable.
   }
 
-  const response = await fetch(request);
+  let response;
+  try {
+    response = await fetch(request);
+  } catch {
+    return offlineJsonResponse();
+  }
+
   const contentType = (response.headers.get("content-type") || "").toLowerCase();
-  if (response.status === 200 && contentType.startsWith("audio/")) {
+  if (cache && response.status === 200 && contentType.startsWith("audio/")) {
     try {
       await cache.put(cacheKeyReq, response.clone());
       await trimTtsCache(cache);
@@ -94,8 +136,11 @@ function staleWhileRevalidate(request) {
     cache.match(request).then((cached) => {
       const networkFetch = fetch(request)
         .then((res) => {
-          if (res.ok || res.type === "opaque") {
-            cache.put(request, res.clone());
+          if (res.ok && res.type !== "opaque") {
+            cache
+              .put(request, res.clone())
+              .then(() => trimShellCache(cache))
+              .catch(() => undefined);
           }
           return res;
         })
