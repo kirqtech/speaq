@@ -23,7 +23,8 @@
     "db:studio": "drizzle-kit studio",
     "curriculum:import-nateq": "tsx scripts/import-nateq.ts",
     "curriculum:validate": "tsx scripts/validate-curriculum.ts",
-    "curriculum:seed": "tsx scripts/seed.ts"
+    "curriculum:seed": "tsx scripts/seed.ts",
+    "tts:prewarm": "tsx scripts/prewarm-tts.ts"
   },
   "dependencies": {
     "@google/genai": "^3.12.0",
