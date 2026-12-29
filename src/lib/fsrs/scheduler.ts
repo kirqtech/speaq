@@ -49,17 +49,45 @@ export function toPolymorphicCardColumns(cardRef: FsrsCardRef): {
   };
 }
 
-let schedulerPromise: ReturnType<typeof DefaultScheduler<"FSRS-6">> | null = null;
+/**
+ * Track-specific FSRS-6 target retention (`desiredRetention` in ts-fsrs v6).
+ * Lower maintenance on receptive recognition / plain reading; higher target
+ * retention on active speaking production and listening comprehension.
+ */
+export const DESIRED_RETENTION_BY_SKILL: Record<FSRSCardSkill, number> = {
+  recognition: 0.85,
+  reading_plain: 0.85,
+  production: 0.9,
+  listening: 0.9,
+};
 
-export async function getFsrsScheduler() {
-  if (!schedulerPromise) {
-    schedulerPromise = DefaultScheduler({
+/**
+ * Guardrail constants for future per-user FSRS parameter optimization:
+ * stay on FSRS-6 global defaults until a learner has logged 200-1,000 reviews.
+ */
+export const FSRS_OPTIMIZATION_MIN_REVIEWS = 200;
+export const FSRS_OPTIMIZATION_TARGET_REVIEWS = 1000;
+
+export function getDesiredRetentionForSkill(skill?: FSRSCardSkill): number {
+  if (!skill) return 0.9;
+  return DESIRED_RETENTION_BY_SKILL[skill] ?? 0.9;
+}
+
+const schedulerPromises = new Map<number, ReturnType<typeof DefaultScheduler<"FSRS-6">>>();
+
+export async function getFsrsScheduler(skill?: FSRSCardSkill) {
+  const desiredRetention = getDesiredRetentionForSkill(skill);
+  let pending = schedulerPromises.get(desiredRetention);
+  if (!pending) {
+    pending = DefaultScheduler({
       version: "FSRS-6",
+      desiredRetention,
       enableFuzz: true,
       maximumInterval: 180,
     });
+    schedulerPromises.set(desiredRetention, pending);
   }
-  return schedulerPromise;
+  return pending;
 }
 
 type SchedulerInstance = Awaited<ReturnType<typeof getFsrsScheduler>>;
@@ -239,8 +267,8 @@ export function ratingFromOutcome(params: {
  * Creates a neutral unreviewed FSRS card snapshot when a learner reads a teach_card
  * for the first time — avoids poisoning difficulty/reps with a fake Rating.Hard!
  */
-export async function createIntroducedCardSnapshot(now = new Date()) {
-  const scheduler = await getFsrsScheduler();
+export async function createIntroducedCardSnapshot(now = new Date(), skill?: FSRSCardSkill) {
+  const scheduler = await getFsrsScheduler(skill);
   const card = scheduler.newCard({ now }) as unknown as Record<string, unknown>;
   return {
     state: 0,
@@ -263,9 +291,10 @@ export async function scheduleFsrsReview(params: {
   previousHarakatStage?: number;
   grade: Grade;
   now?: Date;
+  skill?: FSRSCardSkill;
 }): Promise<SerializedFsrsResult> {
   const now = params.now ?? new Date();
-  const scheduler = await getFsrsScheduler();
+  const scheduler = await getFsrsScheduler(params.skill);
 
   const existing = reviveDateFields(params.existingRawCard);
   const result = existing

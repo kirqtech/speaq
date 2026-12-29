@@ -1,3 +1,4 @@
+import type { ForgivingStreakResult } from "@/lib/date";
 import type { TrackId } from "@/lib/languages/types";
 import type { UserPrefsDTO } from "@/lib/types-client";
 
@@ -102,6 +103,8 @@ export interface CurriculumPayload {
     a2ReadinessPct?: number;
     todayCards: number;
     todayGoal: number;
+    streak?: number;
+    streakMeta?: ForgivingStreakResult;
   };
   activeErrors?: Array<{ errorTag: string; totalMisses: number; recoveryStreak: number }>;
 }

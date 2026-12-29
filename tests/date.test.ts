@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addIsoDays,
   computeCurrentStreak,
+  computeForgivingStreak,
   localIsoDate,
   resolveLocalIsoDate,
 } from "../src/lib/date";
@@ -65,5 +66,58 @@ describe("src/lib/date", () => {
 
     expect(computeCurrentStreak([], todayIso)).toBe(0);
     expect(computeCurrentStreak(["2026-12-29"], "bad-date")).toBe(0);
+  });
+
+  it("banks 1 grace pass per 5 active days (capped at 2) and bridges a single missed day (#91)", () => {
+    const todayIso = "2026-12-29";
+    // 15 consecutive days ending yesterday -> 15/5 = 3 earned, capped at 2 banked
+    const fifteenEndingYesterday = Array.from({ length: 15 }, (_, idx) =>
+      addIsoDays(todayIso, -(idx + 1))
+    );
+    const capped = computeForgivingStreak(fifteenEndingYesterday, todayIso);
+    expect(capped.streak).toBe(15);
+    expect(capped.gracePasses).toBe(2);
+    expect(capped.maxGracePasses).toBe(2);
+    expect(capped.missedYesterdayRepaired).toBe(false);
+    expect(capped.freshStart).toBe(false);
+
+    // 5 consecutive days ending 2 days ago (missed ONLY yesterday) -> auto-bridge with 1 pass
+    const fiveEndingTwoDaysAgo = Array.from({ length: 5 }, (_, idx) =>
+      addIsoDays(todayIso, -(idx + 2))
+    );
+    const bridged = computeForgivingStreak(fiveEndingTwoDaysAgo, todayIso);
+    expect(bridged.streak).toBe(5);
+    expect(bridged.gracePasses).toBe(0);
+    expect(bridged.missedYesterdayRepaired).toBe(true);
+    expect(bridged.freshStart).toBe(false);
+    expect(bridged.recoveryMessage).toBe("Rest day covered — welcome back");
+
+    // 2+ missed days -> calm fresh-start welcome, never punitive copy
+    const threeDaysAgo = Array.from({ length: 6 }, (_, idx) =>
+      addIsoDays(todayIso, -(idx + 3))
+    );
+    const reset = computeForgivingStreak(threeDaysAgo, todayIso);
+    expect(reset.streak).toBe(0);
+    expect(reset.freshStart).toBe(true);
+    expect(reset.missedYesterdayRepaired).toBe(false);
+    expect(reset.recoveryMessage).toBe("Pick up where you left off");
+  });
+
+  it("preserves missedYesterdayRepaired when learner completes today after a bridged gap (#91)", () => {
+    const todayIso = "2026-12-29";
+    // Active days -7..-3 (5 days -> earns 1 pass), missed -2 (yesterday = 2026-12-28), active today!
+    const dates = [
+      addIsoDays(todayIso, -6),
+      addIsoDays(todayIso, -5),
+      addIsoDays(todayIso, -4),
+      addIsoDays(todayIso, -3),
+      addIsoDays(todayIso, -2),
+      todayIso,
+    ];
+    const res = computeForgivingStreak(dates, todayIso);
+    expect(res.streak).toBe(6);
+    expect(res.missedYesterdayRepaired).toBe(true);
+    expect(res.gracePasses).toBe(0);
+    expect(res.recoveryMessage).toBe("Rest day covered — welcome back");
   });
 });

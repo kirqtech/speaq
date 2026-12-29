@@ -51,6 +51,16 @@ export interface DailyTimePoint {
 interface StatsPayload {
   dialectId: TrackId;
   streak: number;
+  streakMeta?: {
+    streak: number;
+    gracePasses: number;
+    maxGracePasses: number;
+    missedYesterdayRepaired: boolean;
+    freshStart: boolean;
+    daysSinceLastActive: number | null;
+    activeDaysTotal: number;
+    recoveryMessage: string | null;
+  };
   retentionPct: number;
   cards: {
     totalCards: number;
@@ -108,8 +118,12 @@ interface StatsPayload {
     label: string;
     totalMisses: number;
     recoveryStreak: number;
+    distinctDaysCorrect?: number;
+    lastCorrectDate?: string | null;
+    productiveCorrectCount?: number;
     cured: boolean;
     status: "cured" | "shaky" | "active";
+    statusLabel?: string;
     lastSeenAt: string | null;
     sampleExplanation: string;
   }>;
@@ -1083,7 +1097,11 @@ export function StatsView({
     {
       label: "Streak",
       val: `${stats.streak}d`,
-      sub: "active days",
+      sub: stats.streakMeta?.missedYesterdayRepaired
+        ? "rest day covered"
+        : stats.streakMeta && stats.streakMeta.gracePasses > 0
+          ? `${stats.streakMeta.gracePasses} rest ${stats.streakMeta.gracePasses === 1 ? "pass" : "passes"}`
+          : "active days",
       valClass: "text-[var(--text)]",
     },
     {
@@ -1704,7 +1722,7 @@ export function StatsView({
                         </div>
                         <div className="mt-0.5 text-[11px] text-[var(--muted)] tabular-nums">
                           {rule.totalMisses} {rule.totalMisses === 1 ? "miss" : "misses"} ·{" "}
-                          {isCured ? "Cleared" : isShaky ? "Recovering" : "Needs practice"}
+                          {rule.statusLabel ?? (isCured ? "Cleared" : isShaky ? "Recovering" : "Needs practice")}
                         </div>
                       </div>
 
