@@ -1032,7 +1032,7 @@ export function SessionPlayer({
               type="button"
               disabled={savingFinish}
               onClick={() => void saveSessionCompletion()}
-              className="button button--accent button--small min-h-[2.4rem]"
+              className="button button--accent button--small min-h-[44px] sm:min-h-[2.4rem]"
             >
               {savingFinish ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Retry save"}
             </button>
@@ -1132,7 +1132,7 @@ export function SessionPlayer({
         <button
           type="button"
           onClick={onExit}
-          className="glass-pill min-h-[2.5rem] sm:min-h-[2.15rem]"
+          className="glass-pill min-h-[44px] sm:min-h-[2.15rem]"
         >
           <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
           <span className="max-w-[9.5rem] truncate sm:max-w-[18rem]">{title}</span>
@@ -1142,7 +1142,7 @@ export function SessionPlayer({
             <button
               type="button"
               onClick={() => setShowGrammarDrawer((v) => !v)}
-              className={`glass-pill min-h-[2.5rem] text-[var(--text-soft)] hover:text-[var(--text)] sm:min-h-[2.15rem] ${
+              className={`glass-pill min-h-[44px] min-w-[44px] justify-center text-[var(--text-soft)] hover:text-[var(--text)] sm:min-h-[2.15rem] sm:min-w-0 ${
                 showGrammarDrawer ? "border-[var(--note-line)] bg-[var(--note-soft)] text-[var(--note)]" : ""
               }`}
               title="Grammar rule (F1)"
@@ -1155,7 +1155,7 @@ export function SessionPlayer({
             <button
               type="button"
               onClick={() => setInkEnabled((v) => !v)}
-              className={`glass-pill min-h-[2.5rem] sm:min-h-[2.15rem] ${
+              className={`glass-pill min-h-[44px] min-w-[44px] justify-center sm:min-h-[2.15rem] sm:min-w-0 ${
                 inkEnabled ? "border-[var(--accent-line)] text-[var(--accent-strong)]" : ""
               }`}
               title="Invisible Ink veil (Alt+F)"
@@ -1490,7 +1490,7 @@ export function SessionPlayer({
                 type="button"
                 disabled={submitting}
                 onClick={() => void submitAnswer({ alreadyKnown: true })}
-                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-[10px] border-0 bg-transparent px-3 text-[0.88rem] font-medium text-[var(--muted)] transition-colors hover:text-[var(--text)] disabled:opacity-50"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] border-0 bg-transparent px-3 text-[0.88rem] font-medium text-[var(--muted)] transition-colors hover:text-[var(--text)] disabled:opacity-50"
               >
                 Already know this
                 <kbd className="hidden text-[10px] leading-none sm:inline">k</kbd>
@@ -1502,14 +1502,7 @@ export function SessionPlayer({
                 className="button button--primary min-h-[3.1rem] w-full rounded-[12px] sm:w-auto sm:min-w-[14rem]"
               >
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Got it — practice"}
-                <kbd
-                  className="hidden text-[10px] leading-none sm:inline"
-                  style={{
-                    background: "rgba(0, 0, 0, 0.2)",
-                    borderColor: "rgba(0, 0, 0, 0.25)",
-                    color: "#0d0907",
-                  }}
-                >
+                <kbd className="hidden text-[10px] leading-none sm:inline">
                   enter
                 </kbd>
                 <ArrowRight className="h-4 w-4" />

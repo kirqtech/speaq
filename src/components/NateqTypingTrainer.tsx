@@ -24,10 +24,11 @@ import {
 } from "@/lib/arabic/translit";
 import type { ExerciseItem } from "@/lib/engine/types";
 import type { UserPrefsDTO } from "@/lib/types-client";
+import { BidiText } from "./BidiText";
 import { InvisibleInk } from "./InvisibleInk";
 import { ClickableArabic } from "./ClickableArabic";
 import { SpeakButton } from "./SpeakButton";
-import { useFocusTrap } from "@/hooks/useFocusTrap";
+import { DialogShell, MetricValue, SegmentedControl } from "./ui";
 
 export interface NateqTypingTrainerProps {
   sessionId: string | null;
@@ -274,7 +275,6 @@ export function NateqTypingTrainer({
 
   const inputRef = useRef<HTMLInputElement>(null);
   const optionsRef = useRef<HTMLDivElement>(null);
-  const resultsDialogRef = useRef<HTMLDivElement>(null);
   const startTimeRef = useRef<number | null>(null);
   const endTimeRef = useRef<number | null>(null);
   const cardStartTimeRef = useRef<number>(Date.now());
@@ -304,8 +304,6 @@ export function NateqTypingTrainer({
     if (status === "finished") return;
     requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
   }, [status]);
-
-  useFocusTrap(resultsDialogRef, status === "finished" && Boolean(finalMetrics));
 
   useEffect(() => {
     if (!optionsOpen) return;
@@ -1088,14 +1086,14 @@ export function NateqTypingTrainer({
   const hasStartedTyping = status !== "ready" || typedInput.length > 0 || completedCount > 0;
 
   return (
-    <div className="mx-auto flex w-full max-w-[54rem] flex-col gap-3.5 py-2 animate-fade-up">
+    <div className="nateq-trainer-shell mx-auto flex w-full max-w-[54rem] flex-col gap-3.5 py-2 animate-fade-up">
       {/* Top Bar: Exit + Title + Script / collapsed mobile Options */}
       <div className="flex flex-nowrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
             onClick={onExit}
-            className="glass-pill min-h-[40px] shrink-0 sm:min-h-[2.3rem]"
+            className="glass-pill min-h-[44px] shrink-0 sm:min-h-[2.3rem]"
             title="Exit (Esc)"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -1155,7 +1153,7 @@ export function NateqTypingTrainer({
               onClick={() => setOptionsOpen((v) => !v)}
               aria-expanded={optionsOpen}
               aria-haspopup="menu"
-              className={`glass-pill min-h-[40px] px-3 text-[11px] ${
+              className={`glass-pill min-h-[44px] px-3 text-[11px] ${
                 optionsOpen || harakatMode === "plain" || inkEnabled || autoAdvance
                   ? "border-[var(--accent-line)] text-[var(--accent-strong)]"
                   : ""
@@ -1287,7 +1285,7 @@ export function NateqTypingTrainer({
       </div>
 
       {/* Live Stats Pill Bar + Calm Hairline Progress Bar */}
-      <div className="stats-pill-bar overflow-hidden">
+      <div className="stats-pill-bar kb-hide overflow-hidden">
         <div className="grid grid-cols-4 items-center gap-3 px-4 py-2.5 sm:grid-cols-[repeat(4,minmax(3.5rem,auto))_minmax(8rem,1fr)] sm:gap-6 sm:px-5">
           <div className={`flex flex-col transition-opacity duration-200 ${hasStartedTyping ? "" : "opacity-55"}`}>
             <span
@@ -1428,7 +1426,7 @@ export function NateqTypingTrainer({
         </div>
 
         {/* Arabic Target Word with optional InvisibleInk particle veil */}
-        <div className="relative my-3 flex w-full items-center justify-center sm:my-5">
+        <div className="nateq-arabic-slot relative my-3 flex w-full items-center justify-center sm:my-5">
           <InvisibleInk
             text={displayedArabic}
             enabled={inkEnabled && !showingTeachPreview}
@@ -1494,7 +1492,7 @@ export function NateqTypingTrainer({
         ) : (
         <>
         {/* Active Typing Display + Overlaid Transparent Focus Input + Floating `?` Hint Tooltip */}
-        <div className="relative mt-7 flex min-h-[3.2rem] w-full items-baseline justify-center sm:mt-9">
+        <div className="nateq-input-slot relative mt-7 flex min-h-[3.2rem] w-full items-baseline justify-center sm:mt-9">
           {/* Overlaid transparent input anchors Android/iOS keyboards right to the active prompt */}
           <input
             ref={inputRef}
@@ -1622,13 +1620,15 @@ export function NateqTypingTrainer({
               {reviewLine.target}
             </code>
             {reviewLine.meaning && (
-              <span className="text-[var(--text-soft)]">· {reviewLine.meaning}</span>
+              <span className="text-[var(--text-soft)]">
+                · <BidiText text={reviewLine.meaning} dir="rtl" />
+              </span>
             )}
           </div>
         )}
 
         {/* Floating Meaning Feedback Pill (flashes Arabic + EN of word just completed!) */}
-        <div className="mt-4 flex min-h-[2.45rem] w-full items-center justify-center">
+        <div className="nateq-feedback-slot mt-4 flex min-h-[2.45rem] w-full items-center justify-center">
           <div
             className={`word-feedback-pill ${feedbackVisible && feedbackPill ? "is-visible" : ""}`}
             aria-live="polite"
@@ -1647,7 +1647,7 @@ export function NateqTypingTrainer({
         </div>
 
         {/* Subtle keyboard legend & focus indicator */}
-        <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-[var(--faint)]">
+        <div className="kb-hide mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-[var(--faint)]">
           <span className="hidden sm:inline">
             <kbd>space</kbd> / <kbd>enter</kbd> submit
           </span>
@@ -1669,7 +1669,7 @@ export function NateqTypingTrainer({
 
         {/* Blurred RTL "up next" Word Queue */}
         {upcomingWords.length > 0 && (
-          <div className="queue-wrap" style={{ flexWrap: "nowrap", overflow: "hidden" }}>
+          <div className="queue-wrap kb-hide" style={{ flexWrap: "nowrap", overflow: "hidden" }}>
             <span className="shrink-0 whitespace-nowrap text-[9px] font-medium uppercase tracking-[0.14em] text-[var(--faint)]">
               up next
             </span>
@@ -1702,30 +1702,75 @@ export function NateqTypingTrainer({
       </div>
 
       {/* Nateq Results Dialog */}
-      {status === "finished" && finalMetrics && (
-        <div
-          ref={resultsDialogRef}
-          tabIndex={-1}
-          className="overlay-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Typing round results"
-        >
-          <div className="overlay-surface max-h-[92dvh] w-full max-w-[46rem] overflow-y-auto rounded-[var(--radius-lg)] p-5 text-center sm:p-8 animate-fade-up">
-            <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.18em] text-[var(--accent)]">
-              {title} · {getTrackMeta(dialectId).shortName}
-            </p>
+      <DialogShell
+        open={status === "finished" && Boolean(finalMetrics)}
+        onClose={onExit}
+        size="lg"
+        eyebrow={`${title} · ${getTrackMeta(dialectId).shortName}`}
+        title="Typing round complete"
+        closeLabel="Close results"
+        footer={
+          finalMetrics ? (
+            <div className="flex flex-col items-center gap-2">
+              <div className="flex w-full flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => restartWith(initialExercises, true)}
+                  className="button button--primary min-h-[44px]"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  <span>New Round</span>
+                  <kbd className="hidden sm:inline">enter</kbd>
+                </button>
 
+                {missedEntries.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      restartWith(
+                        missedEntries.map((m) => m.exercise),
+                        true
+                      )
+                    }
+                    className="button button--accent min-h-[44px]"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    <span>Repeat Missed ({missedEntries.length})</span>
+                  </button>
+                )}
+
+                <button type="button" onClick={onExit} className="button button--ghost min-h-[44px]">
+                  <ArrowLeft className="h-4 w-4" />
+                  <span>Back</span>
+                  <kbd className="hidden sm:inline">esc</kbd>
+                </button>
+              </div>
+              <p className="m-0 hidden text-[11px] text-[var(--faint)] sm:block">
+                {missedEntries.length > 0 ? (
+                  <>
+                    <kbd>enter</kbd> new round · <kbd>tab</kbd>+<kbd>enter</kbd> repeat missed · <kbd>esc</kbd> exit
+                  </>
+                ) : (
+                  <>
+                    <kbd>enter</kbd> new round · <kbd>esc</kbd> exit
+                  </>
+                )}
+              </p>
+            </div>
+          ) : undefined
+        }
+      >
+        {finalMetrics && (
+          <div className="text-center">
             {/* Hero WPM Figure */}
             <div className="mb-4 flex items-baseline justify-center gap-2.5">
-              <span
-                className="font-normal tabular-nums leading-[0.95] tracking-[-0.05em] text-[var(--accent-strong)]"
-                style={{
-                  fontSize: "clamp(4rem, 9vw, 6.2rem)",
-                }}
+              <MetricValue
+                size="lg"
+                tone="accent"
+                className="text-[clamp(4rem,9vw,5.75rem)] leading-[0.95] tracking-[-0.04em]"
               >
                 {finalMetrics.wpm}
-              </span>
+              </MetricValue>
               <span className="text-base font-medium uppercase tracking-[0.06em] text-[var(--accent)]">
                 wpm
               </span>
@@ -1751,73 +1796,53 @@ export function NateqTypingTrainer({
                 <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--faint)]">
                   Accuracy
                 </span>
-                <strong
-                  className={`text-lg font-medium tabular-nums ${
-                    finalMetrics.accuracy < 90 ? "text-[var(--error-strong)]" : "text-[var(--text)]"
-                  }`}
+                <MetricValue
+                  size="sm"
+                  tone={finalMetrics.accuracy < 90 ? "error" : "default"}
+                  className="text-[1.35rem] sm:text-[1.45rem]"
                 >
                   {finalMetrics.accuracy}%
-                </strong>
+                </MetricValue>
               </div>
               <div className="nateq-card flex flex-col gap-1 px-3 py-3 text-center">
                 <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--faint)]">
                   Consistency
                 </span>
-                <strong className="text-lg font-medium tabular-nums text-[var(--text)]">
+                <MetricValue size="sm" className="text-[1.35rem] sm:text-[1.45rem]">
                   {finalMetrics.consistency}%
-                </strong>
+                </MetricValue>
               </div>
               <div className="nateq-card flex flex-col gap-1 px-3 py-3 text-center">
                 <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--faint)]">
                   Total Time
                 </span>
-                <strong className="text-lg font-medium tabular-nums text-[var(--text)]">
+                <MetricValue size="sm" className="text-[1.35rem] sm:text-[1.45rem]">
                   {formatResultTime(finalMetrics.durationMs)}
-                </strong>
+                </MetricValue>
               </div>
               <div className="nateq-card flex flex-col gap-1 px-3 py-3 text-center">
                 <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--faint)]">
                   Best Streak
                 </span>
-                <strong className="text-lg font-medium tabular-nums text-[var(--text)]">
+                <MetricValue size="sm" className="text-[1.35rem] sm:text-[1.45rem]">
                   {finalMetrics.bestStreak}
-                </strong>
+                </MetricValue>
               </div>
             </div>
 
             {/* Mistakes vs All Words Review Tabs */}
-            <div className="mx-auto mb-6 w-full max-w-[38rem] rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)] p-4 text-left">
-              <div className="mb-3 flex items-center justify-between gap-2 border-b border-[var(--border)] pb-2.5">
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setReviewTab("mistakes")}
-                    className={`min-h-[36px] rounded-full border px-3.5 py-1 text-[12px] font-medium transition ${
-                      reviewTab === "mistakes"
-                        ? "border-[var(--border-strong)] bg-[var(--panel-raised)] text-[var(--text)]"
-                        : "border-transparent text-[var(--muted)] hover:bg-[var(--panel-raised)]/60 hover:text-[var(--text-soft)]"
-                    }`}
-                  >
-                    Mistakes{" "}
-                    <span className="ml-1 tabular-nums text-[var(--error-strong)]">
-                      {missedEntries.length}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setReviewTab("all")}
-                    className={`min-h-[36px] rounded-full border px-3.5 py-1 text-[12px] font-medium transition ${
-                      reviewTab === "all"
-                        ? "border-[var(--border-strong)] bg-[var(--panel-raised)] text-[var(--text)]"
-                        : "border-transparent text-[var(--muted)] hover:bg-[var(--panel-raised)]/60 hover:text-[var(--text-soft)]"
-                    }`}
-                  >
-                    All Words{" "}
-                    <span className="ml-1 tabular-nums text-[var(--faint)]">
-                      {reviewLog.length}
-                    </span>
-                  </button>
-                </div>
+            <div className="mx-auto w-full rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)] p-4 text-left">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-2.5">
+                <SegmentedControl<"mistakes" | "all">
+                  items={[
+                    { id: "mistakes", label: "Mistakes", count: missedEntries.length },
+                    { id: "all", label: "All Words", count: reviewLog.length },
+                  ]}
+                  value={reviewTab}
+                  onChange={setReviewTab}
+                  ariaLabel="Review filter"
+                  variant="quiet"
+                />
                 {onInspectWord && (
                   <span className="text-[10px] text-[var(--faint)]">
                     Click Arabic word to inspect
@@ -1830,7 +1855,7 @@ export function NateqTypingTrainer({
                   No mistakes — clean sweep!
                 </p>
               ) : (
-                <ul className="flex max-h-[15rem] flex-col gap-2 overflow-y-auto pr-1">
+                <ul className="m-0 flex max-h-[15rem] list-none flex-col gap-2 overflow-y-auto p-0 pr-1">
                   {visibleReviewItems.map((entry, idx) => {
                     const isMissed = !entry.wasCorrect || entry.hadError;
                     return (
@@ -1874,7 +1899,7 @@ export function NateqTypingTrainer({
                           </span>
                         </div>
                         <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-soft)]">
-                          <span>{entry.exercise.expectedEn}</span>
+                          <BidiText text={entry.exercise.expectedEn} dir="rtl" />
                         </div>
                       </li>
                     );
@@ -1882,56 +1907,9 @@ export function NateqTypingTrainer({
                 </ul>
               )}
             </div>
-
-            {/* Results Actions */}
-            <div className="flex flex-wrap items-center justify-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => restartWith(initialExercises, true)}
-                className="button button--primary"
-              >
-                <RotateCcw className="h-4 w-4" />
-                <span>New Round</span>
-                <kbd className="hidden sm:inline">enter</kbd>
-              </button>
-
-              {missedEntries.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    restartWith(
-                      missedEntries.map((m) => m.exercise),
-                      true
-                    )
-                  }
-                  className="button button--accent"
-                >
-                  <RotateCcw className="h-4 w-4" />
-                  <span>Repeat Missed ({missedEntries.length})</span>
-                </button>
-              )}
-
-              <button type="button" onClick={onExit} className="button button--ghost">
-                <ArrowLeft className="h-4 w-4" />
-                <span>Back</span>
-                <kbd className="hidden sm:inline">esc</kbd>
-              </button>
-            </div>
-
-            <p className="mt-4 hidden text-[11px] text-[var(--faint)] sm:block">
-              {missedEntries.length > 0 ? (
-                <>
-                  <kbd>enter</kbd> new round · <kbd>tab</kbd>+<kbd>enter</kbd> repeat missed · <kbd>esc</kbd> exit
-                </>
-              ) : (
-                <>
-                  <kbd>enter</kbd> new round · <kbd>esc</kbd> exit
-                </>
-              )}
-            </p>
           </div>
-        </div>
-      )}
+        )}
+      </DialogShell>
     </div>
   );
 }

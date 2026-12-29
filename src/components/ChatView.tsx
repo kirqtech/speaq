@@ -19,6 +19,7 @@ import { BidiText } from "./BidiText";
 import { ClickableArabic } from "./ClickableArabic";
 import { LiveVoicePanel, type LiveUnitSummary } from "./LiveVoicePanel";
 import { SpeakButton } from "./SpeakButton";
+import { SegmentedControl } from "./ui";
 
 const ARABIC_CHAR_RE = /[\u0600-\u06FF]/;
 
@@ -270,58 +271,42 @@ export function ChatView({
     <div className="mx-auto flex w-full min-w-0 max-w-[54rem] flex-col gap-4 animate-fade-up">
       {/* Unified 3-mode switcher matching LabView / mode-tabs pill track */}
       <div className="flex flex-col items-center gap-2.5">
-        <div
-          className="grid w-full grid-cols-3 items-center gap-[3px] rounded-full border border-[var(--specular-border)] p-[3px] sm:mx-auto sm:inline-flex sm:w-auto"
-          style={{
-            background: "color-mix(in srgb, var(--bg-elevated) 78%, transparent)",
-            boxShadow: "var(--specular-rim)",
-          }}
-          role="tablist"
-          aria-label="Conversation modes"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={subTab === "live"}
-            onClick={() => setSubTab("live")}
-            className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border px-2 text-[0.82rem] font-medium transition-colors sm:px-5 ${
-              subTab === "live"
-                ? "border-[var(--border-strong)] bg-[var(--panel-raised)] text-[var(--text)] shadow-[0_2px_8px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(245,241,234,0.12)]"
-                : "border-transparent bg-transparent text-[var(--muted)] hover:bg-[var(--panel-soft)] hover:text-[var(--text-soft)]"
-            }`}
-          >
-            <Mic className="h-4 w-4 shrink-0" />
-            <span>Voice</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={subTab === "roleplay"}
-            onClick={() => setSubTab("roleplay")}
-            className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border px-2 text-[0.82rem] font-medium transition-colors sm:px-5 ${
-              subTab === "roleplay"
-                ? "border-[var(--border-strong)] bg-[var(--panel-raised)] text-[var(--text)] shadow-[0_2px_8px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(245,241,234,0.12)]"
-                : "border-transparent bg-transparent text-[var(--muted)] hover:bg-[var(--panel-soft)] hover:text-[var(--text-soft)]"
-            }`}
-          >
-            <MessageSquare className="h-4 w-4 shrink-0" />
-            <span>Chat</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={subTab === "story"}
-            onClick={() => setSubTab("story")}
-            className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border px-2 text-[0.82rem] font-medium transition-colors sm:px-5 ${
-              subTab === "story"
-                ? "border-[var(--border-strong)] bg-[var(--panel-raised)] text-[var(--text)] shadow-[0_2px_8px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(245,241,234,0.12)]"
-                : "border-transparent bg-transparent text-[var(--muted)] hover:bg-[var(--panel-soft)] hover:text-[var(--text-soft)]"
-            }`}
-          >
-            <BookOpen className="h-4 w-4 shrink-0" />
-            <span>Stories</span>
-          </button>
-        </div>
+        <SegmentedControl<"live" | "roleplay" | "story">
+          items={[
+            {
+              id: "live",
+              label: (
+                <span className="inline-flex items-center gap-1.5">
+                  <Mic className="h-4 w-4 shrink-0" />
+                  <span>Voice</span>
+                </span>
+              ),
+            },
+            {
+              id: "roleplay",
+              label: (
+                <span className="inline-flex items-center gap-1.5">
+                  <MessageSquare className="h-4 w-4 shrink-0" />
+                  <span>Chat</span>
+                </span>
+              ),
+            },
+            {
+              id: "story",
+              label: (
+                <span className="inline-flex items-center gap-1.5">
+                  <BookOpen className="h-4 w-4 shrink-0" />
+                  <span>Stories</span>
+                </span>
+              ),
+            },
+          ]}
+          value={subTab}
+          onChange={setSubTab}
+          ariaLabel="Conversation modes"
+          fullWidth
+          className="sm:mx-auto sm:w-auto"
+        />
 
         {savedNotice && (
           <span className="rounded-full border border-[var(--correct-line)] bg-[var(--correct-soft)] px-3 py-1.5 text-[11px] font-medium text-[var(--correct-strong)]">
@@ -392,7 +377,7 @@ export function ChatView({
                   setMessages([]);
                   setSessionId(undefined);
                 }}
-                className="min-h-[46px] w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--panel-soft)] px-3.5 text-[16px] text-[var(--text-soft)] focus:border-[var(--accent-line)] sm:w-auto sm:min-w-[12.5rem] sm:text-[0.94rem]"
+                className="min-h-[46px] w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--panel-soft)] px-3.5 text-[16px] text-[var(--text-soft)] focus:border-[var(--accent-line)] sm:w-auto sm:min-w-[12.5rem]"
               >
                 <option value="">Free café chat</option>
                 {scenarios.map((sc) => (
@@ -411,7 +396,13 @@ export function ChatView({
                 {scenarioId
                   ? (() => {
                       const sc = scenarios.find((s) => s.id === scenarioId);
-                      return sc ? `${sc.title} — ${sc.setting}` : "Hold a natural short conversation.";
+                      return sc ? (
+                        <>
+                          {sc.title} — <BidiText text={sc.setting} dir={textDir} />
+                        </>
+                      ) : (
+                        "Hold a natural short conversation."
+                      );
                     })()
                   : `Greet your partner, order something, and ask one follow-up in ${activeMeta.shortName}.`}
               </span>
@@ -420,7 +411,7 @@ export function ChatView({
 
           <div
             ref={messageScrollRef}
-            className="relative z-[1] flex min-h-[16rem] max-h-[28rem] flex-col gap-3 overflow-y-auto pr-0.5"
+            className="relative z-[1] flex min-h-[16rem] max-h-[min(28rem,calc(var(--vv-height,100dvh)-16rem))] flex-col gap-3 overflow-y-auto pr-0.5"
           >
             {messages.length === 0 ? (
               <div className="flex flex-1 flex-col items-center justify-center px-2 py-8 text-center">
@@ -505,9 +496,9 @@ export function ChatView({
                           {m.translit}
                         </div>
                       )}
-                      {!hideEn && (
+                      {!hideEn && m.english && (
                         <div className="text-[0.83rem] leading-relaxed text-[var(--text-soft)]">
-                          {m.english}
+                          <BidiText text={m.english} dir={textDir} />
                         </div>
                       )}
                     </>
@@ -829,7 +820,7 @@ export function ChatView({
                     )}
                     {!hideEn && (
                       <div className="mt-0.5 text-[0.83rem] leading-relaxed text-[var(--text-soft)]">
-                        {line.en}
+                        <BidiText text={line.en} dir={textDir} />
                       </div>
                     )}
                   </div>

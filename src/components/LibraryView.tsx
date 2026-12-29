@@ -10,6 +10,7 @@ import type { TrackId } from "@/lib/languages/types";
 import { BidiText } from "./BidiText";
 import { ClickableArabic } from "./ClickableArabic";
 import { SpeakButton } from "./SpeakButton";
+import { SegmentedControl } from "./ui";
 
 export type LibrarySubTab = "passages" | "verbs" | "roots" | "contrast";
 
@@ -312,7 +313,7 @@ export function LibraryView({
       <div className="mx-auto flex w-full max-w-[44rem] flex-col gap-4 pb-12 animate-fade-up">
         {/* Single slim sticky reader toolbar */}
         <div
-          className="sticky top-2 z-20 flex w-full items-center justify-between gap-2 rounded-full border border-[var(--border-strong)] bg-[color-mix(in_srgb,var(--panel-raised)_96%,transparent)] p-1 shadow-[0_14px_34px_-12px_rgba(0,0,0,0.88)] backdrop-blur-xl"
+          className="sticky top-[max(0.5rem,env(safe-area-inset-top,0px))] z-20 flex w-full items-center justify-between gap-2 rounded-full border border-[var(--border-strong)] bg-[color-mix(in_srgb,var(--panel-raised)_96%,transparent)] p-1 shadow-[0_14px_34px_-12px_rgba(0,0,0,0.88)] backdrop-blur-xl"
           role="toolbar"
           aria-label="Reading display controls"
         >
@@ -321,7 +322,7 @@ export function LibraryView({
             onClick={() => setActivePassage(null)}
             aria-label="Back to library"
             title="Back to library"
-            className="inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-full text-[var(--text-soft)] transition-colors hover:bg-[var(--panel-soft)] hover:text-[var(--text)]"
+            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-[var(--text-soft)] transition-colors hover:bg-[var(--panel-soft)] hover:text-[var(--text)] sm:min-h-[40px] sm:min-w-[40px]"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
@@ -333,7 +334,7 @@ export function LibraryView({
                   type="button"
                   onClick={cycleHarakat}
                   aria-label={`Change vowel marks (currently ${HARAKAT_LABELS[harakatStage]})`}
-                  className={`min-h-[40px] whitespace-nowrap rounded-full px-2.5 text-[12px] font-medium transition-colors sm:px-3.5 ${
+                  className={`min-h-[44px] whitespace-nowrap rounded-full px-3 text-[12px] font-medium transition-colors sm:min-h-[40px] sm:px-3.5 ${
                     harakatStage === 2
                       ? "bg-[var(--accent-soft)] text-[var(--accent-strong)]"
                       : "text-[var(--text-soft)] hover:bg-[var(--panel-soft)] hover:text-[var(--text)]"
@@ -350,7 +351,7 @@ export function LibraryView({
                   type="button"
                   onClick={() => setShowTr((v) => !v)}
                   aria-pressed={showTr}
-                  className={`min-h-[40px] whitespace-nowrap rounded-full px-2.5 text-[12px] font-medium transition-colors sm:px-3.5 ${
+                  className={`min-h-[44px] whitespace-nowrap rounded-full px-3 text-[12px] font-medium transition-colors sm:min-h-[40px] sm:px-3.5 ${
                     showTr
                       ? "bg-[var(--accent-soft)] text-[var(--accent-strong)]"
                       : "text-[var(--text-soft)] hover:bg-[var(--panel-soft)] hover:text-[var(--text)]"
@@ -365,7 +366,7 @@ export function LibraryView({
               type="button"
               onClick={() => setShowEn((v) => !v)}
               aria-pressed={showEn}
-              className={`min-h-[40px] whitespace-nowrap rounded-full px-2.5 text-[12px] font-medium transition-colors sm:px-3.5 ${
+              className={`min-h-[44px] whitespace-nowrap rounded-full px-3 text-[12px] font-medium transition-colors sm:min-h-[40px] sm:px-3.5 ${
                 showEn
                   ? "bg-[var(--accent-soft)] text-[var(--accent-strong)]"
                   : "text-[var(--text-soft)] hover:bg-[var(--panel-soft)] hover:text-[var(--text)]"
@@ -399,7 +400,7 @@ export function LibraryView({
                   type="button"
                   onClick={() => setShowKeyWords((v) => !v)}
                   aria-expanded={showKeyWords}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[var(--border)] bg-white/[0.025] px-3.5 text-[12px] font-medium text-[var(--text-soft)] transition-colors hover:border-[var(--border-hover)] hover:text-[var(--text)]"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--border)] bg-white/[0.025] px-3.5 text-[12px] font-medium text-[var(--text-soft)] transition-colors hover:border-[var(--border-hover)] hover:text-[var(--text)] sm:min-h-[38px]"
                 >
                   <span className="tabular-nums">Key words ({parsedNote.keyWords.length})</span>
                   <ChevronDown
@@ -417,7 +418,7 @@ export function LibraryView({
                           type="button"
                           dir="ltr"
                           onClick={() => onInspectWord(kw.ar)}
-                          className="flex min-h-[40px] w-full items-center justify-between gap-3 py-2 text-left text-[12.5px] transition-colors hover:text-[var(--text)] sm:border-b sm:border-[var(--border)]"
+                          className="flex min-h-[44px] w-full items-center justify-between gap-3 py-2 text-left text-[12.5px] transition-colors hover:text-[var(--text)] sm:min-h-[40px] sm:border-b sm:border-[var(--border)]"
                         >
                           <span className="min-w-0 truncate text-[var(--muted)]">{kw.en}</span>
                           <bdi
@@ -608,33 +609,22 @@ export function LibraryView({
     <div className="mx-auto flex w-full max-w-[60rem] flex-col gap-5 animate-fade-up">
       {/* Equal pill bar — adapts to available pack tools */}
       {subTabs.length > 1 && (
-      <div
-        className="grid w-full max-w-[32rem] gap-1 rounded-full border border-[var(--border-strong)] bg-[color-mix(in_srgb,var(--bg-elevated)_82%,transparent)] p-1 shadow-[var(--specular-rim)]"
-        style={{ gridTemplateColumns: `repeat(${subTabs.length}, minmax(0, 1fr))` }}
-        role="tablist"
-        aria-label="Library sections"
-      >
-        {subTabs.map(([id, label, Icon]) => {
-          const active = effectiveSubTab === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setSubTab(id)}
-              className={`inline-flex min-h-[42px] min-w-0 items-center justify-center gap-1.5 rounded-full px-1.5 text-[12px] font-medium transition-colors sm:px-3 sm:text-[13px] ${
-                active
-                  ? "border border-[var(--border-strong)] bg-[var(--panel-raised)] text-[var(--text)] shadow-[0_2px_8px_rgba(0,0,0,0.42)]"
-                  : "border border-transparent text-[var(--muted)] hover:bg-[var(--panel-soft)] hover:text-[var(--text-soft)]"
-              }`}
-            >
-              <Icon className="hidden h-3.5 w-3.5 shrink-0 min-[400px]:inline" />
-              <span className="truncate">{label}</span>
-            </button>
-          );
-        })}
-      </div>
+        <SegmentedControl<LibrarySubTab>
+          items={subTabs.map(([id, label, Icon]) => ({
+            id,
+            label: (
+              <span className="inline-flex items-center gap-1.5">
+                <Icon className="hidden h-3.5 w-3.5 shrink-0 min-[400px]:inline" />
+                <span className="truncate">{label}</span>
+              </span>
+            ),
+          }))}
+          value={effectiveSubTab}
+          onChange={setSubTab}
+          ariaLabel="Library sections"
+          fullWidth
+          className="max-w-[32rem]"
+        />
       )}
 
       {effectiveSubTab === "passages" && (
@@ -761,7 +751,7 @@ export function LibraryView({
                     key={t}
                     type="button"
                     onClick={() => setActiveTense(t)}
-                    className={`min-h-[40px] rounded-full border px-2.5 text-center text-[11.5px] font-medium leading-tight transition-colors sm:px-3.5 sm:text-[12px] ${
+                    className={`min-h-[44px] rounded-full border px-2.5 text-center text-[11.5px] font-medium leading-tight transition-colors sm:min-h-[40px] sm:px-3.5 sm:text-[12px] ${
                       activeTense === t
                         ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
                         : "border-[var(--border)] bg-[var(--panel-soft)] text-[var(--muted)] hover:border-[var(--border-hover)] hover:text-[var(--text-soft)]"
@@ -841,7 +831,7 @@ export function LibraryView({
                     key={m.id}
                     type="button"
                     onClick={() => onInspectWord(m.ar)}
-                    className="flex min-h-[42px] w-full items-center justify-between gap-3 py-2 text-left transition-colors hover:text-[var(--text)]"
+                    className="flex min-h-[44px] w-full items-center justify-between gap-3 py-2 text-left transition-colors hover:text-[var(--text)] sm:min-h-[42px]"
                   >
                     <span className="truncate text-[0.82rem] text-[var(--text-soft)]">
                       <BidiText text={m.en} dir={textDir} />
@@ -870,7 +860,7 @@ export function LibraryView({
               autoCorrect="off"
               spellCheck={false}
               enterKeyHint="search"
-              className="min-h-[44px] w-full max-w-[24rem] rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-4 py-2 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)] focus:border-[var(--accent)] focus:outline-none sm:text-[0.88rem]"
+              className="min-h-[44px] w-full max-w-[24rem] rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-4 py-2 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)] focus:border-[var(--accent)] focus:outline-none"
             />
             <span className="text-[12px] text-[var(--muted)] tabular-nums">
               {filteredContrasts.length} of {contrasts.length} pairs

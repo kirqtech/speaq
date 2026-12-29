@@ -802,16 +802,14 @@ html[data-dir="rtl"] .hero-lattice::before {
   100% {
     transform: scale(1);
     box-shadow:
-      0 0 0 0 rgba(var(--voice-rgb), 0.32),
-      0 0 24px -6px rgba(var(--voice-rgb), 0.42),
-      inset 0 1px 1px rgba(245, 241, 234, 0.26);
+      0 0 0 0 rgba(var(--voice-rgb), 0.28),
+      inset 0 1px 1px rgba(245, 241, 234, 0.22);
   }
   50% {
     transform: scale(1.045);
     box-shadow:
-      0 0 0 8px rgba(var(--voice-rgb), 0),
-      0 0 32px -4px rgba(var(--voice-rgb), 0.56),
-      inset 0 1px 1px rgba(245, 241, 234, 0.34);
+      0 0 0 7px rgba(var(--voice-rgb), 0),
+      inset 0 1px 1px rgba(245, 241, 234, 0.3);
   }
 }
 
@@ -849,13 +847,11 @@ html[data-dir="rtl"] .hero-lattice::before {
   border: 1px solid var(--voice-line);
   border-radius: 9999px;
   background:
-    radial-gradient(circle at 35% 30%, rgba(245, 241, 234, 0.22) 0%, transparent 45%),
-    radial-gradient(circle at 50% 55%, rgba(var(--voice-rgb), 0.42) 0%, rgba(var(--voice-rgb), 0.14) 68%, color-mix(in srgb, var(--bg-elevated) 62%, transparent) 100%);
-  box-shadow:
-    0 0 22px -6px rgba(var(--voice-rgb), 0.38),
-    inset 0 1px 1px rgba(245, 241, 234, 0.24);
+    radial-gradient(circle at 35% 30%, rgba(245, 241, 234, 0.18) 0%, transparent 48%),
+    radial-gradient(circle at 50% 58%, rgba(var(--voice-rgb), 0.34) 0%, rgba(var(--voice-rgb), 0.12) 68%, color-mix(in srgb, var(--bg-elevated) 72%, transparent) 100%);
+  box-shadow: inset 0 1px 1px rgba(245, 241, 234, 0.2), inset 0 -4px 12px rgba(0, 0, 0, 0.32);
   color: var(--voice);
-  animation: voice-pulse 2.6s ease-in-out infinite;
+  animation: none;
   will-change: transform, box-shadow;
 }
 
@@ -863,7 +859,7 @@ html[data-dir="rtl"] .hero-lattice::before {
 .voice-orb.is-playing,
 .voice-orb.is-speaking,
 .voice-orb[data-active="true"] {
-  animation-duration: 1.45s;
+  animation: voice-pulse 1.55s ease-in-out infinite;
 }
 
 .voice-orb.is-idle {
@@ -1605,7 +1601,6 @@ html[data-kb-open="true"] .main-pb-mobile {
   margin: 0 0.08em;
   border-radius: 2px;
   background: var(--text);
-  box-shadow: 0 0 10px var(--accent-glow);
   vertical-align: middle;
   animation: caret-pulse 0.95s ease-in-out infinite;
   transition: transform 70ms ease-out;
@@ -1863,6 +1858,49 @@ html.reduced-motion *::after {
 @media (max-width: 639px) {
   html[data-kb-open="true"] .session-player-shell {
     padding-bottom: 0;
+  }
+
+  /* Compact typing trainer layout above the soft keyboard on 412×915 */
+  html[data-kb-open="true"] .nateq-trainer-shell {
+    position: fixed;
+    top: var(--vv-offset-top, 0px);
+    right: 0;
+    left: 0;
+    z-index: 45;
+    display: flex;
+    height: var(--vv-height, 100dvh);
+    max-height: var(--vv-height, 100dvh);
+    flex-direction: column;
+    gap: 0.4rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: max(0.4rem, env(safe-area-inset-top, 0px)) max(0.75rem, env(safe-area-inset-right, 0px)) 0.5rem max(0.75rem, env(safe-area-inset-left, 0px));
+    background: var(--bg);
+  }
+
+  html[data-kb-open="true"] .nateq-trainer-shell .nateq-stage {
+    min-height: 0;
+    flex: 1 1 auto;
+    justify-content: flex-start;
+    gap: 0.35rem;
+    padding: 0.65rem 0.9rem 0.75rem;
+  }
+
+  html[data-kb-open="true"] .nateq-trainer-shell .kb-hide {
+    display: none;
+  }
+
+  html[data-kb-open="true"] .nateq-trainer-shell .nateq-arabic-slot {
+    margin-block: 0.25rem;
+  }
+
+  html[data-kb-open="true"] .nateq-trainer-shell .nateq-input-slot {
+    margin-top: 0.5rem;
+  }
+
+  html[data-kb-open="true"] .nateq-trainer-shell .nateq-feedback-slot {
+    margin-top: 0.4rem;
+    min-height: 2rem;
   }
 }
 

@@ -11,13 +11,13 @@ import {
   XCircle,
 } from "lucide-react";
 import type { ScenarioTurn, ScenarioTurnChoice } from "@/db/schema";
-import { splitScriptSegments } from "@/lib/bidi";
 import { withClientTzHeaders } from "@/lib/date";
 import { shouldFadeTranslit } from "@/lib/engine/adaptive-policy";
 import { extractDialoguePreviewWords } from "@/lib/engine/exercise-generator";
 import { buildDrillResultPayload } from "@/lib/fsrs/card-key";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
-import type { TextDirection, TrackId } from "@/lib/languages/types";
+import type { TrackId } from "@/lib/languages/types";
+import { BidiText } from "./BidiText";
 import { ClickableArabic } from "./ClickableArabic";
 import { SpeakButton } from "./SpeakButton";
 
@@ -27,34 +27,6 @@ interface ScenarioData {
   setting: string;
   objective: string;
   turns: ScenarioTurn[];
-}
-
-function BidiText({
-  text,
-  className = "",
-  dir = "rtl",
-}: {
-  text: string;
-  className?: string;
-  dir?: TextDirection;
-}) {
-  const cleaned = text.replace(/`([^`]+)`/g, "$1");
-  const segments = splitScriptSegments(cleaned, dir);
-  return (
-    <span dir="ltr" className={className} style={{ unicodeBidi: "isolate" }}>
-      {segments.map((seg, i) =>
-        seg.isRtl ? (
-          <bdi key={i} dir="rtl" lang="ar" className="arabic-inline px-[0.12em]">
-            {seg.text}
-          </bdi>
-        ) : (
-          <bdi key={i} dir="ltr">
-            {seg.text}
-          </bdi>
-        )
-      )}
-    </span>
-  );
 }
 
 function hashSeed(str: string): number {
@@ -311,9 +283,9 @@ export function ScenarioPlayer({
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-[44rem] flex-col gap-5 pb-24 sm:pb-8 animate-fade-up">
+    <div className="mx-auto flex w-full max-w-[44rem] flex-col gap-5 pb-[max(6rem,calc(5rem+env(safe-area-inset-bottom,0px)))] sm:pb-8 animate-fade-up">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <button type="button" onClick={onExit} className="glass-pill min-h-[40px]">
+        <button type="button" onClick={onExit} className="glass-pill min-h-[44px] sm:min-h-[40px]">
           <ArrowLeft className="h-3.5 w-3.5" /> Scenarios
         </button>
         <div className="flex items-center gap-1.5">
@@ -322,7 +294,7 @@ export function ScenarioPlayer({
               type="button"
               onClick={() => setShowTr((v) => !v)}
               aria-pressed={showTr}
-              className={`glass-pill min-h-[40px] ${
+              className={`glass-pill min-h-[44px] sm:min-h-[40px] ${
                 showTr ? "border-[var(--accent-line)] text-[var(--accent-strong)]" : ""
               }`}
             >
@@ -333,7 +305,7 @@ export function ScenarioPlayer({
             type="button"
             onClick={() => setShowTranslations((v) => !v)}
             aria-pressed={showTranslations}
-            className={`glass-pill min-h-[40px] ${
+            className={`glass-pill min-h-[44px] sm:min-h-[40px] ${
               showTranslations ? "border-[var(--accent-line)] text-[var(--accent-strong)]" : ""
             }`}
           >
@@ -344,7 +316,7 @@ export function ScenarioPlayer({
               type="button"
               onClick={() => setShowPlain((v) => !v)}
               aria-pressed={showPlain}
-              className={`glass-pill min-h-[40px] ${
+              className={`glass-pill min-h-[44px] sm:min-h-[40px] ${
                 showPlain ? "border-[var(--accent-line)] text-[var(--accent-strong)]" : ""
               }`}
             >
@@ -378,7 +350,7 @@ export function ScenarioPlayer({
               <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--accent-strong)]">
                 Before you start
               </div>
-              <h3 className="m-0 mt-1 text-[1.2rem] font-semibold text-[var(--text)]">
+              <h3 className="font-display-serif m-0 mt-1 text-[1.2rem] font-medium text-[var(--text)]">
                 Key words you&apos;ll hear
               </h3>
             </div>

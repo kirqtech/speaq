@@ -187,7 +187,7 @@ export function ChoiceAndListenViews({
                 <button
                   type="button"
                   onClick={onSkipCard}
-                  className="inline-flex min-h-[2.4rem] items-center rounded-full border border-[var(--border-strong)] px-3 text-[0.76rem] font-medium text-[var(--text-soft)] hover:border-[var(--border-hover)] hover:text-[var(--text)]"
+                  className="inline-flex min-h-[44px] items-center rounded-full border border-[var(--border-strong)] px-3.5 text-[0.76rem] font-medium text-[var(--text-soft)] hover:border-[var(--border-hover)] hover:text-[var(--text)] sm:min-h-[2.4rem]"
                 >
                   Skip card
                 </button>
@@ -289,9 +289,14 @@ export function ChoiceAndListenViews({
         <div className="my-4 flex w-full flex-col items-center gap-2.5 animate-fade-up">
           {current.promptEn && (
             <p className="m-0 max-w-[32rem] text-center text-[0.95rem] font-medium text-[var(--text-soft)] sm:text-[1.02rem]">
-              {feedback
-                ? current.promptEn
-                : maskClozeEnglishHint(current.promptEn, current.expectedEn) ?? current.promptEn}
+              <BidiText
+                text={
+                  feedback
+                    ? current.promptEn
+                    : maskClozeEnglishHint(current.promptEn, current.expectedEn) ?? current.promptEn
+                }
+                dir={dir}
+              />
             </p>
           )}
           {showFullHarakatPeek && clozeVoweled && !feedback ? (
@@ -345,7 +350,7 @@ export function ChoiceAndListenViews({
                     text={current.exampleAr}
                     dialectId={dialectId}
                     label="Hear sentence"
-                    className="min-h-[2.75rem] px-4 sm:min-h-[2.2rem]"
+                    className="min-h-[44px] px-4 sm:min-h-[2.2rem]"
                   />
                   <SpeakButton
                     text={current.exampleAr}
@@ -364,7 +369,7 @@ export function ChoiceAndListenViews({
                     setClozeTrPeeked(true);
                     onPeekTranslit?.();
                   }}
-                  className="inline-flex min-h-[2.4rem] items-center rounded-full border border-[var(--border-strong)] bg-[var(--panel)] px-3.5 text-[0.74rem] font-medium text-[var(--muted)] transition hover:border-[var(--accent-line)] hover:text-[var(--text)] sm:min-h-[2.1rem]"
+                  className="inline-flex min-h-[44px] items-center rounded-full border border-[var(--border-strong)] bg-[var(--panel)] px-3.5 text-[0.74rem] font-medium text-[var(--muted)] transition hover:border-[var(--accent-line)] hover:text-[var(--text)] sm:min-h-[2.1rem]"
                 >
                   Show tr
                 </button>
@@ -399,7 +404,7 @@ export function ChoiceAndListenViews({
         (isRegisterSwap && current.promptEn)) && (
         <div className="my-2 text-center">
           <div className="text-[1.4rem] font-semibold tracking-tight text-[var(--text)] sm:text-[1.75rem]">
-            {current.promptEn}
+            {current.promptEn ? <BidiText text={current.promptEn} dir={dir} /> : null}
           </div>
           {feedback &&
             isRegisterSwap &&
