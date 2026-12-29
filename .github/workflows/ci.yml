@@ -1,0 +1,163 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Typecheck & Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run unit tests
+        run: npm test
+
+  design-checks:
+    name: Design-System Guardrails
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Forbid monospace fonts in src/
+        run: |
+          if grep -rnE "font-mono|monospace|IBM Plex Mono|JetBrains Mono" src/; then
+            echo "::error::Monospace font references are forbidden in src/."
+            exit 1
+          fi
+          echo "OK: no monospace font references found in src/."
+
+      - name: Check for undefined CSS variables in src/components/
+        run: |
+          node - <<'EOF'
+          const fs = require("fs");
+          const path = require("path");
+
+          // Temporary allowlist for known legacy references on main (ScriptBootcampModal.tsx).
+          // Remove entries once replaced with valid design tokens.
+          const TEMP_WARN_ONLY = new Set(["--text-muted"]);
+
+          function walk(dir, exts) {
+            let out = [];
+            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+              const full = path.join(dir, entry.name);
+              if (entry.isDirectory()) out = out.concat(walk(full, exts));
+              else if (exts.some((ext) => full.endsWith(ext))) out.push(full);
+            }
+            return out;
+          }
+
+          const defined = new Set();
+          for (const file of walk("src", [".css"])) {
+            const content = fs.readFileSync(file, "utf8");
+            for (const match of content.matchAll(/--([a-zA-Z0-9_-]+)\s*:/g)) {
+              defined.add("--" + match[1]);
+            }
+          }
+          for (const file of walk("src", [".ts", ".tsx"])) {
+            const content = fs.readFileSync(file, "utf8");
+            for (const match of content.matchAll(/style=\{\{[^}]*["'](--[a-zA-Z0-9_-]+)["']/g)) {
+              defined.add(match[1]);
+            }
+            for (const match of content.matchAll(/setProperty\(\s*["'](--[a-zA-Z0-9_-]+)["']/g)) {
+              defined.add(match[1]);
+            }
+            for (const match of content.matchAll(/["'](--[a-zA-Z0-9_-]+)["']\s*:/g)) {
+              defined.add(match[1]);
+            }
+          }
+
+          const errors = [];
+          const warnings = [];
+          for (const file of walk("src/components", [".ts", ".tsx", ".css"])) {
+            const lines = fs.readFileSync(file, "utf8").split("\n");
+            lines.forEach((line, idx) => {
+              for (const match of line.matchAll(/var\((--[a-zA-Z0-9_-]+)(?:,[^)]*)?\)/g)) {
+                const token = match[1];
+                if (!defined.has(token)) {
+                  const loc = `${file}:${idx + 1}`;
+                  if (TEMP_WARN_ONLY.has(token)) {
+                    warnings.push(`${loc} uses known undefined token ${token}`);
+                  } else {
+                    errors.push(`${loc} uses undefined token ${token}`);
+                  }
+                }
+              }
+            });
+          }
+
+          for (const w of warnings) {
+            console.log(`::warning::${w}`);
+          }
+          for (const e of errors) {
+            console.log(`::error::${e}`);
+          }
+          if (errors.length > 0) {
+            process.exit(1);
+          }
+          console.log(
+            `OK: 0 new undefined CSS vars (${warnings.length} legacy --text-muted warning(s)).`
+          );
+          EOF
+
+  curriculum-validate:
+    name: Curriculum Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate curriculum
+        run: npm run curriculum:validate
+
+  build:
+    name: Next.js Production Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
