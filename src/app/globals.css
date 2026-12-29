@@ -1802,7 +1802,7 @@ html[data-kb-open="true"] .main-pb-mobile {
 }
 
 .auth-gate-shell {
-  padding: clamp(16rem, 29vh, 17.5rem) 1.25rem 2rem;
+  padding: clamp(14.5rem, 26.5vh, 16.5rem) 1.25rem 1.25rem;
 }
 
 @media (min-width: 640px) {

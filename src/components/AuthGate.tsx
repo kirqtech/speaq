@@ -194,8 +194,8 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
       />
 
       <main className="animate-fade-up relative z-10 mx-auto flex w-full max-w-[23.5rem] flex-col items-center lg:mx-0">
-        <div className="mb-5 flex flex-col items-center text-center sm:mb-7">
-          <div className="mb-4 flex items-center gap-2.5 sm:mb-5">
+        <div className="mb-4 flex flex-col items-center text-center sm:mb-7">
+          <div className="mb-3 flex items-center gap-2.5 sm:mb-5">
             <img
               src="/icons/favicon.svg"
               alt="Speaq emblem"
@@ -219,7 +219,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
         </div>
 
         <section
-          className="relative w-full overflow-hidden rounded-[22px] border p-6 backdrop-blur-xl sm:p-7"
+          className="relative w-full overflow-hidden rounded-[22px] border p-5 backdrop-blur-xl sm:p-7"
           style={{
             background:
               "radial-gradient(ellipse 84% 58% at 50% -22%, rgba(var(--accent-rgb), 0.065) 0%, transparent 72%), linear-gradient(180deg, rgba(21, 20, 19, 0.86) 0%, rgba(12, 11, 11, 0.92) 100%)",
@@ -229,7 +229,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
           }}
         >
           <div
-            className="relative z-10 mb-5 grid w-full grid-cols-2 rounded-full border p-1"
+            className="relative z-10 mb-4 grid w-full grid-cols-2 rounded-full border p-1 sm:mb-5"
             style={{
               backgroundColor: "rgba(8, 7, 7, 0.62)",
               borderColor: "rgba(245, 241, 234, 0.075)",
@@ -296,7 +296,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
             </button>
           </div>
 
-          <form ref={formRef} onSubmit={submit} className="relative z-10 flex flex-col gap-3.5">
+          <form ref={formRef} onSubmit={submit} className="relative z-10 flex flex-col gap-3 sm:gap-3.5">
             <label className="flex flex-col gap-1.5">
               <span className="text-[0.74rem] font-medium tracking-[0.01em] text-[rgba(245,241,234,0.74)]">
                 Username
@@ -383,7 +383,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
             <button
               type="submit"
               disabled={loading}
-              className="button button--primary touch-target-lg mt-2 w-full rounded-[12px] text-[0.94rem]"
+              className="button button--primary touch-target-lg mt-1 w-full rounded-[12px] text-[0.94rem] sm:mt-2"
             >
               {loading ? (
                 <Loader2 className="h-[18px] w-[18px] animate-spin" />
@@ -397,7 +397,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
           </form>
         </section>
 
-        <div className="mt-5 flex flex-col items-center gap-3 text-center">
+        <div className="mt-2.5 flex flex-col items-center gap-0.5 text-center sm:mt-4 sm:gap-1">
           <button
             ref={previewTriggerRef}
             type="button"
@@ -408,13 +408,13 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
             <span aria-hidden="true">→</span>
           </button>
 
-          <p className="m-0 text-[11.5px] leading-relaxed text-[var(--faint)]">
-            Free &amp; open source (MIT) ·{" "}
+          <p className="m-0 flex items-center justify-center text-[11.5px] leading-relaxed text-[var(--faint)]">
+            <span>Free &amp; open source (MIT) ·</span>
             <a
               href={GITHUB_REPO_URL}
               target="_blank"
               rel="noreferrer"
-              className="text-[var(--muted)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:text-[var(--text-soft)] hover:decoration-[var(--accent-line)]"
+              className="inline-flex min-h-[44px] min-w-[44px] touch-manipulation items-center justify-center px-1.5 text-[var(--muted)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:text-[var(--text-soft)] hover:decoration-[var(--accent-line)]"
             >
               GitHub
             </a>
