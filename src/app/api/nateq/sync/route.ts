@@ -5,8 +5,15 @@ import { getDb, schema } from "@/db";
 import { getSessionUser } from "@/lib/auth";
 import { scheduleFsrsReview, Rating } from "@/lib/fsrs/scheduler";
 
+const MAX_NATEQ_ENTRIES = 5000;
+
 const importSchema = z.object({
-  nateqMastery: z.record(z.string(), z.number().min(0).max(3)),
+  nateqMastery: z
+    .record(z.string().max(200), z.number().min(0).max(3))
+    .refine(
+      (obj) => Object.keys(obj).length <= MAX_NATEQ_ENTRIES,
+      `Too many entries (max ${MAX_NATEQ_ENTRIES}).`
+    ),
 });
 
 /**
@@ -14,48 +21,53 @@ const importSchema = z.object({
  * { "levantine:<arabic_plain>": 0..3 }
  */
 export async function GET() {
-  const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  try {
+    const user = await getSessionUser();
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const db = getDb();
-  const rows = await db
-    .select({
-      arabicPlain: schema.lexemes.arabicPlain,
-      nateqKey: schema.lexemes.nateqKey,
-      stability: schema.userFsrsCards.stability,
-      reps: schema.userFsrsCards.reps,
-      harakatStage: schema.userFsrsCards.harakatStage,
-    })
-    .from(schema.userFsrsCards)
-    .innerJoin(schema.lexemes, eq(schema.userFsrsCards.lexemeId, schema.lexemes.id))
-    .where(
-      and(
-        eq(schema.userFsrsCards.userId, user.id),
-        eq(schema.userFsrsCards.dialectId, "shami"),
-        eq(schema.userFsrsCards.skill, "reading_plain")
-      )
-    );
+    const db = getDb();
+    const rows = await db
+      .select({
+        arabicPlain: schema.lexemes.arabicPlain,
+        nateqKey: schema.lexemes.nateqKey,
+        stability: schema.userFsrsCards.stability,
+        reps: schema.userFsrsCards.reps,
+        harakatStage: schema.userFsrsCards.harakatStage,
+      })
+      .from(schema.userFsrsCards)
+      .innerJoin(schema.lexemes, eq(schema.userFsrsCards.lexemeId, schema.lexemes.id))
+      .where(
+        and(
+          eq(schema.userFsrsCards.userId, user.id),
+          eq(schema.userFsrsCards.dialectId, "shami"),
+          eq(schema.userFsrsCards.skill, "reading_plain")
+        )
+      );
 
-  const mastery: Record<string, number> = {};
-  for (const r of rows) {
-    const key = r.nateqKey ?? `levantine:${r.arabicPlain}`;
-    const score =
-      r.stability >= 7 && r.reps >= 2 ? 3 : r.reps >= 2 ? 2 : r.reps >= 1 ? 1 : 0;
-    mastery[key] = Math.max(mastery[key] ?? 0, score);
+    const mastery: Record<string, number> = {};
+    for (const r of rows) {
+      const key = r.nateqKey ?? `levantine:${r.arabicPlain}`;
+      const score =
+        r.stability >= 7 && r.reps >= 2 ? 3 : r.reps >= 2 ? 2 : r.reps >= 1 ? 1 : 0;
+      mastery[key] = Math.max(mastery[key] ?? 0, score);
+    }
+
+    await db.insert(schema.nateqSyncLog).values({
+      userId: user.id,
+      direction: "export",
+      entriesProcessed: rows.length,
+      entriesMatched: Object.keys(mastery).length,
+      entriesSeeded: 0,
+    });
+
+    return NextResponse.json({
+      nateq_mastery: mastery,
+      exportedCount: Object.keys(mastery).length,
+    });
+  } catch (err) {
+    console.error("nateq sync GET error:", err);
+    return NextResponse.json({ error: "Failed to export Nateq mastery." }, { status: 500 });
   }
-
-  await db.insert(schema.nateqSyncLog).values({
-    userId: user.id,
-    direction: "export",
-    entriesProcessed: rows.length,
-    entriesMatched: Object.keys(mastery).length,
-    entriesSeeded: 0,
-  });
-
-  return NextResponse.json({
-    nateq_mastery: mastery,
-    exportedCount: Object.keys(mastery).length,
-  });
 }
 
 /**

@@ -10,6 +10,7 @@ import {
   MessageSquare,
   SlidersHorizontal,
   Sparkles,
+  X,
 } from "lucide-react";
 import { getPackForTrack, getTrackMeta, listLanguages } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
@@ -170,6 +171,8 @@ export function SpeaqApp() {
   const [sheetSection, setSheetSection] = useState<"byok" | undefined>(undefined);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const curriculumAbortRef = useRef<AbortController | null>(null);
+  const curriculumSeqRef = useRef(0);
 
   // Track visualViewport for soft-keyboard offset (--kb-offset / data-kb-open)
   useKeyboardOffset();
@@ -222,18 +225,28 @@ export function SpeaqApp() {
     },
   ]);
 
+  const dismissToast = useCallback(() => {
+    setToast(null);
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+  }, []);
+
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    const durationMs = msg.length > 60 ? 5000 : 2800;
     toastTimerRef.current = setTimeout(() => {
       setToast(null);
       toastTimerRef.current = null;
-    }, 2800);
+    }, durationMs);
   }, []);
 
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      curriculumAbortRef.current?.abort();
     };
   }, []);
 
@@ -377,10 +390,16 @@ export function SpeaqApp() {
   }, [activeSession, activeScenarioId, dialectModalOpen, fontModalOpen]);
 
   const loadCurriculum = useCallback(async (dialectOverride?: TrackId) => {
+    curriculumAbortRef.current?.abort();
+    const controller = new AbortController();
+    curriculumAbortRef.current = controller;
+    const seq = ++curriculumSeqRef.current;
+
     setLoadingCurriculum(true);
     try {
       const qs = dialectOverride ? `?dialect=${dialectOverride}` : "";
-      const res = await fetch(`/api/curriculum${qs}`);
+      const res = await fetch(`/api/curriculum${qs}`, { signal: controller.signal });
+      if (seq !== curriculumSeqRef.current) return;
       if (res.status === 401) {
         clearStoredByokKey();
         setUser(null);
@@ -388,6 +407,7 @@ export function SpeaqApp() {
         return;
       }
       const data = (await res.json()) as CurriculumPayload;
+      if (seq !== curriculumSeqRef.current) return;
       if (res.ok) {
         setCurriculum(data);
         if (data.prefs) {
@@ -405,12 +425,16 @@ export function SpeaqApp() {
       } else {
         showToast("Couldn't load your curriculum right now.");
       }
-    } catch {
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      if (seq !== curriculumSeqRef.current) return;
       showToast("Network error loading curriculum.");
     } finally {
-      setLoadingCurriculum(false);
+      if (seq === curriculumSeqRef.current) {
+        setLoadingCurriculum(false);
+      }
     }
-  }, []);
+  }, [showToast]);
 
   useEffect(() => {
     fetch("/api/auth/me")
@@ -944,9 +968,17 @@ export function SpeaqApp() {
         <div
           role="status"
           aria-live="polite"
-          className="animate-fade-up fixed bottom-[calc(5.2rem+env(safe-area-inset-bottom,0px))] left-1/2 z-50 max-w-[calc(100vw-2rem)] -translate-x-1/2 whitespace-nowrap rounded-full border border-[var(--accent-line)] bg-[var(--panel-raised)] px-4 py-2 text-[12.5px] font-medium text-[var(--text)] shadow-2xl md:bottom-6"
+          className="animate-fade-up fixed bottom-[calc(5.2rem+env(safe-area-inset-bottom,0px))] left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2.5 rounded-2xl border border-[var(--accent-line)] bg-[var(--panel-raised)] py-2 pl-4 pr-2 text-[12.5px] font-medium text-[var(--text)] shadow-2xl md:bottom-6"
         >
-          {toast}
+          <span className="leading-snug">{toast}</span>
+          <button
+            type="button"
+            onClick={dismissToast}
+            aria-label="Dismiss notification"
+            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--muted)] transition-colors hover:bg-[var(--panel-soft)] hover:text-[var(--text)]"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
         </div>
       )}
     </div>

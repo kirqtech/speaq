@@ -28,7 +28,7 @@ const registerSchema = z.object({
     .min(2, "Username must be at least 2 characters.")
     .max(32, "Username must be at most 32 characters.")
     .regex(/^[a-zA-Z0-9._-]+$/, "Letters, numbers, dots, underscores, or hyphens only."),
-  password: z.string().min(4, "Password must be at least 4 characters.").max(128),
+  password: z.string().min(8, "Password must be at least 8 characters.").max(128),
   displayName: z.string().trim().min(1).max(40).optional(),
   inviteCode: z.string().trim().max(128).optional(),
 });
@@ -118,6 +118,15 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ user }, { status: 201 });
   } catch (err) {
+    const pgCode =
+      (err as { code?: unknown; cause?: { code?: unknown } } | null)?.code ??
+      (err as { cause?: { code?: unknown } } | null)?.cause?.code;
+    if (pgCode === "23505") {
+      return NextResponse.json(
+        { error: "That username is already taken. Sign in instead." },
+        { status: 409 }
+      );
+    }
     console.error("register error:", err);
     return NextResponse.json({ error: "Failed to register account." }, { status: 500 });
   }

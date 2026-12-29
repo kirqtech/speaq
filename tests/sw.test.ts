@@ -68,7 +68,7 @@ describe("public/sw.js", () => {
     const { sandbox } = loadSwSandbox();
     const run = (expr: string) => vm.runInContext(expr, sandbox);
 
-    expect(run("SHELL_CACHE")).toBe("speaq-shell-v3");
+    expect(run("SHELL_CACHE")).toBe("speaq-shell-v4");
     expect(run("TTS_CACHE")).toBe("speaq-tts-v1");
     expect(run("buildTtsCacheUrl({ dialectId: 'shami', textArabic: 'مرحبا' })")).toContain("shami%7CKore%7C");
     expect(run("buildTtsCacheUrl({ dialectId: 'algerian', textArabic: 'سلام' })")).toContain("algerian%7CPuck%7C");
@@ -76,5 +76,79 @@ describe("public/sw.js", () => {
     expect(run("buildTtsCacheUrl({ dialectId: 'bulgarian', textArabic: 'Здрасти' })")).toContain("bulgarian%7CAoede%7C");
     expect(run("buildTtsCacheUrl({ dialectId: 'lithuanian', textArabic: 'Labas' })")).toContain("lithuanian%7CLeda%7C");
     expect(run("buildTtsCacheUrl({ dialectId: 'unknown', textArabic: 'Hi' })")).toBeNull();
+  });
+
+  it("returns graceful 503 JSON on offline /api/ai/tts instead of rejecting", async () => {
+    const { listeners } = loadSwSandbox();
+    const fetchHandler = listeners.get("fetch");
+    expect(fetchHandler).toBeDefined();
+
+    let respondedWith: Promise<Response> | null = null;
+    fetchHandler!({
+      request: new Request("https://speaq.example/api/ai/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dialectId: "shami", textArabic: "مرحبا" }),
+      }),
+      respondWith: (p: Promise<Response>) => {
+        respondedWith = p;
+      },
+    });
+
+    expect(respondedWith).not.toBeNull();
+    const res = await respondedWith!;
+    expect(res.status).toBe(503);
+    expect(res.headers.get("content-type")).toContain("application/json");
+    const json = (await res.json()) as { error?: string };
+    expect(json.error).toBe("Offline");
+  });
+
+  it("does not cache opaque responses in staleWhileRevalidate", async () => {
+    const putUrls: string[] = [];
+    const listeners = new Map<string, (event: unknown) => void>();
+    const fakeCache = {
+      match: async () => undefined,
+      put: async (req: Request) => {
+        putUrls.push(req.url);
+      },
+      keys: async () => [],
+      delete: async () => true,
+      addAll: async () => undefined,
+    };
+    const sandbox = {
+      self: {
+        location: { origin: "https://speaq.example" },
+        addEventListener: (type: string, cb: (event: unknown) => void) => {
+          listeners.set(type, cb);
+        },
+        skipWaiting: () => undefined,
+        clients: { claim: () => undefined },
+      },
+      caches: {
+        open: async () => fakeCache,
+        match: async () => undefined,
+        keys: async () => [],
+        delete: async () => true,
+      },
+      fetch: async () => ({ ok: false, type: "opaque", status: 0, clone: () => ({}) }),
+      URL,
+      Request,
+      Response,
+      Set,
+      Promise,
+      encodeURIComponent,
+    };
+    vm.createContext(sandbox);
+    vm.runInContext(SW_SOURCE, sandbox);
+
+    let respondedWith: Promise<Response> | null = null;
+    listeners.get("fetch")!({
+      request: new Request("https://fonts.gstatic.com/s/test.woff2", { method: "GET" }),
+      respondWith: (p: Promise<Response>) => {
+        respondedWith = p;
+      },
+    });
+    await respondedWith!;
+    expect(putUrls).toEqual([]);
   });
 });

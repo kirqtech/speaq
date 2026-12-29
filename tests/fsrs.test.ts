@@ -5,6 +5,7 @@ import {
   estimateRetrievability,
   ratingFromOutcome,
   Rating,
+  reviveDateFields,
   scheduleFsrsReview,
 } from "@/lib/fsrs/scheduler";
 import { ALLOWED_GEMINI_MODELS, assertAllowedModel } from "@/lib/ai/models";
@@ -52,6 +53,22 @@ describe("FSRS v6 scheduler & AI model guard", () => {
     expect(day1).toBeGreaterThan(day20);
     expect(day1).toBeLessThanOrEqual(1);
     expect(day20).toBeGreaterThan(0);
+  });
+
+  it("guards reviveDateFields against invalid persisted dates", () => {
+    expect(reviveDateFields(null)).toBeNull();
+    expect(reviveDateFields({ due: "not-a-date", reps: 2 })).toBeNull();
+    expect(reviveDateFields({ dueAt: Number.NaN, reps: 1 })).toBeNull();
+    expect(reviveDateFields({ due: new Date("invalid") })).toBeNull();
+
+    const revived = reviveDateFields({
+      due: "2026-12-10T00:00:00.000Z",
+      last_review: "corrupt-date",
+      reps: 3,
+    }) as Record<string, unknown> | null;
+    expect(revived).not.toBeNull();
+    expect(revived?.due).toBeInstanceOf(Date);
+    expect(revived?.last_review).toBeUndefined();
   });
 
   it("strictly enforces the 5 allowlisted Gemini models", () => {

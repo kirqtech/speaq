@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { and, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getSessionUser } from "@/lib/auth";
 import { getPackForTrack, trackIdSchema } from "@/lib/languages/registry";
@@ -58,18 +58,99 @@ export async function POST(req: Request) {
     }
 
     const p = parsed.data;
-    const boundedCorrect = Math.min(p.cardsCorrect, p.cardsSeen);
-    const accuracyPct = p.cardsSeen > 0 ? Math.round((boundedCorrect / p.cardsSeen) * 100) : 0;
     const requiredAccuracyPct = getStagePassThreshold(p.stageNumber ?? 1, p.mode);
-    const passed = accuracyPct >= requiredAccuracyPct;
     const db = getDb();
 
+    let existingSession: {
+      id: string;
+      startedAt: Date;
+      completedAt: Date | null;
+      accuracyPct: number;
+      summary: Record<string, unknown> | null;
+    } | null = null;
+
     if (p.sessionId) {
-      await db
+      const [found] = await db
+        .select({
+          id: schema.learningSessions.id,
+          startedAt: schema.learningSessions.startedAt,
+          completedAt: schema.learningSessions.completedAt,
+          accuracyPct: schema.learningSessions.accuracyPct,
+          summary: schema.learningSessions.summary,
+        })
+        .from(schema.learningSessions)
+        .where(
+          and(
+            eq(schema.learningSessions.id, p.sessionId),
+            eq(schema.learningSessions.userId, user.id)
+          )
+        )
+        .limit(1);
+
+      if (!found) {
+        return NextResponse.json({ error: "Session not found." }, { status: 404 });
+      }
+      if (found.completedAt) {
+        const savedAccuracyPct = Math.round(found.accuracyPct ?? 0);
+        return NextResponse.json({
+          ok: true,
+          alreadyCompleted: true,
+          accuracyPct: savedAccuracyPct,
+          requiredAccuracyPct,
+          passed: savedAccuracyPct >= requiredAccuracyPct,
+          skillUnlocked: false,
+          waveSavedOnly: false,
+        });
+      }
+      existingSession = found;
+    }
+
+    let effectiveCardsSeen = p.cardsSeen;
+    let effectiveCardsCorrect = Math.min(p.cardsCorrect, p.cardsSeen);
+
+    // For lesson sessions, derive/bound counts against server reviewLogs when present
+    // so clients cannot arbitrarily forge completion accuracy.
+    if (p.mode === "lesson" && existingSession) {
+      const lessonLogs = await db
+        .select({
+          wasCorrect: schema.reviewLogs.wasCorrect,
+          fsrsLog: schema.reviewLogs.fsrsLog,
+        })
+        .from(schema.reviewLogs)
+        .where(
+          and(
+            eq(schema.reviewLogs.userId, user.id),
+            eq(schema.reviewLogs.dialectId, p.dialectId),
+            gte(schema.reviewLogs.createdAt, existingSession.startedAt)
+          )
+        );
+      const bySessionId = lessonLogs.filter(
+        (log) => extractSessionIdFromLog(log.fsrsLog) === existingSession.id
+      );
+      const sourceLogs = bySessionId.length > 0 ? bySessionId : lessonLogs;
+      const filteredLogs = sourceLogs.filter((log) => !isRetryLog(log.fsrsLog));
+
+      if (filteredLogs.length > 0) {
+        effectiveCardsSeen = filteredLogs.length;
+        effectiveCardsCorrect = filteredLogs.filter(
+          (log) => log.wasCorrect && extractHintLevelFromLog(log.fsrsLog) < 3
+        ).length;
+      }
+    }
+
+    const boundedCorrect = Math.min(effectiveCardsCorrect, effectiveCardsSeen);
+    const accuracyPct =
+      effectiveCardsSeen > 0 ? Math.round((boundedCorrect / effectiveCardsSeen) * 100) : 0;
+    const passed = accuracyPct >= requiredAccuracyPct;
+
+    // Atomically claim the session before mutating skill progress or dailyActivity.
+    // Prevents concurrent completion calls from double-incrementing lessonsCompleted.
+    if (p.sessionId && existingSession) {
+      const claimed = await db
         .update(schema.learningSessions)
         .set({
           completedAt: new Date(),
-          cardsSeen: p.cardsSeen,
+          cardsSeen: effectiveCardsSeen,
           cardsCorrect: boundedCorrect,
           accuracyPct,
           avgResponseMs: p.avgResponseMs,
@@ -78,9 +159,34 @@ export async function POST(req: Request) {
         .where(
           and(
             eq(schema.learningSessions.id, p.sessionId),
-            eq(schema.learningSessions.userId, user.id)
+            eq(schema.learningSessions.userId, user.id),
+            isNull(schema.learningSessions.completedAt)
           )
-        );
+        )
+        .returning({ id: schema.learningSessions.id });
+
+      if (!claimed[0]) {
+        const [reloaded] = await db
+          .select({ accuracyPct: schema.learningSessions.accuracyPct })
+          .from(schema.learningSessions)
+          .where(
+            and(
+              eq(schema.learningSessions.id, p.sessionId),
+              eq(schema.learningSessions.userId, user.id)
+            )
+          )
+          .limit(1);
+        const savedAccuracyPct = Math.round(reloaded?.accuracyPct ?? 0);
+        return NextResponse.json({
+          ok: true,
+          alreadyCompleted: true,
+          accuracyPct: savedAccuracyPct,
+          requiredAccuracyPct,
+          passed: savedAccuracyPct >= requiredAccuracyPct,
+          skillUnlocked: false,
+          waveSavedOnly: false,
+        });
+      }
     }
 
     let skillUnlocked = false;
@@ -172,33 +278,18 @@ export async function POST(req: Request) {
 
     // Per-skill Test-Out credit & honest FSRS seeding (never mark untested/failed skills done!)
     if (p.mode === "placement" && p.unitId) {
-      const [unitSkills, unitLexemes, sessionRows] = await Promise.all([
+      const [unitSkills, unitLexemes] = await Promise.all([
         db.select().from(schema.skills).where(eq(schema.skills.unitId, p.unitId)),
         db
           .select({ id: schema.lexemes.id, skillId: schema.lexemes.skillId })
           .from(schema.lexemes)
           .where(eq(schema.lexemes.unitId, p.unitId)),
-        p.sessionId
-          ? db
-              .select({
-                startedAt: schema.learningSessions.startedAt,
-                summary: schema.learningSessions.summary,
-              })
-              .from(schema.learningSessions)
-              .where(
-                and(
-                  eq(schema.learningSessions.id, p.sessionId),
-                  eq(schema.learningSessions.userId, user.id)
-                )
-              )
-              .limit(1)
-          : Promise.resolve([]),
       ]);
 
       const unitLexemeIds = new Set(unitLexemes.map((l) => l.id));
       const lexemeToSkillId = new Map(unitLexemes.map((l) => [l.id, l.skillId]));
 
-      const sessionRow = sessionRows[0];
+      const sessionRow = existingSession;
       const rawPlan = (
         sessionRow?.summary as
           | {
