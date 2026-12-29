@@ -23,6 +23,11 @@ import type { LanguagePack } from "../src/lib/languages/types";
 import { CONTRAST_PAIRS } from "../src/data/contrast-pairs";
 import { MORPHOLOGY_DRILLS } from "../src/data/morphology";
 import { READING_PASSAGES } from "../src/data/passages";
+import {
+  buildKnownLexicon,
+  matchKnownToken,
+  type KnownLexicon,
+} from "../src/lib/curriculum/morph-match";
 
 // ---------------------------------------------------------------------------
 // Structural types (decoupled from local seed type names in data modules)
@@ -448,6 +453,10 @@ interface ScenarioCoverageStat {
   unseenTokens: number;
   unseenPct: number;
   sampleUnseen: string[];
+  morphKnownTokens: number;
+  morphUnseenTokens: number;
+  morphUnseenPct: number;
+  sampleMorphUnseen: string[];
 }
 
 interface ClozeUnitCoverageStat {
@@ -457,6 +466,8 @@ interface ClozeUnitCoverageStat {
   totalCtxTokens: number;
   unseenCtxTokens: number;
   unseenCtxPct: number;
+  morphUnseenCtxTokens: number;
+  morphUnseenCtxPct: number;
 }
 
 const HAS_ARABIC_LETTER_RE = /[\u0621-\u064A]/;
@@ -464,43 +475,54 @@ const HAS_ARABIC_LETTER_RE = /[\u0621-\u064A]/;
 function buildCumulativeVocabByUnit(bundle: DialectBundle): {
   unitNumberById: Map<string, number>;
   cumulativeByUnit: Map<number, Set<string>>;
+  cumulativeLexiconByUnit: Map<number, KnownLexicon>;
 } {
   const unitNumberById = new Map<string, number>();
-  const vocabByUnit = new Map<number, Set<string>>();
+  const lexemesByUnit = new Map<number, LexemeLike[]>();
+  const verbsByUnit = new Map<number, VerbLike[]>();
 
   for (const unit of bundle.units) {
     unitNumberById.set(unit.id, unit.unitNumber);
-    vocabByUnit.set(unit.unitNumber, new Set<string>());
+    lexemesByUnit.set(unit.unitNumber, []);
+    verbsByUnit.set(unit.unitNumber, []);
   }
 
   for (const lex of bundle.lexemes) {
     if (!lex.unitId) continue;
     const uNum = unitNumberById.get(lex.unitId);
     if (uNum === undefined) continue;
-    const bucket = vocabByUnit.get(uNum);
-    if (!bucket) continue;
-    for (const tok of tokenizeNormalizedArabic(lex.arabicPlain)) {
-      bucket.add(tok);
-    }
+    lexemesByUnit.get(uNum)?.push(lex);
+  }
+
+  for (const verb of bundle.verbs) {
+    if (!verb.unitId) continue;
+    const uNum = unitNumberById.get(verb.unitId);
+    if (uNum === undefined) continue;
+    verbsByUnit.get(uNum)?.push(verb);
   }
 
   const cumulativeByUnit = new Map<number, Set<string>>();
-  const running = new Set<string>();
-  const sortedUnitNumbers = [...vocabByUnit.keys()].sort((a, b) => a - b);
+  const cumulativeLexiconByUnit = new Map<number, KnownLexicon>();
+  const runningLexemes: LexemeLike[] = [];
+  const runningVerbs: VerbLike[] = [];
+  const sortedUnitNumbers = [...lexemesByUnit.keys()].sort((a, b) => a - b);
   for (const uNum of sortedUnitNumbers) {
-    for (const tok of vocabByUnit.get(uNum)!) {
-      running.add(tok);
-    }
-    cumulativeByUnit.set(uNum, new Set<string>(running));
+    runningLexemes.push(...(lexemesByUnit.get(uNum) ?? []));
+    runningVerbs.push(...(verbsByUnit.get(uNum) ?? []));
+    const lexicon = buildKnownLexicon(runningLexemes, runningVerbs, "arabic");
+    cumulativeLexiconByUnit.set(uNum, lexicon);
+    cumulativeByUnit.set(uNum, new Set<string>(lexicon.exactForms));
   }
 
-  return { unitNumberById, cumulativeByUnit };
+  return { unitNumberById, cumulativeByUnit, cumulativeLexiconByUnit };
 }
 
 function auditScenarioCoverage(bundles: DialectBundle[]): ScenarioCoverageStat[] {
   const stats: ScenarioCoverageStat[] = [];
   for (const bundle of bundles) {
-    const { unitNumberById, cumulativeByUnit } = buildCumulativeVocabByUnit(bundle);
+    const dialectOpt = bundle.dialectId === "shami" ? "shami" : "algerian";
+    const { unitNumberById, cumulativeByUnit, cumulativeLexiconByUnit } =
+      buildCumulativeVocabByUnit(bundle);
     const ordered = [...bundle.scenarios].sort((a, b) => {
       const ua = a.unitId ? (unitNumberById.get(a.unitId) ?? 999) : 999;
       const ub = b.unitId ? (unitNumberById.get(b.unitId) ?? 999) : 999;
@@ -511,20 +533,35 @@ function auditScenarioCoverage(bundles: DialectBundle[]): ScenarioCoverageStat[]
       const uNum = sc.unitId ? (unitNumberById.get(sc.unitId) ?? null) : null;
       const knownSet =
         uNum !== null ? (cumulativeByUnit.get(uNum) ?? new Set<string>()) : new Set<string>();
+      const knownLexicon =
+        uNum !== null
+          ? (cumulativeLexiconByUnit.get(uNum) ?? buildKnownLexicon([], [], "arabic"))
+          : buildKnownLexicon([], [], "arabic");
       let totalTokens = 0;
       let knownTokens = 0;
+      let morphKnownTokens = 0;
       const unseenSet = new Set<string>();
+      const morphUnseenSet = new Set<string>();
 
       for (const turn of sc.turns ?? []) {
         for (const tok of tokenizeNormalizedArabic(turn.plain)) {
           totalTokens += 1;
           if (knownSet.has(tok)) knownTokens += 1;
           else unseenSet.add(tok);
+
+          if (matchKnownToken(tok, knownLexicon, { dialect: dialectOpt }).matched) {
+            morphKnownTokens += 1;
+          } else {
+            morphUnseenSet.add(tok);
+          }
         }
       }
 
       const unseenTokens = totalTokens - knownTokens;
       const unseenPct = totalTokens > 0 ? Number(((unseenTokens / totalTokens) * 100).toFixed(1)) : 0;
+      const morphUnseenTokens = totalTokens - morphKnownTokens;
+      const morphUnseenPct =
+        totalTokens > 0 ? Number(((morphUnseenTokens / totalTokens) * 100).toFixed(1)) : 0;
       stats.push({
         id: sc.id,
         dialectId: sc.dialectId,
@@ -535,6 +572,10 @@ function auditScenarioCoverage(bundles: DialectBundle[]): ScenarioCoverageStat[]
         unseenTokens,
         unseenPct,
         sampleUnseen: [...unseenSet].slice(0, 6),
+        morphKnownTokens,
+        morphUnseenTokens,
+        morphUnseenPct,
+        sampleMorphUnseen: [...morphUnseenSet].slice(0, 6),
       });
     }
   }
@@ -544,14 +585,18 @@ function auditScenarioCoverage(bundles: DialectBundle[]): ScenarioCoverageStat[]
 function auditClozeCoverage(bundles: DialectBundle[]): ClozeUnitCoverageStat[] {
   const stats: ClozeUnitCoverageStat[] = [];
   for (const bundle of bundles) {
-    const { unitNumberById, cumulativeByUnit } = buildCumulativeVocabByUnit(bundle);
+    const dialectOpt = bundle.dialectId === "shami" ? "shami" : "algerian";
+    const { unitNumberById, cumulativeByUnit, cumulativeLexiconByUnit } =
+      buildCumulativeVocabByUnit(bundle);
     const sortedUnitNumbers = [...cumulativeByUnit.keys()].sort((a, b) => a - b);
 
     for (const uNum of sortedUnitNumbers) {
       const knownSet = cumulativeByUnit.get(uNum) ?? new Set<string>();
+      const knownLexicon = cumulativeLexiconByUnit.get(uNum) ?? buildKnownLexicon([], [], "arabic");
       let clozeItems = 0;
       let totalCtxTokens = 0;
       let unseenCtxTokens = 0;
+      let morphUnseenCtxTokens = 0;
 
       for (const lex of bundle.lexemes) {
         if (!lex.unitId || unitNumberById.get(lex.unitId) !== uNum) continue;
@@ -565,11 +610,18 @@ function auditClozeCoverage(bundles: DialectBundle[]): ClozeUnitCoverageStat[] {
           if (tok === targetToks[0]) continue;
           totalCtxTokens += 1;
           if (!knownSet.has(tok)) unseenCtxTokens += 1;
+          if (!matchKnownToken(tok, knownLexicon, { dialect: dialectOpt }).matched) {
+            morphUnseenCtxTokens += 1;
+          }
         }
       }
 
       const unseenCtxPct =
         totalCtxTokens > 0 ? Number(((unseenCtxTokens / totalCtxTokens) * 100).toFixed(1)) : 0;
+      const morphUnseenCtxPct =
+        totalCtxTokens > 0
+          ? Number(((morphUnseenCtxTokens / totalCtxTokens) * 100).toFixed(1))
+          : 0;
       stats.push({
         dialectId: bundle.dialectId,
         unitNumber: uNum,
@@ -577,6 +629,8 @@ function auditClozeCoverage(bundles: DialectBundle[]): ClozeUnitCoverageStat[] {
         totalCtxTokens,
         unseenCtxTokens,
         unseenCtxPct,
+        morphUnseenCtxTokens,
+        morphUnseenCtxPct,
       });
     }
   }
@@ -1997,28 +2051,42 @@ async function main(): Promise<void> {
     }
   }
 
-  console.log("\nSCENARIO i+1 CUMULATIVE VOCAB AUDIT:");
+  console.log("\nSCENARIO i+1 CUMULATIVE VOCAB AUDIT (exact vs morph-aware):");
   for (const b of arabicBundles) {
     const rows = scenarioCoverage.filter((s) => s.dialectId === b.dialectId);
     for (const r of rows) {
       console.log(
-        `  ${r.id.padEnd(14)} u${String(r.unitNumber ?? "?").padStart(2, "0")} | unseen=${String(r.unseenTokens).padStart(3)}/${String(r.totalTokens).padStart(3)} (${r.unseenPct.toFixed(1)}%) | sample: ${r.sampleUnseen.slice(0, 5).join(", ")}`
+        `  ${r.id.padEnd(14)} u${String(r.unitNumber ?? "?").padStart(2, "0")} | exact=${String(r.unseenTokens).padStart(3)}/${String(r.totalTokens).padStart(3)} (${r.unseenPct.toFixed(1).padStart(4)}%) morph=${String(r.morphUnseenTokens).padStart(3)}/${String(r.totalTokens).padStart(3)} (${r.morphUnseenPct.toFixed(1).padStart(4)}%) | sample: ${r.sampleMorphUnseen.slice(0, 5).join(", ")}`
       );
     }
   }
 
-  console.log("\nCLOZE (single-word exampleAr) i+1 CUMULATIVE VOCAB AUDIT (U00..U06):");
+  console.log("\nCLOZE (single-word exampleAr) i+1 CUMULATIVE VOCAB AUDIT (exact / morph-aware):");
   for (const b of arabicBundles) {
-    const rows = clozeCoverage.filter((c) => c.dialectId === b.dialectId && c.unitNumber <= 6);
+    const a1Rows = clozeCoverage.filter((c) => c.dialectId === b.dialectId && c.unitNumber <= 6);
     console.log(
-      `  ${b.dialectId.toUpperCase().padEnd(8)} | ` +
-        rows
+      `  ${b.dialectId.toUpperCase().padEnd(8)} A1 | ` +
+        a1Rows
           .map(
             (r) =>
-              `u${String(r.unitNumber).padStart(2, "0")}=${r.unseenCtxPct.toFixed(1)}%(${r.unseenCtxTokens}/${r.totalCtxTokens})`
+              `u${String(r.unitNumber).padStart(2, "0")}=${r.unseenCtxPct.toFixed(1)}/${r.morphUnseenCtxPct.toFixed(1)}%`
           )
           .join("  ")
     );
+    const a2Rows = clozeCoverage.filter(
+      (c) => c.dialectId === b.dialectId && c.unitNumber >= 9 && c.clozeItems > 0
+    );
+    if (a2Rows.length > 0) {
+      console.log(
+        `  ${b.dialectId.toUpperCase().padEnd(8)} A2 | ` +
+          a2Rows
+            .map(
+              (r) =>
+                `u${String(r.unitNumber).padStart(2, "0")}=${r.unseenCtxPct.toFixed(1)}/${r.morphUnseenCtxPct.toFixed(1)}%`
+            )
+            .join("  ")
+      );
+    }
   }
 
   console.log("\nPASSAGE i+1 CUMULATIVE VOCAB AUDIT:");

@@ -1,5 +1,6 @@
 import { ALGERIAN_A2_BAND1_LEXEMES } from "./a2-band1";
 import { ALGERIAN_A2_BAND2_LEXEMES } from "./a2-band2";
+import { ALGERIAN_A2_BRIDGE_LEXEMES } from "./a2-bridge-lexemes";
 import { ALGERIAN_EXTRA_LEXEMES } from "./extra-lexemes";
 import { ALGERIAN_LEXEMES_PART1 } from "./lexemes-part1";
 import { ALGERIAN_LEXEMES_PART2 } from "./lexemes-part2";
@@ -71,4 +72,5 @@ export const ALGERIAN_LEXEMES: LexemeInsert[] = [
   ...ALGERIAN_A2_BAND1_LEXEMES,
   ...ALGERIAN_A2_BAND2_LEXEMES,
   ...ALGERIAN_A2_VERB_LEMMAS,
+  ...ALGERIAN_A2_BRIDGE_LEXEMES,
 ];
