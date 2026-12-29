@@ -1042,7 +1042,10 @@ describe("session engine & polymorphic FSRS fixes", () => {
       "utf8"
     );
     expect(statsRoute).toContain(
-      "count(distinct coalesce(${schema.reviewLogs.cardKey}, ${schema.reviewLogs.lexemeId}))::int"
+      "count(distinct coalesce(${schema.reviewLogs.cardKey}, ${schema.reviewLogs.lexemeId}))"
+    );
+    expect(statsRoute).toContain(
+      "filter (where ${schema.reviewLogs.exerciseType} = 'morphology_snap' and ${schema.reviewLogs.wasCorrect} = true)::int"
     );
 
     const curriculumRoute = fs.readFileSync(

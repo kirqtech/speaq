@@ -215,6 +215,11 @@ export async function GET(req: Request) {
     const start14 = addIsoDays(todayIso, -13);
     const cutoff14Ms = today.getTime() - 14 * 24 * 60 * 60 * 1000;
 
+    const grammarExerciseFilter = inArray(
+      schema.reviewLogs.exerciseType,
+      GRAMMAR_EXERCISE_TYPES
+    );
+
     const [
       userCards,
       unitRows,
@@ -223,21 +228,17 @@ export async function GET(req: Request) {
       forecastRows,
       heatmapRows,
       streakDateRows,
-      errorBreakdown,
-      allErrorEventMeta,
+      errorEventAggRows,
       errorMasteryRows,
       plainTrendRows,
-      grammarAccRows,
+      reviewLogAggRows,
       voiceAggRows,
       recentVoiceRows,
-      skillBreakdownRows,
       crossLangStudyRows,
       crossLangVoiceRows,
       passageAggRows,
       passageTotalRows,
       morphTotalRows,
-      morphCompletedRows,
-      spacedRetentionRows,
       recentSessions,
       syncHistory,
       quota,
@@ -333,24 +334,9 @@ export async function GET(req: Request) {
           errorTag: schema.errorEvents.errorTag,
           count: sql<number>`count(*)::int`,
           sampleExplanation: sql<string>`max(${schema.errorEvents.explanation})`,
-        })
-        .from(schema.errorEvents)
-        .where(
-          and(
-            eq(schema.errorEvents.userId, user.id),
-            eq(schema.errorEvents.dialectId, dialectId),
-            sql`${schema.errorEvents.createdAt} > now() - interval '30 days'`
-          )
-        )
-        .groupBy(schema.errorEvents.errorTag)
-        .orderBy(desc(sql`count(*)`))
-        .limit(8),
-      db
-        .select({
-          errorTag: schema.errorEvents.errorTag,
-          count: sql<number>`count(*)::int`,
-          sampleExplanation: sql<string>`max(${schema.errorEvents.explanation})`,
           lastSeenAt: sql<Date>`max(${schema.errorEvents.createdAt})`,
+          recentCount30d: sql<number>`count(*) filter (where ${schema.errorEvents.createdAt} > now() - interval '30 days')::int`,
+          recentSampleExplanation30d: sql<string | null>`max(${schema.errorEvents.explanation}) filter (where ${schema.errorEvents.createdAt} > now() - interval '30 days')`,
         })
         .from(schema.errorEvents)
         .where(
@@ -402,15 +388,29 @@ export async function GET(req: Request) {
         ),
       db
         .select({
-          total: sql<number>`count(*)::int`,
-          correct: sql<number>`count(*) filter (where ${schema.reviewLogs.wasCorrect} = true)::int`,
+          grammarTotal: sql<number>`count(*) filter (where ${grammarExerciseFilter})::int`,
+          grammarCorrect: sql<number>`count(*) filter (where ${grammarExerciseFilter} and ${schema.reviewLogs.wasCorrect} = true)::int`,
+          morphologyCompleted: sql<number>`count(distinct coalesce(${schema.reviewLogs.cardKey}, ${schema.reviewLogs.lexemeId})) filter (where ${schema.reviewLogs.exerciseType} = 'morphology_snap' and ${schema.reviewLogs.wasCorrect} = true)::int`,
+          spacedTotal: sql<number>`count(*) filter (where coalesce((${schema.reviewLogs.fsrsLog}->>'elapsed_days')::numeric, 0) >= 1)::int`,
+          spacedCleanCorrect: sql<number>`count(*) filter (where coalesce((${schema.reviewLogs.fsrsLog}->>'elapsed_days')::numeric, 0) >= 1 and ${schema.reviewLogs.wasCorrect} = true and coalesce((${schema.reviewLogs.fsrsLog}->>'hintLevelUsed')::int, 0) = 0)::int`,
+          recognitionTotal: sql<number>`count(*) filter (where ${schema.reviewLogs.skill} = 'recognition')::int`,
+          recognitionCorrect: sql<number>`count(*) filter (where ${schema.reviewLogs.skill} = 'recognition' and ${schema.reviewLogs.wasCorrect} = true)::int`,
+          recognitionAvgResponseMs: sql<number>`round(coalesce(avg(${schema.reviewLogs.responseMs}) filter (where ${schema.reviewLogs.skill} = 'recognition' and ${schema.reviewLogs.responseMs} > 0), 0))::int`,
+          productionTotal: sql<number>`count(*) filter (where ${schema.reviewLogs.skill} = 'production')::int`,
+          productionCorrect: sql<number>`count(*) filter (where ${schema.reviewLogs.skill} = 'production' and ${schema.reviewLogs.wasCorrect} = true)::int`,
+          productionAvgResponseMs: sql<number>`round(coalesce(avg(${schema.reviewLogs.responseMs}) filter (where ${schema.reviewLogs.skill} = 'production' and ${schema.reviewLogs.responseMs} > 0), 0))::int`,
+          readingPlainTotal: sql<number>`count(*) filter (where ${schema.reviewLogs.skill} = 'reading_plain')::int`,
+          readingPlainCorrect: sql<number>`count(*) filter (where ${schema.reviewLogs.skill} = 'reading_plain' and ${schema.reviewLogs.wasCorrect} = true)::int`,
+          readingPlainAvgResponseMs: sql<number>`round(coalesce(avg(${schema.reviewLogs.responseMs}) filter (where ${schema.reviewLogs.skill} = 'reading_plain' and ${schema.reviewLogs.responseMs} > 0), 0))::int`,
+          listeningTotal: sql<number>`count(*) filter (where ${schema.reviewLogs.skill} = 'listening')::int`,
+          listeningCorrect: sql<number>`count(*) filter (where ${schema.reviewLogs.skill} = 'listening' and ${schema.reviewLogs.wasCorrect} = true)::int`,
+          listeningAvgResponseMs: sql<number>`round(coalesce(avg(${schema.reviewLogs.responseMs}) filter (where ${schema.reviewLogs.skill} = 'listening' and ${schema.reviewLogs.responseMs} > 0), 0))::int`,
         })
         .from(schema.reviewLogs)
         .where(
           and(
             eq(schema.reviewLogs.userId, user.id),
-            eq(schema.reviewLogs.dialectId, dialectId),
-            inArray(schema.reviewLogs.exerciseType, GRAMMAR_EXERCISE_TYPES)
+            eq(schema.reviewLogs.dialectId, dialectId)
           )
         ),
       db
@@ -450,21 +450,6 @@ export async function GET(req: Request) {
         )
         .orderBy(desc(schema.voiceSessions.completedAt))
         .limit(5),
-      db
-        .select({
-          skill: schema.reviewLogs.skill,
-          total: sql<number>`count(*)::int`,
-          correct: sql<number>`count(*) filter (where ${schema.reviewLogs.wasCorrect} = true)::int`,
-          avgResponseMs: sql<number>`round(coalesce(avg(${schema.reviewLogs.responseMs}) filter (where ${schema.reviewLogs.responseMs} > 0), 0))::int`,
-        })
-        .from(schema.reviewLogs)
-        .where(
-          and(
-            eq(schema.reviewLogs.userId, user.id),
-            eq(schema.reviewLogs.dialectId, dialectId)
-          )
-        )
-        .groupBy(schema.reviewLogs.skill),
       db
         .select({
           dialectId: schema.dailyActivity.dialectId,
@@ -507,32 +492,6 @@ export async function GET(req: Request) {
         })
         .from(schema.morphologyDrills)
         .where(eq(schema.morphologyDrills.dialectId, dialectId)),
-      db
-        .select({
-          completed: sql<number>`count(distinct coalesce(${schema.reviewLogs.cardKey}, ${schema.reviewLogs.lexemeId}))::int`,
-        })
-        .from(schema.reviewLogs)
-        .where(
-          and(
-            eq(schema.reviewLogs.userId, user.id),
-            eq(schema.reviewLogs.dialectId, dialectId),
-            eq(schema.reviewLogs.exerciseType, "morphology_snap"),
-            eq(schema.reviewLogs.wasCorrect, true)
-          )
-        ),
-      db
-        .select({
-          total: sql<number>`count(*)::int`,
-          cleanCorrect: sql<number>`count(*) filter (where ${schema.reviewLogs.wasCorrect} = true and coalesce((${schema.reviewLogs.fsrsLog}->>'hintLevelUsed')::int, 0) = 0)::int`,
-        })
-        .from(schema.reviewLogs)
-        .where(
-          and(
-            eq(schema.reviewLogs.userId, user.id),
-            eq(schema.reviewLogs.dialectId, dialectId),
-            sql`coalesce((${schema.reviewLogs.fsrsLog}->>'elapsed_days')::numeric, 0) >= 1`
-          )
-        ),
       db
         .select()
         .from(schema.learningSessions)
@@ -641,11 +600,11 @@ export async function GET(req: Request) {
     const avgStability = totalCards > 0 ? Number((stabilitySum / totalCards).toFixed(2)) : 0;
     const totalAttempts = totalCorrect + totalWrong;
     const retentionPct = totalAttempts > 0 ? Math.round((totalCorrect / totalAttempts) * 100) : 0;
-    const spacedRow = spacedRetentionRows[0];
-    const spacedRetentionTotal = spacedRow?.total ?? 0;
+    const reviewAgg = reviewLogAggRows[0];
+    const spacedRetentionTotal = reviewAgg?.spacedTotal ?? 0;
     const spacedRetentionPct =
       spacedRetentionTotal > 0
-        ? Math.round(((spacedRow?.cleanCorrect ?? 0) / spacedRetentionTotal) * 100)
+        ? Math.round(((reviewAgg?.spacedCleanCorrect ?? 0) / spacedRetentionTotal) * 100)
         : null;
     const lexTotals = lexTotalRows[0] ?? { tier1: 0, total: 0 };
 
@@ -723,7 +682,17 @@ export async function GET(req: Request) {
       etaDaysA2: remainingA2 === 0 ? 0 : canForecast ? Math.ceil(remainingA2 / masteredPerDay) : null,
     };
 
-    // Merge userErrorMastery + errorEvents into rule-by-rule mastery matrix
+    // Merge userErrorMastery + errorEvents into rule-by-rule mastery matrix & 30d breakdown
+    const allErrorEventMeta = errorEventAggRows;
+    const errorBreakdown = errorEventAggRows
+      .filter((row) => row.recentCount30d > 0)
+      .map((row) => ({
+        errorTag: row.errorTag,
+        count: row.recentCount30d,
+        sampleExplanation: row.recentSampleExplanation30d ?? row.sampleExplanation,
+      }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 8);
     const eventMetaByTag = new Map(allErrorEventMeta.map((row) => [row.errorTag, row]));
     const masteryByTag = new Map(errorMasteryRows.map((row) => [row.errorTag, row]));
     const allTags = new Set<string>([
@@ -788,9 +757,11 @@ export async function GET(req: Request) {
     });
 
     // Grammar, passage, voice signals -> canonical 5-axis readiness
-    const gAgg = grammarAccRows[0];
+    const grammarTotal = reviewAgg?.grammarTotal ?? 0;
     const grammarAccuracyPct =
-      gAgg && gAgg.total > 0 ? Math.round((gAgg.correct / gAgg.total) * 100) : null;
+      grammarTotal > 0
+        ? Math.round(((reviewAgg?.grammarCorrect ?? 0) / grammarTotal) * 100)
+        : null;
     const pAgg = passageAggRows[0];
     const completedPlain = pAgg?.completedPlain ?? 0;
     const totalReads = pAgg?.totalReads ?? 0;
@@ -805,13 +776,37 @@ export async function GET(req: Request) {
       vAgg?.avgVocabReuseScore != null ? Math.round(vAgg.avgVocabReuseScore) : null;
 
     // Review-log skill breakdown (recognition, production, reading_plain, listening)
-    const skillRowByKey = new Map(skillBreakdownRows.map((row) => [row.skill, row]));
+    const skillAggMap: Record<
+      CanonicalSkill,
+      { total: number; correct: number; avgResponseMs: number }
+    > = {
+      recognition: {
+        total: reviewAgg?.recognitionTotal ?? 0,
+        correct: reviewAgg?.recognitionCorrect ?? 0,
+        avgResponseMs: reviewAgg?.recognitionAvgResponseMs ?? 0,
+      },
+      production: {
+        total: reviewAgg?.productionTotal ?? 0,
+        correct: reviewAgg?.productionCorrect ?? 0,
+        avgResponseMs: reviewAgg?.productionAvgResponseMs ?? 0,
+      },
+      reading_plain: {
+        total: reviewAgg?.readingPlainTotal ?? 0,
+        correct: reviewAgg?.readingPlainCorrect ?? 0,
+        avgResponseMs: reviewAgg?.readingPlainAvgResponseMs ?? 0,
+      },
+      listening: {
+        total: reviewAgg?.listeningTotal ?? 0,
+        correct: reviewAgg?.listeningCorrect ?? 0,
+        avgResponseMs: reviewAgg?.listeningAvgResponseMs ?? 0,
+      },
+    };
     const skillBreakdown = CANONICAL_SKILLS.map((skill) => {
-      const row = skillRowByKey.get(skill);
-      const total = row?.total ?? 0;
-      const correct = row?.correct ?? 0;
+      const row = skillAggMap[skill];
+      const total = row.total;
+      const correct = row.correct;
       const accuracyPct = total > 0 ? Math.round((correct / total) * 100) : 0;
-      const avgResponseMs = row?.avgResponseMs ?? 0;
+      const avgResponseMs = row.avgResponseMs;
       return {
         skill,
         total,
@@ -899,7 +894,7 @@ export async function GET(req: Request) {
     });
 
     const morphologyTotal = morphTotalRows[0]?.total ?? 0;
-    const morphologyCompleted = morphCompletedRows[0]?.completed ?? 0;
+    const morphologyCompleted = reviewAgg?.morphologyCompleted ?? 0;
 
     const axisReadiness = computeAxisReadiness({
       cards: lexemeUserCards,

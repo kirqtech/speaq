@@ -4,6 +4,7 @@ import {
   normalizeLatinForComparison,
   stripLatinDiacritics,
 } from "./defaults";
+import { getLanguageMeta, getTrackMeta } from "./meta-registry";
 import type {
   CurriculumSeedBundle,
   DialectVariantMeta,
@@ -77,34 +78,10 @@ function matchLithuanianCandidates(
   return { complete: false };
 }
 
+const { dir: _ltDir, script: _ltScript, features: _ltFeatures, ...lithuanianMetaBase } = getTrackMeta("lithuanian");
+
 const lithuanianMeta: DialectVariantMeta = {
-  id: "lithuanian",
-  languageId: "lithuanian",
-  name: "Lithuanian",
-  shortName: "Lithuanian",
-  nativeName: "Lietuvių",
-  region: "Vilnius · Kaunas · Klaipėda",
-  regionDefault: "Everyday standard Lithuanian (Vilnius neutral)",
-  description:
-    "Everyday spoken Lithuanian with full diacritics (ą č ę ė į š ų ū ž), natural tu/jūs register, and genitive café phrasing.",
-  accent: "#d89c46",
-  theme: {
-    bg: "#090806",
-    panel: "#121512",
-    text: "#f5f1ea",
-    accent: "#d89c46",
-    accentStrong: "#ecc07a",
-    accentRgb: "216, 156, 70",
-    inkOnAccent: "#0d0907",
-    note: "#c86258",
-    voice: "#3e9a6b",
-  },
-  tts: {
-    geminiVoice: "Leda",
-    bcp47Priority: ["lt-lt", "lt"],
-    fallbackLang: "lt-LT",
-    htmlLang: "lt-LT",
-  },
+  ...lithuanianMetaBase,
   prompts: {
     displayLabel: "Spoken Lithuanian",
     shortLabel: "Lithuanian",
@@ -142,8 +119,6 @@ const lithuanianMeta: DialectVariantMeta = {
     debriefScoringRules:
       "Scoring rules (0-100 integers): fluencyScore (flow/turn-taking/completeness), purityScore (natural spoken Lithuanian with accurate cases and diacritics), vocabReuseScore (use of target phrases and everyday particles).",
   },
-  sortOrder: 5,
-  idPrefix: "lt-",
 };
 
 export const lithuanianPack: LanguagePack = {
@@ -153,19 +128,7 @@ export const lithuanianPack: LanguagePack = {
   dir: "ltr",
   script: "latin",
   tracks: [lithuanianMeta],
-  features: {
-    hasHarakatFading: false,
-    hasDisplayFading: false,
-    hasArabizi: false,
-    hasTranslitMode: false,
-    nativeScriptLabel: "Lithuanian",
-    hasMorphologyLab: false,
-    hasCliticSurgery: false,
-    hasMinimalPairs: false,
-    hasDialectContrast: false,
-    hasNateqSync: false,
-    hasVerbLab: true,
-  },
+  features: getLanguageMeta("lithuanian").features,
   scriptAdapter: createGenericScriptAdapter("latin", "ltr"),
   matcher: {
     matchNativeScript: (expected, userInput) => matchLithuanianInput(expected, userInput),

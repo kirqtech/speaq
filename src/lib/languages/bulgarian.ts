@@ -3,6 +3,7 @@ import {
   genericAllowedVerbTensesForUnit,
   normalizeLatinForComparison,
 } from "./defaults";
+import { getLanguageMeta, getTrackMeta } from "./meta-registry";
 import type {
   CurriculumSeedBundle,
   DialectVariantMeta,
@@ -153,34 +154,10 @@ function matchBulgarianTranslit(
   return { complete: false };
 }
 
+const { dir: _bgDir, script: _bgScript, features: _bgFeatures, ...bulgarianMetaBase } = getTrackMeta("bulgarian");
+
 const bulgarianMeta: DialectVariantMeta = {
-  id: "bulgarian",
-  languageId: "bulgarian",
-  name: "Bulgarian",
-  shortName: "Bulgarian",
-  nativeName: "Български",
-  region: "Sofia · Plovdiv · Varna",
-  regionDefault: "Urban Sofia / standard spoken Bulgarian",
-  description:
-    "Everyday spoken Bulgarian with Cyrillic + 2009 Latin transliteration, postposed definite articles, and да-clauses.",
-  accent: "#5ca37e",
-  theme: {
-    bg: "#070908",
-    panel: "#111613",
-    text: "#f5f1ea",
-    accent: "#5ca37e",
-    accentStrong: "#8ec7a8",
-    accentRgb: "92, 163, 126",
-    inkOnAccent: "#0d0907",
-    note: "#cb5f64",
-    voice: "#b8c2c7",
-  },
-  tts: {
-    geminiVoice: "Aoede",
-    bcp47Priority: ["bg-bg", "bg"],
-    fallbackLang: "bg-BG",
-    htmlLang: "bg-BG",
-  },
+  ...bulgarianMetaBase,
   prompts: {
     displayLabel: "Spoken Bulgarian",
     shortLabel: "Bulgarian",
@@ -218,8 +195,6 @@ const bulgarianMeta: DialectVariantMeta = {
     debriefScoringRules:
       "Scoring rules (0-100 integers): fluencyScore (flow/turn-taking/completeness), purityScore (natural spoken Bulgarian without Russianisms/stiff wording), vocabReuseScore (use of target phrases, articles, and да-clauses).",
   },
-  sortOrder: 4,
-  idPrefix: "bg-",
 };
 
 const baseScriptAdapter = createGenericScriptAdapter("cyrillic", "ltr");
@@ -231,20 +206,7 @@ export const bulgarianPack: LanguagePack = {
   dir: "ltr",
   script: "cyrillic",
   tracks: [bulgarianMeta],
-  features: {
-    hasHarakatFading: false,
-    hasDisplayFading: false,
-    hasArabizi: false,
-    hasTranslitMode: true,
-    nativeScriptLabel: "Cyrillic",
-    translitLabel: "Latin",
-    hasMorphologyLab: false,
-    hasCliticSurgery: false,
-    hasMinimalPairs: false,
-    hasDialectContrast: false,
-    hasNateqSync: false,
-    hasVerbLab: true,
-  },
+  features: getLanguageMeta("bulgarian").features,
   scriptAdapter: {
     ...baseScriptAdapter,
     hasNonLatinScript: (text) => CYRILLIC_RE.test(text),

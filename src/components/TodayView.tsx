@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import {
   ArrowLeftRight,
@@ -12,7 +13,11 @@ import {
   Play,
   RefreshCw,
 } from "lucide-react";
-import { getPackForTrack, getSiblingTrack, getTrackMeta } from "@/lib/languages/registry";
+import {
+  getLanguageMetaForTrack,
+  getSiblingTrackMeta,
+  getTrackMeta,
+} from "@/lib/languages/meta-registry";
 import type { TrackId } from "@/lib/languages/types";
 import { getStageLabel } from "@/lib/engine/adaptive-policy";
 import {
@@ -21,8 +26,7 @@ import {
   resolveReadinessMilestone,
 } from "@/lib/types-client";
 import { DailyRing } from "./DailyRing";
-import { ScriptBootcampModal } from "./ScriptBootcampModal";
-import { getScriptBootcampForTrack } from "@/data/script-bootcamps";
+import { getScriptBootcampMetaForTrack } from "@/lib/script-trainer/meta";
 import { Badge } from "@/components/ui/Badge";
 import {
   BidiText,
@@ -30,6 +34,11 @@ import {
   type StartSessionParams,
   type UnitDTO,
 } from "./PathView";
+
+const ScriptBootcampModal = dynamic(
+  () => import("./ScriptBootcampModal").then((m) => m.ScriptBootcampModal),
+  { ssr: false }
+);
 
 interface HeroRecommendation {
   eyebrow: string;
@@ -91,16 +100,17 @@ export function TodayView({
 
   const summary = curriculum.summary;
   const activeUnit = getActiveUnit(curriculum, expandedUnitId);
-  const activePack = getPackForTrack(activeDialect);
+  const activePack = getLanguageMetaForTrack(activeDialect);
   const dialectMeta = getTrackMeta(activeDialect);
-  const siblingTrack = getSiblingTrack(activeDialect);
+  const siblingTrack = getSiblingTrackMeta(activeDialect);
   const siblingDialect: TrackId | null = siblingTrack?.id ?? null;
   const siblingMeta = siblingTrack;
   const heroGreetingDefault =
     activePack.id === "arabic" ? "Marhaba" : dialectMeta.nativeName;
   const [heroGreeting, setHeroGreeting] = useState(heroGreetingDefault);
   const [scriptBootcampOpen, setScriptBootcampOpen] = useState(false);
-  const scriptBootcamp = getScriptBootcampForTrack(activeDialect);
+  const [hasOpenedScriptBootcamp, setHasOpenedScriptBootcamp] = useState(false);
+  const scriptBootcamp = getScriptBootcampMetaForTrack(activeDialect, activePack.script);
 
   useEffect(() => {
     setHeroGreeting(getLocalizedGreetingForHour(activeDialect, new Date().getHours()));
@@ -549,7 +559,10 @@ export function TodayView({
             {scriptBootcamp && (
               <button
                 type="button"
-                onClick={() => setScriptBootcampOpen(true)}
+                onClick={() => {
+                  setHasOpenedScriptBootcamp(true);
+                  setScriptBootcampOpen(true);
+                }}
                 className="group flex min-h-[64px] w-full items-center justify-between gap-4 px-1 py-3 text-left transition-colors hover:bg-white/[0.02] lg:px-2"
               >
                 <div className="min-w-0 flex-1">
@@ -590,9 +603,9 @@ export function TodayView({
                 <div className="mt-1 truncate text-[0.92rem] font-semibold text-[var(--text)]">
                   Bridge to {siblingMeta.shortName}{" "}
                   <span
-                    className={`${getPackForTrack(siblingDialect).dir === "rtl" ? "arabic-inline" : ""} ml-1 text-[0.96rem] font-normal text-[var(--muted)]`}
+                    className={`${siblingMeta.dir === "rtl" ? "arabic-inline" : ""} ml-1 text-[0.96rem] font-normal text-[var(--muted)]`}
                     lang={siblingMeta.tts.htmlLang}
-                    dir={getPackForTrack(siblingDialect).dir}
+                    dir={siblingMeta.dir}
                   >
                     {siblingMeta.nativeName}
                   </span>
@@ -610,7 +623,7 @@ export function TodayView({
         </div>
       </div>
 
-      {scriptBootcamp && (
+      {scriptBootcamp && hasOpenedScriptBootcamp && (
         <ScriptBootcampModal
           open={scriptBootcampOpen}
           onClose={() => setScriptBootcampOpen(false)}
