@@ -17,6 +17,7 @@ import {
   SHAMI_EXCLUSIVE,
   hasWholeArabicPhrase,
 } from "@/lib/arabic/phonology";
+import { getLanguageMeta, getTrackMeta } from "./meta-registry";
 import type {
   CurriculumSeedBundle,
   DialectId,
@@ -176,34 +177,10 @@ function buildArabicJudgeCriteria(
   };
 }
 
+const { dir: _shDir, script: _shScript, features: _shFeatures, ...shamiMetaBase } = getTrackMeta("shami");
+
 const shamiMeta: DialectVariantMeta = {
-  id: "shami",
-  languageId: "arabic",
-  dialectId: "shami",
-  name: "Shami (Levantine)",
-  shortName: "Shami",
-  nativeName: "شامي",
-  region: "Damascus · Beirut · Amman",
-  regionDefault: "Damascus / Beirut / Amman neutral",
-  description: "Urban Levantine spoken Arabic — connected to your Nateq corpus (2,500+ entries).",
-  accent: "#1ea67a",
-  theme: {
-    bg: "#070908",
-    panel: "#131815",
-    text: "#f4f2ec",
-    accent: "#1ea67a",
-    accentStrong: "#68d4ae",
-    accentRgb: "30, 166, 122",
-    inkOnAccent: "#090b0a",
-    note: "#e0bd72",
-    voice: "#6ac7da",
-  },
-  tts: {
-    geminiVoice: "Kore",
-    bcp47Priority: ["ar-lb", "ar-sy", "ar-jo", "ar-ps", "ar"],
-    fallbackLang: "ar-LB",
-    htmlLang: "ar-LB",
-  },
+  ...shamiMetaBase,
   prompts: {
     displayLabel: "Levantine Shami",
     shortLabel: "Shami",
@@ -238,38 +215,12 @@ const shamiMeta: DialectVariantMeta = {
     debriefScoringRules: ARABIC_DEBRIEF_SCORING_RULES,
     errorTagElicitationHints: ARABIC_ERROR_TAG_ELICITATION_HINTS,
   },
-  sortOrder: 1,
-  idPrefix: "sh-",
 };
 
+const { dir: _dzDir, script: _dzScript, features: _dzFeatures, ...algerianMetaBase } = getTrackMeta("algerian");
+
 const algerianMeta: DialectVariantMeta = {
-  id: "algerian",
-  languageId: "arabic",
-  dialectId: "algerian",
-  name: "Algerian Darja",
-  shortName: "Darja",
-  nativeName: "دارجة",
-  region: "Algiers · Central",
-  regionDefault: "Algiers / Central",
-  description: "Everyday Algiers Darja — spoken verb prefixes, circumfix negation, and street phrasing.",
-  accent: "#df7d54",
-  theme: {
-    bg: "#090706",
-    panel: "#181310",
-    text: "#f5f1ea",
-    accent: "#df7d54",
-    accentStrong: "#f2a482",
-    accentRgb: "223, 125, 84",
-    inkOnAccent: "#0d0907",
-    note: "#e5c074",
-    voice: "#a99ff2",
-  },
-  tts: {
-    geminiVoice: "Puck",
-    bcp47Priority: ["ar-dz", "ar-tn", "ar-ma", "ar"],
-    fallbackLang: "ar-DZ",
-    htmlLang: "ar-DZ",
-  },
+  ...algerianMetaBase,
   prompts: {
     displayLabel: "Algerian Darja",
     shortLabel: "Darja",
@@ -304,8 +255,6 @@ const algerianMeta: DialectVariantMeta = {
     debriefScoringRules: ARABIC_DEBRIEF_SCORING_RULES,
     errorTagElicitationHints: ARABIC_ERROR_TAG_ELICITATION_HINTS,
   },
-  sortOrder: 2,
-  idPrefix: "dz-",
 };
 
 function asDialectId(trackId: TrackId): DialectId {
@@ -324,17 +273,7 @@ export const arabicPack: LanguagePack = {
   dir: "rtl",
   script: "arabic",
   tracks: [shamiMeta, algerianMeta],
-  features: {
-    hasHarakatFading: true,
-    hasArabizi: true,
-    nativeScriptLabel: "Arabic",
-    hasMorphologyLab: true,
-    hasCliticSurgery: true,
-    hasMinimalPairs: true,
-    hasDialectContrast: true,
-    hasNateqSync: true,
-    hasVerbLab: true,
-  },
+  features: getLanguageMeta("arabic").features,
   scriptAdapter: {
     script: "arabic",
     dir: "rtl",

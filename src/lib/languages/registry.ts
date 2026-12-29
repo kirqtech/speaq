@@ -4,15 +4,40 @@ import { bulgarianPack } from "./bulgarian";
 import { createGenericDiagnosticsAdapter } from "./defaults";
 import { germanPack } from "./german";
 import { lithuanianPack } from "./lithuanian";
+import {
+  DEFAULT_TRACK_ID,
+  isValidTrackId,
+  parseTrackId,
+  resolveTrackId,
+  selectionFromTrackId,
+  trackIdFromSelection,
+} from "./meta-registry";
 import type {
   DiagnosticsAdapter,
-  DialectId,
   DialectVariantMeta,
   LanguageId,
   LanguagePack,
-  LanguageSelection,
   TrackId,
 } from "./types";
+
+export {
+  DEFAULT_TRACK_ID,
+  LANGUAGE_METAS,
+  TRACK_IDS,
+  TRACK_METAS,
+  getLanguageMeta,
+  getLanguageMetaForTrack,
+  getSiblingTrackMeta,
+  isValidTrackId,
+  listLanguageMetas,
+  listTrackMetas,
+  parseTrackId,
+  resolveTrackId,
+  selectionFromTrackId,
+  trackIdFromSelection,
+  type LanguageMeta,
+  type TrackMeta,
+} from "./meta-registry";
 
 /**
  * Registered LanguagePacks.
@@ -25,8 +50,6 @@ export const LANGUAGE_PACKS: readonly LanguagePack[] = [
   bulgarianPack,
   lithuanianPack,
 ];
-
-export const DEFAULT_TRACK_ID: TrackId = "algerian";
 
 const packByLanguage = new Map<LanguageId, LanguagePack>();
 const packByTrack = new Map<TrackId, LanguagePack>();
@@ -49,24 +72,6 @@ export const REGISTERED_TRACK_IDS = [...metaByTrack.keys()] as [TrackId, ...Trac
 export const trackIdSchema = z.enum(REGISTERED_TRACK_IDS);
 
 const genericDiagnostics = createGenericDiagnosticsAdapter();
-
-export function isValidTrackId(value: string | null | undefined): value is TrackId {
-  if (!value) return false;
-  return metaByTrack.has(value as TrackId);
-}
-
-export function parseTrackId(value: string | null | undefined): TrackId | null {
-  return isValidTrackId(value) ? value : null;
-}
-
-export function resolveTrackId(
-  requested: string | null | undefined,
-  fallback?: string | null | undefined
-): TrackId {
-  if (isValidTrackId(requested)) return requested;
-  if (isValidTrackId(fallback)) return fallback;
-  return DEFAULT_TRACK_ID;
-}
 
 export function getPack(languageId: LanguageId): LanguagePack {
   const pack = packByLanguage.get(languageId);
@@ -106,21 +111,6 @@ export function getSiblingTrack(
   const resolved = resolveTrackId(trackId);
   const pack = getPackForTrack(resolved);
   return pack.tracks.find((t) => t.id !== resolved) ?? null;
-}
-
-export function selectionFromTrackId(trackId: TrackId): LanguageSelection {
-  const meta = getTrackMeta(trackId);
-  return meta.dialectId
-    ? { languageId: meta.languageId, dialectId: meta.dialectId }
-    : { languageId: meta.languageId };
-}
-
-export function trackIdFromSelection(selection: LanguageSelection): TrackId {
-  if (selection.languageId === "arabic") {
-    const candidate: DialectId = selection.dialectId === "shami" ? "shami" : "algerian";
-    return candidate;
-  }
-  return selection.languageId;
 }
 
 export function getDiagnosticsForTrack(

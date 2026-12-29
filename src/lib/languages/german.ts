@@ -3,6 +3,7 @@ import {
   genericAllowedVerbTensesForUnit,
   normalizeLatinForComparison,
 } from "./defaults";
+import { getLanguageMeta, getTrackMeta } from "./meta-registry";
 import type {
   CurriculumSeedBundle,
   DialectVariantMeta,
@@ -81,34 +82,10 @@ function matchGermanCandidates(
   return { complete: false };
 }
 
+const { dir: _deDir, script: _deScript, features: _deFeatures, ...germanMetaBase } = getTrackMeta("german");
+
 const germanMeta: DialectVariantMeta = {
-  id: "german",
-  languageId: "german",
-  name: "German",
-  shortName: "German",
-  nativeName: "Deutsch",
-  region: "Germany · Austria · Switzerland",
-  regionDefault: "Standard everyday German (Hochdeutsch / Umgangssprache)",
-  description:
-    "Everyday spoken German with modal particles (mal, doch, halt) and natural contractions instead of stiff textbook phrasing.",
-  accent: "#cfae62",
-  theme: {
-    bg: "#090807",
-    panel: "#161412",
-    text: "#f5f1ea",
-    accent: "#cfae62",
-    accentStrong: "#e6cc8c",
-    accentRgb: "207, 174, 98",
-    inkOnAccent: "#0d0907",
-    note: "#ca5f57",
-    voice: "#8aa3ba",
-  },
-  tts: {
-    geminiVoice: "Charon",
-    bcp47Priority: ["de-de", "de-at", "de-ch", "de"],
-    fallbackLang: "de-DE",
-    htmlLang: "de-DE",
-  },
+  ...germanMetaBase,
   prompts: {
     displayLabel: "Spoken German",
     shortLabel: "German",
@@ -147,8 +124,6 @@ const germanMeta: DialectVariantMeta = {
     debriefScoringRules:
       "Scoring rules (0-100 integers): fluencyScore (flow/turn-taking/completeness), purityScore (natural everyday Umgangssprache vs stiff textbook wording), vocabReuseScore (use of target chunks and modal particles).",
   },
-  sortOrder: 3,
-  idPrefix: "de-",
 };
 
 export const germanPack: LanguagePack = {
@@ -158,19 +133,7 @@ export const germanPack: LanguagePack = {
   dir: "ltr",
   script: "latin",
   tracks: [germanMeta],
-  features: {
-    hasHarakatFading: false,
-    hasDisplayFading: false,
-    hasArabizi: false,
-    hasTranslitMode: false,
-    nativeScriptLabel: "German",
-    hasMorphologyLab: false,
-    hasCliticSurgery: false,
-    hasMinimalPairs: false,
-    hasDialectContrast: false,
-    hasNateqSync: false,
-    hasVerbLab: true,
-  },
+  features: getLanguageMeta("german").features,
   scriptAdapter: createGenericScriptAdapter("latin", "ltr"),
   matcher: {
     matchNativeScript: (expected, userInput) => matchGermanInput(expected, userInput),

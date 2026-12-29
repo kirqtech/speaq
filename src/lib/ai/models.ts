@@ -779,6 +779,8 @@ export async function readAiCache<T extends Record<string, unknown>>(cacheKey: s
   return hit.responseJson as T;
 }
 
+export const EXPIRED_CACHE_PRUNE_PROBABILITY = 0.01;
+
 export async function writeAiCache(params: {
   cacheKey: string;
   model: AllowedGeminiModel;
@@ -811,6 +813,12 @@ export async function writeAiCache(params: {
         expiresAt,
       },
     });
+
+  if (Math.random() < EXPIRED_CACHE_PRUNE_PROBABILITY) {
+    void pruneExpiredCache().catch((err) => {
+      console.error("pruneExpiredCache failed:", err);
+    });
+  }
 }
 
 export async function logAiUsage(params: {

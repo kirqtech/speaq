@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
 import {
   BookOpen,
@@ -14,13 +15,17 @@ import {
   X,
 } from "lucide-react";
 import { BidiText } from "@/components/BidiText";
-import { ScriptBootcampModal } from "@/components/ScriptBootcampModal";
 import { Badge } from "@/components/ui/Badge";
-import { getScriptBootcampForTrack } from "@/data/script-bootcamps";
+import { getScriptBootcampMetaForTrack } from "@/lib/script-trainer/meta";
 import { friendlyErrorTag } from "@/lib/copy";
 import { getStageLabel } from "@/lib/engine/adaptive-policy";
-import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
+import { getLanguageMetaForTrack, getTrackMeta } from "@/lib/languages/meta-registry";
 import type { TextDirection } from "@/lib/languages/types";
+
+const ScriptBootcampModal = dynamic(
+  () => import("@/components/ScriptBootcampModal").then((m) => m.ScriptBootcampModal),
+  { ssr: false }
+);
 import { resolveReadinessMilestone } from "@/lib/types-client";
 import type {
   CurriculumPayload,
@@ -193,10 +198,11 @@ export function PathView({
   const [cefrFilter, setCefrFilter] = useState<CefrFilter>("ALL");
   const [openGrammarUnitIds, setOpenGrammarUnitIds] = useState<Record<string, boolean>>({});
   const [scriptBootcampOpen, setScriptBootcampOpen] = useState(false);
+  const [hasOpenedScriptBootcamp, setHasOpenedScriptBootcamp] = useState(false);
 
-  const activePack = getPackForTrack(curriculum.dialectId);
+  const activePack = getLanguageMetaForTrack(curriculum.dialectId);
   const activeMeta = getTrackMeta(curriculum.dialectId);
-  const scriptBootcamp = getScriptBootcampForTrack(curriculum.dialectId);
+  const scriptBootcamp = getScriptBootcampMetaForTrack(curriculum.dialectId, activePack.script);
   const summary = curriculum.summary;
   const milestone = resolveReadinessMilestone(targetCefr, summary);
   const readinessPct = milestone.pct;
@@ -290,7 +296,10 @@ export function PathView({
           {scriptBootcamp && (
             <button
               type="button"
-              onClick={() => setScriptBootcampOpen(true)}
+              onClick={() => {
+                setHasOpenedScriptBootcamp(true);
+                setScriptBootcampOpen(true);
+              }}
               className="group -my-1 inline-flex min-h-[44px] items-center bg-transparent p-0 focus-visible:outline-none"
             >
               <span className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[rgba(var(--accent-rgb),0.28)] bg-[rgba(var(--accent-rgb),0.08)] px-3 text-[12px] font-medium text-[var(--accent-strong)] transition-colors group-hover:bg-[rgba(var(--accent-rgb),0.14)] group-focus-visible:ring-2 group-focus-visible:ring-[var(--accent)]">
@@ -758,7 +767,7 @@ export function PathView({
         </div>
       )}
 
-      {scriptBootcamp && (
+      {scriptBootcamp && hasOpenedScriptBootcamp && (
         <ScriptBootcampModal
           open={scriptBootcampOpen}
           onClose={() => setScriptBootcampOpen(false)}
