@@ -568,7 +568,7 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u04", kind: "word", ar: "شَارَع", tr: ["chara3", "chare3", "shara3"],
     en: "avenue / main street", de: "Straße / Boulevard", pos: "noun", root: "ش-ر-ع", gender: "m",
-    exAr: "شَارَع دِيدُوش مْرَاد دِيمَا عَامَر بَالنَّاس.", exTr: "chara3 didouch mrad dima 3amer b nnas.", exEn: "Didouche Mourad Street is always packed with people."
+    exAr: "شَارَع هْنَا فِيه النَّاس بَزَّاف.", exTr: "chara3 hna fih nnas bezzaf.", exEn: "The street here has a lot of people."
   },
   {
     unit: "algerian-u04", kind: "word", ar: "طُلْعَة", tr: ["Tal3a", "tal3a", "tol3a"],
@@ -598,7 +598,7 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u04", kind: "word", ar: "إِيمْبُوتْيَاج", tr: ["imboutyaj", "embouteillage", "l'embouteillage"],
     en: "traffic jam (Fr. embouteillage)", de: "Stau (frz. embouteillage)", pos: "noun", gender: "m",
-    exAr: "الْيُوم كَايْن إِيمْبُوتْيَاج كْبِير فِي الطَّرِيق السَّرِيع.", exTr: "lyoum kayn imboutyaj kbir f TTri9 ssari3.", exEn: "Today there's a huge traffic jam on the highway."
+    exAr: "الْيُوم كَايْن إِيمْبُوتْيَاج بَزَّاف فِي طَرِيق.", exTr: "lyoum kayn imboutyaj bezzaf f Tari9.", exEn: "Today there's a big traffic jam on the road."
   },
   {
     unit: "algerian-u04", kind: "word", ar: "بَارْكِينْق", tr: ["parking", "barking", "lparking"],
@@ -608,7 +608,7 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u04", kind: "word", ar: "لِيسَانْس", tr: ["lissans", "l'essence", "lisans"],
     en: "petrol / gasoline (Fr. essence)", de: "Benzin", pos: "noun", gender: "m",
-    exAr: "خَاصْنِي نْعَمَّر لِيسَانْس قْبَل مَا نَخَرْجُو لْتِيبَازَة.", exTr: "khaSSni n3ammar lissans 9bel ma nekhrjou l tipaza.", exEn: "I need to fill up with gas before we drive to Tipaza."
+    exAr: "خَاصْنِي نْعَمَّر لِيسَانْس الْيُوم.", exTr: "khaSSni n3ammar lissans lyoum.", exEn: "I need to fill up with gas today."
   },
   {
     unit: "algerian-u04", kind: "word", ar: "تِيكِي", tr: ["tiki", "ticket", "tike"],
@@ -638,13 +638,13 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u04", kind: "word", ar: "طَابُور", tr: ["Tabour", "tabour", "Taabour"],
     en: "queue / line (e.g. at the post office)", de: "Warteschlange", pos: "noun", root: "ط-ب-ر", gender: "m",
-    exAr: "دِيمَا طَابُور طْوِيل فِي لَابُوسْت نْهَار الْأَرْبْعَا.", exTr: "dima Tabour Twil f laboust nhar larb3a.", exEn: "There's always a long queue at the post office on Wednesdays.",
+    exAr: "دِيمَا كَايْن طَابُور هْنَا الْيُوم.", exTr: "dima kayn Tabour hna lyoum.", exEn: "There's always a queue here today.",
     notes: "Algiers also uses لَاشَان (la chaîne) from French!"
   },
   {
     unit: "algerian-u04", kind: "word", ar: "لَاشَان", tr: ["lachan", "la chaine", "lashan"],
     en: "the line / queue (Fr. la chaîne)", de: "die Warteschlange (frz. la chaîne)", pos: "noun", gender: "f",
-    exAr: "شَدّ لَاشَان مْلِيح خُويَا، رَانِي جَاي قْبَالَك!", exTr: "chedd lachan mli7 khouya, rani jay 9balek!", exEn: "Hold the line bro, I was right before you!"
+    exAr: "رَانِي فِي لَاشَان هْنَا قُدَّام لَاغَار!", exTr: "rani f lachan hna 9oudam lagar!", exEn: "I'm in the line here in front of the station!"
   },
   {
     unit: "algerian-u04", kind: "word", ar: "مَلَف", tr: ["malaf", "milef", "malef"],
@@ -654,7 +654,7 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u04", kind: "word", ar: "كُوبِي", tr: ["koupi", "copie", "kopi"],
     en: "photocopy (Fr. copie)", de: "Fotokopie", pos: "noun", gender: "f",
-    exAr: "جِيبْلِي كُوبِي تَاع بْطَاقَة التَّعْرِيف تَاعَك.", exTr: "jibli koupi ta3 bTa9at tta3rif ta3ek.", exEn: "Bring me a photocopy of your ID card."
+    exAr: "نَسْحَق كُوبِي مِنْ مَلَف تْعَيِّش.", exTr: "nes7a9 koupi men malaf t3ayyech.", exEn: "I need a photocopy from a folder please."
   },
   {
     unit: "algerian-u04", kind: "phrase", ar: "كَارْت دْ إِيدَانْتِيتِي", tr: ["kart d idantiti", "carte d'identite", "kart didantiti"],
@@ -674,12 +674,12 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u04", kind: "word", ar: "لَاكِيس", tr: ["lakis", "la caisse", "la kes"],
     en: "checkout / cash register (Fr. la caisse)", de: "Kasse (frz. la caisse)", pos: "noun", gender: "f",
-    exAr: "نْخَلَّصُو عَنْد لَاكِيس وْنْخَرْجُو.", exTr: "nkhallSou 3and lakis w nekhrjou.", exEn: "We'll pay at the checkout and head out."
+    exAr: "رَانِي فِي لَاكِيس دُرْك، خْلَاص.", exTr: "rani f lakis dourk, khlas.", exEn: "I'm at the checkout now, all done."
   },
   {
     unit: "algerian-u04", kind: "word", ar: "كْرِيدِي", tr: ["kridi", "credit", "kredi"],
     en: "tab / store credit / phone credit (Fr. crédit)", de: "Anschreiben / Guthaben / Kredit", pos: "noun", gender: "m",
-    exAr: "مَا بْقَالِيش كْرِيدِي فِي التِّلِيفُون، لَازَم نْفْلِيكْسِي.", exTr: "ma b9alich kridi f ttilifoun, lazem nflliksi.", exEn: "I have no phone credit left, I need to top up."
+    exAr: "مَا عَنْدِيش كْرِيدِي الْيُوم.", exTr: "ma 3andich kridi lyoum.", exEn: "I don't have credit today."
   },
   {
     unit: "algerian-u04", kind: "word", ar: "أَرِّي", tr: ["arri", "arret", "are"],
@@ -694,12 +694,12 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u04", kind: "word", ar: "تَمْبْر", tr: ["tembr", "timbre", "tambr"],
     en: "stamp / tax stamp (Fr. timbre)", de: "Briefmarke / Stempelmarke", pos: "noun", gender: "m",
-    exAr: "شْرِيت تَمْبْر مْن لَابُوسْت عْلَى جَال الْبْرِيَّة.", exTr: "chrit tembr men laboust 3la jal lbriyya.", exEn: "I bought a stamp at the post office for the letter."
+    exAr: "عَنْدَك تَمْبْر مَعَ بْرِيَّة؟", exTr: "3andek tembr m3a briyya?", exEn: "Do you have a stamp with a letter?"
   },
   {
     unit: "algerian-u04", kind: "word", ar: "بْرِيَّة", tr: ["briyya", "briya", "bria"],
     en: "letter (postal mail)", de: "Brief", pos: "noun", root: "ب-ر-ي", gender: "f",
-    exAr: "وَصْلَتْنِي بْرِيَّة مْن الْإِدَارَة الْيُوم الصَّبَاح.", exTr: "waSletni briyya men lidara lyoum ssba7.", exEn: "A letter from the administration reached me this morning."
+    exAr: "شَاف بْرِيَّة الْيُوم فِي الصُّبْح.", exTr: "chaf briyya lyoum f ssob7.", exEn: "He saw a letter today in the morning."
   },
   {
     unit: "algerian-u04", kind: "phrase", ar: "رَجَّعْلِي الصَّرْف", tr: ["rajja3li SSarf", "raja3li ssarf", "reja3li sarf"],
@@ -714,7 +714,7 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u04", kind: "word", ar: "كُوَان", tr: ["kwan", "coin", "kouan"],
     en: "corner / chill spot (Fr. coin)", de: "Ecke / Plätzchen (frz. coin)", pos: "noun", gender: "m",
-    exAr: "نْعْرَف كُوَان شَابّ قْبَال الْبَحْر نَشْرْبُو فِيه قَهْوَة.", exTr: "na3ref kwan chab 9bal lba7r necherbou fih 9ahwa.", exEn: "I know a nice corner facing the sea to drink coffee."
+    exAr: "كَايْن كُوَان قْرِيب مِنْ هْنَا.", exTr: "kayn kwan 9rib men hna.", exEn: "There's a nice corner spot close to here."
   },
   {
     unit: "algerian-u04", kind: "word", ar: "جْرِيدَة", tr: ["jrida", "jarida", "jryda"],
@@ -739,7 +739,7 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u05", kind: "word", ar: "فَنْجَال", tr: ["fenjal", "finjal", "fenjel"],
     en: "small coffee cup", de: "kleine Kaffeetasse", pos: "noun", root: "ف-ن-ج-ن", gender: "m",
-    exAr: "نَشْرَب فَنْجَال قَهْوَة كْحَلَة كُلّ صْبَاح.", exTr: "nechreb fenjal 9ahwa ka7la koul sba7.", exEn: "I drink a small cup of black coffee every morning."
+    exAr: "كُلّ صْبَاح فَنْجَال قَهْوَة كَحْلَة.", exTr: "koul sba7 fenjal 9ahwa ka7la.", exEn: "Every morning a small cup of black coffee."
   },
   {
     unit: "algerian-u05", kind: "word", ar: "طَبْسِي", tr: ["TabSi", "tabsi", "Tebsi"],
@@ -749,7 +749,7 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u05", kind: "word", ar: "مُغْرَف", tr: ["mughref", "moghraf", "mu8ref"],
     en: "spoon", de: "Löffel", pos: "noun", root: "غ-ر-ف", gender: "f",
-    exAr: "جِيبْلِي مُغْرَف صْغِيرَة بَاشْ نْحَرَّك السُّكَّر.", exTr: "jibli mughref sghira bach n7arrek ssokkar.", exEn: "Bring me a small spoon to stir the sugar."
+    exAr: "جِيبْلِي مُغْرَف مَعَ السُّكَّر تْعَيِّش.", exTr: "jibli mughref m3a ssoukker t3ayyech.", exEn: "Bring me a spoon with the sugar please."
   },
   {
     unit: "algerian-u05", kind: "word", ar: "مُوس", tr: ["mous", "mouss", "moos"],
@@ -784,7 +784,7 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u05", kind: "word", ar: "سَرْفِيطَة", tr: ["servita", "serviette", "sarfiTa"],
     en: "napkin / dish towel (Fr. serviette)", de: "Serviette / Handtuch", pos: "noun", gender: "f",
-    exAr: "عَنْدَك سَرْفِيطَة نْمْسَح يَدَّيَّا؟", exTr: "3andek servita nemsa7 yeddiya?", exEn: "Do you have a napkin so I can wipe my hands?"
+    exAr: "عَنْدَك سَرْفِيطَة تْعَيِّش؟", exTr: "3andek servita t3ayyech?", exEn: "Do you have a napkin please?"
   },
   {
     unit: "algerian-u05", kind: "phrase", ar: "زِيت زَيْتُون", tr: ["zit zitoun", "zit zaytoun", "zayt zitoun"],
@@ -794,7 +794,7 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u05", kind: "word", ar: "مَلْح", tr: ["mel7", "mal7", "melh"],
     en: "salt", de: "Salz", pos: "noun", root: "م-ل-ح", gender: "m",
-    exAr: "هَذِي الشُّورْبَة نَاقْصَة شُوَيَّة مَلْح.", exTr: "hadi chchourba na9Sa chwiya mel7.", exEn: "This chorba needs a pinch more salt."
+    exAr: "هَذِي شُورْبَة فِيهَا مَلْح بَزَّاف.", exTr: "hadi chorba fiha mel7 bezzaf.", exEn: "This chorba has a lot of salt."
   },
   {
     unit: "algerian-u05", kind: "phrase", ar: "فَلْفَل كْحَل", tr: ["felfel k7al", "felfel ka7el", "felfel khal"],
@@ -804,7 +804,7 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u05", kind: "word", ar: "طُمَاطِيش", tr: ["TomaTich", "tomatich", "tomatish"],
     en: "tomatoes", de: "Tomaten", pos: "noun", gender: "pl",
-    exAr: "شْرِيت كِيلُو طُمَاطِيش طَازَة مْن الْمَارْشِي.", exTr: "chrit kilou TomaTich Taza men lmarchi.", exEn: "I bought a kilo of fresh tomatoes from the market."
+    exAr: "جِيبْلِي كِيلُو طُمَاطِيش مْن هْنَا.", exTr: "jibli kilou TomaTich men hna.", exEn: "Bring me a kilo of tomatoes from here."
   },
   {
     unit: "algerian-u05", kind: "word", ar: "بْصَل", tr: ["bSal", "bsel", "bessel"],
@@ -819,7 +819,7 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u05", kind: "word", ar: "بَطَاطَا", tr: ["baTaTa", "batata", "btaTa"],
     en: "potatoes", de: "Kartoffeln", pos: "noun", gender: "f",
-    exAr: "طَيَّبْت مَرْقَة بَطَاطَا بَالزَّيْتُون وْالدّْجَاج.", exTr: "Tayyebt mar9et baTaTa b zzitoun w ddjaj.", exEn: "I cooked a potato stew with olives and chicken."
+    exAr: "بَطَاطَا مَعَ دْجَاج بْنِين بَزَّاف.", exTr: "baTaTa m3a djaj bnin bezzaf.", exEn: "Potatoes with chicken are very tasty."
   },
   {
     unit: "algerian-u05", kind: "word", ar: "زْرُودِيَّة", tr: ["zroudya", "zroudiya", "zrodia"],
@@ -829,12 +829,12 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u05", kind: "word", ar: "شْلَاضَة", tr: ["chlaDa", "chlada", "shlada"],
     en: "salad (also street-side mixed dish)", de: "Salat", pos: "noun", gender: "f",
-    exAr: "دِرْلْنَا شْلَاضَة خْفِيفَة حْدَا الْحُوت الْمَشْوِي.", exTr: "dirlna chlaDa khfifa 7da l7out lmechwi.", exEn: "Make us a light salad next to the grilled fish."
+    exAr: "جِيبْلِي شْلَاضَة مَعَ حُوت تْعَيِّش.", exTr: "jibli chlaDa m3a 7out t3ayyech.", exEn: "Bring me a salad with fish please."
   },
   {
     unit: "algerian-u05", kind: "word", ar: "حْلِيب", tr: ["7lib", "hlib", "7liib"],
     en: "milk", de: "Milch", pos: "noun", root: "ح-ل-ب", gender: "m",
-    exAr: "مَا بْقَاش حْلِيب فِي الْفْرِيجِيدَار، انْزَل شْرِي سَاشِي.", exTr: "ma b9ach 7lib f lfrigidar, nzel chri sachi.", exEn: "There's no milk left in the fridge, go down and buy a bag."
+    exAr: "مَاكَايْنْش حْلِيب، جِيبْلِي سَاشِي تْعَيِّش.", exTr: "makaynch 7lib, jibli sachi t3ayyech.", exEn: "There's no milk, bring me a bag please."
   },
   {
     unit: "algerian-u05", kind: "word", ar: "فْرُومَاج", tr: ["froumaj", "fromage", "fromaj"],
@@ -860,7 +860,7 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u05", kind: "word", ar: "مَقْرُوط", tr: ["ma9rouT", "magrout", "makrout"],
     en: "makrout (date-stuffed semolina diamond pastry)", de: "Makrout (Dattel-Grießgebäck)", pos: "noun", root: "ق-ر-ط", gender: "m",
-    exAr: "جَابَتْلْنَا خَالْتِي مَقْرُوط بَالْعْسَل مْعَ الْأَتَاي.", exTr: "jabetlna khalti ma9rouT b l3sal m3a latay.", exEn: "My aunt brought us honey makrout with the tea."
+    exAr: "جِيبْلِي مَقْرُوط مَعَ أَتَاي تْعَيِّش.", exTr: "jibli ma9rouT m3a atay t3ayyech.", exEn: "Bring me makrout with tea please."
   },
   {
     unit: "algerian-u05", kind: "word", ar: "دَلَّاع", tr: ["della3", "dalla3", "dela3"],
@@ -875,17 +875,17 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u05", kind: "word", ar: "لْبَن", tr: ["lben", "lban", "leben"],
     en: "buttermilk / cultured fermented milk", de: "Buttermilch (Lben)", pos: "noun", root: "ل-ب-ن", gender: "m",
-    exAr: "الْكُسْكْسِي يْجِي وَاعَر مْعَ كَاس لْبَن بَارَد.", exTr: "lkousksi yji wa3er m3a kas lben bared.", exEn: "Couscous hits different with a glass of cold lben."
+    exAr: "كُسْكْسِي بْنِين مَعَ كَاس لْبَن بَارَد.", exTr: "kousksi bnin m3a kas lben bared.", exEn: "Couscous is tasty with a glass of cold lben."
   },
   {
     unit: "algerian-u05", kind: "word", ar: "قَارُوص", tr: ["9arouS", "garous", "qaros"],
     en: "lemon (Algiers word!)", de: "Zitrone", pos: "noun", root: "ق-ر-ص", gender: "m",
-    exAr: "عْصَر شُوَيَّة قَارُوص عْلَى الشُّورْبَة وْالْبُوَرَاك.", exTr: "3Sar chwiya 9arouS 3la chchourba w lbourak.", exEn: "Squeeze some lemon over the chorba and bourek."
+    exAr: "جِيبْلِي قَارُوص مَعَ شُورْبَة تْعَيِّش.", exTr: "jibli 9arouS m3a chorba t3ayyech.", exEn: "Bring me lemon with chorba please."
   },
   {
     unit: "algerian-u05", kind: "word", ar: "غَارْصُون", tr: ["gharSoun", "garcon", "garsoun"],
     en: "waiter (café classic, Fr. garçon)", de: "Kellner (frz. garçon)", pos: "noun", gender: "m",
-    exAr: "يَا غَارْصُون، جِيبْلْنَا جُوج نُصّ نُصّ وْمَا!", exTr: "ya gharSoun, jiblna jouj nuSS nuSS w ma!", exEn: "Waiter, bring us two half-and-half coffees and water!"
+    exAr: "يَا غَارْصُون، نُصّ نُصّ مَعَ مَا تْعَيِّش!", exTr: "ya gharSoun, nouss nouss m3a ma t3ayyech!", exEn: "Waiter, a nouss-nouss with water please!"
   },
   {
     unit: "algerian-u05", kind: "phrase", ar: "بَايْنَة بْنِينَة", tr: ["bayna bnina", "beyna bnina", "bayna bniina"],
@@ -909,12 +909,12 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u06", kind: "word", ar: "خَالْتِي", tr: ["khalti", "5alti", "khalty"],
     en: "my maternal aunt", de: "meine Tante (mütterlicherseits)", pos: "noun", root: "خ-و-ل", gender: "f",
-    exAr: "خَالْتِي تَسْكُن فِي بَاب الْوَاد وْكُلّ جُمْعَة نْرُوحُو لْهَا.", exTr: "khalti teskoun f bab el oued w koul jem3a nrou7ou lha.", exEn: "My aunt lives in Bab El Oued and we visit her every Friday."
+    exAr: "خَالْتِي رَاهِي فِي دَارْنَا الْيُوم.", exTr: "khalti rahi f darna lyoum.", exEn: "My aunt is at our home today."
   },
   {
     unit: "algerian-u06", kind: "word", ar: "عَمَّتِي", tr: ["3ammati", "3amti", "3ammeti"],
     en: "my paternal aunt", de: "meine Tante (väterlicherseits)", pos: "noun", root: "ع-م-م", gender: "f",
-    exAr: "عَمَّتِي طَيَّابَتْلْنَا كُسْكْسِي هَايَل الْبَارَح.", exTr: "3ammati Tayyabetlna kousksi hayel lbare7.", exEn: "My aunt cooked us awesome couscous yesterday."
+    exAr: "عَمَّتِي عَنْدْهَا كُسْكْسِي هَايْل!", exTr: "3ammati 3andha kousksi hayel!", exEn: "My aunt has awesome couscous!"
   },
   {
     unit: "algerian-u06", kind: "phrase", ar: "وَلْد عَمِّي", tr: ["weld 3ammi", "ould 3ammi", "weld 3ami"],
@@ -929,13 +929,13 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u06", kind: "word", ar: "مَانِي", tr: ["mani", "maani", "many"],
     en: "grandma (warm Algiers term!)", de: "Oma / Großmutter", pos: "noun", gender: "f",
-    exAr: "حْكَايَات مَانِي عَمْرْهُم مَا يْخْلَاصُو.", exTr: "7kayat mani 3amrhom ma yekhlaSou.", exEn: "Grandma's stories never run out.",
+    exAr: "مَانِي عَنْدْهَا كْتَاب قْدِيم.", exTr: "mani 3andha ktab 9dim.", exEn: "Grandma has an old book.",
     notes: "Algiers families warmly say مَانِي or جَدَّتِي (jeddati)."
   },
   {
     unit: "algerian-u06", kind: "word", ar: "نْسِيبِي", tr: ["nsibi", "nesibi", "nsiby"],
     en: "my brother-in-law / in-law", de: "mein Schwager / angeheirateter Verwandter", pos: "noun", root: "ن-س-ب", gender: "m",
-    exAr: "نْسِيبِي جَا مْن فْرَانْسَا الصِّيف لِي فَات.", exTr: "nsibi ja men fransa SSif li fat.", exEn: "My brother-in-law came from France last summer."
+    exAr: "نْسِيبِي جَا الْبَارَح.", exTr: "nsibi ja lbare7.", exEn: "My brother-in-law arrived yesterday."
   },
   {
     unit: "algerian-u06", kind: "word", ar: "عَرْس", tr: ["3ars", "3ers", "3arss"],
@@ -950,7 +950,7 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u06", kind: "word", ar: "تْرِيكُو", tr: ["trikou", "tricot", "triko"],
     en: "t-shirt / sweater (Fr. tricot)", de: "T-Shirt / Pullover", pos: "noun", gender: "m",
-    exAr: "لْبَس تْرِيكُو خْفِيف، الْحَال سْخُون الْيُوم.", exTr: "lbes trikou khfif, l7al skhoun lyoum.", exEn: "Wear a light t-shirt, it's warm today."
+    exAr: "هَذَا تْرِيكُو خْفِيف الْيُوم.", exTr: "hada trikou khfif lyoum.", exEn: "This is a light t-shirt today."
   },
   {
     unit: "algerian-u06", kind: "word", ar: "سْرْوَال", tr: ["serwal", "srwal", "sarwal"],
@@ -960,7 +960,7 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u06", kind: "word", ar: "فِيسْتَة", tr: ["fista", "veste", "vista"],
     en: "jacket / blazer (Fr. veste)", de: "Jacke / Sakko", pos: "noun", gender: "f",
-    exAr: "هَزّ فِيسْتَة مْعَاك، يْبْرَد الْحَال فِي اللِّيل.", exTr: "hezz fista m3ak, yebred l7al f llil.", exEn: "Take a jacket with you, it gets chilly at night."
+    exAr: "جِيبْلِي فِيسْتَة فِي اللِّيل.", exTr: "jibli fista f llil.", exEn: "Bring me a jacket at night."
   },
   {
     unit: "algerian-u06", kind: "word", ar: "قَمْجَة", tr: ["9amja", "gamja", "qamja"],
@@ -970,12 +970,12 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u06", kind: "word", ar: "صَبَّاط", tr: ["SabbaT", "sabbat", "sabat"],
     en: "shoe(s)", de: "Schuh(e)", pos: "noun", root: "ص-ب-ط", gender: "m",
-    exAr: "شْرِيت صَبَّاط جْدِيد مْن الْحَانُوت اللِّي فِي الْقُبَّة.", exTr: "chrit SabbaT jdid men l7anout lli f l9oubba.", exEn: "I bought new shoes from the shop in Kouba."
+    exAr: "هَذَا صَبَّاط جْدِيد، مْلِيح بَزَّاف.", exTr: "hada SabbaT jdid, mli7 bezzaf.", exEn: "This shoe is new, very nice."
   },
   {
     unit: "algerian-u06", kind: "word", ar: "بَاسْكِيت", tr: ["baskit", "basket", "baskette"],
     en: "sneakers / trainers (Fr. basket)", de: "Sneaker / Turnschuhe", pos: "noun", gender: "f",
-    exAr: "كِي تْطْلَع الْقَصْبَة لْبَس بَاسْكِيت مُرِيحَة.", exTr: "ki teTla3 l9aSba lbes baskit mri7a.", exEn: "When you walk up the Casbah wear comfortable sneakers."
+    exAr: "بَاسْكِيت تَاعَك جْدِيد، هَايْل بَزَّاف.", exTr: "baskit ta3ek jdid, hayel bezzaf.", exEn: "Your sneakers are new, very awesome."
   },
   {
     unit: "algerian-u06", kind: "word", ar: "تَقَاشَر", tr: ["t9acher", "tgacher", "tqacher"],
@@ -990,12 +990,12 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u06", kind: "word", ar: "كَاسْكِيطَة", tr: ["kaskiTa", "casquette", "kaskita"],
     en: "cap / baseball hat (Fr. casquette)", de: "Cappy / Schirmmütze", pos: "noun", gender: "f",
-    exAr: "الْبَس كَاسْكِيطَة قْبَل مَا تَخْرَج فِي الْقَايْلَة.", exTr: "lbes kaskiTa 9bel ma tekhrej f l9ayla.", exEn: "Put on a cap before heading out in the midday sun."
+    exAr: "عَنْدِي كَاسْكِيطَة تَاعِي الْيُوم.", exTr: "3andi kaskiTa ta3i lyoum.", exEn: "I have my cap today."
   },
   {
     unit: "algerian-u06", kind: "word", ar: "مَانْطُو", tr: ["manTou", "manteau", "manto"],
     en: "coat (Fr. manteau)", de: "Mantel", pos: "noun", gender: "m",
-    exAr: "فِي جَانْفِي لَازَمْلَك مَانْطُو تْقِيل فِي دْزَايَر.", exTr: "f janfi lazemlek manTou t9il f dzayer.", exEn: "In January you need a heavy coat in Algiers."
+    exAr: "مَانْطُو تَاعَك مْلِيح بَزَّاف.", exTr: "manTou ta3ek mli7 bezzaf.", exEn: "Your coat is really nice."
   },
   {
     unit: "algerian-u06", kind: "word", ar: "قَشَّابِيَّة", tr: ["9achchabiya", "gachabiya", "qachabia"],
@@ -1015,7 +1015,7 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u06", kind: "word", ar: "رْزِين", tr: ["rzin", "razin", "rzyn"],
     en: "calm / mature / level-headed", de: "besonnen / ruhig / reif", pos: "adj", root: "ر-ز-ن", gender: "m",
-    exAr: "خُويَا الْكْبِير رَاجَل رْزِين، يْخَمَّم قْبَل مَا يْهَدَر.", exTr: "khouya lkbir rajel rzin, ykhammem 9bel ma yehder.", exEn: "My older brother is level-headed, thinks before speaking."
+    exAr: "خُويَا رَاجَل رْزِين بَزَّاف.", exTr: "khouya rajel rzin bezzaf.", exEn: "My brother is a very calm man."
   },
   {
     unit: "algerian-u06", kind: "word", ar: "حَنُون", tr: ["7anoun", "hanoun", "7anoune"],
@@ -1040,17 +1040,17 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u06", kind: "word", ar: "مْقَلَّق", tr: ["m9alla9", "mgallag", "m9ala9"],
     en: "stressed / grumpy / on edge", de: "genervt / gestresst / gereizt", pos: "adj", root: "ق-ل-ق", gender: "m",
-    exAr: "خَلِّيه شُوَيَّة، رَاهُو مْقَلَّق مْن الْخَدْمَة.", exTr: "khallih chwiya, rahou m9alla9 men lkhedma.", exEn: "Give him a minute, he's stressed from work."
+    exAr: "رَاهُو مْقَلَّق شْوِيَّة الْيُوم.", exTr: "rahou m9alla9 chwiya lyoum.", exEn: "He's a bit stressed today."
   },
   {
     unit: "algerian-u06", kind: "word", ar: "حَقَّانِي", tr: ["7a99ani", "ha9ani", "7aggani"],
     en: "fair / honest / speaks the truth", de: "gerecht / ehrlich / fair", pos: "adj", root: "ح-ق-ق", gender: "m",
-    exAr: "بْنَادَم حَقَّانِي مَا يْخَافْش يْقُول الصَّح.", exTr: "bnadem 7a99ani ma ykhafch ygoul SSa7.", exEn: "An honest person isn't afraid to tell the truth."
+    exAr: "جَارْنَا رَاجَل حَقَّانِي بَزَّاف.", exTr: "jarna rajel 7a99ani bezzaf.", exEn: "Our neighbor is a very honest man."
   },
   {
     unit: "algerian-u06", kind: "word", ar: "عَاقَل", tr: ["3a9el", "3agel", "3aqel"],
     en: "sensible / well-behaved / wise", de: "vernünftig / brav", pos: "adj", root: "ع-ق-ل", gender: "m",
-    exAr: "وْلْدْكُم عَاقَل بَزَّاف، رَبِّي يْخَلِّيهْلْكُم.", exTr: "wldkoum 3a9el bezzaf, rabbi ykhallihlkom.", exEn: "Your boy is so well-behaved, may God keep him for you."
+    exAr: "صَاحْبِي عَاقَل بَزَّاف الْيُوم.", exTr: "sa7bi 3a9el bezzaf lyoum.", exEn: "My friend is very sensible today."
   },
   {
     unit: "algerian-u06", kind: "phrase", ar: "صَاحَب الْعَمْر", tr: ["sa7eb l3omr", "sa7b l3mer", "saheb l3omr"],
@@ -1060,11 +1060,11 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u06", kind: "phrase", ar: "بَالْمُبَارَك", tr: ["b lmoubarek", "belmoubarek", "b lmbarek"],
     en: "congratulations! (engagements, new house/car)", de: "herzlichen Glückwunsch!", pos: "phrase", root: "ب-ر-ك",
-    exAr: "بَالْمُبَارَك عْلِيك الطُّومُوبِيل الْجْدِيدَة!", exTr: "b lmoubarek 3lik TToumoubil ljdida!", exEn: "Congrats on the new car!"
+    exAr: "بَالْمُبَارَك عْلَى دَارْنَا!", exTr: "b lmoubarek 3la darna!", exEn: "Congrats on our place!"
   },
   {
     unit: "algerian-u06", kind: "word", ar: "سْمِيّتِي", tr: ["smiyti", "semmiyti", "smeyti"],
     en: "my namesake (someone with the same first name)", de: "mein Namensvetter", pos: "noun", root: "س-م-و", gender: "m",
-    exAr: "أَنَا وْيَّاه اسْمْنَا سْمِير، سْمِيّتِي!", exTr: "ana wyah esmna samir, smiyti!", exEn: "He and I are both named Samir — my namesake!"
+    exAr: "هَذَا صَاحْبِي سْمِيّتِي!", exTr: "hada sa7bi smiyti!", exEn: "This friend of mine is my namesake!"
   },
 ];
