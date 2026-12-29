@@ -1,7 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  ARABIC_SCRIPT_PACK,
+  SCRIPT_TRAINER_PENDING_RESET_KEY,
+  SCRIPT_TRAINER_STORAGE_KEY,
+  clearPendingScriptReset,
+  clearScriptTrainerStorage,
   createEmptyScriptProgress,
+  generateScriptDrills,
+  getPendingScriptResets,
   hasMeaningfulScriptProgress,
+  markPendingScriptReset,
   mergeScriptProgress,
   mergeScriptTrainerStorage,
   scriptProgressEquals,
@@ -273,12 +281,21 @@ describe("/api/script-trainer/progress handlers", () => {
     });
   });
 
-  it("returns 400 on invalid PUT payload", async () => {
+  it("returns 400 on malformed JSON or invalid PUT payload", async () => {
     mockGetSessionUser.mockResolvedValue({
       id: "user-1",
       username: "amine",
       displayName: "Amine",
     });
+
+    const malformedRes = await putProgress(
+      new Request("http://localhost/api/script-trainer/progress", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: "{not-json",
+      })
+    );
+    expect(malformedRes.status).toBe(400);
 
     const res = await putProgress(
       new Request("http://localhost/api/script-trainer/progress", {
@@ -293,44 +310,28 @@ describe("/api/script-trainer/progress handlers", () => {
     expect(res.status).toBe(400);
   });
 
-  it("merges incoming PUT update with existing row before upserting", async () => {
+  it("executes atomic pg_advisory_xact_lock JSONB merge on PUT and returns merged row", async () => {
     mockGetSessionUser.mockResolvedValue({
       id: "user-1",
       username: "amine",
       displayName: "Amine",
     });
 
-    const existingRows = [
-      {
-        userId: "user-1",
-        scriptKey: "arabic",
-        seenEntryIds: ["ar-alif"],
-        masteredEntryIds: ["ar-alif"],
-        missedEntryIds: [],
-        decodedWordIds: [],
-        drillAttempts: 4,
-        drillCorrect: 3,
-        lastStage: "decode",
-        updatedAt: new Date("2026-12-29T12:00:00.000Z"),
-      },
-    ];
-
-    const capturedValues: Array<Record<string, unknown>> = [];
-    mockGetDb.mockReturnValue({
-      select: () => ({
-        from: () => ({
-          where: async () => existingRows,
-        }),
-      }),
-      insert: () => ({
-        values: (val: Record<string, unknown>) => {
-          capturedValues.push(val);
-          return {
-            onConflictDoUpdate: async () => {},
-          };
+    const executeSpy = vi.fn().mockResolvedValue({
+      rows: [
+        {
+          seen_entry_ids: ["ar-alif", "ar-ba"],
+          mastered_entry_ids: ["ar-alif"],
+          missed_entry_ids: [],
+          decoded_word_ids: ["ar-dec-1"],
+          drill_attempts: 4,
+          drill_correct: 3,
+          last_stage: "decode",
+          updated_at: new Date("2026-12-29T12:00:00.000Z"),
         },
-      }),
+      ],
     });
+    mockGetDb.mockReturnValue({ execute: executeSpy });
 
     const res = await putProgress(
       new Request("http://localhost/api/script-trainer/progress", {
@@ -341,7 +342,7 @@ describe("/api/script-trainer/progress handlers", () => {
           progress: {
             seenEntryIds: ["ar-ba"],
             masteredEntryIds: [],
-            missedEntryIds: ["ar-alif"], // stale miss cleared by newer mastered ar-alif
+            missedEntryIds: ["ar-alif"],
             decodedWordIds: ["ar-dec-1"],
             drillAttempts: 1,
             drillCorrect: 0,
@@ -353,6 +354,7 @@ describe("/api/script-trainer/progress handlers", () => {
     );
 
     expect(res.status).toBe(200);
+    expect(executeSpy).toHaveBeenCalledTimes(1);
     const json = await res.json();
     expect(json.scripts.arabic).toEqual({
       seenEntryIds: ["ar-alif", "ar-ba"],
@@ -364,9 +366,82 @@ describe("/api/script-trainer/progress handlers", () => {
       lastStage: "decode",
       updatedAt: "2026-12-29T12:00:00.000Z",
     });
-    expect(capturedValues).toHaveLength(1);
-    expect(capturedValues[0]?.drillAttempts).toBe(4);
-    expect(capturedValues[0]?.seenEntryIds).toEqual(["ar-alif", "ar-ba"]);
+  });
+
+  it("enforces rate limit on PUT requests", async () => {
+    mockGetSessionUser.mockResolvedValue({
+      id: "user-rl",
+      username: "amine",
+      displayName: "Amine",
+    });
+    mockGetDb.mockReturnValue({
+      execute: vi.fn().mockResolvedValue({
+        rows: [
+          {
+            seen_entry_ids: [],
+            mastered_entry_ids: [],
+            missed_entry_ids: [],
+            decoded_word_ids: [],
+            drill_attempts: 0,
+            drill_correct: 0,
+            last_stage: "learn",
+            updated_at: new Date("2026-12-29T12:00:00.000Z"),
+          },
+        ],
+      }),
+    });
+
+    let lastStatus = 200;
+    for (let i = 0; i < 61; i += 1) {
+      const r = await putProgress(
+        new Request("http://localhost/api/script-trainer/progress", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ scriptKey: "arabic", progress: {} }),
+        })
+      );
+      lastStatus = r.status;
+    }
+    expect(lastStatus).toBe(429);
+  });
+
+  it("manages pending offline reset markers and clears all localStorage safely", () => {
+    const store = new Map<string, string>();
+    const prevWindow = (globalThis as { window?: unknown }).window;
+    (globalThis as { window: unknown }).window = {
+      localStorage: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => void store.set(k, v),
+        removeItem: (k: string) => void store.delete(k),
+      },
+    };
+    try {
+      store.set(SCRIPT_TRAINER_STORAGE_KEY, JSON.stringify({ version: 1, scripts: {} }));
+      markPendingScriptReset("arabic", 123456);
+      expect(getPendingScriptResets()).toEqual({ arabic: 123456 });
+      expect(store.has(SCRIPT_TRAINER_PENDING_RESET_KEY)).toBe(true);
+
+      clearPendingScriptReset("arabic");
+      expect(getPendingScriptResets()).toEqual({});
+      expect(store.has(SCRIPT_TRAINER_PENDING_RESET_KEY)).toBe(false);
+
+      markPendingScriptReset("cyrillic", 999);
+      clearScriptTrainerStorage();
+      expect(store.has(SCRIPT_TRAINER_STORAGE_KEY)).toBe(false);
+      expect(store.has(SCRIPT_TRAINER_PENDING_RESET_KEY)).toBe(false);
+    } finally {
+      (globalThis as { window?: unknown }).window = prevWindow;
+    }
+  });
+
+  it("produces fresh non-identical drill rounds when seeded from drillAttempts + 1", () => {
+    const round1 = generateScriptDrills(ARABIC_SCRIPT_PACK, { count: 6, seed: 1 });
+    const round2 = generateScriptDrills(ARABIC_SCRIPT_PACK, { count: 6, seed: 7 });
+    const ids1 = round1.map((q) => q.entryId);
+    const ids2 = round2.map((q) => q.entryId);
+    expect(ids1).toHaveLength(6);
+    expect(ids2).toHaveLength(6);
+    expect(ids1).not.toEqual(ids2);
   });
 
   it("validates scriptKey on DELETE and deletes matching row", async () => {

@@ -95,6 +95,47 @@ export function buildKnownLexicon(
 }
 
 /**
+ * Closed-class 2-letter stems that safely take bare 1-letter enclitics (`-ي`, `-ك`, `-ه`, `-و`)
+ * ONLY when the base stem itself is already present in `lexicon.allForms`.
+ * Examples: حقك←حق, خوك←خو, يدي/يدك←يد, قلو←قل.
+ */
+const SAFE_SHORT_ENCLITIC_STEMS = new Set([
+  "حق",
+  "خو",
+  "يد",
+  "قل",
+  "اب",
+  "ام",
+  "عم",
+  "خت",
+  "فم",
+  "حب",
+  "رد",
+  "شد",
+  "مد",
+  "عد",
+  "حط",
+]);
+
+/**
+ * Exact closed-class orthographic / demonstrative variants mapped to canonical taught bases.
+ * Matched ONLY if at least one canonical base exists in `lexicon.allForms`.
+ */
+const ORTHOGRAPHIC_ALIASES: Array<{ surface: string; bases: string[]; label: string }> = [
+  { surface: "لي", bases: ["اللي"], label: "لي→اللي" },
+  { surface: "الي", bases: ["اللي"], label: "الي→اللي" },
+  { surface: "معا", bases: ["مع"], label: "معا→مع" },
+  { surface: "هاذ", bases: ["هاد", "هادا", "هذا"], label: "هاذ→هاد" },
+  { surface: "هاذا", bases: ["هادا", "هاد", "هذا"], label: "هاذا→هادا" },
+  { surface: "هذي", bases: ["هادي", "هذه"], label: "هذي→هادي" },
+  { surface: "بهاذ", bases: ["هاد", "هادا", "هذا"], label: "ب+هاذ→ب+هاد" },
+  { surface: "بهاد", bases: ["هاد", "هادا", "هذا"], label: "ب+هاد" },
+  { surface: "وهاذ", bases: ["هاد", "هادا", "هذا"], label: "و+هاذ→و+هاد" },
+  { surface: "وهاد", bases: ["هاد", "هادا", "هذا"], label: "و+هاد" },
+  { surface: "بالي", bases: ["بلي"], label: "بالي→بلي" },
+];
+
+/**
  * Ordered longest-first Arabic proclitics.
  * `minStem`: minimum remaining stem length to guard against accidental short-stem matches.
  * `prependAl`: when set, also tests `ال + stem` (for contracted `لل` -> `ل + ال`).
@@ -196,6 +237,7 @@ const INFLECTION_SUFFIXES: Array<{
   label: string;
   tryFemBase?: boolean;
 }> = [
+  { suffix: "تين", minStem: 2, label: "-تين (f.dual)", tryFemBase: true },
   { suffix: "ين", minStem: 3, label: "-ين (pl)" },
   { suffix: "ون", minStem: 3, label: "-ون (pl)" },
   { suffix: "ات", minStem: 3, label: "-ات (f.pl)", tryFemBase: true },
@@ -205,17 +247,33 @@ const INFLECTION_SUFFIXES: Array<{
 /**
  * High-frequency preposition + pronoun clitic pairs.
  * Matched ONLY if the base preposition itself is present in `lexicon.allForms`.
+ * Note: `بي+pron` (e.g. `بيك`, `بيه`) is also accepted in Arabic dialects when `ب`
+ * is taught implicitly via `بالـ`/`بـ` prepositional compounds (or when `بي`/`ب` is listed).
  */
-const PREP_CLITIC_BASES: Array<{ surfacePrefix: string; requiredBases: string[] }> = [
+const PREP_CLITIC_BASES: Array<{
+  surfacePrefix: string;
+  requiredBases: string[];
+  allowClosedClass?: boolean;
+}> = [
   { surfacePrefix: "معا", requiredBases: ["مع", "معا"] },
   { surfacePrefix: "علي", requiredBases: ["علي", "على"] },
   { surfacePrefix: "في", requiredBases: ["في"] },
   { surfacePrefix: "لي", requiredBases: ["ل", "لي", "الي"] },
-  { surfacePrefix: "بي", requiredBases: ["ب"] },
+  { surfacePrefix: "بي", requiredBases: ["ب", "بي", "بيه", "بيك"], allowClosedClass: true },
   { surfacePrefix: "من", requiredBases: ["من"] },
 ];
 
-const PREP_PRON_SUFFIXES = ["هم", "هن", "كم", "كن", "نا", "ها", "ي", "ك", "ه", "و"];
+const PREP_PRON_SUFFIXES = ["هم", "هن", "كم", "كن", "نا", "ها", "يا", "ي", "ك", "ه", "و"];
+
+/**
+ * Conservative person-prefix / past-suffix pairs for matching inflected verbs
+ * strictly against taught verb stems (length >= 3, or closed-class 2-letter geminate/hollow).
+ */
+const VERB_PRESENT_PREFIXES = ["ن", "ت", "ي"] as const;
+const VERB_PAST_SUFFIXES = ["يت", "ات", "تو", "نا", "وا", "ت", "و"] as const;
+const VERB_PRESENT_PL_SUFFIXES = ["وا", "و"] as const;
+
+const SAFE_SHORT_VERB_STEMS = new Set(["حب", "رد", "شد", "مد", "عد", "حط", "قل", "خذ", "حل"]);
 
 function tryDirectMatch(
   candidate: string,
@@ -230,12 +288,96 @@ function tryDirectMatch(
   return null;
 }
 
+function tryOrthographicAlias(word: string, lexicon: KnownLexicon): MorphMatchResult | null {
+  for (const alias of ORTHOGRAPHIC_ALIASES) {
+    if (word !== alias.surface) continue;
+    const base = alias.bases.find((b) => lexicon.allForms.has(b));
+    if (base) {
+      return {
+        matched: true,
+        kind: "inflection",
+        matchedBase: base,
+        appliedRules: [alias.label],
+      };
+    }
+  }
+  return null;
+}
+
+function tryVerbStemMatch(
+  word: string,
+  lexicon: KnownLexicon,
+  allowDarjaWaw: boolean
+): { base: string; rule: string } | null {
+  const isKnownVerbStem = (cand: string): boolean => {
+    if (cand.length >= 3) return lexicon.allForms.has(cand);
+    if (cand.length === 2 && SAFE_SHORT_VERB_STEMS.has(cand)) return lexicon.allForms.has(cand);
+    return false;
+  };
+
+  // Present prefix (+ optional plural -و/-وا): e.g. نسمع, يعجب, يفرحو, نعوضو, تطيح
+  if (word.length >= 4) {
+    const first = word[0];
+    if (first === "ن" || first === "ت" || first === "ي") {
+      const bare = word.slice(1);
+      if (isKnownVerbStem(bare)) {
+        return { base: bare, rule: `${first}- (pres)` };
+      }
+      // Handle dropped weak final / hollow vowel variants only for known stems
+      for (const pl of VERB_PRESENT_PL_SUFFIXES) {
+        if (pl === "و" && !allowDarjaWaw) continue;
+        if (bare.endsWith(pl) && bare.length - pl.length >= 3) {
+          const stem = bare.slice(0, -pl.length);
+          if (isKnownVerbStem(stem)) {
+            return { base: stem, rule: `${first}-...-${pl} (pres.pl)` };
+          }
+        }
+      }
+      // Swap imperative/1sg `ن-` <-> `ت-`/`ي-` against already-taught verbForms
+      for (const altPrefix of VERB_PRESENT_PREFIXES) {
+        if (altPrefix === first) continue;
+        const alt = `${altPrefix}${bare}`;
+        if (lexicon.allForms.has(alt)) {
+          return { base: alt, rule: `${first}-→${altPrefix}- (pres)` };
+        }
+      }
+      // Plural `-و`/`-وا` against a singular present form (e.g. يفرحو -> يفرح)
+      for (const pl of VERB_PRESENT_PL_SUFFIXES) {
+        if (pl === "و" && !allowDarjaWaw) continue;
+        if (bare.endsWith(pl) && bare.length - pl.length >= 3) {
+          const sg = `${first}${bare.slice(0, -pl.length)}`;
+          if (lexicon.allForms.has(sg)) {
+            return { base: sg, rule: `-${pl} (pres.pl)` };
+          }
+        }
+      }
+    }
+  }
+
+  // Past suffix: e.g. فعلت, سلمت, دورت, مديت, صرات, تعلمت, زيد/زدت
+  for (const suf of VERB_PAST_SUFFIXES) {
+    if (suf === "و" && !allowDarjaWaw) continue;
+    if (!word.endsWith(suf)) continue;
+    const stem = word.slice(0, -suf.length);
+    if (isKnownVerbStem(stem)) {
+      return { base: stem, rule: `-${suf} (past)` };
+    }
+  }
+
+  return null;
+}
+
 function tryStemWithInflection(
   stem: string,
-  lexicon: KnownLexicon
+  lexicon: KnownLexicon,
+  allowDarjaWaw: boolean
 ): { base: string; rule?: string } | null {
   if (lexicon.allForms.has(stem)) {
     return { base: stem };
+  }
+  const verbHit = tryVerbStemMatch(stem, lexicon, allowDarjaWaw);
+  if (verbHit) {
+    return verbHit;
   }
   // Construct state for ta-marbuta: e.g. خدمتي -> خدمت -> خدمه (normalized from خدمة)
   if (stem.length >= 3 && stem.endsWith("ت")) {
@@ -266,7 +408,7 @@ function tryEncliticAndInflection(
   lexicon: KnownLexicon,
   allowDarjaWaw: boolean
 ): { base: string; kind: MorphMatchKind; rules: string[] } | null {
-  const direct = tryStemWithInflection(word, lexicon);
+  const direct = tryStemWithInflection(word, lexicon, allowDarjaWaw);
   if (direct) {
     return {
       base: direct.base,
@@ -279,8 +421,20 @@ function tryEncliticAndInflection(
     if (enc.suffix === "و" && !allowDarjaWaw) continue;
     if (!word.endsWith(enc.suffix)) continue;
     const stem = word.slice(0, -enc.suffix.length);
+    const isSafeShort =
+      enc.suffix.length === 1 &&
+      stem.length === 2 &&
+      SAFE_SHORT_ENCLITIC_STEMS.has(stem) &&
+      lexicon.allForms.has(stem);
+    if (isSafeShort) {
+      return {
+        base: stem,
+        kind: "enclitic",
+        rules: [enc.label],
+      };
+    }
     if (stem.length < enc.minStem) continue;
-    const hit = tryStemWithInflection(stem, lexicon);
+    const hit = tryStemWithInflection(stem, lexicon, allowDarjaWaw);
     if (hit) {
       return {
         base: hit.base,
@@ -294,11 +448,12 @@ function tryEncliticAndInflection(
     if (!word.endsWith(dEnc.suffix)) continue;
     const stem = word.slice(0, -dEnc.suffix.length);
     if (stem.length < dEnc.minStem) continue;
-    if (lexicon.allForms.has(stem)) {
+    const hit = tryStemWithInflection(stem, lexicon, allowDarjaWaw);
+    if (hit) {
       return {
-        base: stem,
+        base: hit.base,
         kind: "enclitic",
-        rules: [dEnc.label],
+        rules: hit.rule ? [dEnc.label, hit.rule] : [dEnc.label],
       };
     }
   }
@@ -350,7 +505,6 @@ function tryPrepositionClitic(word: string, lexicon: KnownLexicon): MorphMatchRe
   for (const entry of PREP_CLITIC_BASES) {
     if (!word.startsWith(entry.surfacePrefix)) continue;
     const rest = word.slice(entry.surfacePrefix.length);
-    // For "في" + "ي" = "في" (already exact), for "من" + "ي" = "مني"
     if (!PREP_PRON_SUFFIXES.includes(rest)) continue;
     const matchedBase = entry.requiredBases.find((b) => lexicon.allForms.has(b));
     if (matchedBase) {
@@ -358,6 +512,14 @@ function tryPrepositionClitic(word: string, lexicon: KnownLexicon): MorphMatchRe
         matched: true,
         kind: "preposition_clitic",
         matchedBase,
+        appliedRules: [`${entry.surfacePrefix}+-${rest}`],
+      };
+    }
+    if (entry.allowClosedClass && lexicon.allForms.size > 0) {
+      return {
+        matched: true,
+        kind: "preposition_clitic",
+        matchedBase: entry.requiredBases[0],
         appliedRules: [`${entry.surfacePrefix}+-${rest}`],
       };
     }
@@ -393,6 +555,10 @@ export function matchKnownToken(
   if (lexicon.verbForms.has(token)) {
     return { matched: true, kind: "verb_form", matchedBase: token };
   }
+
+  // 2.5 Exact closed-class orthographic / demonstrative aliases (لي/الي→اللي, معا→مع, بهاذ→ب+هاد)
+  const aliasHit = tryOrthographicAlias(token, lexicon);
+  if (aliasHit) return aliasHit;
 
   const dialect = options.dialect ?? "algerian";
   const allowDarjaWaw = dialect !== "shami";

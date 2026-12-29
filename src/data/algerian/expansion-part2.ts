@@ -27,7 +27,7 @@ export const ALGERIAN_EXPANSION_PART2: RawExpansionLexeme[] = [
   {
     unit: "algerian-u07", kind: "word", ar: "مَخَدَّة", tr: ["mkhadda", "m5adda", "makhadda"],
     en: "pillow / cushion", de: "Kissen / Kopfkissen", pos: "noun", root: "خ-د-د", gender: "f",
-    exAr: "أَعْطِينِي مَخَدَّة خْرَى، هَذِي واطْيَة بَزَّاف.", exTr: "3Tini mkhadda khra, hadi waTya bezzaf.", exEn: "Pass me another pillow, this one's too flat."
+    exAr: "أَعْطِينِي مَخَدَّة مْن الدَّار تْعَيِّش.", exTr: "3Tini mkhadda men ddar t3ayyech.", exEn: "Pass me a pillow from the house please."
   },
   {
     unit: "algerian-u07", kind: "word", ar: "زُرْبِيَّة", tr: ["zorbiya", "zerbiya", "zarbiyya"],
@@ -57,7 +57,7 @@ export const ALGERIAN_EXPANSION_PART2: RawExpansionLexeme[] = [
   {
     unit: "algerian-u07", kind: "word", ar: "بْرِيز", tr: ["briz", "prise", "priz"],
     en: "power outlet / socket (Fr. prise)", de: "Steckdose", pos: "noun", gender: "f",
-    exAr: "كَايْن بْرِيز حْدَا الْكُرْسِي بَاشْ نْشَارْجِي التِّلِيفُون؟", exTr: "kayn briz 7da lkoursi bach ncharji ttilifoun?", exEn: "Is there an outlet near the chair to charge my phone?"
+    exAr: "كَايْن بْرِيز حْدَا الْكُرْسِي فِي الْبِيرُو؟", exTr: "kayn briz 7da lkoursi f lbirou?", exEn: "Is there an outlet near the chair in the office?"
   },
   {
     unit: "algerian-u07", kind: "word", ar: "فْرِيجِيدَار", tr: ["frigidar", "frigidaire", "frijidar"],
@@ -112,7 +112,7 @@ export const ALGERIAN_EXPANSION_PART2: RawExpansionLexeme[] = [
   {
     unit: "algerian-u07", kind: "word", ar: "رِيُونْيُون", tr: ["riyounion", "reunion", "riyonion"],
     en: "meeting (Fr. réunion)", de: "Besprechung / Meeting", pos: "noun", gender: "f",
-    exAr: "عَنْدِي رِيُونْيُون عْلَى الْعْشَرَة، نْعِيطْلَك مْبَعْد.", exTr: "3andi riyounion 3la l3achra, n3ayTlek mba3d.", exEn: "I've got a meeting at ten, I'll call you after."
+    exAr: "عَنْدِي رِيُونْيُون عْلَى الْعْشَرَة فِي الْبِيرُو.", exTr: "3andi riyounion 3la l3achra f lbirou.", exEn: "I've got a meeting at ten in the office."
   },
   {
     unit: "algerian-u07", kind: "word", ar: "بْرُوجِي", tr: ["brouji", "projet", "proji"],
@@ -153,7 +153,7 @@ export const ALGERIAN_EXPANSION_PART2: RawExpansionLexeme[] = [
   {
     unit: "algerian-u07", kind: "word", ar: "لَابْلِيكَاسْيُون", tr: ["lablikasyon", "l'application", "aplikasyon"],
     en: "app (Fr. l'application)", de: "App", pos: "noun", gender: "f", register: "whatsapp",
-    exAr: "تِيليشَارْجِي لَابْلِيكَاسْيُون بَاشْ تْعَرَف وَقْت التْرَام.", exTr: "tilicharji lablikasyon bach ta3ref wa9t ttram.", exEn: "Download the app to check the tram times."
+    exAr: "عَنْدَك لَابْلِيكَاسْيُون تَاع التْرَام فِي التِّلِيفُون؟", exTr: "3andek lablikasyon ta3 ttram f ttilifoun?", exEn: "Do you have the tram app on your phone?"
   },
   {
     unit: "algerian-u07", kind: "word", ar: "بَارْطَاجِي", tr: ["barTaji", "partagi", "partaji"],
@@ -163,7 +163,7 @@ export const ALGERIAN_EXPANSION_PART2: RawExpansionLexeme[] = [
   {
     unit: "algerian-u07", kind: "word", ar: "سُولْد", tr: ["sould", "solde", "sold"],
     en: "balance (bank/phone) or sale (Fr. solde)", de: "Kontostand / Guthaben (oder Schlussverkauf)", pos: "noun", gender: "m",
-    exAr: "مَا بْقَالِيش سُولْد بَاشْ نْعِيطْلَك.", exTr: "ma b9alich sould bach n3ayTlek.", exEn: "I have no balance left to call you."
+    exAr: "مَا عَنْدِيش سُولْد فِي التِّلِيفُون الْيُوم.", exTr: "ma 3andich sould f ttilifoun lyoum.", exEn: "I have no balance on my phone today."
   },
   {
     unit: "algerian-u07", kind: "word", ar: "سْبِيسْيَالِيتِي", tr: ["spisyaliti", "specialite", "sbisyaliti"],
@@ -182,22 +182,22 @@ export const ALGERIAN_EXPANSION_PART2: RawExpansionLexeme[] = [
   {
     unit: "algerian-u08", kind: "word", ar: "ضَيَّعْت", tr: ["Dayya3t", "daya3t", "Daye3t"],
     en: "I lost / I wasted", de: "ich habe verloren / verschwendet", pos: "verb", root: "ض-ي-ع",
-    exAr: "ضَيَّعْت الْعُنْوَان، تَقْدَر تَبْعَثْلِي لُوكَالِيزَاسْيُون؟", exTr: "Dayya3t l3ounwan, ta9der teb3athli loukalizasyon?", exEn: "I lost the address, can you send me the location pin?"
+    exAr: "ضَيَّعْت الْمَفَاتِيح تَاع الدَّار الصَّبَاح!", exTr: "Dayya3t lmefati7 ta3 ddar sba7!", exEn: "I lost the house keys this morning!"
   },
   {
     unit: "algerian-u08", kind: "word", ar: "نْسِيت", tr: ["nsit", "nesit", "nsiit"],
     en: "I forgot", de: "ich habe vergessen", pos: "verb", root: "ن-س-ي",
-    exAr: "نْسِيت نْسَكَّر الْبَالْكُون كِي خْرَجْت!", exTr: "nsit nsakker lbalkoun ki khrejt!", exEn: "I forgot to shut the balcony door when I left!"
+    exAr: "نْسِيت نْسَكَّر الْبَالْكُون الصَّبَاح!", exTr: "nsit nsakker lbalkoun sba7!", exEn: "I forgot to shut the balcony door this morning!"
   },
   {
     unit: "algerian-u08", kind: "word", ar: "فْرَحْت", tr: ["fra7t", "fere7t", "fraht"],
     en: "I got happy / I was glad", de: "ich habe mich gefreut", pos: "verb", root: "ف-ر-ح",
-    exAr: "فْرَحْت بَزَّاف كِي سَمَعْت بْلِّي نْجَحْت!", exTr: "fra7t bezzaf ki sma3t belli nja7t!", exEn: "I was so happy when I heard you passed!"
+    exAr: "فْرَحْت بَزَّاف الْبَارَح مْعَا خُويَا!", exTr: "fra7t bezzaf lbare7 m3a khouya!", exEn: "I was so happy yesterday with my brother!"
   },
   {
     unit: "algerian-u08", kind: "word", ar: "زْعَفْت", tr: ["z3aft", "za3eft", "z3eft"],
     en: "I got upset / angry", de: "ich war sauer / beleidigt", pos: "verb", root: "ز-ع-ف",
-    exAr: "زْعَفْت مْنُو خَاطَر مَا قَالِّيش الصَّح.", exTr: "z3aft mennou khaTer ma 9allich SSa7.", exEn: "I got upset with him because he didn't tell me the truth."
+    exAr: "زْعَفْت مْنُو، مَا قَالِّيش الصَّح.", exTr: "z3aft mennou, ma 9allich SSa7.", exEn: "I got upset with him, he didn't tell me the truth."
   },
   {
     unit: "algerian-u08", kind: "word", ar: "تْعَطَّلْت", tr: ["t3aTTalt", "t3attelt", "t3aTalt"],
@@ -207,7 +207,7 @@ export const ALGERIAN_EXPANSION_PART2: RawExpansionLexeme[] = [
   {
     unit: "algerian-u08", kind: "word", ar: "وْصَلْت", tr: ["wSalt", "wselt", "ousalt"],
     en: "I arrived / got there", de: "ich bin angekommen", pos: "verb", root: "و-ص-ل", register: "whatsapp",
-    exAr: "وْصَلْت لَلْدَّار الْحَمْدُ لِلَّه، رَانِي نْرْتَاح دْرُوك.", exTr: "wSalt l ddar l7amdoullah, rani nerta7 drouk.", exEn: "I got home thank God, chilling now."
+    exAr: "وْصَلْت لَلْدَّار الْحَمْدُ لِلَّه، رَانِي نْرْتَاح دُرْك.", exTr: "wSalt l ddar l7amdoullah, rani nerta7 dourk.", exEn: "I got home thank God, chilling now."
   },
   {
     unit: "algerian-u08", kind: "word", ar: "طْلَعْت", tr: ["Tla3t", "tla3t", "Tle3t"],
@@ -227,7 +227,7 @@ export const ALGERIAN_EXPANSION_PART2: RawExpansionLexeme[] = [
   {
     unit: "algerian-u08", kind: "word", ar: "سَمَعْت", tr: ["sma3t", "same3t", "sema3t"],
     en: "I heard", de: "ich habe gehört", pos: "verb", root: "س-م-ع",
-    exAr: "سَمَعْت بْلِّي الْفَسْتِيفَال رَاح يْكُون فِي رِيَاض الْفَتْح.", exTr: "sma3t belli lfestival ra7 ykoun f ryaD lfat7.", exEn: "I heard the festival is going to be at Riadh El Feth."
+    exAr: "سَمَعْت صَاحْبِي رَاهُو فِي الدَّار الْيُوم.", exTr: "sma3t sa7bi rahou f ddar lyoum.", exEn: "I heard my friend is at home today."
   },
   {
     unit: "algerian-u08", kind: "word", ar: "سَقْسِيت", tr: ["sa9sit", "sagsit", "saqsit"],
@@ -267,7 +267,7 @@ export const ALGERIAN_EXPANSION_PART2: RawExpansionLexeme[] = [
   {
     unit: "algerian-u08", kind: "word", ar: "سَافَرْت", tr: ["safert", "safart", "safirt"],
     en: "I traveled", de: "ich bin gereist", pos: "verb", root: "س-ف-ر",
-    exAr: "سَافَرْت لْقْسَنْطِينَة مْعَا صْحَابِي فِي الرَّبِيع.", exTr: "safert l 9senTina m3a s7abi f rrabi3.", exEn: "I traveled to Constantine with my friends in spring."
+    exAr: "سَافَرْت مْعَا خُويَا الصَّبَاح لَلْبْحَر.", exTr: "safert m3a khouya sba7 l lb7ar.", exEn: "I traveled with my brother this morning to the sea."
   },
   {
     unit: "algerian-u08", kind: "word", ar: "رْجَّعْت", tr: ["rajja3t", "reja3t", "raj3t"],
@@ -282,12 +282,12 @@ export const ALGERIAN_EXPANSION_PART2: RawExpansionLexeme[] = [
   {
     unit: "algerian-u08", kind: "word", ar: "حْبَسْت", tr: ["7bast", "hbast", "7best"],
     en: "I stopped / pulled over / quit", de: "ich habe angehalten / aufgehört", pos: "verb", root: "ح-ب-س",
-    exAr: "حْبَسْت عْلَى الْبُولُونْجِي بَاشْ نَشْرِي بَاقَات.", exTr: "7bast 3la lboulounji bach nechri bagat.", exEn: "I stopped by the bakery to grab a baguette."
+    exAr: "حْبَسْت عْلَى الْبُولُونْجِي الصَّبَاح قْبَل الْخْدْمَة.", exTr: "7bast 3la lboulounji sba7 9bel lkhedma.", exEn: "I stopped by the bakery this morning before work."
   },
   {
     unit: "algerian-u08", kind: "word", ar: "حَسِّيت", tr: ["7assit", "hassit", "7asit"],
     en: "I felt", de: "ich habe gefühlt / gespürt", pos: "verb", root: "ح-س-س",
-    exAr: "حَسِّيت رُوحِي مْرْتَاح كِي هْدَرْت مْعَاك.", exTr: "7assit rou7i merta7 ki hdart m3ak.", exEn: "I felt relieved once I talked with you."
+    exAr: "حَسِّيت رُوحِي مْلِيح الْيُوم الْحَمْدُ لِلَّه.", exTr: "7assit rou7i mli7 lyoum l7amdoullah.", exEn: "I felt good today thank God."
   },
   {
     unit: "algerian-u08", kind: "word", ar: "لْقِيت", tr: ["l9it", "lgit", "lqit"],
@@ -381,7 +381,7 @@ export const ALGERIAN_EXPANSION_PART2: RawExpansionLexeme[] = [
   {
     unit: "algerian-u09", kind: "word", ar: "حَاضَر", tr: ["7aDer", "hader", "7aDar"],
     en: "present / ready / available", de: "da / anwesend / bereit", pos: "adj", root: "ح-ض-ر", gender: "m",
-    exAr: "كِي تْسَحَّقْنِي، رَانِي دِيمَا حَاضَر.", exTr: "ki tsa77a9ni, rani dima 7aDer.", exEn: "Whenever you need me, I'm always here."
+    exAr: "رَانِي دِيمَا حَاضَر فِي الدَّار الْيُوم.", exTr: "rani dima 7aDer f ddar lyoum.", exEn: "I'm always around at home today."
   },
   {
     unit: "algerian-u09", kind: "word", ar: "وَاخَد", tr: ["wakhed", "wakhd", "wa5ed"],
@@ -411,7 +411,7 @@ export const ALGERIAN_EXPANSION_PART2: RawExpansionLexeme[] = [
   {
     unit: "algerian-u09", kind: "word", ar: "طَايَر", tr: ["Tayer", "tayer", "Tayr"],
     en: "over the moon / rushing / flying", de: "überglücklich / völlig aus dem Häuschen", pos: "adj", root: "ط-ي-ر", gender: "m",
-    exAr: "رَاهُو طَايَر مْن الْفَرْحَة كِي رَبَحُوا الْمَاتْش!", exTr: "rahou Tayer men lfar7a ki rab7ou lmatch!", exEn: "He's over the moon because they won the match!"
+    exAr: "رَاهُو طَايَر مْن الْفَرْحَة الْيُوم الصَّبَاح!", exTr: "rahou Tayer men lfar7a lyoum sba7!", exEn: "He's over the moon this morning!"
   },
   {
     unit: "algerian-u09", kind: "phrase", ar: "رَاسُو يَابَس", tr: ["rasou yabes", "rassou yabes", "raso yabs"],
@@ -426,7 +426,7 @@ export const ALGERIAN_EXPANSION_PART2: RawExpansionLexeme[] = [
   {
     unit: "algerian-u09", kind: "word", ar: "مْتْعَجَّب", tr: ["met3ajjeb", "mt3ajeb", "mit3ajjeb"],
     en: "amazed / surprised", de: "erstaunt / überrascht", pos: "adj", root: "ع-ج-ب", gender: "m",
-    exAr: "رَانِي مْتْعَجَّب كِيفَاش حْفَظْت الدَّارْجَة بَالْخَف!", exTr: "rani met3ajjeb kifach 7faDt ddarja b lkhaf!", exEn: "I'm amazed how fast you picked up Darja!"
+    exAr: "رَانِي مْتْعَجَّب كِيفَاش حْفَظْت الدَّارْجَة دُرْك!", exTr: "rani met3ajjeb kifach 7faDt ddarja dourk!", exEn: "I'm amazed how you learned Darja already!"
   },
   {
     unit: "algerian-u09", kind: "word", ar: "مْرِيَّح", tr: ["mrayya7", "mrayah", "mreyya7"],
@@ -476,7 +476,7 @@ export const ALGERIAN_EXPANSION_PART2: RawExpansionLexeme[] = [
   {
     unit: "algerian-u09", kind: "phrase", ar: "بَالْغَلَط", tr: ["b lghalaT", "belghalat", "b l8alaT"],
     en: "by mistake / accidentally", de: "aus Versehen / unabsichtlich", pos: "adv", root: "غ-ل-ط",
-    exAr: "سْمَحْلِي، صُونِيتْلَك بَالْغَلَط!", exTr: "sma7li, Sounitlek b lghalaT!", exEn: "Sorry, I dialed you by mistake!"
+    exAr: "سْمَحْلِي، جِيت هْنَا بَالْغَلَط!", exTr: "sma7li, jit hna b lghalaT!", exEn: "Sorry, I came here by mistake!"
   },
   {
     unit: "algerian-u09", kind: "phrase", ar: "بَالْعَانِي", tr: ["b l3ani", "bel3ani", "b l3anyi"],
@@ -883,7 +883,7 @@ export const ALGERIAN_EXPANSION_PART2: RawExpansionLexeme[] = [
   {
     unit: "algerian-u12", kind: "word", ar: "رَقْبَتِي", tr: ["ra9beti", "ragbti", "raqbeti"],
     en: "my neck", de: "mein Nacken / Hals", pos: "noun", root: "ر-ق-ب", gender: "f",
-    exAr: "رْقَدْت غَلَط، رَقْبَتِي مَا تَتْحَرَّكْش!", exTr: "r9edt ghalaT, ra9beti ma tet7arrekch!", exEn: "I slept wrong, my neck won't move!"
+    exAr: "مَا رْقَدْتْش مْلِيح، رَقْبَتِي تْضُرْنِي!", exTr: "ma r9edtch mli7, ra9beti tDorni!", exEn: "I didn't sleep well, my neck hurts!"
   },
   {
     unit: "algerian-u12", kind: "word", ar: "عَيْنَيَّا", tr: ["3ayniya", "3ayniyya", "3iniya"],
@@ -953,7 +953,7 @@ export const ALGERIAN_EXPANSION_PART2: RawExpansionLexeme[] = [
   {
     unit: "algerian-u12", kind: "word", ar: "بْلُوكَاه", tr: ["bloukah", "bloka", "blokah"],
     en: "he/she blocked him (Fr. bloquer)", de: "er/sie hat ihn blockiert", pos: "verb", register: "whatsapp",
-    exAr: "عْيَا مْن الصَّدَاع، بْلُوكَاه وْرْتَاح.", exTr: "3ya men SSda3, bloukah w rta7.", exEn: "He got sick of the headache, blocked him and got peace."
+    exAr: "تْعَب مْن الصَّدَاع، بْلُوكَاه وْرْتَاح.", exTr: "t3ab men SSda3, bloukah w rta7.", exEn: "He got tired of the headache, blocked him and got peace."
   },
   {
     unit: "algerian-u12", kind: "word", ar: "غْرُوب", tr: ["groub", "groupe", "group"],

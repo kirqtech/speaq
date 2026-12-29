@@ -1597,10 +1597,10 @@ export const READING_PASSAGES: PassageInsert[] = [
         "algerian-rp01-q1",
         "Notice Amine uses وَاش رَاكِي in line 3, while Meriem uses وَاش رَاك in line 4. Why?",
         [
-          "They mean completely different questions",
-          "وَاش رَاكِي is for family members only",
-          "وَاش رَاكِي addresses a woman (Meriem) and وَاش رَاك addresses a man (Jonas)",
-          "وَاش رَاكِي is more polite for strangers",
+          "They mean completely different questions altogether",
+          "وَاش رَاكِي is reserved for family members only",
+          "وَاش رَاكِي is for a woman, وَاش رَاك for a man",
+          "وَاش رَاكِي is a formal greeting for strangers",
         ],
         2,
         "Algerian copula رَا- marks gender on 'you': رَاك (m.) for Jonas vs رَاكِي (f.) for Meriem."
@@ -1609,10 +1609,10 @@ export const READING_PASSAGES: PassageInsert[] = [
         "algerian-rp01-q2",
         "Why does Jonas say شْوِيَّة شْوِيَّة تْعَيِّشِي?",
         [
-          "He wants a small cup of tea",
-          "He is asking Meriem to speak slowly because he is learning Darja",
-          "He is telling them he's a bit tired",
-          "He only wants to stay for a short while",
+          "He wants a small cup of tea now",
+          "He wants Meriem to speak more slowly",
+          "He is saying he's a bit tired",
+          "He wants to stay a short while",
         ],
         1,
         "شْوِيَّة شْوِيَّة means 'slowly / take it easy' and تْعَيِّشِي is polite feminine 'please' (to Meriem), followed by رَانِي نَتْعَلَّم الدَّارْجَة ('I'm learning Darja')."
@@ -1624,7 +1624,7 @@ export const READING_PASSAGES: PassageInsert[] = [
           "Cold water",
           "Black coffee",
           "Half-milk coffee",
-          "Mint tea (أَتَاي)",
+          "Hot mint tea",
         ],
         3,
         "When Amine offers coffee or mint tea, Jonas immediately picks أَتَاي ('tea')."
@@ -1706,7 +1706,7 @@ export const READING_PASSAGES: PassageInsert[] = [
         "algerian-rp02-q1",
         "What does Karim's friend dislike, and what does he get instead?",
         [
-          "He dislikes coffee, so he gets lightly sweetened tea",
+          "He dislikes coffee, so he picks light tea",
           "He dislikes tea, so he gets a nouss-nouss",
           "He dislikes milk, so he gets black coffee",
           "He dislikes sugar, so he gets unsweetened tea",
@@ -1936,10 +1936,10 @@ export const READING_PASSAGES: PassageInsert[] = [
         "algerian-rp04-q2",
         "Why do they pick the coastal road (طْرِيق الْبْحَر)?",
         [
-          "To avoid traffic congestion (الزَّحْمَة)",
-          "The driver wanted to stop for fish",
+          "To avoid heavy traffic jams",
+          "To stop and buy fresh fish",
           "It's shorter than the highway",
-          "The pharmacy is right on the beach",
+          "The pharmacy is on the beach",
         ],
         0,
         "بَاش نَهَرْبُو مْن الزَّحْمَة literally means 'so we flee from the traffic'."
@@ -2027,10 +2027,10 @@ export const READING_PASSAGES: PassageInsert[] = [
         "algerian-rp05-q1",
         "Contrast نَخْدَم (line 3) with نَخْدْمُو (line 6). What is the difference?",
         [
-          "نَخْدَم is past tense, نَخْدْمُو is future tense",
-          "نَخْدَم means 'I work' (singular), نَخْدْمُو means 'we work' (plural)",
-          "نَخْدَم is masculine, نَخْدْمُو is feminine",
-          "نَخْدَم is formal French-influenced Arabic",
+          "نَخْدَم is past tense and نَخْدْمُو is future tense",
+          "نَخْدَم means 'I work', نَخْدْمُو means 'we work'",
+          "نَخْدَم is masculine and نَخْدْمُو is feminine",
+          "نَخْدَم is formal Arabic and نَخْدْمُو is French",
         ],
         1,
         "In Algerian Darja, ن- marks 'I' (نَخْدَم = I work), while adding -و turns it into 'we' (نَخْدْمُو = we work)."
@@ -2039,10 +2039,10 @@ export const READING_PASSAGES: PassageInsert[] = [
         "algerian-rp05-q2",
         "What is Ines waiting for right now?",
         [
-          "The elevator to arrive at five",
-          "Mehdi to fix her laptop",
+          "The elevator to finally reach floor five",
+          "Mehdi to finish repairing her laptop",
           "A fourth cup of coffee from the boss",
-          "A client's email that still hasn't arrived",
+          "A client's email that hasn't arrived",
         ],
         3,
         "رَانِي نَسْتَنَّى الْمِيل تَاع الْكْلِيَان، مَا بْعَتْش لَحَدّ دْرُوك ('I'm waiting on the client's email, hasn't sent yet')."
@@ -2051,8 +2051,8 @@ export const READING_PASSAGES: PassageInsert[] = [
         "algerian-rp05-q3",
         "How does Mehdi respond to the idea of a 5-minute outdoor coffee break?",
         [
-          "He calls it a great idea and closes his laptop to go with her",
-          "He warns her the boss might see them",
+          "He agrees and shuts his laptop to join her",
+          "He warns her the boss might see them outside",
           "He refuses because it's not five o'clock yet",
           "He asks Ines to bring one back to his desk",
         ],
@@ -2127,9 +2127,9 @@ export const READING_PASSAGES: PassageInsert[] = [
         "algerian-rp06-q1",
         "What does طْعَام refer to in this Algiers story?",
         [
-          "Bakery bread",
-          "Grilled lamb",
-          "Friday family couscous",
+          "Fresh bakery bread",
+          "Grilled lamb skewers",
+          "Friday couscous",
           "Sweet mint tea",
         ],
         2,
@@ -2139,10 +2139,10 @@ export const READING_PASSAGES: PassageInsert[] = [
         "algerian-rp06-q2",
         "What is Dad's playful advice when Mom insists on refilling the narrator's plate?",
         [
-          "Don't argue with your mom — you can't win!",
-          "Go straight to the kitchen to make tea",
-          "Pass the extra spoonful to the aunt",
-          "Say he doesn't like the broth",
+          "Don't argue with your mom!",
+          "Go make tea in the kitchen",
+          "Pass the spoon to the aunt",
+          "Say he dislikes the broth",
         ],
         0,
         "مَا تْضَارَبْش مْعَ يَمَّاك، مَا تَرْبَحْش مْعَاهَا literally translates to 'don't fight your mom, you won't win against her!'"
@@ -2255,7 +2255,7 @@ export const READING_PASSAGES: PassageInsert[] = [
         "What does رَبْع مْلَايَن represent in actual Algerian dinars?",
         [
           "4,000 dinars",
-          "40,000 dinars (4 million centimes)",
+          "40,000 dinars",
           "400,000 dinars",
           "4 million dinars",
         ],
@@ -2266,10 +2266,10 @@ export const READING_PASSAGES: PassageInsert[] = [
         "algerian-rp07-q3",
         "What does Sami conclude at the end?",
         [
-          "Offer 3 million centimes tonight",
+          "Offer 3 million centimes before tonight",
           "Buy a portable AC and move in immediately",
-          "Skip this flat (مَا تْصْلَحْش) and view the other place tomorrow",
-          "Wait until winter when it's cooler",
+          "Skip this flat and view another tomorrow",
+          "Wait until winter when the rooms are cooler",
         ],
         2,
         "لَا خَاطِيك، مَا تْصْلَحْش ('nope, not for you / not suitable') — he pivots straight to tomorrow's viewing."
@@ -2342,8 +2342,8 @@ export const READING_PASSAGES: PassageInsert[] = [
         "algerian-rp08-q1",
         "Why did he switch from the tram to a taxi?",
         [
-          "The tram broke down and stopped suddenly",
-          "The tram was too expensive",
+          "The tram broke down and stopped",
+          "The tram ticket was too expensive",
           "He left his wallet on the tram",
           "He missed the last tram by two minutes",
         ],
@@ -2354,10 +2354,10 @@ export const READING_PASSAGES: PassageInsert[] = [
         "algerian-rp08-q2",
         "What stopped him from buying lunch at midday?",
         [
-          "All the restaurants were closed",
-          "He was too busy cleaning coffee off his papers",
-          "He had forgotten his wallet at home (مَا جَبْتْش الْبُورْتْفُوي)",
-          "He didn't have an appetite",
+          "Nearby restaurants were closed",
+          "Coffee spilled on his papers",
+          "He forgot his wallet back at home",
+          "He didn't feel very hungry",
         ],
         2,
         "مَا جَبْتْش الْبُورْتْفُوي ('I didn't bring the wallet') left him unable to buy lunch, and his dead phone blocked him from borrowing cash."
@@ -2367,9 +2367,9 @@ export const READING_PASSAGES: PassageInsert[] = [
         "How did he finally get home?",
         [
           "His brother picked him up",
-          "He walked home on foot (مْشِي عْلَى رَجْلَيَّ)",
-          "He took a Yassir ride",
-          "The tram restarted after 20 minutes",
+          "He walked back home on foot",
+          "He took a Yassir ride home",
+          "The tram restarted later",
         ],
         1,
         "رَجَعْت لَلدَّار مْشِي عْلَى رَجْلَيَّ ('I went back home walking on my feet')."
@@ -2453,7 +2453,7 @@ export const READING_PASSAGES: PassageInsert[] = [
         [
           "Five minutes",
           "Ten minutes",
-          "Half an hour (نُصْ سَاعَة)",
+          "Half an hour",
           "A full hour",
         ],
         2,
@@ -2463,10 +2463,10 @@ export const READING_PASSAGES: PassageInsert[] = [
         "algerian-rp09-q2",
         "Which Arabic form confirms that Rym is female?",
         [
-          "خَمْس دْقَايَق",
-          "مَا تْزَعْفِيش and كُنْت عَارْفَة",
-          "رَانِي حَاصَل",
-          "تَمْشِي شْوِيَّة",
+          "خَمْس دْقَايَق and رَانِي",
+          "مَا تْزَعْفِيش, كُنْت عَارْفَة",
+          "رَانِي حَاصَل فِي الطَّرِيق",
+          "تَمْشِي شْوِيَّة لْقُدَّام",
         ],
         1,
         "Rym calls herself عَارْفَة (feminine participle) and Bilal begs her مَا تْزَعْفِيش (feminine negative imperative 'don't be mad')."
@@ -2477,8 +2477,8 @@ export const READING_PASSAGES: PassageInsert[] = [
         [
           "He blames the police for closing the road",
           "He turns back and promises to meet tomorrow",
-          "He admits the exact roundabout he's at",
-          "He stops at the patisserie to buy her a fresh mille-feuille",
+          "He admits the exact roundabout he's stuck at",
+          "He stops to buy her a fresh mille-feuille",
         ],
         3,
         "When Bilal offers a bakery mille-feuille (مِيل فُوي), Rym replies هَاكْدَا بْدَيْت نَسْمَحْلَك ('like that I've started forgiving you!')."
@@ -2560,10 +2560,10 @@ export const READING_PASSAGES: PassageInsert[] = [
         "algerian-rp10-q1",
         "Why do they cancel the Friday beach plan in Tipaza?",
         [
-          "It will be 38°C AND windy in the afternoon, bad for swimming",
-          "Walid doesn't know how to swim",
-          "Rain is guaranteed all Friday",
-          "Tipaza is closed for repairs",
+          "Afternoon hits 38°C and gets windy",
+          "Walid still doesn't know how to swim",
+          "Rain is forecast all day on Friday",
+          "Tipaza beach is closed for repairs",
         ],
         0,
         "Tariq flags both Friday's extreme heat (38°C) and afternoon wind making the sea unpleasant (مَا يْكُونْش مْلِيح لَلْعُوم)."
@@ -2585,8 +2585,8 @@ export const READING_PASSAGES: PassageInsert[] = [
         "What does Walid offer to bring for the trip?",
         [
           "Blankets and chairs",
-          "Cold water and a thermos of mint tea",
-          "Coffee from Algiers Centre",
+          "Cold water and mint tea",
+          "Hot coffee from downtown",
           "Sandwiches and fruit",
         ],
         1,
@@ -2681,10 +2681,10 @@ export const READING_PASSAGES: PassageInsert[] = [
         "algerian-rp11-q2",
         "What does the pharmacist ask before handing over the medicine?",
         [
-          "Whether she already drank mint tea today",
-          "Whether she works downtown",
-          "Whether she has any medication allergies (حَسَاسِيَّة)",
-          "Whether she prefers syrup over pills",
+          "If she drank mint tea today",
+          "If she works downtown",
+          "Whether she has any drug allergies",
+          "If she prefers syrup to pills",
         ],
         2,
         "Line 6 checks safety first: عَنْدَك حَسَاسِيَّة مْن أَيّ دْوَا؟ ('do you have any allergy to a medicine?')."
@@ -2784,10 +2784,10 @@ export const READING_PASSAGES: PassageInsert[] = [
         "algerian-rp12-q1",
         "What dilemma is Salima struggling with?",
         [
-          "She failed her university exams and has to retake them",
-          "She's torn between studying her master's abroad and leaving her family behind",
+          "She failed her university exams and must retake them",
+          "She's torn between studying abroad and family",
           "She can't decide between moving to Tipaza or Blida",
-          "Her mom refused to let her leave Algiers",
+          "Her mom refused to let her ever leave Algiers",
         ],
         1,
         "Salima explains خَاطَر مَا نَقْدَرْش نْبَعَّد عْلَى الدَّار، بَصَّح ... مَا حَبِّيتْش نْضَيَّع الْفُرْصَة ('can't stay far from home, yet don't want to waste the chance')."
@@ -2796,10 +2796,10 @@ export const READING_PASSAGES: PassageInsert[] = [
         "algerian-rp12-q2",
         "What practical middle-ground does Mourad propose?",
         [
-          "Try just one year (عَام وَاحَد بَرْك) and remember she can always come back",
-          "Ask the university to delay admission for ten years",
-          "Turn down the master's degree completely",
-          "Take the whole family abroad immediately",
+          "Try just one year abroad first",
+          "Delay admission for ten years",
+          "Turn down the degree completely",
+          "Move the whole family abroad",
         ],
         0,
         "بَالَاك تْجَرّبِي عَام وَاحَد بَرْك ('maybe try just one year') paired with 'home's door is always open' removes the all-or-nothing panic."
@@ -2809,8 +2809,8 @@ export const READING_PASSAGES: PassageInsert[] = [
         "How does Salima feel at the end of the talk compared to the beginning?",
         [
           "Undecided and still refusing to talk",
-          "More anxious than before",
-          "Relieved and calmer (رَيَّحْتْنِي بْزَّاف), open to trying",
+          "More anxious than she was before",
+          "Relieved and calmer about trying",
           "Angry that Mourad pushed her to leave",
         ],
         2,
@@ -2882,7 +2882,7 @@ export const READING_PASSAGES: PassageInsert[] = [
         "How many coffees did Sofiane and Yasmine order?",
         [
           "One black coffee",
-          "Two black coffees (زُوج قَهْوَة كَحْلَة)",
+          "Two black coffees",
           "Three mint teas",
           "Two coffees with milk",
         ],
@@ -2906,9 +2906,9 @@ export const READING_PASSAGES: PassageInsert[] = [
         "How much does Sofiane leave as a tip?",
         [
           "All 400 dinars",
-          "Nothing",
+          "Nothing at all",
           "300 dinars",
-          "100 dinars (مْيَات دِينَار)",
+          "100 dinars",
         ],
         3,
         "Line 7: خَلِّي مْيَات دِينَار لِيك ('keep 100 dinars for yourself')."
@@ -2984,9 +2984,9 @@ export const READING_PASSAGES: PassageInsert[] = [
         "algerian-rp14-q1",
         "What is inside the missing suitcase?",
         [
-          "His passport and ticket",
-          "His medicine and laptop",
-          "His work clothes (حْوَايْج الْخَدْمَة)",
+          "Passport and ticket",
+          "Medicine and laptop",
+          "His work clothes",
           "Food and gifts",
         ],
         2,
@@ -2997,9 +2997,9 @@ export const READING_PASSAGES: PassageInsert[] = [
         "What does نْعَيّطُولَك mean in the agent's final line?",
         [
           "We'll shout at you",
-          "We'll call you on the phone",
-          "We'll fly back with you",
-          "We'll pay for your hotel",
+          "We'll call your phone",
+          "We'll fly back too",
+          "We'll pay your hotel",
         ],
         1,
         "Classic Algerian false friend: عَيَّط means 'to call (by phone)' in Darja, not 'to cry / shout'!"
@@ -3008,10 +3008,10 @@ export const READING_PASSAGES: PassageInsert[] = [
         "algerian-rp14-q3",
         "When will the suitcase arrive at Mehdi's hotel?",
         [
-          "Tomorrow morning (غُدْوَة الصّْبَاح)",
+          "Tomorrow morning",
           "Late tonight",
-          "Next Monday",
-          "He has to pick it up himself",
+          "Next Monday morning",
+          "He must pick it up himself",
         ],
         0,
         "The agent promises: غُدْوَة الصّْبَاح تُوصَلَك لَلْأُوتِيل ('tomorrow morning it reaches you at the hotel')."
