@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { desc, eq } from "drizzle-orm";
+import { asc, desc, eq, inArray, or } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getSessionUser } from "@/lib/auth";
 import { computeCurrentStreak, resolveLocalIsoDate } from "@/lib/date";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,14 @@ export async function GET(req: Request) {
     const user = await getSessionUser();
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const rl = checkRateLimit(`account:export:${user.id}`, { max: 10, windowMs: 60_000 });
+    if (!rl.ok) {
+      return NextResponse.json(
+        { error: "Too many export requests. Please wait a moment." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
     }
 
     const db = getDb();
@@ -30,6 +39,11 @@ export async function GET(req: Request) {
       passageProgress,
       voiceSessions,
       aiChatSessions,
+      profileRows,
+      userFollows,
+      scriptTrainerProgress,
+      errorEvents,
+      nateqSyncLog,
     ] = await Promise.all([
       db
         .select({
@@ -89,7 +103,46 @@ export async function GET(req: Request) {
         .from(schema.aiChatSessions)
         .where(eq(schema.aiChatSessions.userId, user.id))
         .orderBy(desc(schema.aiChatSessions.updatedAt)),
+      db
+        .select()
+        .from(schema.userProfiles)
+        .where(eq(schema.userProfiles.userId, user.id))
+        .limit(1),
+      db
+        .select()
+        .from(schema.userFollows)
+        .where(
+          or(
+            eq(schema.userFollows.followerId, user.id),
+            eq(schema.userFollows.followingId, user.id)
+          )
+        )
+        .orderBy(desc(schema.userFollows.createdAt)),
+      db
+        .select()
+        .from(schema.userScriptTrainerProgress)
+        .where(eq(schema.userScriptTrainerProgress.userId, user.id)),
+      db
+        .select()
+        .from(schema.errorEvents)
+        .where(eq(schema.errorEvents.userId, user.id))
+        .orderBy(desc(schema.errorEvents.createdAt)),
+      db
+        .select()
+        .from(schema.nateqSyncLog)
+        .where(eq(schema.nateqSyncLog.userId, user.id))
+        .orderBy(desc(schema.nateqSyncLog.createdAt)),
     ]);
+
+    const chatSessionIds = aiChatSessions.map((s) => s.id);
+    const aiChatMessages =
+      chatSessionIds.length > 0
+        ? await db
+            .select()
+            .from(schema.aiChatMessages)
+            .where(inArray(schema.aiChatMessages.sessionId, chatSessionIds))
+            .orderBy(asc(schema.aiChatMessages.createdAt))
+        : [];
 
     const account = userRows[0] ?? {
       id: user.id,
@@ -138,6 +191,12 @@ export async function GET(req: Request) {
       passageProgress,
       voiceSessions,
       aiChatSessions,
+      aiChatMessages,
+      profile: profileRows[0] ?? null,
+      userFollows,
+      scriptTrainerProgress,
+      errorEvents,
+      nateqSyncLog,
     };
 
     const filename = `speaq-export-${exportDate}.json`;

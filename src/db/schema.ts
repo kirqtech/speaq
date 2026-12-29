@@ -524,7 +524,10 @@ export const errorEvents = pgTable(
     explanation: text("explanation").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [index("error_events_user_tag_idx").on(t.userId, t.dialectId, t.errorTag, t.createdAt)]
+  (t) => [
+    index("error_events_user_tag_idx").on(t.userId, t.dialectId, t.errorTag, t.createdAt),
+    index("error_events_user_dialect_created_idx").on(t.userId, t.dialectId, t.createdAt),
+  ]
 );
 
 export const dailyActivity = pgTable(
@@ -556,17 +559,21 @@ export const dailyActivity = pgTable(
 // AI Cache, Quota Ledger & Roleplay Chats
 // ---------------------------------------------------------------------------
 
-export const aiCache = pgTable("ai_cache", {
-  cacheKey: text("cache_key").primaryKey(),
-  model: text("model").notNull(),
-  task: text("task").notNull(),
-  dialectId: text("dialect_id"),
-  responseJson: jsonb("response_json").$type<Record<string, unknown>>().notNull(),
-  tokensUsed: integer("tokens_used").notNull().default(0),
-  hits: integer("hits").notNull().default(0),
-  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-  expiresAt: timestamp("expires_at", { withTimezone: true }),
-});
+export const aiCache = pgTable(
+  "ai_cache",
+  {
+    cacheKey: text("cache_key").primaryKey(),
+    model: text("model").notNull(),
+    task: text("task").notNull(),
+    dialectId: text("dialect_id"),
+    responseJson: jsonb("response_json").$type<Record<string, unknown>>().notNull(),
+    tokensUsed: integer("tokens_used").notNull().default(0),
+    hits: integer("hits").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+  },
+  (t) => [index("ai_cache_expires_at_idx").on(t.expiresAt)]
+);
 
 export const aiUsageLog = pgTable(
   "ai_usage_log",
@@ -587,6 +594,7 @@ export const aiUsageLog = pgTable(
   (t) => [
     index("ai_usage_date_model_idx").on(t.date, t.model),
     index("ai_usage_date_model_source_user_idx").on(t.date, t.model, t.keySource, t.userId),
+    index("ai_usage_user_idx").on(t.userId),
   ]
 );
 
@@ -756,7 +764,10 @@ export const userPassageProgress = pgTable(
     readsCount: integer("reads_count").notNull().default(0),
     lastReadAt: timestamp("last_read_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [uniqueIndex("passage_prog_uidx").on(t.userId, t.passageId)]
+  (t) => [
+    uniqueIndex("passage_prog_uidx").on(t.userId, t.passageId),
+    index("passage_prog_user_dialect_idx").on(t.userId, t.dialectId),
+  ]
 );
 
 // ---------------------------------------------------------------------------

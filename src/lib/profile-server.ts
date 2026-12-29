@@ -1,6 +1,7 @@
-import { and, desc, eq, ilike, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { computeCurrentStreak, resolveLocalIsoDate } from "@/lib/date";
+import { escapeLikePattern } from "@/lib/sql";
 import {
   canViewFullProfile,
   computeActivityXp,
@@ -64,18 +65,31 @@ export async function getLearnerStatsSummary(
   const db = getDb();
   const todayIso = resolveLocalIsoDate(new Date(), tzParam);
 
-  const [activityRows, cardRows] = await Promise.all([
+  const [activityByDialect, activeDateRows, cardRows] = await Promise.all([
     db
       .select({
         dialectId: schema.dailyActivity.dialectId,
-        date: schema.dailyActivity.date,
-        cardsReviewed: schema.dailyActivity.cardsReviewed,
-        lessonsCompleted: schema.dailyActivity.lessonsCompleted,
-        minutesStudied: schema.dailyActivity.minutesStudied,
-        aiTurns: schema.dailyActivity.aiTurns,
+        cardsReviewed: sql<number>`coalesce(sum(${schema.dailyActivity.cardsReviewed}), 0)::int`,
+        lessonsCompleted: sql<number>`coalesce(sum(${schema.dailyActivity.lessonsCompleted}), 0)::int`,
+        minutesStudied: sql<number>`coalesce(sum(${schema.dailyActivity.minutesStudied}), 0)::float8`,
+        aiTurns: sql<number>`coalesce(sum(${schema.dailyActivity.aiTurns}), 0)::int`,
+        lastActiveDate: sql<string | null>`max(${schema.dailyActivity.date})`,
       })
       .from(schema.dailyActivity)
-      .where(eq(schema.dailyActivity.userId, userId)),
+      .where(eq(schema.dailyActivity.userId, userId))
+      .groupBy(schema.dailyActivity.dialectId),
+    db
+      .selectDistinct({
+        date: schema.dailyActivity.date,
+      })
+      .from(schema.dailyActivity)
+      .where(
+        and(
+          eq(schema.dailyActivity.userId, userId),
+          sql`(${schema.dailyActivity.cardsReviewed} > 0 OR ${schema.dailyActivity.lessonsCompleted} > 0 OR ${schema.dailyActivity.minutesStudied} > 0 OR ${schema.dailyActivity.aiTurns} > 0)`
+        )
+      )
+      .orderBy(desc(schema.dailyActivity.date)),
     db
       .select({
         dialectId: schema.userFsrsCards.dialectId,
@@ -86,7 +100,7 @@ export async function getLearnerStatsSummary(
       .groupBy(schema.userFsrsCards.dialectId),
   ]);
 
-  const activeDates = new Set<string>();
+  const activeDates = new Set<string>(activeDateRows.map((row) => row.date));
   let totalCardsReviewed = 0;
   let totalLessonsCompleted = 0;
   let totalMinutesStudied = 0;
@@ -102,15 +116,11 @@ export async function getLearnerStatsSummary(
     });
   }
 
-  for (const row of activityRows) {
+  for (const row of activityByDialect) {
     const reviewed = Number(row.cardsReviewed ?? 0);
     const lessons = Number(row.lessonsCompleted ?? 0);
     const minutes = Number(row.minutesStudied ?? 0);
     const aiTurns = Number(row.aiTurns ?? 0);
-
-    if (reviewed > 0 || lessons > 0 || minutes > 0 || aiTurns > 0) {
-      activeDates.add(row.date);
-    }
 
     totalCardsReviewed += reviewed;
     totalLessonsCompleted += lessons;
@@ -124,8 +134,8 @@ export async function getLearnerStatsSummary(
       lastActiveDate: null,
     };
     existing.cardsReviewed += reviewed;
-    if (!existing.lastActiveDate || row.date > existing.lastActiveDate) {
-      existing.lastActiveDate = row.date;
+    if (row.lastActiveDate && (!existing.lastActiveDate || row.lastActiveDate > existing.lastActiveDate)) {
+      existing.lastActiveDate = row.lastActiveDate;
     }
     dialectMap.set(row.dialectId, existing);
   }
@@ -302,9 +312,9 @@ export async function searchPublicProfiles(
   requestedLimit = 12
 ): Promise<ProfileSearchItemDTO[]> {
   const cleaned = rawQuery.trim().replace(/^@+/, "");
-  if (cleaned.length < 1) return [];
+  if (cleaned.length < 2) return [];
   const limit = Math.min(Math.max(1, Math.trunc(requestedLimit)), PROFILE_SEARCH_LIMIT_MAX);
-  const pattern = `%${cleaned}%`;
+  const pattern = `%${escapeLikePattern(cleaned)}%`;
   const db = getDb();
 
   const rows = await db
@@ -321,7 +331,10 @@ export async function searchPublicProfiles(
         eq(schema.userProfiles.isPublic, true),
         isNotNull(schema.userProfiles.handle),
         ne(schema.userProfiles.userId, viewerId),
-        or(ilike(schema.userProfiles.handle, pattern), ilike(schema.users.displayName, pattern))
+        or(
+          sql`${schema.userProfiles.handle} ILIKE ${pattern} ESCAPE '\\'`,
+          sql`${schema.users.displayName} ILIKE ${pattern} ESCAPE '\\'`
+        )
       )
     )
     .orderBy(desc(schema.userProfiles.updatedAt))

@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, eq, ne, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getSessionUser } from "@/lib/auth";
 import { getPackForTrack, resolveTrackId } from "@/lib/languages/registry";
 import { stripArabicDiacritics } from "@/lib/arabic/translit";
+import { escapeLikePattern } from "@/lib/sql";
 
 function candidateArabicStems(word: string): string[] {
   const clean = stripArabicDiacritics(word).replace(/[،؛؟,.!?()«»"':—–]/g, "").trim();
@@ -56,7 +57,7 @@ export async function GET(req: Request) {
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { searchParams } = new URL(req.url);
-    const rawWord = searchParams.get("q") ?? "";
+    const rawWord = (searchParams.get("q") ?? "").slice(0, 120);
     const dialectId = resolveTrackId(searchParams.get("dialect"));
     const pack = getPackForTrack(dialectId);
     const isArabic = pack.id === "arabic";
@@ -91,11 +92,16 @@ export async function GET(req: Request) {
       ? stems.sort((a, b) => a.length - b.length).find((s) => s.length >= 3) ?? stems[0]!
       : stems[0]!;
     const coreStemNoApos = coreStem.replace(/['’]/g, "");
+    const coreStemPattern = `%${escapeLikePattern(coreStem)}%`;
+    const coreStemNoAposPattern = `%${escapeLikePattern(coreStemNoApos)}%`;
     const apostropheIlikes = isArabic
       ? []
       : stems
           .filter((s) => s.includes("'"))
-          .map((s) => sql`${schema.lexemes.arabicPlain} ILIKE ${"%" + s + "%"}`);
+          .map(
+            (s) =>
+              sql`${schema.lexemes.arabicPlain} ILIKE ${"%" + escapeLikePattern(s) + "%"} ESCAPE '\\'`
+          );
 
     const exactMatches = await db
       .select()
@@ -103,18 +109,19 @@ export async function GET(req: Request) {
       .where(
         and(
           eq(schema.lexemes.dialectId, dialectId),
+          ne(schema.lexemes.source, "ai_saved"),
           isArabic
             ? or(
                 sql`${schema.lexemes.arabicPlain} = ANY(${arrayLit})`,
                 sql`regexp_replace(regexp_replace(${schema.lexemes.arabicPlain}, '[أإآٱ]', 'ا', 'g'), 'ة$', 'ه') = ANY(${arrayLit})`,
-                sql`${schema.lexemes.arabicPlain} ILIKE ${"%" + coreStem + "%"}`
+                sql`${schema.lexemes.arabicPlain} ILIKE ${coreStemPattern} ESCAPE '\\'`
               )
             : or(
                 sql`LOWER(${schema.lexemes.arabicPlain}) = ANY(${arrayLit})`,
                 sql`REPLACE(LOWER(${schema.lexemes.arabicPlain}), '''', '') = ANY(${arrayLit})`,
                 sql`LOWER(${schema.lexemes.arabicVoweled}) = ANY(${arrayLit})`,
-                sql`${schema.lexemes.arabicPlain} ILIKE ${"%" + coreStem + "%"}`,
-                sql`REPLACE(LOWER(${schema.lexemes.arabicPlain}), '''', '') ILIKE ${"%" + coreStemNoApos + "%"}`,
+                sql`${schema.lexemes.arabicPlain} ILIKE ${coreStemPattern} ESCAPE '\\'`,
+                sql`REPLACE(LOWER(${schema.lexemes.arabicPlain}), '''', '') ILIKE ${coreStemNoAposPattern} ESCAPE '\\'`,
                 ...apostropheIlikes
               )
         )
@@ -139,6 +146,7 @@ export async function GET(req: Request) {
         .where(
           and(
             eq(schema.lexemes.dialectId, dialectId),
+            ne(schema.lexemes.source, "ai_saved"),
             eq(schema.lexemes.root, primary.root),
             sql`${schema.lexemes.id} != ${primary.id}`
           )
@@ -174,7 +182,7 @@ export async function GET(req: Request) {
           .select()
           .from(schema.contrastPairs)
           .where(
-            sql`${dialectId === "shami" ? schema.contrastPairs.shamiPlain : schema.contrastPairs.algerianPlain} ILIKE ${"%" + coreStem + "%"}`
+            sql`${dialectId === "shami" ? schema.contrastPairs.shamiPlain : schema.contrastPairs.algerianPlain} ILIKE ${coreStemPattern} ESCAPE '\\'`
           )
           .limit(3)
       : [];

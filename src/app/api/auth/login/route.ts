@@ -13,8 +13,8 @@ const LOGIN_USER_MAX = 10;
 const DUMMY_PASSWORD_HASH = `${"0".repeat(32)}:${"0".repeat(128)}`;
 
 const loginSchema = z.object({
-  username: z.string().trim().min(1),
-  password: z.string().min(1),
+  username: z.string().trim().min(1).max(64),
+  password: z.string().min(1).max(128),
 });
 
 export async function POST(req: Request) {

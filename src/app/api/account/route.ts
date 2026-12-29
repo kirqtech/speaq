@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/db";
 import { destroySession, getSessionUser } from "@/lib/auth";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,14 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const rl = checkRateLimit(`account:delete:${user.id}`, { max: 10, windowMs: 60_000 });
+    if (!rl.ok) {
+      return NextResponse.json(
+        { error: "Too many requests. Please wait a moment." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
     const body = await req.json().catch(() => null);
     const parsed = deleteAccountSchema.safeParse(body);
     if (!parsed.success) {
@@ -29,9 +38,12 @@ export async function DELETE(req: Request) {
     const db = getDb();
 
     // ai_usage_log uses ON DELETE SET NULL; remove this user's rows explicitly
-    // before deleting the user row (all other user-owned tables cascade).
-    await db.delete(schema.aiUsageLog).where(eq(schema.aiUsageLog.userId, user.id));
-    await db.delete(schema.users).where(eq(schema.users.id, user.id));
+    // and delete the user row atomically in a single Postgres transaction batch
+    // (all other user-owned tables cascade).
+    await db.batch([
+      db.delete(schema.aiUsageLog).where(eq(schema.aiUsageLog.userId, user.id)),
+      db.delete(schema.users).where(eq(schema.users.id, user.id)),
+    ]);
 
     await destroySession();
 

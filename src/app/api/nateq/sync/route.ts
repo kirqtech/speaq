@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getSessionUser } from "@/lib/auth";
 import { scheduleFsrsReview, Rating } from "@/lib/fsrs/scheduler";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 const MAX_NATEQ_ENTRIES = 5000;
 
@@ -24,6 +25,14 @@ export async function GET() {
   try {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    const rl = checkRateLimit(`nateq:export:${user.id}`, { max: 20, windowMs: 60_000 });
+    if (!rl.ok) {
+      return NextResponse.json(
+        { error: "Too many export requests. Please wait a moment." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
 
     const db = getDb();
     const rows = await db
@@ -79,7 +88,15 @@ export async function POST(req: Request) {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const body = await req.json();
+    const rl = checkRateLimit(`nateq:import:${user.id}`, { max: 10, windowMs: 60_000 });
+    if (!rl.ok) {
+      return NextResponse.json(
+        { error: "Too many import requests. Please wait a moment." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
+    const body = await req.json().catch(() => null);
     const parsed = importSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
@@ -107,6 +124,7 @@ export async function POST(req: Request) {
         .where(
           and(
             eq(schema.lexemes.dialectId, "shami"),
+            ne(schema.lexemes.source, "ai_saved"),
             inArray(schema.lexemes.arabicPlain, chunk)
           )
         );

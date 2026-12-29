@@ -247,4 +247,44 @@ describe("profile & follow API route handlers", () => {
     expect(deleteWhere).toHaveBeenCalledTimes(2);
     expect((await del1.json()).isFollowing).toBe(false);
   });
+
+  it("DELETE /api/profile/[handle]/follow returns uniform response for private and missing profiles", async () => {
+    const deleteWhere = vi.fn().mockResolvedValue(undefined);
+    mockGetSessionUser.mockResolvedValue({
+      id: "u-1",
+      username: "alice",
+      displayName: "Alice",
+    });
+    mockGetDb.mockReturnValue({
+      delete: () => ({
+        where: deleteWhere,
+      }),
+    });
+
+    mockFindProfileByHandle.mockResolvedValueOnce(null);
+    const missingRes = await unfollowProfile(
+      new Request("http://localhost/api/profile/ghost_user/follow", { method: "DELETE" }),
+      { params: Promise.resolve({ handle: "ghost_user" }) }
+    );
+    const missingBody = await missingRes.json();
+
+    mockFindProfileByHandle.mockResolvedValueOnce({
+      userId: "u-private",
+      handle: "secret_dz",
+      isPublic: false,
+    });
+    const privateRes = await unfollowProfile(
+      new Request("http://localhost/api/profile/secret_dz/follow", { method: "DELETE" }),
+      { params: Promise.resolve({ handle: "secret_dz" }) }
+    );
+    const privateBody = await privateRes.json();
+
+    expect(missingRes.status).toBe(200);
+    expect(privateRes.status).toBe(200);
+    expect(missingBody).toEqual({ ok: true, isFollowing: false });
+    expect(privateBody).toEqual({ ok: true, isFollowing: false });
+    // Still cleans up any stale follow edge if the target later went private.
+    expect(deleteWhere).toHaveBeenCalledTimes(1);
+    expect(mockGetFollowCounts).not.toHaveBeenCalled();
+  });
 });
