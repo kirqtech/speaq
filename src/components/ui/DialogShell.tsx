@@ -164,7 +164,7 @@ export function DialogShell({
 
         {/* Optional footer */}
         {footer && (
-          <div className="shrink-0 border-t border-[var(--border)] px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-4">
+          <div className="dialog-shell-footer shrink-0 border-t border-[var(--border)] px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-4">
             {footer}
           </div>
         )}

@@ -153,16 +153,4 @@ describe("public/sw.js", () => {
     await respondedWith!;
     expect(putUrls).toEqual([]);
   });
-
-  it("handles SKIP_WAITING message cleanly", () => {
-    const { sandbox, listeners } = loadSwSandbox();
-    let skipped = false;
-    sandbox.self.skipWaiting = () => {
-      skipped = true;
-    };
-    const msgHandler = listeners.get("message");
-    expect(msgHandler).toBeDefined();
-    msgHandler!({ data: { type: "SKIP_WAITING" } });
-    expect(skipped).toBe(true);
-  });
 });

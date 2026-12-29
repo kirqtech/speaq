@@ -176,8 +176,6 @@ self.addEventListener("message", (event) => {
   if (!event.data || typeof event.data !== "object") return;
   if (event.data.type === "CLEAR_TTS_CACHE") {
     event.waitUntil(caches.delete(TTS_CACHE));
-  } else if (event.data.type === "SKIP_WAITING") {
-    self.skipWaiting();
   }
 });
 

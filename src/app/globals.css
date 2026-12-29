@@ -1866,14 +1866,10 @@ html.reduced-motion *::after {
   }
 }
 
-/* Unlayered mobile input safeguard so utility text-* classes never drop
-   controls below 16px and trigger iOS Safari auto-zoom. */
-@media (max-width: 768px) {
-  input,
-  textarea,
-  select {
-    font-size: max(16px, 1rem);
-  }
+/* Unlayered override so DialogShell footers drop the iOS home-indicator
+   safe-area gap above --kb-offset while the mobile soft keyboard is open. */
+html[data-kb-open="true"] .dialog-shell-footer {
+  padding-bottom: 0.875rem;
 }
 
 /* Hide native scrollbar chrome on mobile and coarse-pointer devices while
