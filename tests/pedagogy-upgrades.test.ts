@@ -63,7 +63,10 @@ function makeLexeme(
 describe("morphology early-unit gating & hint masking", () => {
   it("parses unit numbers cleanly from unit and skill IDs", () => {
     expect(resolveUnitNumberFromId("algerian-u01-s4")).toBe(1);
-    expect(resolveUnitNumberFromId("algerian-u09")).toBe(9);
+    expect(resolveUnitNumberFromId("algerian-u13")).toBe(4);
+    expect(resolveUnitNumberFromId("shami-u13-s2")).toBe(4);
+    expect(resolveUnitNumberFromId("algerian-u14")).toBe(8);
+    expect(resolveUnitNumberFromId("algerian-u09")).toBe(11);
     expect(resolveUnitNumberFromId("shami-u00-s1")).toBe(0);
     expect(resolveUnitNumberFromId("german-u12-s2")).toBe(12);
     expect(resolveUnitNumberFromId(null)).toBeNull();

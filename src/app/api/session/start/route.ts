@@ -38,11 +38,15 @@ import {
   computeAdaptivePriority,
   computeDailySessionBudget,
   computeLexemeReinforcement,
+  findLeechLexemeIds,
+  prioritizeLeechCards,
   prioritizeReviewCards,
   type FsrsSnapshot,
   type LexemeReinforcement,
   type ReviewLogSnapshot,
 } from "@/lib/engine/adaptive-policy";
+import { extractRequestTimeZone, resolveLocalIsoDate } from "@/lib/date";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { extractHintLevelFromLog, parseCardKey } from "@/lib/fsrs/scheduler";
 import type { ExerciseItem, LexemeRow, MorphologyRow, VerbRow } from "@/lib/engine/types";
 
@@ -170,12 +174,88 @@ function stableHash(input: string): number {
   return h >>> 0;
 }
 
+function buildContrastPickExercise(params: {
+  pair: ContrastPairRow;
+  pairs: ContrastPairRow[];
+  dialectId: "shami" | "algerian" | string;
+  index: number;
+  reinforcementSource?: ExerciseItem["reinforcementSource"];
+}): ExerciseItem {
+  const { pair: p, pairs, dialectId, index, reinforcementSource = "current" } = params;
+  const targetIsShami = dialectId === "shami";
+  const correctAr = targetIsShami ? p.shamiAr : p.algerianAr;
+  const correctPlain = targetIsShami ? p.shamiPlain : p.algerianPlain;
+  const correctTr = targetIsShami ? p.shamiTr : p.algerianTr;
+  const wrongAr = targetIsShami ? p.algerianAr : p.shamiAr;
+  const wrongPlain = targetIsShami ? p.algerianPlain : p.shamiPlain;
+
+  const extraDistractors = shuffle(pairs.filter((o) => o.id !== p.id)).slice(0, 2);
+  const options = shuffle([
+    {
+      id: `${p.id}-correct`,
+      label: targetIsShami ? "Shami" : "Algerian Darja",
+      arabic: correctAr,
+      arabicPlain: correctPlain,
+      isCorrect: true,
+    },
+    {
+      id: `${p.id}-other-dialect`,
+      label: targetIsShami ? "Darja form" : "Shami form",
+      arabic: wrongAr,
+      arabicPlain: wrongPlain,
+      isCorrect: false,
+      trapReason: `That's ${targetIsShami ? "Algerian Darja" : "Shami"}! ${p.trapNote}`,
+    },
+    ...extraDistractors.map((d) => ({
+      id: `${d.id}-dist`,
+      label: d.english,
+      arabic: targetIsShami ? d.shamiAr : d.algerianAr,
+      arabicPlain: targetIsShami ? d.shamiPlain : d.algerianPlain,
+      isCorrect: false,
+    })),
+  ]);
+
+  return {
+    id: `contrast:${p.id}:${index}`,
+    kind: "contrast_pick" as const,
+    skill: "production" as const,
+    dialectId: dialectId as ExerciseItem["dialectId"],
+    lexemeId: p.id,
+    promptBadge: `Contrast · ${p.category.replace("_", " ")}`,
+    promptQuestion: `Which one is natural ${targetIsShami ? "Shami" : "Algerian Darja"} for "${p.english}"?`,
+    promptEn: p.english,
+    grammarNote: p.trapNote,
+    harakatStage: 0,
+    expectedArabic: correctAr,
+    expectedPlain: correctPlain,
+    expectedTranslit: [correctTr],
+    expectedEn: p.english,
+    options,
+    reinforcementSource,
+    invisibleInkEligible: false,
+    source: "speaq" as const,
+  };
+}
+
 export async function POST(req: Request) {
   try {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const body = await req.json();
+    const rl = checkRateLimit(`session:start:${user.id}`, { max: 40, windowMs: 60_000 });
+    if (!rl.ok) {
+      return NextResponse.json(
+        { error: "Too many session requests. Please wait a moment." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+    }
     const parsed = startSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "Invalid session parameters." }, { status: 400 });
@@ -238,6 +318,7 @@ export async function POST(req: Request) {
         .select({
           lexemeId: schema.userFsrsCards.lexemeId,
           skill: schema.userFsrsCards.skill,
+          dueAt: schema.userFsrsCards.dueAt,
           stability: schema.userFsrsCards.stability,
           lapses: schema.userFsrsCards.lapses,
           reps: schema.userFsrsCards.reps,
@@ -373,20 +454,23 @@ export async function POST(req: Request) {
       return max;
     })();
 
-    // Real daily new-card & review cap derived from prefs.dailyGoalCards
-    const startOfToday = new Date();
-    startOfToday.setUTCHours(0, 0, 0, 0);
+    // Real daily new-card & review cap derived from prefs.dailyGoalCards in learner's local timezone
+    const nowTs = new Date();
+    const tzParam = extractRequestTimeZone(req);
+    const todayIso = resolveLocalIsoDate(nowTs, tzParam);
     const todayReviewsCount = recentLogRows.filter(
-      (r) => r.createdAt && r.createdAt >= startOfToday
+      (r) => r.createdAt && resolveLocalIsoDate(r.createdAt, tzParam) === todayIso
     ).length;
     const todayNewIds = new Set<string>();
     for (const r of fsrsRows) {
-      if (r.reps === 1 && r.lastReviewAt && r.lastReviewAt >= startOfToday) {
+      if (r.reps === 1 && r.lastReviewAt && resolveLocalIsoDate(r.lastReviewAt, tzParam) === todayIso) {
         if (r.lexemeId) todayNewIds.add(r.lexemeId);
       }
     }
-    const nowTs = new Date();
-    const dueReviewCount = fsrsRows.filter((r) => r.reps >= 1 && r.lastReviewAt && r.lastReviewAt <= nowTs && r.stability <= 3).length;
+    const dueReviewCount = fsrsRows.filter(
+      (r) => r.reps >= 1 && r.dueAt && r.dueAt <= nowTs
+    ).length;
+    const leechLexIds = findLeechLexemeIds(fsrsRows, logsByLex);
     const dailyBudget = computeDailySessionBudget({
       dailyGoalCards: prefs.dailyGoalCards,
       todayReviewsCount,
@@ -738,58 +822,7 @@ export async function POST(req: Request) {
             index: idx,
           });
         }
-        const targetIsShami = dialectId === "shami";
-        const correctAr = targetIsShami ? p.shamiAr : p.algerianAr;
-        const correctPlain = targetIsShami ? p.shamiPlain : p.algerianPlain;
-        const correctTr = targetIsShami ? p.shamiTr : p.algerianTr;
-        const wrongAr = targetIsShami ? p.algerianAr : p.shamiAr;
-        const wrongPlain = targetIsShami ? p.algerianPlain : p.shamiPlain;
-
-        const extraDistractors = shuffle(pairs.filter((o) => o.id !== p.id)).slice(0, 2);
-        const options = shuffle([
-          {
-            id: `${p.id}-correct`,
-            label: targetIsShami ? "Shami" : "Algerian Darja",
-            arabic: correctAr,
-            arabicPlain: correctPlain,
-            isCorrect: true,
-          },
-          {
-            id: `${p.id}-other-dialect`,
-            label: targetIsShami ? "Darja form" : "Shami form",
-            arabic: wrongAr,
-            arabicPlain: wrongPlain,
-            isCorrect: false,
-            trapReason: `That's ${targetIsShami ? "Algerian Darja" : "Shami"}! ${p.trapNote}`,
-          },
-          ...extraDistractors.map((d) => ({
-            id: `${d.id}-dist`,
-            label: d.english,
-            arabic: targetIsShami ? d.shamiAr : d.algerianAr,
-            arabicPlain: targetIsShami ? d.shamiPlain : d.algerianPlain,
-            isCorrect: false,
-          })),
-        ]);
-
-        return {
-          id: `contrast:${p.id}:${idx}`,
-          kind: "contrast_pick" as const,
-          skill: "production" as const,
-          dialectId,
-          lexemeId: p.id,
-          promptBadge: `Contrast · ${p.category.replace("_", " ")}`,
-          promptQuestion: `Which one is natural ${targetIsShami ? "Shami" : "Algerian Darja"} for "${p.english}"?`,
-          promptEn: p.english,
-          grammarNote: p.trapNote,
-          harakatStage: 0,
-          expectedArabic: correctAr,
-          expectedPlain: correctPlain,
-          expectedTranslit: [correctTr],
-          expectedEn: p.english,
-          options,
-          invisibleInkEligible: false,
-          source: "speaq" as const,
-        };
+        return buildContrastPickExercise({ pair: p, pairs, dialectId, index: idx });
       });
       sessionTitle = "Shami ↔ Darja Contrast Trainer";
     } else if (mode === "dialogue_sprint") {
@@ -1555,9 +1588,12 @@ export async function POST(req: Request) {
         .orderBy(asc(schema.userFsrsCards.dueAt))
         .limit(Math.max(targetCount * 4, 80));
 
-      const dueCards = prioritizeReviewCards(
-        rawDueCards.filter((c): c is typeof c & { lexemeId: string } => typeof c.lexemeId === "string"),
-        reinforcementByLex
+      const dueCards = prioritizeLeechCards(
+        prioritizeReviewCards(
+          rawDueCards.filter((c): c is typeof c & { lexemeId: string } => typeof c.lexemeId === "string"),
+          reinforcementByLex
+        ),
+        leechLexIds
       ).slice(0, targetCount);
 
       const dueIds = Array.from(new Set(dueCards.map((c) => c.lexemeId)));
@@ -1609,16 +1645,19 @@ export async function POST(req: Request) {
                 : idx % 2 === 0
                   ? "meaning_choice"
                   : "arabic_choice";
-          return buildLexemeExercise({
-            item,
-            pool: safePool,
-            dialectId,
-            stageNumber: isPlainSkill ? 4 : 2,
-            harakatStage: isPlainSkill ? 2 : harakatMap.get(item.id) ?? 0,
-            harakatMode: isPlainSkill ? "plain" : harakatMode,
-            forceKind,
-            index: idx,
-          });
+          return {
+            ...buildLexemeExercise({
+              item,
+              pool: safePool,
+              dialectId,
+              stageNumber: isPlainSkill ? 4 : 2,
+              harakatStage: isPlainSkill ? 2 : harakatMap.get(item.id) ?? 0,
+              harakatMode: isPlainSkill ? "plain" : harakatMode,
+              forceKind,
+              index: idx,
+            }),
+            ...(leechLexIds.has(item.id) ? { reinforcementSource: "remedial_burst" as const } : {}),
+          };
         })
         .filter((x): x is ExerciseItem => Boolean(x));
 
@@ -1672,7 +1711,10 @@ export async function POST(req: Request) {
         .limit(40);
 
       const ids = Array.from(
-        new Set(recentErrors.map((e) => e.lexemeId).filter((v): v is string => Boolean(v)))
+        new Set([
+          ...Array.from(leechLexIds),
+          ...recentErrors.map((e) => e.lexemeId).filter((v): v is string => Boolean(v)),
+        ])
       ).slice(0, Math.max(4, targetCount - 3));
 
       const maxMistakeUnit = Math.max(1, maxStartedUnitNumber);
@@ -1698,13 +1740,19 @@ export async function POST(req: Request) {
         .slice(0, 4);
 
       const items = ids.length
-        ? rankByAdaptivePriority(
-            (await db
-              .select()
-              .from(schema.lexemes)
-              .where(inArray(schema.lexemes.id, ids))) as LexemeRow[]
+        ? prioritizeLeechCards(
+            rankByAdaptivePriority(
+              (await db
+                .select()
+                .from(schema.lexemes)
+                .where(inArray(schema.lexemes.id, ids))) as LexemeRow[]
+            ).map((it) => ({ ...it, lexemeId: it.id })),
+            leechLexIds
           )
-        : rankByAdaptivePriority(seenTier1Pool).slice(0, Math.min(8, targetCount));
+        : prioritizeLeechCards(
+            rankByAdaptivePriority(seenTier1Pool).map((it) => ({ ...it, lexemeId: it.id })),
+            leechLexIds
+          ).slice(0, Math.min(8, targetCount));
 
       // Targeted remedial drills for phonological, clitic, and register errors
       const targetedExtras: ExerciseItem[] = [];
@@ -2287,15 +2335,30 @@ export async function POST(req: Request) {
     // Materialize up to 3 due non-lexeme drills back into review/mistakes queues
     // so missed drills actually resurface on an FSRS retention curve.
     if ((mode === "review" || mode === "mistakes") && dueNonLexemeDrills.length > 0) {
-      const existingRefIds = new Set(exercises.map((ex) => ex.lexemeId));
+      const existingRefIds = new Set<string>();
+      for (const ex of exercises) {
+        existingRefIds.add(ex.lexemeId);
+        if (ex.cardRefId) existingRefIds.add(ex.cardRefId);
+      }
       const dueMorphIds = dueNonLexemeDrills
         .filter((d) => d.cardKind === "drill" && d.subtype === "morphology_snap" && !existingRefIds.has(d.refId))
         .map((d) => d.refId);
       const dueScenarioIds = dueNonLexemeDrills
         .filter((d) => d.cardKind === "scenario" && !existingRefIds.has(d.refId))
         .map((d) => d.refId);
+      const dueVerbIds = dueNonLexemeDrills
+        .filter((d) => d.cardKind === "drill" && d.subtype === "verb_drill" && !existingRefIds.has(d.refId))
+        .map((d) => d.refId);
+      const dueContrastIds = dueNonLexemeDrills
+        .filter(
+          (d) =>
+            d.cardKind === "drill" &&
+            (d.subtype === "contrast_pick" || d.subtype === "register_swap") &&
+            !existingRefIds.has(d.refId)
+        )
+        .map((d) => d.refId);
 
-      const [morphRows, scenarioRows] = await Promise.all([
+      const [morphRows, scenarioRows, verbRows, contrastRows] = await Promise.all([
         dueMorphIds.length > 0 && features.hasMorphologyLab
           ? db
               .select()
@@ -2318,16 +2381,38 @@ export async function POST(req: Request) {
                 )
               )
           : Promise.resolve([]),
+        dueVerbIds.length > 0 && features.hasVerbLab
+          ? db
+              .select()
+              .from(schema.verbParadigms)
+              .where(eq(schema.verbParadigms.dialectId, dialectId))
+              .orderBy(asc(schema.verbParadigms.frequencyRank))
+          : Promise.resolve([]),
+        dueContrastIds.length > 0 && features.hasDialectContrast
+          ? db
+              .select()
+              .from(schema.contrastPairs)
+              .orderBy(asc(schema.contrastPairs.sortOrder))
+          : Promise.resolve([]),
       ]);
 
       const morphById = new Map((morphRows as MorphologyRow[]).map((r) => [r.id, r]));
       const scenarioById = new Map((scenarioRows as ScenarioRow[]).map((r) => [r.id, r]));
+      const allDueVerbRows = verbRows as VerbRow[];
+      const verbById = new Map(allDueVerbRows.map((r) => [r.id, r]));
+      const allDueContrastPairs = contrastRows as ContrastPairRow[];
+      const contrastById = new Map(allDueContrastPairs.map((r) => [r.id, r]));
+      const fushaSwapById = new Map(VERIFIED_FUSHA_SWAPS.map((s) => [s.id, s]));
       const pairById = features.hasMinimalPairs
         ? new Map(getMinimalPairsForDialect(arDialect).map((p) => [p.id, p]))
         : new Map<string, MinimalPairItem>();
       const cliticById = features.hasMorphologyLab
         ? new Map(getCliticTemplatesForDialect(arDialect).map((c) => [c.id, c]))
         : new Map<string, ReturnType<typeof getCliticTemplatesForDialect>[number]>();
+      const dueAllowedVerbTenses = allowedVerbTensesForUnit(
+        Math.max(1, maxStartedUnitNumber),
+        dialectId
+      );
 
       const resurfaced: ExerciseItem[] = [];
       for (const due of dueNonLexemeDrills) {
@@ -2362,6 +2447,71 @@ export async function POST(req: Request) {
               template,
               dialectId,
               index: nextIdx,
+              reinforcementSource: "spiral_weak",
+            });
+          }
+        } else if (due.cardKind === "drill" && due.subtype === "verb_drill") {
+          const verb = verbById.get(due.refId);
+          if (verb) {
+            const verbEx = buildVerbDrillExercise({
+              verb,
+              allVerbs: allDueVerbRows,
+              dialectId,
+              index: nextIdx,
+              harakatMode,
+              allowedTenses: dueAllowedVerbTenses,
+            });
+            if (verbEx) {
+              built = { ...verbEx, reinforcementSource: "spiral_weak" };
+            }
+          }
+        } else if (due.cardKind === "drill" && due.subtype === "contrast_pick") {
+          const contrastPair = contrastById.get(due.refId);
+          if (contrastPair) {
+            built = buildContrastPickExercise({
+              pair: contrastPair,
+              pairs: allDueContrastPairs,
+              dialectId,
+              index: nextIdx,
+              reinforcementSource: "spiral_weak",
+            });
+          }
+        } else if (due.cardKind === "drill" && due.subtype === "register_swap") {
+          const contrastPair = contrastById.get(due.refId);
+          const fushaSwap = fushaSwapById.get(due.refId);
+          if (contrastPair) {
+            built = buildRegisterSwapExercise({
+              pair: contrastPair,
+              distractorPairs: allDueContrastPairs,
+              dialectId,
+              index: nextIdx,
+              reinforcementSource: "spiral_weak",
+            });
+          } else if (fushaSwap) {
+            built = buildRegisterSwapExercise({
+              pair: {
+                id: fushaSwap.id,
+                concept: fushaSwap.english,
+                category: "fusha",
+                shamiAr: fushaSwap.shamiAr,
+                shamiPlain: fushaSwap.shamiPlain,
+                shamiTr: fushaSwap.shamiTr,
+                algerianAr: fushaSwap.algerianAr,
+                algerianPlain: fushaSwap.algerianPlain,
+                algerianTr: fushaSwap.algerianTr,
+                english: fushaSwap.english,
+                trapNote: fushaSwap.trapNote,
+              },
+              distractorPairs: allDueContrastPairs,
+              dialectId,
+              index: nextIdx,
+              sourceOverride: {
+                sourceRegister: "fusha",
+                sourceLabel: "Fusha (MSA)",
+                sourceAr: fushaSwap.fushaAr,
+                sourcePlain: fushaSwap.fushaPlain,
+                sourceTr: fushaSwap.fushaTr,
+              },
               reinforcementSource: "spiral_weak",
             });
           }
@@ -2410,6 +2560,7 @@ export async function POST(req: Request) {
       title: sessionTitle,
       dialectId,
       mode,
+      lessonUnitNumber: sessionLessonUnitNumber,
       maxUnitNumber:
         sessionLessonUnitNumber !== null
           ? Math.max(1, sessionLessonUnitNumber)

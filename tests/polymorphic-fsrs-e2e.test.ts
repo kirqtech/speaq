@@ -299,60 +299,72 @@ vi.mock("@/db", () => {
     select: () => makeSelectBuilder(),
     insert(table: { __table?: string }) {
       return {
-        values(vals: Record<string, unknown>) {
+        values(input: Record<string, unknown> | Array<Record<string, unknown>>) {
+          const rowsInput = Array.isArray(input) ? input : [input];
           if (table.__table === "userFsrsCards") {
-            const existing = state.fsrsCards.find(
-              (r) =>
-                r.userId === vals.userId &&
-                r.dialectId === vals.dialectId &&
-                r.cardKey === vals.cardKey &&
-                r.skill === vals.skill
-            );
-            const record: MockFsrsCard = {
-              id: existing?.id ?? `card-${state.nextId++}`,
-              userId: String(vals.userId),
-              dialectId: String(vals.dialectId),
-              lexemeId: (vals.lexemeId as string | null) ?? null,
-              cardKind: String(vals.cardKind),
-              cardKey: String(vals.cardKey),
-              skill: String(vals.skill),
-              state: Number(vals.state ?? 0),
-              dueAt: (vals.dueAt as Date) ?? new Date(),
-              stability: Number(vals.stability ?? 0),
-              difficulty: Number(vals.difficulty ?? 0),
-              elapsedDays: Number(vals.elapsedDays ?? 0),
-              scheduledDays: Number(vals.scheduledDays ?? 0),
-              learningSteps: Number(vals.learningSteps ?? 0),
-              reps: Number(vals.reps ?? 0),
-              lapses: Number(vals.lapses ?? 0),
-              lastReviewAt: (vals.lastReviewAt as Date | null) ?? null,
-              harakatStage: Number(vals.harakatStage ?? 0),
-              correctStreak: Number(vals.correctStreak ?? 0),
-              totalCorrect: Number(vals.totalCorrect ?? 0),
-              totalWrong: Number(vals.totalWrong ?? 0),
-              rawCard: (vals.rawCard as Record<string, unknown> | null) ?? null,
-            };
+            const records: MockFsrsCard[] = rowsInput.map((vals) => {
+              const existing = state.fsrsCards.find(
+                (r) =>
+                  r.userId === vals.userId &&
+                  r.dialectId === vals.dialectId &&
+                  r.cardKey === vals.cardKey &&
+                  r.skill === vals.skill
+              );
+              return {
+                id: existing?.id ?? `card-${state.nextId++}`,
+                userId: String(vals.userId),
+                dialectId: String(vals.dialectId),
+                lexemeId: (vals.lexemeId as string | null) ?? null,
+                cardKind: String(vals.cardKind),
+                cardKey: String(vals.cardKey),
+                skill: String(vals.skill),
+                state: Number(vals.state ?? 0),
+                dueAt: (vals.dueAt as Date) ?? new Date(),
+                stability: Number(vals.stability ?? 0),
+                difficulty: Number(vals.difficulty ?? 0),
+                elapsedDays: Number(vals.elapsedDays ?? 0),
+                scheduledDays: Number(vals.scheduledDays ?? 0),
+                learningSteps: Number(vals.learningSteps ?? 0),
+                reps: Number(vals.reps ?? 0),
+                lapses: Number(vals.lapses ?? 0),
+                lastReviewAt: (vals.lastReviewAt as Date | null) ?? null,
+                harakatStage: Number(vals.harakatStage ?? 0),
+                correctStreak: Number(vals.correctStreak ?? 0),
+                totalCorrect: Number(vals.totalCorrect ?? 0),
+                totalWrong: Number(vals.totalWrong ?? 0),
+                rawCard: (vals.rawCard as Record<string, unknown> | null) ?? null,
+              };
+            });
             const apply = () => {
-              if (existing) {
-                Object.assign(existing, record);
-              } else {
-                state.fsrsCards.push(record);
+              for (const record of records) {
+                const existing = state.fsrsCards.find(
+                  (r) =>
+                    r.userId === record.userId &&
+                    r.dialectId === record.dialectId &&
+                    r.cardKey === record.cardKey &&
+                    r.skill === record.skill
+                );
+                if (existing) {
+                  Object.assign(existing, record);
+                } else {
+                  state.fsrsCards.push(record);
+                }
               }
             };
             return {
               onConflictDoUpdate() {
                 apply();
-                return Promise.resolve([record]);
+                return Promise.resolve(records);
               },
               returning() {
                 apply();
-                return Promise.resolve([{ id: record.id }]);
+                return Promise.resolve(records.map((r) => ({ id: r.id })));
               },
               then<TResult1 = unknown>(
                 onfulfilled?: ((v: unknown) => TResult1 | PromiseLike<TResult1>) | null
               ) {
                 apply();
-                return Promise.resolve([record]).then(onfulfilled);
+                return Promise.resolve(records).then(onfulfilled);
               },
             };
           }

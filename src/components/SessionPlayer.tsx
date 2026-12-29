@@ -6,6 +6,7 @@ import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 import { aiFetch } from "@/lib/ai/client";
 import { playTactile } from "@/lib/audio/tactile";
+import { withClientTzHeaders } from "@/lib/date";
 import {
   getVisiblePromptQuestion,
   isMorphologyDrillAllowedForUnit,
@@ -15,10 +16,6 @@ import {
   gradeDeterministicAnswer,
   isDeterministicExerciseKind,
 } from "@/lib/engine/grading";
-import {
-  buildDrillResultPayload,
-  type DrillResultPayloadItem,
-} from "@/lib/fsrs/card-key";
 import type { ExerciseItem, ExerciseOption } from "@/lib/engine/types";
 import type { UserPrefsDTO } from "@/lib/types-client";
 import { SpeakButton } from "./SpeakButton";
@@ -56,6 +53,7 @@ export function SessionPlayer({
   skillId,
   unitId,
   stageNumber,
+  lessonUnitNumber,
   maxUnitNumber,
   exercises: initialExercises,
   grammarNote,
@@ -72,6 +70,7 @@ export function SessionPlayer({
   skillId?: string | null;
   unitId?: string | null;
   stageNumber?: number;
+  lessonUnitNumber?: number | null;
   maxUnitNumber?: number;
   exercises: ExerciseItem[];
   grammarNote?: GrammarNoteDTO | null;
@@ -137,8 +136,21 @@ export function SessionPlayer({
   const activeCardIdRef = useRef<string | null>(null);
   const activeCardIndexRef = useRef<number>(0);
   const answerTokenRef = useRef<number>(0);
-  // Tracks first-attempt non-lexeme drill/scenario outcomes using canonical card keys.
-  const drillResultsRef = useRef<Map<string, DrillResultPayloadItem>>(new Map());
+  // Track in-flight /api/session/answer requests so completion awaits all writes first.
+  const inFlightAnswersRef = useRef<Set<Promise<unknown>>>(new Set());
+  const baseExerciseIds = useMemo(
+    () => new Set(baseExercises.map((e) => e.id)),
+    [baseExercises]
+  );
+  const isInlineRetryCard = useCallback(
+    (item: ExerciseItem | undefined) =>
+      Boolean(
+        item &&
+          (item.id.endsWith(":retry") ||
+            (item.reinforcementSource === "remedial_burst" && !baseExerciseIds.has(item.id)))
+      ),
+    [baseExerciseIds]
+  );
   const current = queue[currentIndex];
   activeCardIdRef.current = current?.id ?? null;
   activeCardIndexRef.current = currentIndex;
@@ -149,17 +161,19 @@ export function SessionPlayer({
   const meta = useMemo(() => getTrackMeta(dialectId), [dialectId]);
   const showTranslit = Boolean(pack.features.hasArabizi || pack.features.hasTranslitMode);
   const effectiveMaxUnitNumber = useMemo(() => {
-    const parsedUnit =
-      resolveUnitNumberFromId(unitId) ?? resolveUnitNumberFromId(skillId);
-    if (mode === "lesson" && parsedUnit !== null) {
-      return Math.max(1, parsedUnit);
+    // Always prefer authoritative DB lessonUnitNumber / maxUnitNumber over slug parsing
+    // (e.g. algerian-u13 is Unit 4, NOT Unit 13).
+    if (typeof lessonUnitNumber === "number" && Number.isFinite(lessonUnitNumber)) {
+      return Math.max(1, Math.round(lessonUnitNumber));
     }
     if (typeof maxUnitNumber === "number" && Number.isFinite(maxUnitNumber)) {
       return Math.max(1, Math.round(maxUnitNumber));
     }
+    const parsedUnit =
+      resolveUnitNumberFromId(unitId) ?? resolveUnitNumberFromId(skillId);
     if (parsedUnit !== null) return Math.max(1, parsedUnit);
     return mode === "lesson" ? 1 : undefined;
-  }, [maxUnitNumber, unitId, skillId, mode]);
+  }, [lessonUnitNumber, maxUnitNumber, unitId, skillId, mode]);
 
   const activeAudioText = useMemo(() => {
     if (!current) return undefined;
@@ -271,6 +285,12 @@ export function SessionPlayer({
     setSavingFinish(true);
     setFinishError(null);
     try {
+      // Wait for all in-flight /api/session/answer writes before completing
+      // so server-side reviewLogs and FSRS cards are up to date.
+      if (inFlightAnswersRef.current.size > 0) {
+        await Promise.allSettled(Array.from(inFlightAnswersRef.current));
+      }
+
       const avgMs = responseTimes.length
         ? Math.round(responseTimes.reduce((a, b) => a + b, 0) / responseTimes.length)
         : 0;
@@ -280,11 +300,12 @@ export function SessionPlayer({
       const mins = Math.max(0.15, (Date.now() - sessionStartMs) / 60000);
       const wpm = totalChars > 0 ? Math.round(totalChars / 5 / mins) : null;
       const denominator = Math.max(1, quizTotalCount);
-      const drillResults = Array.from(drillResultsRef.current.values());
 
+      // In-session drills are already persisted via /api/session/answer — do NOT
+      // resend drillResults here or they would be double-scheduled in FSRS.
       const res = await fetch("/api/session/complete", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: withClientTzHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           sessionId: activeSessionId,
           dialectId,
@@ -297,7 +318,6 @@ export function SessionPlayer({
           avgResponseMs: avgMs,
           wpm,
           waveCompletesStage1: waveInfo ? waveInfo.completesSkillStage1 : true,
-          ...(drillResults.length > 0 ? { drillResults } : {}),
         }),
       });
       if (!res.ok) {
@@ -348,7 +368,7 @@ export function SessionPlayer({
         try {
           const res = await aiFetch("/api/session/answer", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: withClientTzHeaders({ "Content-Type": "application/json" }),
             body: JSON.stringify(payload),
           });
           if (res.ok || (res.status >= 400 && res.status < 500)) {
@@ -441,8 +461,7 @@ export function SessionPlayer({
       }
 
       const responseMs = Math.max(250, Date.now() - cardStartTime);
-      const isRetryCard =
-        current.id.endsWith(":retry") || current.reinforcementSource === "remedial_burst";
+      const isRetryCard = isInlineRetryCard(current);
       const submittedCard = current;
       const submittedCardId = submittedCard.id;
       const submittedIndex = currentIndex;
@@ -457,7 +476,11 @@ export function SessionPlayer({
 
       const payload = {
         dialectId,
+        sessionId: activeSessionId,
         lexemeId: submittedCard.lexemeId,
+        ...(submittedCard.cardKind ? { cardKind: submittedCard.cardKind } : {}),
+        ...(submittedCard.cardSubtype ? { cardSubtype: submittedCard.cardSubtype } : {}),
+        ...(submittedCard.cardKey ? { cardKey: submittedCard.cardKey } : {}),
         exerciseKind: effectiveExerciseKind,
         skill: submittedCard.skill,
         userInput,
@@ -490,13 +513,18 @@ export function SessionPlayer({
         if (currentIndex + 1 >= queue.length) void finishSession();
         else setCurrentIndex((i) => i + 1);
 
-        void postAnswerWithRetry(payload).then((res) => {
-          if (!res || !res.ok) {
-            setSaveNotice("Sync delayed — your next card is safe.");
-          } else {
-            setSaveNotice(null);
-          }
-        });
+        const p = postAnswerWithRetry(payload)
+          .then((res) => {
+            if (!res || !res.ok) {
+              setSaveNotice("Sync delayed — your next card is safe.");
+            } else {
+              setSaveNotice(null);
+            }
+          })
+          .finally(() => {
+            inFlightAnswersRef.current.delete(p);
+          });
+        inFlightAnswersRef.current.add(p);
         return;
       }
 
@@ -554,17 +582,6 @@ export function SessionPlayer({
           },
         ]);
         if (!isRetryCard) {
-          const drillPayload = buildDrillResultPayload({
-            exerciseKind: effectiveExerciseKind,
-            refId: submittedCard.lexemeId,
-            fsrsSkill: submittedCard.skill,
-            hintLevelUsed: hintLevel,
-            responseMs,
-            wasCorrect,
-          });
-          if (drillPayload && !drillResultsRef.current.has(drillPayload.cardKey)) {
-            drillResultsRef.current.set(drillPayload.cardKey, drillPayload);
-          }
           setFirstAttempts((prev) => {
             if (prev.has(key)) return prev;
             const next = new Map(prev);
@@ -587,77 +604,82 @@ export function SessionPlayer({
         }
 
         // Persist asynchronously in the background without blocking UI or Continue
-        void postAnswerWithRetry(payload).then(async (res) => {
-          if (!res || !res.ok) {
-            setSaveNotice("Couldn't sync last answer — lesson keeps going.");
-            if (activeCardIdRef.current === submittedCardId && answerTokenRef.current === token) {
-              setFeedback((prev) => (prev ? { ...prev, syncing: false } : prev));
+        const p = postAnswerWithRetry(payload)
+          .then(async (res) => {
+            if (!res || !res.ok) {
+              setSaveNotice("Couldn't sync last answer — lesson keeps going.");
+              if (activeCardIdRef.current === submittedCardId && answerTokenRef.current === token) {
+                setFeedback((prev) => (prev ? { ...prev, syncing: false } : prev));
+              }
+              return;
             }
-            return;
-          }
-          setSaveNotice(null);
-          const data = (await res.json().catch(() => null)) as {
-            wasCorrect?: boolean;
-            verdict?: string;
-            softNote?: string | null;
-            coachingQuotaBlocked?: boolean;
-            diagnosis?: AnswerFeedbackState["diagnosis"];
-            nextDueDays?: number;
-            nextHarakatStage?: number;
-            remedialDrill?: ExerciseItem | null;
-          } | null;
-          if (!data) return;
+            setSaveNotice(null);
+            const data = (await res.json().catch(() => null)) as {
+              wasCorrect?: boolean;
+              verdict?: string;
+              softNote?: string | null;
+              coachingQuotaBlocked?: boolean;
+              diagnosis?: AnswerFeedbackState["diagnosis"];
+              nextDueDays?: number;
+              nextHarakatStage?: number;
+              remedialDrill?: ExerciseItem | null;
+            } | null;
+            if (!data) return;
 
-          const stillOnCard =
-            activeCardIdRef.current === submittedCardId && answerTokenRef.current === token;
+            const stillOnCard =
+              activeCardIdRef.current === submittedCardId && answerTokenRef.current === token;
 
-          if (stillOnCard) {
-            setFeedback((prev) => {
-              if (!prev) return prev;
-              return {
-                ...prev,
-                syncing: false,
-                nextDueDays: data.nextDueDays ?? prev.nextDueDays,
-                nextHarakatStage: data.nextHarakatStage ?? prev.nextHarakatStage,
-                diagnosis: data.diagnosis !== undefined ? data.diagnosis : prev.diagnosis,
-                softNote: data.softNote !== undefined ? data.softNote : prev.softNote,
-                coachingQuotaBlocked: Boolean(data.coachingQuotaBlocked),
-              };
-            });
-          }
-
-          if (data.remedialDrill && !wasCorrect) {
-            const incoming = data.remedialDrill as ExerciseItem;
-            const remedialAllowed =
-              !isIntroStage &&
-              (effectiveMaxUnitNumber === undefined ||
-                incoming.kind !== "morphology_snap" ||
-                isMorphologyDrillAllowedForUnit(
-                  {
-                    drillKind: incoming.morphMeta?.drillKind ?? "suffix_snap",
-                    promptEn: incoming.promptEn ?? "",
-                    stemAr: incoming.morphMeta?.stemAr ?? "",
-                    memoryTip: incoming.memoryTip ?? null,
-                  },
-                  effectiveMaxUnitNumber
-                ));
-            if (remedialAllowed) {
-              setQueue((prev) => {
-                // Avoid adding duplicate remedial drill or exceeding queue cap
-                const withoutRetry = prev.filter((item) => item.id !== `${submittedCardId}:retry`);
-                if (withoutRetry.length >= baseExercises.length + 6) return prev;
-                const insertAt = Math.min(
-                  withoutRetry.length,
-                  Math.max(activeCardIndexRef.current, submittedIndex) + 1
-                );
-                const copy = [...withoutRetry];
-                copy.splice(insertAt, 0, incoming);
-                return copy;
+            if (stillOnCard) {
+              setFeedback((prev) => {
+                if (!prev) return prev;
+                return {
+                  ...prev,
+                  syncing: false,
+                  nextDueDays: data.nextDueDays ?? prev.nextDueDays,
+                  nextHarakatStage: data.nextHarakatStage ?? prev.nextHarakatStage,
+                  diagnosis: data.diagnosis !== undefined ? data.diagnosis : prev.diagnosis,
+                  softNote: data.softNote !== undefined ? data.softNote : prev.softNote,
+                  coachingQuotaBlocked: Boolean(data.coachingQuotaBlocked),
+                };
               });
-              if (stillOnCard) setRemedialAdded(true);
             }
-          }
-        });
+
+            if (data.remedialDrill && !wasCorrect) {
+              const incoming = data.remedialDrill as ExerciseItem;
+              const remedialAllowed =
+                !isIntroStage &&
+                (effectiveMaxUnitNumber === undefined ||
+                  incoming.kind !== "morphology_snap" ||
+                  isMorphologyDrillAllowedForUnit(
+                    {
+                      drillKind: incoming.morphMeta?.drillKind ?? "suffix_snap",
+                      promptEn: incoming.promptEn ?? "",
+                      stemAr: incoming.morphMeta?.stemAr ?? "",
+                      memoryTip: incoming.memoryTip ?? null,
+                    },
+                    effectiveMaxUnitNumber
+                  ));
+              if (remedialAllowed) {
+                setQueue((prev) => {
+                  // Avoid adding duplicate remedial drill or exceeding queue cap
+                  const withoutRetry = prev.filter((item) => item.id !== `${submittedCardId}:retry`);
+                  if (withoutRetry.length >= baseExercises.length + 6) return prev;
+                  const insertAt = Math.min(
+                    withoutRetry.length,
+                    Math.max(activeCardIndexRef.current, submittedIndex) + 1
+                  );
+                  const copy = [...withoutRetry];
+                  copy.splice(insertAt, 0, incoming);
+                  return copy;
+                });
+                if (stillOnCard) setRemedialAdded(true);
+              }
+            }
+          })
+          .finally(() => {
+            inFlightAnswersRef.current.delete(p);
+          });
+        inFlightAnswersRef.current.add(p);
         return;
       }
 
@@ -730,17 +752,6 @@ export function SessionPlayer({
             },
           ]);
           if (!isRetryCard) {
-            const drillPayload = buildDrillResultPayload({
-              exerciseKind: effectiveExerciseKind,
-              refId: submittedCard.lexemeId,
-              fsrsSkill: submittedCard.skill,
-              hintLevelUsed: hintLevel,
-              responseMs,
-              wasCorrect,
-            });
-            if (drillPayload && !drillResultsRef.current.has(drillPayload.cardKey)) {
-              drillResultsRef.current.set(drillPayload.cardKey, drillPayload);
-            }
             setFirstAttempts((prev) => {
               if (prev.has(key)) return prev;
               const next = new Map(prev);
@@ -768,17 +779,6 @@ export function SessionPlayer({
             }
           }
         } else if (wasCorrect) {
-          const drillPayload = buildDrillResultPayload({
-            exerciseKind: effectiveExerciseKind,
-            refId: submittedCard.lexemeId,
-            fsrsSkill: submittedCard.skill,
-            hintLevelUsed: hintLevel,
-            responseMs,
-            wasCorrect: true,
-          });
-          if (drillPayload) {
-            drillResultsRef.current.set(drillPayload.cardKey, drillPayload);
-          }
           // Semantic override flips first-attempt score and cancels queued retry
           setFirstAttempts((prev) => {
             const next = new Map(prev);
@@ -810,6 +810,8 @@ export function SessionPlayer({
       cliticAssignments,
       typedInput,
       cardStartTime,
+      activeSessionId,
+      isInlineRetryCard,
       dialectId,
       pack.features.hasArabizi,
       arabicInputScript,
@@ -983,9 +985,7 @@ export function SessionPlayer({
   );
   const coreQuizTotal = Math.max(0, baseExercises.length - baseTeachTotal);
   const extraRetryCount = Math.max(0, queue.length - baseExercises.length);
-  const isCurrentRetry = Boolean(
-    current?.id.endsWith(":retry") || current?.reinforcementSource === "remedial_burst"
-  );
+  const isCurrentRetry = isInlineRetryCard(current);
   const teachPosition =
     current?.kind === "teach_card"
       ? queue.slice(0, currentIndex + 1).filter((e) => e.kind === "teach_card").length
@@ -996,19 +996,12 @@ export function SessionPlayer({
           coreQuizTotal || 1,
           queue
             .slice(0, currentIndex + 1)
-            .filter(
-              (e) =>
-                e.kind !== "teach_card" &&
-                !e.id.endsWith(":retry") &&
-                e.reinforcementSource !== "remedial_burst"
-            ).length
+            .filter((e) => e.kind !== "teach_card" && !isInlineRetryCard(e)).length
         )
       : 0;
-  const coreCompletedCount =
-    queue
-      .slice(0, currentIndex + (feedback ? 1 : 0))
-      .filter((e) => !e.id.endsWith(":retry") && e.reinforcementSource !== "remedial_burst")
-      .length;
+  const coreCompletedCount = queue
+    .slice(0, currentIndex + (feedback ? 1 : 0))
+    .filter((e) => !isInlineRetryCard(e)).length;
   const progressPct = baseExercises.length
     ? Math.min(100, Math.round((coreCompletedCount / baseExercises.length) * 100))
     : 0;

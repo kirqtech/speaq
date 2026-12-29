@@ -4,7 +4,8 @@ import { and, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getSessionUser } from "@/lib/auth";
 import { getPackForTrack, trackIdSchema } from "@/lib/languages/registry";
-import { todayIsoDate } from "@/lib/ai/models";
+import { resolveRequestIsoDate } from "@/lib/date";
+import { checkRateLimit } from "@/lib/rate-limit";
 import {
   evaluatePlacementSkillResults,
   getStagePassThreshold,
@@ -28,13 +29,13 @@ import {
 const completeSchema = z.object({
   sessionId: z.string().uuid().nullable().optional(),
   dialectId: trackIdSchema,
-  mode: z.string(),
-  skillId: z.string().nullable().optional(),
-  unitId: z.string().nullable().optional(),
+  mode: z.string().min(1).max(40),
+  skillId: z.string().max(141).nullable().optional(),
+  unitId: z.string().max(141).nullable().optional(),
   stageNumber: z.number().int().min(1).max(6).optional(),
-  cardsSeen: z.number().int().min(0),
-  cardsCorrect: z.number().int().min(0),
-  avgResponseMs: z.number().int().min(0).default(0),
+  cardsSeen: z.number().int().min(0).max(500),
+  cardsCorrect: z.number().int().min(0).max(500),
+  avgResponseMs: z.number().int().min(0).max(300000).default(0),
   wpm: z.number().min(0).max(400).nullable().optional(),
   /** False when a Stage 1 micro-wave finished but more waves remain in the skill */
   waveCompletesStage1: z.boolean().optional(),
@@ -42,8 +43,8 @@ const completeSchema = z.object({
   attempts: z
     .array(
       z.object({
-        skillId: z.string().nullable().optional(),
-        lexemeId: z.string().nullable().optional(),
+        skillId: z.string().max(141).nullable().optional(),
+        lexemeId: z.string().max(141).nullable().optional(),
         cardKind: fsrsCardKindSchema.optional(),
         cardSubtype: z.string().min(1).max(40).optional(),
         cardKey: fsrsCardKeySchema.optional(),
@@ -52,8 +53,9 @@ const completeSchema = z.object({
         wasCorrect: z.boolean(),
       })
     )
+    .max(100)
     .optional(),
-  /** Optional non-lexeme drill/pattern/scenario results to schedule atomically in FSRS. */
+  /** Optional non-lexeme drill/pattern/scenario results to schedule atomically in FSRS (standalone ScenarioPlayer). */
   drillResults: z
     .array(
       z.object({
@@ -77,13 +79,34 @@ export async function POST(req: Request) {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const body = await req.json();
+    const rl = checkRateLimit(`session:complete:${user.id}`, { max: 40, windowMs: 60_000 });
+    if (!rl.ok) {
+      return NextResponse.json(
+        { error: "Too many session completions. Please wait a moment." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+    }
     const parsed = completeSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "Invalid completion payload." }, { status: 400 });
     }
 
     const p = parsed.data;
+
+    // Require a valid unclaimed sessionId for lesson and placement completions.
+    if ((p.mode === "lesson" || p.mode === "placement") && !p.sessionId) {
+      return NextResponse.json(
+        { error: "A valid sessionId is required to complete a lesson or placement session." },
+        { status: 400 }
+      );
+    }
 
     // Validate any explicit non-lexeme drillResults up front before touching the DB.
     const resolvedDrills: Array<{
@@ -125,11 +148,14 @@ export async function POST(req: Request) {
       }
     }
 
-    const requiredAccuracyPct = getStagePassThreshold(p.stageNumber ?? 1, p.mode);
     const db = getDb();
 
     let existingSession: {
       id: string;
+      dialectId: string;
+      mode: string;
+      skillId: string | null;
+      stageNumber: number | null;
       startedAt: Date;
       completedAt: Date | null;
       accuracyPct: number;
@@ -140,6 +166,10 @@ export async function POST(req: Request) {
       const [found] = await db
         .select({
           id: schema.learningSessions.id,
+          dialectId: schema.learningSessions.dialectId,
+          mode: schema.learningSessions.mode,
+          skillId: schema.learningSessions.skillId,
+          stageNumber: schema.learningSessions.stageNumber,
           startedAt: schema.learningSessions.startedAt,
           completedAt: schema.learningSessions.completedAt,
           accuracyPct: schema.learningSessions.accuracyPct,
@@ -159,12 +189,16 @@ export async function POST(req: Request) {
       }
       if (found.completedAt) {
         const savedAccuracyPct = Math.round(found.accuracyPct ?? 0);
+        const savedRequired = getStagePassThreshold(
+          found.stageNumber ?? p.stageNumber ?? 1,
+          found.mode ?? p.mode
+        );
         return NextResponse.json({
           ok: true,
           alreadyCompleted: true,
           accuracyPct: savedAccuracyPct,
-          requiredAccuracyPct,
-          passed: savedAccuracyPct >= requiredAccuracyPct,
+          requiredAccuracyPct: savedRequired,
+          passed: savedAccuracyPct >= savedRequired,
           skillUnlocked: false,
           waveSavedOnly: false,
         });
@@ -172,12 +206,27 @@ export async function POST(req: Request) {
       existingSession = found;
     }
 
+    // Derive authoritative session metadata from learning_sessions when available
+    // instead of blindly trusting client-supplied mode/skillId/stageNumber/unitId.
+    const effectiveMode = existingSession?.mode ?? p.mode;
+    const effectiveDialectId = (existingSession?.dialectId ?? p.dialectId) as typeof p.dialectId;
+    const effectiveSkillId = existingSession ? existingSession.skillId : (p.skillId ?? null);
+    const effectiveStageNumber = existingSession?.stageNumber ?? p.stageNumber ?? 1;
+    const planUnitId = (
+      existingSession?.summary as
+        | { placementPlan?: { unitId?: string } }
+        | null
+        | undefined
+    )?.placementPlan?.unitId;
+    const effectiveUnitId = planUnitId ?? p.unitId ?? null;
+    const requiredAccuracyPct = getStagePassThreshold(effectiveStageNumber, effectiveMode);
+
     let effectiveCardsSeen = p.cardsSeen;
     let effectiveCardsCorrect = Math.min(p.cardsCorrect, p.cardsSeen);
 
     // For lesson sessions, derive/bound counts against server reviewLogs when present
     // so clients cannot arbitrarily forge completion accuracy.
-    if (p.mode === "lesson" && existingSession) {
+    if (effectiveMode === "lesson" && existingSession) {
       const lessonLogs = await db
         .select({
           wasCorrect: schema.reviewLogs.wasCorrect,
@@ -187,7 +236,7 @@ export async function POST(req: Request) {
         .where(
           and(
             eq(schema.reviewLogs.userId, user.id),
-            eq(schema.reviewLogs.dialectId, p.dialectId),
+            eq(schema.reviewLogs.dialectId, effectiveDialectId),
             gte(schema.reviewLogs.createdAt, existingSession.startedAt)
           )
         );
@@ -275,8 +324,8 @@ export async function POST(req: Request) {
       seededLexemeCount: number;
     } | null = null;
 
-    if (p.mode === "lesson" && p.skillId && passed) {
-      const completedStage = p.stageNumber ?? 1;
+    if (effectiveMode === "lesson" && effectiveSkillId && passed) {
+      const completedStage = effectiveStageNumber;
       // Multi-wave Stage 1: don't unlock Stage 2 until ALL words in the skill have been introduced!
       if (completedStage === 1 && p.waveCompletesStage1 === false) {
         waveSavedOnly = true;
@@ -284,73 +333,71 @@ export async function POST(req: Request) {
         const [skill] = await db
           .select()
           .from(schema.skills)
-          .where(eq(schema.skills.id, p.skillId))
+          .where(eq(schema.skills.id, effectiveSkillId))
           .limit(1);
 
         if (skill) {
           const effectiveStageCount = Math.max(1, skill.stageCount);
           const [existing] = await db
-            .select()
+            .select({ stageCompleted: schema.userSkillProgress.stageCompleted })
             .from(schema.userSkillProgress)
             .where(
               and(
                 eq(schema.userSkillProgress.userId, user.id),
-                eq(schema.userSkillProgress.skillId, p.skillId)
+                eq(schema.userSkillProgress.skillId, effectiveSkillId)
               )
             )
             .limit(1);
 
-          // Server-side guard: prevent jumping past nextStage without clearing previous stage
           const currentCompleted = existing?.stageCompleted ?? 0;
-          const canAdvance = completedStage <= currentCompleted + 1 || Boolean(existing?.testedOut);
-          const nextStageCompleted = canAdvance
-            ? Math.min(effectiveStageCount, Math.max(currentCompleted, completedStage))
-            : currentCompleted;
-
-          const crownLevel =
-            nextStageCompleted >= effectiveStageCount
+          const initialStage = completedStage <= 1 ? Math.min(effectiveStageCount, completedStage) : 0;
+          const initialCrown =
+            initialStage >= effectiveStageCount
               ? 3
-              : nextStageCompleted >= 3
+              : initialStage >= 3
                 ? 2
-                : nextStageCompleted >= 1
+                : initialStage >= 1
                   ? 1
                   : 0;
-          const bestAccuracy = Math.max(existing?.bestAccuracy ?? 0, accuracyPct);
+          const nextStageExpr = sql<number>`CASE WHEN ${completedStage} <= ${schema.userSkillProgress.stageCompleted} + 1 OR ${schema.userSkillProgress.testedOut} THEN LEAST(${effectiveStageCount}, GREATEST(${schema.userSkillProgress.stageCompleted}, ${completedStage})) ELSE ${schema.userSkillProgress.stageCompleted} END`;
 
-          if (existing) {
-            await db
-              .update(schema.userSkillProgress)
-              .set({
-                stageCompleted: nextStageCompleted,
-                bestAccuracy,
-                crownLevel,
-                lastPracticedAt: new Date(),
-              })
-              .where(eq(schema.userSkillProgress.id, existing.id));
-          } else {
-            await db.insert(schema.userSkillProgress).values({
+          // Atomic upsert eliminates 23505 races on concurrent lesson completions.
+          const [upserted] = await db
+            .insert(schema.userSkillProgress)
+            .values({
               userId: user.id,
-              skillId: p.skillId,
-              dialectId: p.dialectId,
-              stageCompleted: nextStageCompleted,
-              bestAccuracy,
-              crownLevel,
+              skillId: effectiveSkillId,
+              dialectId: effectiveDialectId,
+              stageCompleted: initialStage,
+              bestAccuracy: accuracyPct,
+              crownLevel: initialCrown,
               lastPracticedAt: new Date(),
-            });
-          }
-          skillUnlocked = nextStageCompleted > currentCompleted;
+            })
+            .onConflictDoUpdate({
+              target: [schema.userSkillProgress.userId, schema.userSkillProgress.skillId],
+              set: {
+                stageCompleted: nextStageExpr,
+                bestAccuracy: sql`GREATEST(${schema.userSkillProgress.bestAccuracy}, ${accuracyPct})`,
+                crownLevel: sql`CASE WHEN (${nextStageExpr}) >= ${effectiveStageCount} THEN 3 WHEN (${nextStageExpr}) >= 3 THEN 2 WHEN (${nextStageExpr}) >= 1 THEN 1 ELSE 0 END`,
+                lastPracticedAt: new Date(),
+              },
+            })
+            .returning({ stageCompleted: schema.userSkillProgress.stageCompleted });
+
+          const persistedStage = upserted?.stageCompleted ?? currentCompleted;
+          skillUnlocked = persistedStage > currentCompleted;
         }
       }
     }
 
     // Per-skill Test-Out credit & honest FSRS seeding (never mark untested/failed skills done!)
-    if (p.mode === "placement" && p.unitId) {
+    if (effectiveMode === "placement" && effectiveUnitId) {
       const [unitSkills, unitLexemes] = await Promise.all([
-        db.select().from(schema.skills).where(eq(schema.skills.unitId, p.unitId)),
+        db.select().from(schema.skills).where(eq(schema.skills.unitId, effectiveUnitId)),
         db
           .select({ id: schema.lexemes.id, skillId: schema.lexemes.skillId })
           .from(schema.lexemes)
-          .where(eq(schema.lexemes.unitId, p.unitId)),
+          .where(eq(schema.lexemes.unitId, effectiveUnitId)),
       ]);
 
       const unitLexemeIds = new Set(unitLexemes.map((l) => l.id));
@@ -369,7 +416,7 @@ export async function POST(req: Request) {
           | undefined
       )?.placementPlan;
       const planLexemeToSkill = new Map<string, string | null>();
-      if (rawPlan?.items && (!rawPlan.unitId || rawPlan.unitId === p.unitId)) {
+      if (rawPlan?.items && (!rawPlan.unitId || rawPlan.unitId === effectiveUnitId)) {
         for (const item of rawPlan.items) {
           if (item.lexemeId && !planLexemeToSkill.has(item.lexemeId)) {
             planLexemeToSkill.set(item.lexemeId, item.skillId ?? null);
@@ -379,7 +426,7 @@ export async function POST(req: Request) {
 
       let attempts: PlacementAttempt[] = [];
       const testedSkillsByLexeme = new Map<string, Set<FSRSCardSkill>>();
-      const pack = getPackForTrack(p.dialectId);
+      const pack = getPackForTrack(effectiveDialectId);
       const allowReadingPlain = pack.features.hasHarakatFading;
 
       const recordTestedSkill = (lexemeId: string | null | undefined, fsrsSkill: string | null | undefined) => {
@@ -413,12 +460,12 @@ export async function POST(req: Request) {
             sessionRow?.startedAt
               ? and(
                   eq(schema.reviewLogs.userId, user.id),
-                  eq(schema.reviewLogs.dialectId, p.dialectId),
+                  eq(schema.reviewLogs.dialectId, effectiveDialectId),
                   gte(schema.reviewLogs.createdAt, sessionRow.startedAt)
                 )
               : and(
                   eq(schema.reviewLogs.userId, user.id),
-                  eq(schema.reviewLogs.dialectId, p.dialectId)
+                  eq(schema.reviewLogs.dialectId, effectiveDialectId)
                 )
           );
 
@@ -568,48 +615,63 @@ export async function POST(req: Request) {
     let drillsScheduled = 0;
     if (resolvedDrills.length > 0) {
       const now = new Date();
+      // Deduplicate by (cardKey, skill) so a single bulk ON CONFLICT upsert never hits row twice (21000).
+      const dedupedByKeySkill = new Map<string, (typeof resolvedDrills)[number]>();
       for (const drill of resolvedDrills) {
         const cardCols = toPolymorphicCardColumns(drill.cardRef);
-        const [existing] = await db
-          .select({
-            id: schema.userFsrsCards.id,
-            reps: schema.userFsrsCards.reps,
-            rawCard: schema.userFsrsCards.rawCard,
-            harakatStage: schema.userFsrsCards.harakatStage,
-            correctStreak: schema.userFsrsCards.correctStreak,
-            totalCorrect: schema.userFsrsCards.totalCorrect,
-            totalWrong: schema.userFsrsCards.totalWrong,
-          })
-          .from(schema.userFsrsCards)
-          .where(
-            and(
-              eq(schema.userFsrsCards.userId, user.id),
-              eq(schema.userFsrsCards.dialectId, p.dialectId),
-              eq(schema.userFsrsCards.cardKey, cardCols.cardKey),
-              eq(schema.userFsrsCards.skill, drill.skill)
-            )
+        dedupedByKeySkill.set(`${cardCols.cardKey}:${drill.skill}`, drill);
+      }
+      const dedupedDrills = Array.from(dedupedByKeySkill.values());
+      const uniqueCardKeys = Array.from(
+        new Set(dedupedDrills.map((d) => toPolymorphicCardColumns(d.cardRef).cardKey))
+      );
+
+      // Batched read via inArray eliminates per-drill N+1 SELECTs.
+      const existingRows = await db
+        .select({
+          id: schema.userFsrsCards.id,
+          cardKey: schema.userFsrsCards.cardKey,
+          skill: schema.userFsrsCards.skill,
+          reps: schema.userFsrsCards.reps,
+          rawCard: schema.userFsrsCards.rawCard,
+          harakatStage: schema.userFsrsCards.harakatStage,
+          correctStreak: schema.userFsrsCards.correctStreak,
+          totalCorrect: schema.userFsrsCards.totalCorrect,
+          totalWrong: schema.userFsrsCards.totalWrong,
+        })
+        .from(schema.userFsrsCards)
+        .where(
+          and(
+            eq(schema.userFsrsCards.userId, user.id),
+            eq(schema.userFsrsCards.dialectId, effectiveDialectId),
+            inArray(schema.userFsrsCards.cardKey, uniqueCardKeys)
           )
-          .limit(1);
+        );
+      const existingByKeySkill = new Map(
+        existingRows.map((row) => [`${row.cardKey}:${row.skill}`, row])
+      );
 
-        const grade = computeEffectiveFsrsRating({
-          wasCorrect: drill.wasCorrect,
-          hintLevel: drill.hintLevelUsed,
-          responseMs: drill.responseMs,
-          reps: existing?.reps ?? 0,
-        });
-        const cleanCorrect = drill.wasCorrect && drill.hintLevelUsed < 3;
-        const fsrsResult = await scheduleFsrsReview({
-          existingRawCard: existing?.reps ? existing.rawCard ?? null : null,
-          previousHarakatStage: existing?.harakatStage ?? 0,
-          grade,
-          now,
-        });
+      const upsertRows = await Promise.all(
+        dedupedDrills.map(async (drill) => {
+          const cardCols = toPolymorphicCardColumns(drill.cardRef);
+          const existing = existingByKeySkill.get(`${cardCols.cardKey}:${drill.skill}`);
+          const grade = computeEffectiveFsrsRating({
+            wasCorrect: drill.wasCorrect,
+            hintLevel: drill.hintLevelUsed,
+            responseMs: drill.responseMs,
+            reps: existing?.reps ?? 0,
+          });
+          const cleanCorrect = drill.wasCorrect && drill.hintLevelUsed < 3;
+          const fsrsResult = await scheduleFsrsReview({
+            existingRawCard: existing?.reps ? existing.rawCard ?? null : null,
+            previousHarakatStage: existing?.harakatStage ?? 0,
+            grade,
+            now,
+          });
 
-        await db
-          .insert(schema.userFsrsCards)
-          .values({
+          return {
             userId: user.id,
-            dialectId: p.dialectId,
+            dialectId: effectiveDialectId,
             lexemeId: null,
             cardKind: cardCols.cardKind,
             cardKey: cardCols.cardKey,
@@ -629,7 +691,14 @@ export async function POST(req: Request) {
             totalCorrect: (existing?.totalCorrect ?? 0) + (cleanCorrect ? 1 : 0),
             totalWrong: (existing?.totalWrong ?? 0) + (cleanCorrect ? 0 : 1),
             rawCard: fsrsResult.rawCard,
-          })
+          };
+        })
+      );
+
+      if (upsertRows.length > 0) {
+        await db
+          .insert(schema.userFsrsCards)
+          .values(upsertRows)
           .onConflictDoUpdate({
             target: [
               schema.userFsrsCards.userId,
@@ -638,27 +707,25 @@ export async function POST(req: Request) {
               schema.userFsrsCards.skill,
             ],
             set: {
-              cardKind: cardCols.cardKind,
-              state: fsrsResult.state,
-              dueAt: fsrsResult.dueAt,
-              stability: fsrsResult.stability,
-              difficulty: fsrsResult.difficulty,
-              elapsedDays: fsrsResult.elapsedDays,
-              scheduledDays: fsrsResult.scheduledDays,
-              learningSteps: fsrsResult.learningSteps,
-              reps: fsrsResult.reps,
-              lapses: fsrsResult.lapses,
-              lastReviewAt: fsrsResult.lastReviewAt,
-              harakatStage: fsrsResult.harakatStage,
-              correctStreak: cleanCorrect
-                ? sql`${schema.userFsrsCards.correctStreak} + 1`
-                : 0,
-              totalCorrect: sql`${schema.userFsrsCards.totalCorrect} + ${cleanCorrect ? 1 : 0}`,
-              totalWrong: sql`${schema.userFsrsCards.totalWrong} + ${cleanCorrect ? 0 : 1}`,
-              rawCard: fsrsResult.rawCard,
+              cardKind: sql`excluded.card_kind`,
+              state: sql`excluded.state`,
+              dueAt: sql`excluded.due_at`,
+              stability: sql`excluded.stability`,
+              difficulty: sql`excluded.difficulty`,
+              elapsedDays: sql`excluded.elapsed_days`,
+              scheduledDays: sql`excluded.scheduled_days`,
+              learningSteps: sql`excluded.learning_steps`,
+              reps: sql`excluded.reps`,
+              lapses: sql`excluded.lapses`,
+              lastReviewAt: sql`excluded.last_review_at`,
+              harakatStage: sql`excluded.harakat_stage`,
+              correctStreak: sql`excluded.correct_streak`,
+              totalCorrect: sql`excluded.total_correct`,
+              totalWrong: sql`excluded.total_wrong`,
+              rawCard: sql`excluded.raw_card`,
             },
           });
-        drillsScheduled += 1;
+        drillsScheduled = upsertRows.length;
       }
     }
 
@@ -666,8 +733,8 @@ export async function POST(req: Request) {
       .insert(schema.dailyActivity)
       .values({
         userId: user.id,
-        dialectId: p.dialectId,
-        date: todayIsoDate(),
+        dialectId: effectiveDialectId,
+        date: resolveRequestIsoDate(req),
         lessonsCompleted: finalPassed ? 1 : 0,
       })
       .onConflictDoUpdate({

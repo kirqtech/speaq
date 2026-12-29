@@ -5,7 +5,12 @@ import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
 import { resolveGeminiKey } from "@/lib/ai/byok";
 import { getQuotaStatus } from "@/lib/ai/models";
 import { friendlyErrorTag } from "@/lib/copy";
-import { addIsoDays, computeCurrentStreak, resolveLocalIsoDate } from "@/lib/date";
+import {
+  addIsoDays,
+  computeCurrentStreak,
+  extractRequestTimeZone,
+  resolveLocalIsoDate,
+} from "@/lib/date";
 import { getPackForTrack, resolveTrackId } from "@/lib/languages/registry";
 import {
   computeAxisReadiness,
@@ -204,7 +209,7 @@ export async function GET(req: Request) {
 
     const db = getDb();
     const today = new Date();
-    const tzParam = searchParams.get("tz") ?? searchParams.get("tzOffset");
+    const tzParam = extractRequestTimeZone(req);
     const todayIso = resolveLocalIsoDate(today, tzParam);
     const start84 = addIsoDays(todayIso, -83);
     const start14 = addIsoDays(todayIso, -13);
@@ -504,7 +509,7 @@ export async function GET(req: Request) {
         .where(eq(schema.morphologyDrills.dialectId, dialectId)),
       db
         .select({
-          completed: sql<number>`count(distinct ${schema.reviewLogs.lexemeId})::int`,
+          completed: sql<number>`count(distinct coalesce(${schema.reviewLogs.cardKey}, ${schema.reviewLogs.lexemeId}))::int`,
         })
         .from(schema.reviewLogs)
         .where(

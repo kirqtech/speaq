@@ -82,6 +82,9 @@ export interface CurriculumPayload {
     passageCount?: number;
     contrastCount: number;
     dueCount: number;
+    dueLexemeCount?: number;
+    dueNonLexemeCount?: number;
+    dueCardCount?: number;
     recentMistakesCount: number;
     activeErrorTagsCount?: number;
     seenCount: number;
