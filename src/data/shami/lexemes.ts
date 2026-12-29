@@ -1188,7 +1188,7 @@ const CORE_SHAMI_LEXEMES: LexemeInsert[] = [
   }),
   L({
     id: "shami-l200", unitId: "shami-u06", skillId: "shami-u06-s4", kind: "chunk",
-    ar: "عَايِش بـ", tr: ["3aayish b", "3ayesh b", "aayish b"], en: "living in (f: 3aayshe b)", de: "wohnhaft in", pos: "participle", gender: "m",
+    ar: "عَايِش بِـ", tr: ["3aayish b", "3ayesh b", "aayish b"], en: "living in (f: 3aayshe b)", de: "wohnhaft in", pos: "participle", gender: "m",
     exAr: "أَنَا عَايِش بْعَمَّان هَلَّق.", exTr: "ana 3aayish b3ammaan halla2.", exEn: "I'm living in Amman right now.", rank: 200,
   }),
   L({
@@ -1419,7 +1419,7 @@ const CORE_SHAMI_LEXEMES: LexemeInsert[] = [
     id: "shami-l242", unitId: "shami-u08", skillId: "shami-u08-s1", kind: "word",
     ar: "فْهِمْت", tr: ["fhimt", "fhemt", "fihimt"], en: "I understood / got it!", de: "ich habe verstanden", pos: "verb", root: "ف-ه-م", grammarTag: "past-regular",
     notes: "Also the crisp standalone reaction 'got it!'.",
-    exAr: "آه، فْهِمْت عَلِيك هَلَّق!", exTr: "aah, fhimt 3aleek halla2!", exEn: "Oh, I get you now!", rank: 242,
+    exAr: "آهْ، فْهِمْت عَلِيك هَلَّق!", exTr: "aah, fhimt 3aleek halla2!", exEn: "Oh, I get you now!", rank: 242,
   }),
   L({
     id: "shami-l243", unitId: "shami-u08", skillId: "shami-u08-s1", kind: "word",
@@ -1434,7 +1434,7 @@ const CORE_SHAMI_LEXEMES: LexemeInsert[] = [
   L({
     id: "shami-l245", unitId: "shami-u08", skillId: "shami-u08-s1", kind: "word",
     ar: "كَتَبْت", tr: ["katabt", "katabet", "ktabt"], en: "I wrote / texted", de: "ich habe geschrieben", pos: "verb", root: "ك-ت-ب", grammarTag: "past-regular",
-    exAr: "كَتَبْتْلَك رِسَالِة عَ الْوَاتْس آب.", exTr: "katabtlak risaale 3al-waats aab.", exEn: "I wrote you a message on WhatsApp.", rank: 245,
+    exAr: "كَتَبْتْلَك رِسَالِة عَ الْوَاتْس آبْ.", exTr: "katabtlak risaale 3al-waats aab.", exEn: "I wrote you a message on WhatsApp.", rank: 245,
   }),
   L({
     id: "shami-l246", unitId: "shami-u08", skillId: "shami-u08-s1", kind: "word",
@@ -1836,7 +1836,7 @@ const CORE_SHAMI_LEXEMES: LexemeInsert[] = [
   L({
     id: "shami-l319", unitId: "shami-u10", skillId: "shami-u10-s2", kind: "word",
     ar: "بِيِنَاسِبْنِي", tr: ["bynaasibni", "binasebni", "byinasibni"], en: "it suits me / works for me", de: "das passt mir gut", pos: "verb",
-    exAr: "آه، بَعْد بُكْرَا بِيِنَاسِبْنِي كْتِير!", exTr: "aah, ba3d bukra bynaasibni kteer!", exEn: "Yeah, the day after tomorrow works great for me!", rank: 319,
+    exAr: "آهْ، بَعْد بُكْرَا بِيِنَاسِبْنِي كْتِير!", exTr: "aah, ba3d bukra bynaasibni kteer!", exEn: "Yeah, the day after tomorrow works great for me!", rank: 319,
   }),
   L({
     id: "shami-l320", unitId: "shami-u10", skillId: "shami-u10-s2", kind: "word",

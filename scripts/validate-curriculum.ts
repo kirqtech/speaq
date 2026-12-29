@@ -207,6 +207,7 @@ const ARABIC_LETTERS_ONLY_RE = /[\u0621-\u064A]/g;
 
 const errors: Issue[] = [];
 const warnings: Issue[] = [];
+const info: Issue[] = [];
 
 function addError(scope: string, rule: string, itemId: string, message: string): void {
   errors.push({ scope, rule, itemId, message });
@@ -214,6 +215,10 @@ function addError(scope: string, rule: string, itemId: string, message: string):
 
 function addWarning(scope: string, rule: string, itemId: string, message: string): void {
   warnings.push({ scope, rule, itemId, message });
+}
+
+function addInfo(scope: string, rule: string, itemId: string, message: string): void {
+  info.push({ scope, rule, itemId, message });
 }
 
 function isNonEmpty(value: unknown): value is string {
@@ -284,7 +289,7 @@ function checkFushaLeaks(params: {
     const metaKey = metaQuotePrefix ? `${metaQuotePrefix}:${marker}` : null;
     const metaReason = metaKey ? META_FUSHA_QUOTE_ALLOWLIST.get(metaKey) : undefined;
     if (metaReason) {
-      addWarning(
+      addInfo(
         scope,
         "fusha_meta_quote",
         itemId,
@@ -1968,6 +1973,7 @@ async function main(): Promise<void> {
       scenarioCoverage,
       clozeCoverage,
       scenarioBalance,
+      info,
       warnings,
       errors,
     };
@@ -2042,6 +2048,9 @@ async function main(): Promise<void> {
     }
   }
 
+  if (info.length > 0) {
+    formatIssueList("INFO (allowlisted)", info, 40);
+  }
   formatIssueList("WARNINGS", warnings, 40);
   formatIssueList("ERRORS", errors, 80);
 

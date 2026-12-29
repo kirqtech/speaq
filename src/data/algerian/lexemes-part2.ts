@@ -377,7 +377,7 @@ export const ALGERIAN_LEXEMES_PART2: RawLexeme[] = [
   {
     skill: "algerian-u08-s4", kind: "sentence", ar: "وَاش دَرْت الْبَارَح", tr: ["wach dert lbare7", "wach dart lbare7", "wash dert lbare7"],
     en: "what did you do yesterday?", de: "was hast du gestern gemacht?", pos: "sentence",
-    exAr: "آه خُويَا، وَاش دَرْت الْبَارَح فِي الْعْشِيَّة؟", exTr: "ah khouya, wach dert lbare7 f l3chiya?", exEn: "Hey bro, what did you do yesterday evening?"
+    exAr: "آهْ خُويَا، وَاش دَرْت الْبَارَح فِي الْعْشِيَّة؟", exTr: "ah khouya, wach dert lbare7 f l3chiya?", exEn: "Hey bro, what did you do yesterday evening?"
   },
   {
     skill: "algerian-u08-s4", kind: "chunk", ar: "الْبَارَح فِي اللِّيل", tr: ["lbare7 f llil", "lbareh f llil", "elbare7 fellil"],
@@ -1055,7 +1055,7 @@ export const ALGERIAN_LEXEMES_PART2: RawLexeme[] = [
   {
     skill: "algerian-u11-s4", kind: "phrase", ar: "هَذِي هِيَ", tr: ["hadi hiya", "hadi hia", "hadi hya"],
     en: "that's it / that's the one / exactly!", de: "genau das! / so ist es!", pos: "phrase",
-    exAr: "آه هَذِي هِيَ الْبْلَاصَة الِّي قُلْتْلَك عَلِيهَا!", exTr: "ah hadi hiya lblaSa lli 9oultlek 3liha!", exEn: "Oh that's the exact place I told you about!"
+    exAr: "آهْ هَذِي هِيَ الْبْلَاصَة الِّي قُلْتْلَك عَلِيهَا!", exTr: "ah hadi hiya lblaSa lli 9oultlek 3liha!", exEn: "Oh that's the exact place I told you about!"
   },
   {
     skill: "algerian-u11-s4", kind: "sentence", ar: "مَا عَنْدْهَا مَعْنَى", tr: ["ma 3andha ma3na", "ma3andha ma3na", "ma andha mana"],
