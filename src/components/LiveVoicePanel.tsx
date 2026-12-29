@@ -34,6 +34,8 @@ import { aiFetch, getStoredByokKey } from "@/lib/ai/client";
 import { friendlyErrorTag } from "@/lib/copy";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
+import { hasRtlScript, sanitizeLiveTranscriptText } from "@/lib/ai/live-voice-transcript";
+import { splitScriptSegments } from "@/lib/bidi";
 import { isNonLatinTrack, transliterateLiveText } from "@/lib/transliteration/live";
 import { BidiText } from "./BidiText";
 import { ClickableArabic } from "./ClickableArabic";
@@ -493,6 +495,7 @@ type TranscriptLine = {
   id: number;
   speaker: "you" | "partner" | "system";
   text: string;
+  rawText?: string;
   tsMs: number;
   active: boolean;
 };
@@ -980,6 +983,7 @@ export function LiveVoicePanel({
   const intentionalCloseRef = useRef(false);
   const connectGenRef = useRef(0);
   const lineIdRef = useRef(1);
+  const sawOutputTranscriptionInTurnRef = useRef(false);
   const callStartMsRef = useRef(0);
   const callTimerRef = useRef<number | null>(null);
   const transcriptRef = useRef<TranscriptLine[]>([]);
@@ -1437,6 +1441,7 @@ export function LiveVoicePanel({
       debriefAbortRef.current?.abort();
       debriefAbortRef.current = null;
       teardownMedia();
+      sawOutputTranscriptionInTurnRef.current = false;
       transcriptRef.current = [];
       callMetaRef.current = null;
       lastDebriefInputRef.current = null;
@@ -1553,23 +1558,49 @@ export function LiveVoicePanel({
   const appendTranscriptChunk = useCallback(
     (speaker: "you" | "partner", chunk: string, finished?: boolean) => {
       if (!chunk) return;
+      const trackId = prevDialectRef.current;
+      const isUser = speaker === "you";
       const prev = transcriptRef.current;
       const last = prev[prev.length - 1];
       let next: TranscriptLine[];
       if (last && last.speaker === speaker && last.active) {
+        const rawText = (last.rawText ?? last.text) + chunk;
+        const text = sanitizeLiveTranscriptText(rawText, {
+          trackId,
+          streaming: !finished,
+          isUser,
+        });
         const updated: TranscriptLine = {
           ...last,
-          text: last.text + chunk,
+          text,
+          rawText,
           active: !finished,
         };
         next = [...prev.slice(0, -1), updated];
       } else {
-        const closed = prev.map((line) => (line.active ? { ...line, active: false } : line));
+        const closed = prev.map((line) => {
+          if (!line.active) return line;
+          const clean =
+            line.speaker === "system"
+              ? line.text
+              : sanitizeLiveTranscriptText(line.rawText ?? line.text, {
+                  trackId,
+                  streaming: false,
+                  isUser: line.speaker === "you",
+                });
+          return { ...line, text: clean, active: false };
+        });
         const tsMs = callStartMsRef.current > 0 ? Math.max(0, Date.now() - callStartMsRef.current) : 0;
+        const text = sanitizeLiveTranscriptText(chunk, {
+          trackId,
+          streaming: !finished,
+          isUser,
+        });
         const nextLine: TranscriptLine = {
           id: lineIdRef.current++,
           speaker,
-          text: chunk,
+          text,
+          rawText: chunk,
           tsMs,
           active: !finished,
         };
@@ -1582,10 +1613,20 @@ export function LiveVoicePanel({
   );
 
   const finalizeSpeakerLine = useCallback((speaker?: "you" | "partner") => {
+    const trackId = prevDialectRef.current;
     const prev = transcriptRef.current;
-    const next = prev.map((line) =>
-      line.active && (!speaker || line.speaker === speaker) ? { ...line, active: false } : line
-    );
+    const next = prev.map((line) => {
+      if (!line.active || (speaker && line.speaker !== speaker)) return line;
+      const clean =
+        line.speaker === "system"
+          ? line.text
+          : sanitizeLiveTranscriptText(line.rawText ?? line.text, {
+              trackId,
+              streaming: false,
+              isUser: line.speaker === "you",
+            });
+      return { ...line, text: clean, active: false };
+    });
     transcriptRef.current = next;
     setTranscript(next);
   }, []);
@@ -1807,6 +1848,7 @@ export function LiveVoicePanel({
     setTargetStripOpen(false);
     setRescueOpen(false);
     setRescueDismissed(false);
+    sawOutputTranscriptionInTurnRef.current = false;
     transcriptRef.current = [];
     setTranscript([]);
     setPhase("connecting");
@@ -2017,6 +2059,7 @@ export function LiveVoicePanel({
               setElapsedSec(Math.max(0, Math.floor((Date.now() - callStartMsRef.current) / 1000)));
             }, 1000);
             startMeterLoop();
+            sawOutputTranscriptionInTurnRef.current = false;
             transcriptRef.current = [];
             setTranscript([]);
           },
@@ -2027,6 +2070,7 @@ export function LiveVoicePanel({
               modelTurn?: {
                 parts?: Array<{
                   text?: string;
+                  thought?: boolean;
                   inlineData?: { data?: string; mimeType?: string };
                 }>;
               };
@@ -2039,6 +2083,7 @@ export function LiveVoicePanel({
             if (!sc) return;
 
             if (sc.interrupted) {
+              sawOutputTranscriptionInTurnRef.current = false;
               clearPlaybackQueue();
               finalizeSpeakerLine("partner");
               return;
@@ -2060,20 +2105,22 @@ export function LiveVoicePanel({
             }
 
             if (sc.outputTranscription?.text) {
+              sawOutputTranscriptionInTurnRef.current = true;
               appendTranscriptChunk(
                 "partner",
                 sc.outputTranscription.text,
                 sc.outputTranscription.finished
               );
-            } else {
+            } else if (!sawOutputTranscriptionInTurnRef.current) {
               for (const part of parts) {
-                if (part.text) {
+                if (part.text && !part.thought) {
                   appendTranscriptChunk("partner", part.text, sc.turnComplete);
                 }
               }
             }
 
             if (sc.turnComplete) {
+              sawOutputTranscriptionInTurnRef.current = false;
               finalizeSpeakerLine();
             }
           },
@@ -2317,9 +2364,7 @@ export function LiveVoicePanel({
               <span className="inline-flex items-center gap-2 text-[0.8rem] font-medium text-[var(--text-soft)]">
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
-                    keyStatus === "missing"
-                      ? "bg-[var(--note)]"
-                      : "bg-[var(--accent)] motion-safe:animate-pulse"
+                    keyStatus === "missing" ? "bg-[var(--note)]" : "bg-[var(--accent)]"
                   }`}
                   aria-hidden="true"
                 />
@@ -2338,7 +2383,7 @@ export function LiveVoicePanel({
               <div className="flex flex-row items-center gap-3.5 py-1 text-left sm:justify-center sm:gap-6 sm:py-3">
                 <div className="relative grid h-16 w-16 shrink-0 place-items-center sm:h-24 sm:w-24">
                   <div
-                    className="pointer-events-none absolute inset-0 rounded-full motion-safe:animate-pulse"
+                    className="pointer-events-none absolute inset-0 rounded-full"
                     style={{
                       background:
                         "radial-gradient(circle, rgba(var(--voice-rgb), 0.22) 0%, rgba(var(--voice-rgb), 0.05) 58%, transparent 78%)",
@@ -2630,8 +2675,7 @@ export function LiveVoicePanel({
                   <button
                     type="button"
                     onClick={() => void startLive()}
-                    className="button button--primary w-full gap-2.5 px-5"
-                    style={{ minHeight: "52px", borderRadius: "14px", fontSize: "0.96rem" }}
+                    className="button button--primary min-h-[52px]! w-full gap-2.5 rounded-[14px]! px-5 text-[0.96rem]!"
                   >
                     <Mic className="h-5 w-5" />
                     Start Live Call
@@ -2665,10 +2709,10 @@ export function LiveVoicePanel({
                     aria-pressed={translitOn}
                     onClick={toggleTranslit}
                     title={translitOn ? "Hide Latin transliteration" : "Show Latin transliteration"}
-                    className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold tracking-wide transition ${
+                    className={`inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold tracking-wide transition ${
                       translitOn
-                        ? "border-[var(--accent-line)] bg-[var(--panel-raised)] text-[var(--text)] shadow-[0_1px_4px_rgba(0,0,0,0.45)]"
-                        : "border-white/[0.08] bg-white/[0.05] text-[var(--muted)] hover:text-[var(--text-soft)]"
+                        ? "border border-[var(--accent-line)] bg-[var(--panel-raised)] text-[var(--text)] shadow-[0_1px_4px_rgba(0,0,0,0.45)]"
+                        : "bg-white/[0.05] text-[var(--muted)] hover:text-[var(--text-soft)]"
                     }`}
                   >
                     Abc
@@ -2680,10 +2724,10 @@ export function LiveVoicePanel({
                     type="button"
                     aria-expanded={targetStripOpen}
                     onClick={() => setTargetStripOpen((v) => !v)}
-                    className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold tabular-nums transition ${
+                    className={`inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold tabular-nums transition ${
                       targetStripOpen
-                        ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
-                        : "border-white/[0.08] bg-white/[0.05] text-[var(--text-soft)] hover:bg-white/[0.09]"
+                        ? "border border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
+                        : "bg-white/[0.05] text-[var(--text-soft)] hover:bg-white/[0.09]"
                     }`}
                   >
                     <Crosshair className="h-3 w-3" />
@@ -2810,13 +2854,13 @@ export function LiveVoicePanel({
             {/* Scrollable Live Transcript Region */}
             <div
               ref={transcriptScrollRef}
-              className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain rounded-[16px] border border-white/[0.06] bg-white/[0.03] p-3"
+              className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain rounded-[16px] bg-white/[0.025] p-3"
             >
               {phase === "connecting" ? (
                 <div className="flex flex-1 items-center justify-center text-center text-[0.84rem] text-[var(--muted)]">
                   Setting up microphone and voice partner…
                 </div>
-              ) : transcript.length === 0 ? (
+              ) : !transcript.some((l) => l.speaker === "system" || l.text.trim().length > 0) ? (
                 <div className="flex flex-1 items-center justify-center text-center text-[0.84rem] text-[var(--muted)]">
                   Speak naturally in {activeMeta.shortName} to begin…
                 </div>
@@ -2832,10 +2876,19 @@ export function LiveVoicePanel({
                       </div>
                     );
                   }
+                  const cleanText = line.text.trim();
+                  if (!cleanText) return null;
                   const isYou = line.speaker === "you";
                   const showClickable = Boolean(onInspectWord);
+                  const isRtlTrack = activePack.dir === "rtl";
+                  const lineHasRtl = isRtlTrack && hasRtlScript(cleanText);
+                  const lineHasLatin = /[A-Za-z]/.test(cleanText);
+                  const isMixedBidi = isRtlTrack && lineHasRtl && lineHasLatin;
+                  const effectiveDir = isRtlTrack ? (lineHasRtl ? "rtl" : "ltr") : activePack.dir;
+                  const effectiveLang =
+                    isRtlTrack && !lineHasRtl ? "en" : activeMeta.tts.htmlLang;
                   const latinLine = showLiveTranslit
-                    ? transliterateLiveText(line.text, dialectId)
+                    ? transliterateLiveText(cleanText, dialectId)
                     : null;
                   return (
                     <div
@@ -2843,27 +2896,54 @@ export function LiveVoicePanel({
                       className={`max-w-[86%] rounded-[16px] px-3.5 py-2 text-[0.94rem] leading-[1.6] ${
                         isYou
                           ? "ml-auto bg-[var(--accent-soft)] text-[var(--text)] ring-1 ring-inset ring-[var(--accent-line)]"
-                          : "mr-auto bg-white/[0.055] text-[var(--text)] ring-1 ring-inset ring-white/[0.08]"
+                          : "mr-auto bg-white/[0.05] text-[var(--text)] ring-1 ring-inset ring-white/[0.06]"
                       }`}
                     >
                       <div className="mb-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
                         {isYou ? "You" : "Partner"}
                       </div>
                       <div
-                        dir={activePack.dir}
-                        lang={activeMeta.tts.htmlLang}
-                        className={`break-words ${activePack.dir === "rtl" ? "leading-[1.72]" : "leading-[1.5]"}`}
+                        dir={isMixedBidi ? "auto" : effectiveDir}
+                        lang={isMixedBidi ? undefined : effectiveLang}
+                        className={`break-words ${
+                          lineHasRtl ? "leading-[1.72]" : "leading-[1.5]"
+                        }`}
                       >
-                        {showClickable && onInspectWord ? (
+                        {isMixedBidi ? (
+                          splitScriptSegments(cleanText, "rtl").map((seg, idx) =>
+                            seg.isRtl ? (
+                              showClickable && onInspectWord ? (
+                                <ClickableArabic
+                                  key={idx}
+                                  text={seg.text}
+                                  dir="rtl"
+                                  lang={activeMeta.tts.htmlLang}
+                                  wordCharRegex={activePack.scriptAdapter.wordCharRegex}
+                                  onInspect={onInspectWord}
+                                />
+                              ) : (
+                                <bdi key={idx} dir="rtl" lang={activeMeta.tts.htmlLang}>
+                                  {seg.text}
+                                </bdi>
+                              )
+                            ) : (
+                              <bdi key={idx} dir="ltr" lang="en">
+                                {seg.text}
+                              </bdi>
+                            )
+                          )
+                        ) : showClickable && onInspectWord && effectiveDir === activePack.dir ? (
                           <ClickableArabic
-                            text={line.text}
-                            dir={activePack.dir}
-                            lang={activeMeta.tts.htmlLang}
+                            text={cleanText}
+                            dir={effectiveDir}
+                            lang={effectiveLang}
                             wordCharRegex={activePack.scriptAdapter.wordCharRegex}
                             onInspect={onInspectWord}
                           />
                         ) : (
-                          line.text
+                          <bdi dir={effectiveDir} lang={effectiveLang}>
+                            {cleanText}
+                          </bdi>
                         )}
                       </div>
                       {latinLine && (
@@ -2871,7 +2951,7 @@ export function LiveVoicePanel({
                           dir="ltr"
                           className="mt-1 break-words border-t border-white/[0.07] pt-1 text-[0.78rem] leading-[1.4] text-[var(--text-soft)]/80"
                         >
-                          {latinLine}
+                          <bdi dir="ltr">{latinLine}</bdi>
                         </div>
                       )}
                     </div>
@@ -3083,8 +3163,7 @@ export function LiveVoicePanel({
               <button
                 type="button"
                 onClick={() => void startLive()}
-                className="button button--primary gap-2 px-4"
-                style={{ minHeight: "48px", borderRadius: "14px", fontSize: "0.88rem" }}
+                className="button button--primary min-h-[48px]! gap-2 rounded-[14px]! px-4 text-[0.88rem]!"
               >
                 <Mic className="h-4 w-4" /> Call Again
               </button>
