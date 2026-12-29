@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, asc, desc, eq, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, lte, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
 import { getPackForTrack, resolveTrackId } from "@/lib/languages/registry";
@@ -88,7 +88,12 @@ export async function GET(req: Request) {
           count: sql<number>`count(*)::int`,
         })
         .from(schema.lexemes)
-        .where(eq(schema.lexemes.dialectId, dialectId))
+        .where(
+          and(
+            eq(schema.lexemes.dialectId, dialectId),
+            ne(schema.lexemes.source, "ai_saved")
+          )
+        )
         .groupBy(schema.lexemes.a1Tier, schema.lexemes.source),
       db
         .select({

@@ -391,7 +391,13 @@ export async function POST(req: Request) {
       db
         .select()
         .from(schema.lexemes)
-        .where(and(eq(schema.lexemes.dialectId, dialectId), eq(schema.lexemes.a1Tier, 1)))
+        .where(
+          and(
+            eq(schema.lexemes.dialectId, dialectId),
+            eq(schema.lexemes.a1Tier, 1),
+            ne(schema.lexemes.source, "ai_saved")
+          )
+        )
         .orderBy(asc(schema.lexemes.frequencyRank)),
     ]);
 
@@ -615,6 +621,7 @@ export async function POST(req: Request) {
             .where(
               and(
                 eq(schema.lexemes.dialectId, dialectId),
+                ne(schema.lexemes.source, "ai_saved"),
                 inArray(schema.lexemes.arabicPlain, resultPlains)
               )
             )) as LexemeRow[])
@@ -1282,6 +1289,7 @@ export async function POST(req: Request) {
           .where(
             and(
               eq(schema.lexemes.dialectId, dialectId),
+              ne(schema.lexemes.source, "ai_saved"),
               sql`${schema.lexemes.a1Tier} >= 2`,
               skill?.unitId ? eq(schema.lexemes.unitId, skill.unitId) : undefined
             )
@@ -1939,6 +1947,7 @@ export async function POST(req: Request) {
           .where(
             and(
               eq(schema.lexemes.dialectId, dialectId),
+              ne(schema.lexemes.source, "ai_saved"),
               dialectId === "shami"
                 ? includeImmersion
                   ? sql`(${schema.lexemes.source} = 'nateq' AND ${schema.lexemes.a1Tier} IN (2, 3))`

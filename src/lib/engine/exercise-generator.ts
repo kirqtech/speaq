@@ -163,20 +163,18 @@ export function orderByTargetLengthProximity(
 ): LexemeRow[] {
   const safeTarget = Math.max(1, targetLength);
   const closeThreshold = Math.max(3, Math.round(safeTarget * 0.45));
+  const scored = candidates.map((cand) => ({
+    cand,
+    diff: Math.abs(normalizeLen(cand.arabicPlain || cand.arabicVoweled) - safeTarget),
+  }));
   const close: LexemeRow[] = [];
-  const rest: LexemeRow[] = [];
-  for (const cand of candidates) {
-    const candLen = normalizeLen(cand.arabicPlain || cand.arabicVoweled);
-    const diff = Math.abs(candLen - safeTarget);
-    if (diff <= closeThreshold) close.push(cand);
-    else rest.push(cand);
+  const rest: Array<{ cand: LexemeRow; diff: number }> = [];
+  for (const entry of scored) {
+    if (entry.diff <= closeThreshold) close.push(entry.cand);
+    else rest.push(entry);
   }
-  rest.sort(
-    (a, b) =>
-      Math.abs(normalizeLen(a.arabicPlain || a.arabicVoweled) - safeTarget) -
-      Math.abs(normalizeLen(b.arabicPlain || b.arabicVoweled) - safeTarget)
-  );
-  return [...close, ...rest];
+  rest.sort((a, b) => a.diff - b.diff);
+  return [...close, ...rest.map((entry) => entry.cand)];
 }
 
 /**
@@ -274,9 +272,136 @@ export function maskMorphologyHint(
   return masked.replace(/\s+/g, " ").trim() || null;
 }
 
+const ENGLISH_CONTRACTION_ALIASES: Array<[RegExp, string]> = [
+  [/\bi\s+am\b/gi, "I'm"],
+  [/\byou\s+are\b/gi, "you're"],
+  [/\bwe\s+are\b/gi, "we're"],
+  [/\bthey\s+are\b/gi, "they're"],
+  [/\bhe\s+is\b/gi, "he's"],
+  [/\bshe\s+is\b/gi, "she's"],
+  [/\bit\s+is\b/gi, "it's"],
+  [/\bdo\s+not\b/gi, "don't"],
+  [/\bdoes\s+not\b/gi, "doesn't"],
+  [/\bdid\s+not\b/gi, "didn't"],
+  [/\bcannot\b|\bcan\s+not\b/gi, "can't"],
+  [/\bwill\s+not\b/gi, "won't"],
+  [/\bis\s+not\b/gi, "isn't"],
+  [/\bare\s+not\b/gi, "aren't"],
+  [/\bwas\s+not\b/gi, "wasn't"],
+  [/\bwere\s+not\b/gi, "weren't"],
+  [/\bwhat\s+is\b/gi, "what's"],
+];
+
+const ENGLISH_CONTRACTION_PATTERNS: Record<string, string> = {
+  "i'm": "(?:i'm|i\\s+am)",
+  "you're": "(?:you're|you\\s+are)",
+  "we're": "(?:we're|we\\s+are)",
+  "they're": "(?:they're|they\\s+are)",
+  "he's": "(?:he's|he\\s+is)",
+  "she's": "(?:she's|she\\s+is)",
+  "it's": "(?:it's|it\\s+is)",
+  "don't": "(?:don't|do\\s+not)",
+  "doesn't": "(?:doesn't|does\\s+not)",
+  "didn't": "(?:didn't|did\\s+not)",
+  "can't": "(?:can't|cannot|can\\s+not)",
+  "won't": "(?:won't|will\\s+not)",
+  "isn't": "(?:isn't|is\\s+not)",
+  "aren't": "(?:aren't|are\\s+not)",
+  "wasn't": "(?:wasn't|was\\s+not)",
+  "weren't": "(?:weren't|were\\s+not)",
+  "what's": "(?:what's|what\\s+is)",
+};
+
+const ENGLISH_LEADING_FRAME_RE =
+  /^(?:(?:i'm|i\s+am|you're|you\s+are|we're|we\s+are|they're|they\s+are|he's|he\s+is|she's|she\s+is|it's|it\s+is|to|i|you|we|they|he|she|it|the|an|a)\s+)+/i;
+
+const ENGLISH_STOP_ONLY = new Set([
+  "the",
+  "and",
+  "for",
+  "with",
+  "not",
+  "but",
+  "are",
+  "was",
+  "were",
+  "can",
+  "will",
+  "have",
+  "has",
+  "had",
+  "this",
+  "that",
+  "here",
+  "there",
+  "one",
+  "too",
+  "very",
+  "all",
+  "out",
+  "off",
+  "you",
+  "your",
+  "him",
+  "her",
+  "our",
+  "its",
+]);
+
+function normalizeEnglishContractions(text: string): string {
+  let out = text.replace(/[’']/g, "'");
+  for (const [pattern, replacement] of ENGLISH_CONTRACTION_ALIASES) {
+    out = out.replace(pattern, replacement);
+  }
+  return out;
+}
+
+function buildEnglishWordPattern(rawWord: string, allowInflection: boolean): string {
+  const lower = rawWord.toLowerCase();
+  const contraction = ENGLISH_CONTRACTION_PATTERNS[lower];
+  if (contraction) return contraction;
+  const escaped = escapeRegExp(rawWord);
+  if (!allowInflection || lower.length < 3 || !/^[a-z]+$/.test(lower)) {
+    return escaped;
+  }
+  if (lower.length >= 6 && lower.endsWith("ing")) {
+    const stem = lower.slice(0, -3);
+    if (stem.length >= 4) {
+      return `${escapeRegExp(stem)}(?:s|e|es|ed|ing)?`;
+    }
+  }
+  if (lower.length >= 6 && lower.endsWith("ed")) {
+    const stem = lower.slice(0, -2);
+    if (stem.length >= 4) {
+      return `${escapeRegExp(stem)}(?:s|e|es|ed|ing)?`;
+    }
+  }
+  if (lower.length >= 4 && lower.endsWith("e")) {
+    return `${escapeRegExp(lower.slice(0, -1))}(?:e|es|ed|ing)`;
+  }
+  if (lower.length >= 4 && /[^aeiou]y$/.test(lower)) {
+    return `${escapeRegExp(lower.slice(0, -1))}(?:y|ies|ied|ying)`;
+  }
+  if (/[aeiou][b-df-hj-np-tv-z]$/.test(lower) && !/(?:w|x|y)$/.test(lower)) {
+    const last = lower[lower.length - 1]!;
+    return `${escaped}(?:s|es|ed|ing|${last}ed|${last}ing)?`;
+  }
+  return `${escaped}(?:s|es|ed|ing)?`;
+}
+
+function buildEnglishSensePattern(candidate: string): string {
+  const normalized = normalizeEnglishContractions(candidate).trim();
+  const words = normalized.split(/\s+/).filter(Boolean);
+  const parts = words.map((w, idx) =>
+    buildEnglishWordPattern(w, idx === 0 || idx === words.length - 1 || words.length <= 2)
+  );
+  return `\\b${parts.join("\\s+")}\\b`;
+}
+
 /**
- * Keeps cloze English sentence context legible while masking the exact blanked
- * target gloss if it appears verbatim inside the sentence hint.
+ * Keeps cloze English sentence context legible while masking all `/`-separated
+ * target senses (stripping leading `to` / `I` / `you` frames and matching
+ * common English contractions and `-s/-ed/-ing` inflections).
  */
 export function maskClozeEnglishHint(
   sentenceEn: string | null | undefined,
@@ -286,11 +411,69 @@ export function maskClozeEnglishHint(
   const cleanSentence = sentenceEn.trim();
   if (!cleanSentence) return null;
   if (!targetEn) return cleanSentence;
-  const cleanTarget = targetEn.split("/")[0]?.replace(/\([^)]*\)/g, "").trim();
-  if (!cleanTarget || cleanTarget.length < 3) return cleanSentence;
-  const re = new RegExp(`\\b${escapeRegExp(cleanTarget)}\\b`, "i");
-  if (!re.test(cleanSentence)) return cleanSentence;
-  return cleanSentence.replace(re, "___");
+
+  // Strip parentheticals BEFORE splitting on '/' so "(polite / neutral)" stays intact.
+  const withoutParens = targetEn.replace(/\([^)]*\)/g, " ");
+  const senses = withoutParens
+    .split("/")
+    .map((s) => s.replace(/\s+/g, " ").trim().replace(/[?!.,;:]+$/g, "").trim())
+    .filter(Boolean);
+
+  const candidates = new Set<string>();
+  for (const sense of senses) {
+    const stripped = sense.replace(ENGLISH_LEADING_FRAME_RE, "").trim();
+    const chosen =
+      stripped.length >= 3 && !ENGLISH_STOP_ONLY.has(stripped.toLowerCase())
+        ? stripped
+        : sense.length >= 3
+          ? sense
+          : "";
+    if (!chosen) continue;
+    candidates.add(chosen);
+  }
+
+  if (candidates.size === 0) return cleanSentence;
+
+  // Mask longest senses first so multi-word idioms blank cleanly before single words.
+  const ordered = Array.from(candidates).sort((a, b) => b.length - a.length);
+  let masked = cleanSentence.replace(/[’']/g, "'");
+  let changed = false;
+  for (const cand of ordered) {
+    const re = new RegExp(buildEnglishSensePattern(cand), "gi");
+    const next = masked.replace(re, "___");
+    if (next !== masked) {
+      masked = next;
+      changed = true;
+    }
+  }
+  if (!changed) return cleanSentence;
+  // Restore original sentence casing/apostrophe style wasn't harmed; collapse adjacent blanks.
+  return masked.replace(/___(?:\s+___)+/g, "___");
+}
+
+/**
+ * Finds the starting token index of an exact contiguous multi-word chunk match
+ * inside a tokenized sentence, using the track's normalized token comparator.
+ */
+export function findExactContiguousMatchIndex(
+  sentenceTokens: string[],
+  chunkTokens: string[],
+  normalize: (token: string) => string
+): number {
+  if (chunkTokens.length === 0 || chunkTokens.length > sentenceTokens.length) return -1;
+  const target = chunkTokens.map(normalize);
+  if (target.some((t) => !t)) return -1;
+  for (let i = 0; i <= sentenceTokens.length - target.length; i += 1) {
+    let matches = true;
+    for (let j = 0; j < target.length; j += 1) {
+      if (normalize(sentenceTokens[i + j]!) !== target[j]) {
+        matches = false;
+        break;
+      }
+    }
+    if (matches) return i;
+  }
+  return -1;
 }
 
 /**
@@ -741,14 +924,17 @@ export function buildLexemeExercise(params: {
   const displayAr = makeDisplayArabic(item, effectiveStage, harakatMode, dialectId);
   const words = tokenizeForTiles(pack, item.arabicVoweled);
   const exampleWords = item.exampleAr ? tokenizeForTiles(pack, item.exampleAr) : [];
-  const itemPlainClean = pack.scriptAdapter.normalizeForComparison(
-    item.arabicPlain || item.arabicVoweled
-  );
-  const canExactCloze =
+  const normalizeCmp = (w: string) => pack.scriptAdapter.normalizeForComparison(w);
+  const clozeLengthEligible =
     Boolean(item.exampleAr) &&
-    words.length === 1 &&
+    words.length >= 1 &&
+    words.length <= 3 &&
     exampleWords.length >= 3 &&
-    exampleWords.some((w) => pack.scriptAdapter.normalizeForComparison(w) === itemPlainClean);
+    exampleWords.length > words.length;
+  const clozeMatchIdx = clozeLengthEligible
+    ? findExactContiguousMatchIndex(exampleWords, words, normalizeCmp)
+    : -1;
+  const canExactCloze = clozeLengthEligible && clozeMatchIdx >= 0;
 
   const typingKind: ExerciseKind = pack.features.hasArabizi ? "type_arabizi" : "type_target";
   const nativeTypingKind: ExerciseKind = pack.features.hasArabizi ? "type_arabic" : "type_target";
@@ -1010,10 +1196,9 @@ export function buildLexemeExercise(params: {
   }
 
   if (kind === "cloze" && canExactCloze && item.exampleAr) {
-    const blankIdx = exampleWords.findIndex(
-      (w) => pack.scriptAdapter.normalizeForComparison(w) === itemPlainClean
-    );
-    const blankWordFull = exampleWords[blankIdx]!;
+    const blankIdx = clozeMatchIdx;
+    const blankTokens = exampleWords.slice(blankIdx, blankIdx + words.length);
+    const blankWordFull = blankTokens.join(" ");
     const fadeToken = (w: string) =>
       pack.scriptAdapter.applyDisplayFade
         ? pack.scriptAdapter.applyDisplayFade(
@@ -1023,25 +1208,39 @@ export function buildLexemeExercise(params: {
             harakatMode
           )
         : w;
-    const blankDisplay = fadeToken(blankWordFull);
+    const blankDisplay = blankTokens.map(fadeToken).join(" ");
     const before = exampleWords.slice(0, blankIdx).map(fadeToken).join(" ");
-    const after = exampleWords.slice(blankIdx + 1).map(fadeToken).join(" ");
+    const after = exampleWords.slice(blankIdx + words.length).map(fadeToken).join(" ");
 
-    const blankPlain = pack.scriptAdapter.stripDiacritics(blankWordFull);
+    const blankPlain = blankTokens.map((w) => pack.scriptAdapter.stripDiacritics(w)).join(" ");
     const arDialect: DialectId = dialectId === "shami" ? "shami" : "algerian";
     const blankTrFallback = pack.features.hasArabizi
-      ? item.translit[0] ?? generateTokenSolutions(buildTokens(blankWordFull, {}, arDialect), 1)[0] ?? ""
+      ? item.translit[0] ??
+        blankTokens
+          .map((w) => generateTokenSolutions(buildTokens(w, {}, arDialect), 1)[0] ?? "")
+          .filter(Boolean)
+          .join(" ")
       : item.translit[0] ?? blankPlain;
+    // Only run target-length balancing after matching POS + word count to keep cloze fast.
+    const normalizeLen = (text: string) =>
+      pack.scriptAdapter.normalizeForComparison(text).replace(/\s+/g, "").length;
+    const targetLen = normalizeLen(blankPlain || blankWordFull);
     const distractors = pickDistractors(
       pool,
       item.id,
       3,
-      (c) => c.pos === item.pos && tokenizeForTiles(pack, c.arabicVoweled).length === 1,
+      (c) => {
+        if (c.pos !== item.pos) return false;
+        const approxWords = c.arabicVoweled.trim().split(/\s+/).length;
+        if (Math.abs(approxWords - words.length) > 1) return false;
+        return tokenizeForTiles(pack, c.arabicVoweled).length === words.length;
+      },
       dedupeFn,
       new Set([
         `ar:${pack.scriptAdapter.normalizeForComparison(blankPlain)}`,
         ...dedupeFn(item),
-      ])
+      ]),
+      (cands) => orderByTargetLengthProximity(cands, targetLen, normalizeLen)
     ).map((c, optIdx) => ({
       id: `${baseId}:opt:d:${optIdx}:${c.id}`,
       // No English spoiler label on cloze options — forces real target-script comprehension
@@ -1268,23 +1467,77 @@ export function buildVerbDrillExercise(params: {
     };
   }
 
-  const sameVerbDistractors: ExerciseOption[] = [];
-  for (const t of tenses) {
-    const fMap = verb.conjugations[t]!;
+  const confusableTenses: Record<string, string[]> = {
+    present: ["past", "negatedPresent", "imperative", "participle"],
+    past: ["present", "negatedPast", "participle", "imperative"],
+    negatedPresent: ["negatedPast", "present", "past", "imperative"],
+    negatedPast: ["negatedPresent", "past", "present", "imperative"],
+    imperative: ["present", "negatedPresent", "past", "participle"],
+    participle: ["present", "past", "negatedPresent", "negatedPast"],
+  };
+
+  const seenPlains = new Set<string>([target.plain]);
+  const toOption = (t: string, p: string, form: { ar: string; plain: string }): ExerciseOption => ({
+    id: `${verb.id}-${t}-${p}`,
+    label: `${pronounLabels[p] ?? p} · ${TENSE_LABELS[t] ?? t}`,
+    arabic: fadeVerbForm(form.ar, form.plain),
+    arabicPlain: form.plain,
+    isCorrect: false,
+  });
+
+  // 1) Same target tense, different pronouns (prevents gaming tense/negation morphology)
+  const sameTenseCandidates: ExerciseOption[] = [];
+  for (const [p, form] of Object.entries(forms)) {
+    if (p === pronoun || seenPlains.has(form.plain)) continue;
+    seenPlains.add(form.plain);
+    sameTenseCandidates.push(toOption(tense, p, form));
+  }
+
+  // 2) At most 1 confusable-tense distractor for the same pronoun (negated pairs stay negated!)
+  const confusableSamePronoun: ExerciseOption[] = [];
+  const otherConfusableTenses = (confusableTenses[tense] ?? []).filter((t) => tenses.includes(t as typeof tense));
+  for (const t of otherConfusableTenses) {
+    const fMap = verb.conjugations[t as keyof typeof verb.conjugations];
+    const form = fMap?.[pronoun];
+    if (!form || seenPlains.has(form.plain)) continue;
+    seenPlains.add(form.plain);
+    confusableSamePronoun.push(toOption(t, pronoun, form));
+  }
+
+  // 3) Emergency fallback only if same-tense + same-pronoun cannot reach 3 distractors
+  const fallbackCandidates: ExerciseOption[] = [];
+  for (const t of otherConfusableTenses) {
+    const fMap = verb.conjugations[t as keyof typeof verb.conjugations];
+    if (!fMap) continue;
     for (const [p, form] of Object.entries(fMap)) {
-      if (form.plain === target.plain) continue;
-      if (sameVerbDistractors.some((d) => d.arabicPlain === form.plain)) continue;
-      sameVerbDistractors.push({
-        id: `${verb.id}-${t}-${p}`,
-        label: `${pronounLabels[p] ?? p} · ${TENSE_LABELS[t] ?? t}`,
-        arabic: fadeVerbForm(form.ar, form.plain),
-        arabicPlain: form.plain,
-        isCorrect: false,
-      });
+      if (seenPlains.has(form.plain)) continue;
+      seenPlains.add(form.plain);
+      fallbackCandidates.push(toOption(t, p, form));
     }
   }
 
-  const distractors = shuffle(sameVerbDistractors).slice(0, 3);
+  const shuffledSameTense = shuffle(sameTenseCandidates);
+  const shuffledFallback = shuffle(fallbackCandidates);
+  const chosen: ExerciseOption[] = [];
+  chosen.push(...shuffledSameTense.slice(0, 2));
+  if (chosen.length < 3 && confusableSamePronoun.length > 0) {
+    // Prefer the closest confusable tense (e.g., negatedPresent <-> negatedPast)
+    chosen.push(confusableSamePronoun[0]!);
+  }
+  for (const extra of shuffledSameTense.slice(2)) {
+    if (chosen.length >= 3) break;
+    chosen.push(extra);
+  }
+  for (const extra of confusableSamePronoun.slice(1)) {
+    if (chosen.length >= 3) break;
+    chosen.push(extra);
+  }
+  for (const extra of shuffledFallback) {
+    if (chosen.length >= 3) break;
+    chosen.push(extra);
+  }
+
+  const distractors = chosen.slice(0, 3);
   if (distractors.length < 2) return null;
 
   const options: ExerciseOption[] = shuffle([

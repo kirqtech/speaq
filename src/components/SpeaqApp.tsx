@@ -26,6 +26,7 @@ import {
 } from "@/lib/types-client";
 import { AuthGate } from "./AuthGate";
 import { aiFetch, clearStoredByokKey } from "@/lib/ai/client";
+import { clearScriptTrainerStorage } from "@/lib/script-trainer/storage";
 import { persistDialectPreference } from "@/lib/auth-client";
 import { TTS_FALLBACK_EVENT, type TtsFallbackNoticeDetail } from "@/lib/audio/web-speech";
 import { stopAllAppAudio } from "@/lib/audio/player";
@@ -422,6 +423,7 @@ export function SpeaqApp() {
       // ignore service worker messaging errors
     }
     clearStoredByokKey();
+    clearScriptTrainerStorage();
     setUser(null);
     setPrefsSynced(false);
     setCurriculum(null);
