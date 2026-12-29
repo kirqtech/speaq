@@ -18,6 +18,14 @@ import {
   Swords,
   Zap,
 } from "lucide-react";
+import {
+  Badge,
+  Eyebrow,
+  GroupedList,
+  ListRow,
+  SectionTitle,
+  SegmentedControl,
+} from "@/components/ui";
 import { getScriptBootcampForTrack } from "@/data/script-bootcamps";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TextDirection, TrackId } from "@/lib/languages/types";
@@ -50,7 +58,7 @@ function sectionForTool(tool: LabToolId): LabSection {
   return "typing";
 }
 
-function LabGroupedList({
+function LabSectionList({
   heading,
   items,
   startingMode,
@@ -63,51 +71,39 @@ function LabGroupedList({
 }) {
   return (
     <section aria-label={heading} className="flex flex-col gap-2">
-      <h2 className="m-0 px-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
-        {heading}
-      </h2>
-      <div className="divide-y divide-[var(--border)] overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)]">
+      <Eyebrow className="px-1">{heading}</Eyebrow>
+      <GroupedList>
         {items.map((item) => {
           const Icon = item.icon;
           const loading = startingMode === item.key;
           return (
-            <button
+            <ListRow
               key={item.key}
-              type="button"
               disabled={Boolean(startingMode)}
               onClick={item.action}
-              className="group flex min-h-[62px] w-full items-center gap-3.5 px-4 py-3 text-left transition-colors hover:bg-[var(--panel-raised)] active:bg-[var(--panel)] disabled:opacity-60"
-            >
-              <span
-                className="inline-flex shrink-0 items-center"
-                style={{ color: item.iconColor }}
-              >
-                {loading ? (
-                  <Loader2 className="h-[18px] w-[18px] animate-spin" />
-                ) : (
-                  <Icon className="h-[18px] w-[18px]" strokeWidth={1.8} />
-                )}
-              </span>
-
-              <div className="min-w-0 flex-1">
-                <div className="text-[0.94rem] font-semibold leading-tight text-[var(--text)]">
-                  {item.title}
-                </div>
-                <div className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-[var(--muted)]">
-                  <BidiText text={item.desc} dir={packDir} />
-                </div>
-              </div>
-
-              <div className="flex shrink-0 items-center gap-2">
-                <span className="text-[12px] tabular-nums text-[var(--muted)]">
+              leading={
+                <span
+                  className="inline-flex shrink-0 items-center"
+                  style={{ color: item.iconColor }}
+                >
+                  {loading ? (
+                    <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Icon className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
+                  )}
+                </span>
+              }
+              title={item.title}
+              subtitle={<BidiText text={item.desc} dir={packDir} />}
+              trailing={
+                <span className="shrink-0 text-[12px] tabular-nums text-[var(--muted)]">
                   {item.countLabel}
                 </span>
-                <ChevronRight className="h-4 w-4 text-[var(--faint)] transition-transform group-hover:translate-x-0.5" />
-              </div>
-            </button>
+              }
+            />
           );
         })}
-      </div>
+      </GroupedList>
     </section>
   );
 }
@@ -289,42 +285,42 @@ export function LabView({
       {/* Lab Pill Switcher */}
       {!(section === "library" && isReadingPassage) && (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div
-            className="grid w-full grid-cols-3 items-center gap-[3px] rounded-full border border-[var(--specular-border)] p-[3px] sm:inline-flex sm:w-auto"
-            style={{
-              background: "color-mix(in srgb, var(--bg-elevated) 78%, transparent)",
-              boxShadow: "var(--specular-rim)",
-            }}
-            role="tablist"
-            aria-label="Practice lab tools"
-          >
-            {(
-              [
-                ["typing", "Practice", Zap],
-                ["scenarios", "Scenarios", MessageSquare],
-                ["library", "Library", BookOpen],
-              ] as Array<[LabSection, string, typeof Zap]>
-            ).map(([id, label, Icon]) => {
-              const active = section === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setSection(id)}
-                  className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full border px-2 text-[0.82rem] font-medium transition-colors sm:px-4 ${
-                    active
-                      ? "border-[var(--border-strong)] bg-[var(--panel-raised)] text-[var(--text)] shadow-[0_2px_8px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(245,241,234,0.12)]"
-                      : "border-transparent bg-transparent text-[var(--muted)] hover:bg-[var(--panel-soft)] hover:text-[var(--text-soft)]"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
-                  <span>{label}</span>
-                </button>
-              );
-            })}
-          </div>
+          <SegmentedControl<LabSection>
+            ariaLabel="Practice lab tools"
+            value={section}
+            onChange={setSection}
+            fullWidth
+            className="sm:inline-flex sm:w-auto"
+            items={[
+              {
+                id: "typing",
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Zap className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Practice</span>
+                  </span>
+                ),
+              },
+              {
+                id: "scenarios",
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <MessageSquare className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Scenarios</span>
+                  </span>
+                ),
+              },
+              {
+                id: "library",
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Library</span>
+                  </span>
+                ),
+              },
+            ]}
+          />
         </div>
       )}
 
@@ -452,13 +448,13 @@ export function LabView({
 
           {/* Two Grouped Hairline Lists (Things-3 / iOS style) */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">
-            <LabGroupedList
+            <LabSectionList
               heading="Build Fluency"
               items={buildFluencyItems}
               startingMode={startingMode}
               packDir={activePack.dir}
             />
-            <LabGroupedList
+            <LabSectionList
               heading="Ear & Repair"
               items={earAndRepairItems}
               startingMode={startingMode}
@@ -471,9 +467,7 @@ export function LabView({
       {section === "scenarios" && (
         <section className="flex flex-col gap-4">
           <div className="px-0.5">
-            <h2 className="font-display-serif m-0 text-[1.45rem] font-medium text-[var(--text)] sm:text-[1.65rem]">
-              Real-life dialogues
-            </h2>
+            <SectionTitle size="lg">Real-life dialogues</SectionTitle>
             <p className="m-0 mt-1 text-[0.86rem] text-[var(--muted)]">
               {curriculum.scenarios.length} branching conversations — pick the most natural reply
               with instant coaching.
@@ -485,42 +479,30 @@ export function LabView({
               No scenarios seeded for {activeMeta.name} yet.
             </p>
           ) : (
-            <div className="divide-y divide-[var(--border)] overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)]">
+            <GroupedList>
               {curriculum.scenarios.map((sc) => {
                 const isAhead =
                   Boolean(sc.unitId) &&
                   unitById.has(sc.unitId!) &&
                   !unlockedUnitIds.has(sc.unitId!);
                 return (
-                  <button
+                  <ListRow
                     key={sc.id}
-                    type="button"
                     onClick={() => onStartScenario(sc.id)}
-                    className="group flex min-h-[72px] w-full items-center justify-between gap-4 px-4 py-3.5 text-left transition-colors hover:bg-[var(--panel-raised)] active:bg-[var(--panel)] sm:px-5"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-[var(--accent-strong)] tabular-nums">
+                    meta={
+                      <>
+                        <span className="font-medium uppercase tracking-[0.1em] text-[var(--accent-strong)] tabular-nums">
                           {sc.turnCount} turns
                         </span>
-                        {isAhead && (
-                          <span className="rounded-full border border-[var(--border)] bg-[var(--panel-raised)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted)]">
-                            Ahead of your level
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-0.5 text-[0.98rem] font-semibold text-[var(--text)]">
-                        {sc.title}
-                      </div>
-                      <div className="mt-1 line-clamp-2 text-[12.5px] leading-snug text-[var(--muted)]">
-                        <BidiText text={sc.objective || sc.setting} dir={activePack.dir} />
-                      </div>
-                    </div>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-[var(--faint)] transition-transform group-hover:translate-x-0.5" />
-                  </button>
+                        {isAhead && <Badge size="xs">Ahead of your level</Badge>}
+                      </>
+                    }
+                    title={sc.title}
+                    subtitle={<BidiText text={sc.objective || sc.setting} dir={activePack.dir} />}
+                  />
                 );
               })}
-            </div>
+            </GroupedList>
           )}
         </section>
       )}

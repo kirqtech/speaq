@@ -7,7 +7,12 @@ export {
   type ButtonVariant,
   type IconButtonProps,
 } from "./Button";
-export { DialogShell, type DialogShellProps, type DialogSize } from "./DialogShell";
+export {
+  DialogShell,
+  type DialogLayout,
+  type DialogShellProps,
+  type DialogSize,
+} from "./DialogShell";
 export { GroupedList, ListRow, type GroupedListProps, type ListRowProps } from "./ListRow";
 export {
   ProgressBar,
