@@ -253,7 +253,8 @@ export async function GET(req: Request) {
         .where(
           and(
             eq(schema.userFsrsCards.userId, user.id),
-            eq(schema.userFsrsCards.dialectId, dialectId)
+            eq(schema.userFsrsCards.dialectId, dialectId),
+            eq(schema.userFsrsCards.cardKind, "lexeme")
           )
         ),
       db
@@ -562,7 +563,10 @@ export async function GET(req: Request) {
     let stabilitySum = 0;
     const trackSeen = { recognition: 0, production: 0, reading_plain: 0, listening: 0 };
 
-    for (const c of userCards) {
+    const lexemeUserCards = userCards.filter(
+      (c): c is typeof c & { lexemeId: string } => typeof c.lexemeId === "string"
+    );
+    for (const c of lexemeUserCards) {
       const list = cardsByLex.get(c.lexemeId);
       if (list) list.push(c);
       else cardsByLex.set(c.lexemeId, [c]);
@@ -893,7 +897,7 @@ export async function GET(req: Request) {
     const morphologyCompleted = morphCompletedRows[0]?.completed ?? 0;
 
     const axisReadiness = computeAxisReadiness({
-      cards: userCards,
+      cards: lexemeUserCards,
       passagesCompleted: completedPlain,
       passagesTotal: totalPassages,
       grammarAccuracyPct,

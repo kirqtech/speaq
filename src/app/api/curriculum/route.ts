@@ -118,6 +118,7 @@ export async function GET(req: Request) {
           and(
             eq(schema.userFsrsCards.userId, user.id),
             eq(schema.userFsrsCards.dialectId, dialectId),
+            eq(schema.userFsrsCards.cardKind, "lexeme"),
             lte(schema.userFsrsCards.dueAt, now),
             sql`${schema.userFsrsCards.reps} >= 1`
           )
@@ -138,7 +139,8 @@ export async function GET(req: Request) {
         .where(
           and(
             eq(schema.userFsrsCards.userId, user.id),
-            eq(schema.userFsrsCards.dialectId, dialectId)
+            eq(schema.userFsrsCards.dialectId, dialectId),
+            eq(schema.userFsrsCards.cardKind, "lexeme")
           )
         ),
       db
@@ -179,8 +181,9 @@ export async function GET(req: Request) {
     const cardsByLex = new Map<string, FsrsSnapshot[]>();
     const plainReadyLexIds = new Set<string>();
     for (const c of allUserCards) {
+      if (!c.lexemeId) continue;
       const list = cardsByLex.get(c.lexemeId) ?? [];
-      list.push(c);
+      list.push({ ...c, lexemeId: c.lexemeId });
       cardsByLex.set(c.lexemeId, list);
       if (c.harakatStage >= 2) plainReadyLexIds.add(c.lexemeId);
     }
@@ -292,7 +295,9 @@ export async function GET(req: Request) {
       unlocked: unlockMap.get(u.id) ?? false,
     }));
 
-    const dueLexemeCount = new Set(dueRows.map((r) => r.lexemeId)).size;
+    const dueLexemeCount = new Set(
+      dueRows.map((r) => r.lexemeId).filter((id): id is string => typeof id === "string")
+    ).size;
     const todayStats = dailyRows[0];
     const a1Tier1Total = a1Tier1Ids.size;
     const a1Readiness =

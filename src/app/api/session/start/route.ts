@@ -43,7 +43,7 @@ import {
   type LexemeReinforcement,
   type ReviewLogSnapshot,
 } from "@/lib/engine/adaptive-policy";
-import { extractHintLevelFromLog } from "@/lib/fsrs/scheduler";
+import { extractHintLevelFromLog, parseCardKey } from "@/lib/fsrs/scheduler";
 import type { ExerciseItem, LexemeRow, MorphologyRow, VerbRow } from "@/lib/engine/types";
 
 const PHONOLOGICAL_ERROR_TAGS = new Set([
@@ -230,9 +230,10 @@ export async function POST(req: Request) {
     }
 
     const db = getDb();
+    const queryNow = new Date();
 
-    // Load user FSRS cards, active errors, unit map, and recent review telemetry in parallel
-    const [fsrsRows, activeErrorRows, allUnitsRows, recentLogRows, allTier1Rows] = await Promise.all([
+    // Load user FSRS cards, due non-lexeme drills, active errors, unit map, and recent review telemetry in parallel
+    const [fsrsRows, dueNonLexemeRows, activeErrorRows, allUnitsRows, recentLogRows, allTier1Rows] = await Promise.all([
       db
         .select({
           lexemeId: schema.userFsrsCards.lexemeId,
@@ -249,9 +250,31 @@ export async function POST(req: Request) {
         .where(
           and(
             eq(schema.userFsrsCards.userId, user.id),
-            eq(schema.userFsrsCards.dialectId, dialectId)
+            eq(schema.userFsrsCards.dialectId, dialectId),
+            eq(schema.userFsrsCards.cardKind, "lexeme")
           )
         ),
+      db
+        .select({
+          cardKey: schema.userFsrsCards.cardKey,
+          cardKind: schema.userFsrsCards.cardKind,
+          skill: schema.userFsrsCards.skill,
+          dueAt: schema.userFsrsCards.dueAt,
+          stability: schema.userFsrsCards.stability,
+          lapses: schema.userFsrsCards.lapses,
+          reps: schema.userFsrsCards.reps,
+        })
+        .from(schema.userFsrsCards)
+        .where(
+          and(
+            eq(schema.userFsrsCards.userId, user.id),
+            eq(schema.userFsrsCards.dialectId, dialectId),
+            ne(schema.userFsrsCards.cardKind, "lexeme"),
+            lte(schema.userFsrsCards.dueAt, queryNow)
+          )
+        )
+        .orderBy(asc(schema.userFsrsCards.dueAt))
+        .limit(12),
       db
         .select({ errorTag: schema.userErrorMastery.errorTag })
         .from(schema.userErrorMastery)
@@ -298,6 +321,7 @@ export async function POST(req: Request) {
     const logsByLex = new Map<string, ReviewLogSnapshot[]>();
     const latencyAccum = new Map<string, { sum: number; count: number }>();
     for (const r of recentLogRows) {
+      if (!r.lexemeId) continue;
       const bucket = logsByLex.get(r.lexemeId) ?? [];
       bucket.push({
         lexemeId: r.lexemeId,
@@ -329,10 +353,11 @@ export async function POST(req: Request) {
     const seenLexIds = new Set<string>();
     const reviewedLexIds = new Set<string>();
     for (const r of fsrsRows) {
+      if (!r.lexemeId) continue;
       seenLexIds.add(r.lexemeId);
       if (r.reps >= 1) reviewedLexIds.add(r.lexemeId);
       const list = cardsByLex.get(r.lexemeId) ?? [];
-      list.push(r);
+      list.push({ ...r, lexemeId: r.lexemeId });
       cardsByLex.set(r.lexemeId, list);
       harakatMap.set(r.lexemeId, Math.max(harakatMap.get(r.lexemeId) ?? 0, r.harakatStage));
     }
@@ -357,7 +382,7 @@ export async function POST(req: Request) {
     const todayNewIds = new Set<string>();
     for (const r of fsrsRows) {
       if (r.reps === 1 && r.lastReviewAt && r.lastReviewAt >= startOfToday) {
-        todayNewIds.add(r.lexemeId);
+        if (r.lexemeId) todayNewIds.add(r.lexemeId);
       }
     }
     const nowTs = new Date();
@@ -373,6 +398,7 @@ export async function POST(req: Request) {
     const minDueOrOldestByLex = new Map<string, number>();
     const minStabilityByLex = new Map<string, number>();
     for (const r of fsrsRows) {
+      if (!r.lexemeId) continue;
       if (r.skill === "listening" && r.reps >= 1) listenedLexIds.add(r.lexemeId);
       const t = r.lastReviewAt ? r.lastReviewAt.getTime() : 0;
       const prevT = minDueOrOldestByLex.get(r.lexemeId);
@@ -1529,10 +1555,10 @@ export async function POST(req: Request) {
         .orderBy(asc(schema.userFsrsCards.dueAt))
         .limit(Math.max(targetCount * 4, 80));
 
-      const dueCards = prioritizeReviewCards(rawDueCards, reinforcementByLex).slice(
-        0,
-        targetCount
-      );
+      const dueCards = prioritizeReviewCards(
+        rawDueCards.filter((c): c is typeof c & { lexemeId: string } => typeof c.lexemeId === "string"),
+        reinforcementByLex
+      ).slice(0, targetCount);
 
       const dueIds = Array.from(new Set(dueCards.map((c) => c.lexemeId)));
       const lexRows = dueIds.length
@@ -2240,6 +2266,126 @@ export async function POST(req: Request) {
       sessionTitle = `Adaptive Mixed ${getTrackMeta(dialectId).shortName}`;
     }
 
+    const dueNonLexemeDrills = dueNonLexemeRows.flatMap((row) => {
+      const parsedKey = parseCardKey(row.cardKey);
+      if (!parsedKey || parsedKey.cardKind === "lexeme") return [];
+      return [
+        {
+          cardKey: parsedKey.cardKey,
+          cardKind: parsedKey.cardKind,
+          subtype: parsedKey.subtype,
+          refId: parsedKey.refId,
+          skill: row.skill,
+          dueAt: row.dueAt.toISOString(),
+          stability: row.stability,
+          lapses: row.lapses,
+          reps: row.reps,
+        },
+      ];
+    });
+
+    // Materialize up to 3 due non-lexeme drills back into review/mistakes queues
+    // so missed drills actually resurface on an FSRS retention curve.
+    if ((mode === "review" || mode === "mistakes") && dueNonLexemeDrills.length > 0) {
+      const existingRefIds = new Set(exercises.map((ex) => ex.lexemeId));
+      const dueMorphIds = dueNonLexemeDrills
+        .filter((d) => d.cardKind === "drill" && d.subtype === "morphology_snap" && !existingRefIds.has(d.refId))
+        .map((d) => d.refId);
+      const dueScenarioIds = dueNonLexemeDrills
+        .filter((d) => d.cardKind === "scenario" && !existingRefIds.has(d.refId))
+        .map((d) => d.refId);
+
+      const [morphRows, scenarioRows] = await Promise.all([
+        dueMorphIds.length > 0 && features.hasMorphologyLab
+          ? db
+              .select()
+              .from(schema.morphologyDrills)
+              .where(
+                and(
+                  eq(schema.morphologyDrills.dialectId, dialectId),
+                  inArray(schema.morphologyDrills.id, dueMorphIds)
+                )
+              )
+          : Promise.resolve([]),
+        dueScenarioIds.length > 0
+          ? db
+              .select()
+              .from(schema.scenarios)
+              .where(
+                and(
+                  eq(schema.scenarios.dialectId, dialectId),
+                  inArray(schema.scenarios.id, dueScenarioIds)
+                )
+              )
+          : Promise.resolve([]),
+      ]);
+
+      const morphById = new Map((morphRows as MorphologyRow[]).map((r) => [r.id, r]));
+      const scenarioById = new Map((scenarioRows as ScenarioRow[]).map((r) => [r.id, r]));
+      const pairById = features.hasMinimalPairs
+        ? new Map(getMinimalPairsForDialect(arDialect).map((p) => [p.id, p]))
+        : new Map<string, MinimalPairItem>();
+      const cliticById = features.hasMorphologyLab
+        ? new Map(getCliticTemplatesForDialect(arDialect).map((c) => [c.id, c]))
+        : new Map<string, ReturnType<typeof getCliticTemplatesForDialect>[number]>();
+
+      const resurfaced: ExerciseItem[] = [];
+      for (const due of dueNonLexemeDrills) {
+        if (resurfaced.length >= 3) break;
+        if (existingRefIds.has(due.refId)) continue;
+        const nextIdx = exercises.length + resurfaced.length;
+        let built: ExerciseItem | null = null;
+        if (due.cardKind === "drill" && due.subtype === "morphology_snap") {
+          const drill = morphById.get(due.refId);
+          if (drill) {
+            built = buildMorphologyExercise({
+              drill,
+              dialectId,
+              index: nextIdx,
+              reinforcementSource: "spiral_weak",
+            });
+          }
+        } else if (due.cardKind === "drill" && due.subtype === "minimal_pair_snipe") {
+          const pair = pairById.get(due.refId);
+          if (pair) {
+            built = buildMinimalPairExercise({
+              pair,
+              dialectId,
+              index: nextIdx,
+              reinforcementSource: "spiral_weak",
+            });
+          }
+        } else if (due.cardKind === "drill" && due.subtype === "clitic_surgery") {
+          const template = cliticById.get(due.refId);
+          if (template) {
+            built = buildCliticSurgeryExercise({
+              template,
+              dialectId,
+              index: nextIdx,
+              reinforcementSource: "spiral_weak",
+            });
+          }
+        } else if (due.cardKind === "scenario") {
+          const scenario = scenarioById.get(due.refId);
+          if (scenario) {
+            built = buildDialogueSprintExercise({
+              scenario,
+              dialectId,
+              index: nextIdx,
+              reinforcementSource: "spiral_weak",
+            });
+          }
+        }
+        if (built) {
+          existingRefIds.add(due.refId);
+          resurfaced.push(built);
+        }
+      }
+      if (resurfaced.length > 0) {
+        exercises = [...exercises, ...resurfaced];
+      }
+    }
+
     if (exercises.length === 0) {
       return NextResponse.json(
         { error: "No exercises available for this session yet." },
@@ -2272,6 +2418,7 @@ export async function POST(req: Request) {
       grammarNote,
       waveInfo,
       exercises,
+      dueNonLexemeDrills,
     });
   } catch (err) {
     console.error("session/start error:", err);

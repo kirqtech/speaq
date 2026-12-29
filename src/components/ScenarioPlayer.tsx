@@ -14,6 +14,7 @@ import type { ScenarioTurn, ScenarioTurnChoice } from "@/db/schema";
 import { splitScriptSegments } from "@/lib/bidi";
 import { shouldFadeTranslit } from "@/lib/engine/adaptive-policy";
 import { extractDialoguePreviewWords } from "@/lib/engine/exercise-generator";
+import { buildDrillResultPayload } from "@/lib/fsrs/card-key";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TextDirection, TrackId } from "@/lib/languages/types";
 import { ClickableArabic } from "./ClickableArabic";
@@ -123,6 +124,9 @@ export function ScenarioPlayer({
   >([]);
   const [showPlain, setShowPlain] = useState(harakatMode === "plain");
   const transcriptEndRef = useRef<HTMLDivElement | null>(null);
+  const userChoicesRef = useRef<{ total: number; best: number }>({ total: 0, best: 0 });
+  const runCountRef = useRef(0);
+  const completedRunRef = useRef<string | null>(null);
 
   useEffect(() => {
     setShowPlain(harakatMode === "plain");
@@ -138,6 +142,9 @@ export function ScenarioPlayer({
     setSelectedChoice(null);
     setHistory([]);
     setPreviewDismissed(false);
+    userChoicesRef.current = { total: 0, best: 0 };
+    runCountRef.current = 0;
+    completedRunRef.current = null;
 
     fetch(`/api/scenarios/${scenarioId}`, { signal: controller.signal })
       .then(async (r) => {
@@ -184,6 +191,40 @@ export function ScenarioPlayer({
     }
   }, [history.length]);
 
+  // Persist standalone scenario completion into polymorphic FSRS once per run.
+  useEffect(() => {
+    if (!scenario || turnIdx < scenario.turns.length) return;
+    const runKey = `${scenario.id}:${runCountRef.current}`;
+    if (completedRunRef.current === runKey) return;
+    completedRunRef.current = runKey;
+
+    const total = userChoicesRef.current.total;
+    const best = userChoicesRef.current.best;
+    const passedScenario = total === 0 || best / total >= 0.75;
+    const drillEntry = buildDrillResultPayload({
+      exerciseKind: "dialogue_sprint",
+      refId: scenario.id,
+      cardKind: "scenario",
+      cardSubtype: "scenario",
+      fsrsSkill: "production",
+      wasCorrect: passedScenario,
+    });
+
+    void fetch("/api/session/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        dialectId,
+        mode: "dialogue_sprint",
+        cardsSeen: Math.max(1, total),
+        cardsCorrect: total > 0 ? best : 1,
+        ...(drillEntry ? { drillResults: [drillEntry] } : {}),
+      }),
+    }).catch(() => {
+      // Non-blocking: completion screen remains usable if offline.
+    });
+  }, [scenario, turnIdx, dialectId]);
+
   if (loading) {
     return (
       <div className="flex min-h-[18rem] items-center justify-center">
@@ -219,6 +260,8 @@ export function ScenarioPlayer({
 
     const nextHistory = [...history];
     if (chosen) {
+      userChoicesRef.current.total += 1;
+      if (chosen.isBest) userChoicesRef.current.best += 1;
       nextHistory.push({
         speaker: "You",
         ar: chosen.ar,
@@ -246,6 +289,8 @@ export function ScenarioPlayer({
 
   const restart = () => {
     const first = scenario.turns[0];
+    userChoicesRef.current = { total: 0, best: 0 };
+    runCountRef.current += 1;
     setTurnIdx(0);
     setSelectedChoice(null);
     setHistory(

@@ -12,7 +12,12 @@ import {
   computeEffectiveFsrsRating,
   createIntroducedCardSnapshot,
   extractHintLevelFromLog,
+  fsrsCardKeySchema,
+  fsrsCardKindSchema,
+  isNonLexemeCardKey,
+  resolveCardRef,
   scheduleFsrsReview,
+  toPolymorphicCardColumns,
   Rating,
 } from "@/lib/fsrs/scheduler";
 import { computeLexemeReinforcement } from "@/lib/engine/adaptive-policy";
@@ -26,6 +31,10 @@ import type { MorphologyRow } from "@/lib/engine/types";
 const answerSchema = z.object({
   dialectId: trackIdSchema,
   lexemeId: z.string(),
+  /** Optional polymorphic card metadata for non-lexeme drills, patterns, and scenarios. */
+  cardKind: fsrsCardKindSchema.optional(),
+  cardSubtype: z.string().min(1).max(40).optional(),
+  cardKey: fsrsCardKeySchema.optional(),
   exerciseKind: z.enum([
     "teach_card",
     "meaning_choice",
@@ -292,12 +301,34 @@ export async function POST(req: Request) {
 
     const db = getDb();
 
-    // Check if lexeme exists (so verb/morph IDs don't violate FKs)
-    const [lexRow] = await db
-      .select({ id: schema.lexemes.id, grammarTag: schema.lexemes.grammarTag })
-      .from(schema.lexemes)
-      .where(eq(schema.lexemes.id, p.lexemeId))
-      .limit(1);
+    // Skip lexeme FK lookup when caller explicitly marks the item as non-lexeme.
+    const explicitlyNonLexeme =
+      (p.cardKind !== undefined && p.cardKind !== "lexeme") ||
+      (p.cardKey !== undefined && isNonLexemeCardKey(p.cardKey));
+
+    const [lexRow] = explicitlyNonLexeme
+      ? [undefined]
+      : await db
+          .select({ id: schema.lexemes.id, grammarTag: schema.lexemes.grammarTag })
+          .from(schema.lexemes)
+          .where(eq(schema.lexemes.id, p.lexemeId))
+          .limit(1);
+
+    const cardRefResult = resolveCardRef({
+      exerciseKind: p.exerciseKind,
+      lexemeId: p.lexemeId,
+      cardKind: p.cardKind,
+      cardSubtype: p.cardSubtype,
+      cardKey: p.cardKey,
+      hasLexemeRow: Boolean(lexRow),
+    });
+
+    if (!cardRefResult.ok && cardRefResult.reason !== "not_schedulable") {
+      return NextResponse.json({ error: cardRefResult.message }, { status: 400 });
+    }
+
+    const cardRef = cardRefResult.ok ? cardRefResult.cardRef : null;
+    const isLexemeCard = cardRef?.cardKind === "lexeme";
 
     const isTeachIntro = p.exerciseKind === "teach_card" && !p.alreadyKnown;
     const isIntroStage = p.exerciseKind === "teach_card" || (p.stageNumber ?? 2) <= 1;
@@ -408,21 +439,35 @@ export async function POST(req: Request) {
     let cardId: string | null = null;
     let isNewCard = false;
     let gradeNum = 0;
+    let scheduledCardKind: string | null = null;
+    let scheduledCardKey: string | null = null;
 
-    if (lexRow) {
+    if (cardRef) {
+      const cardCols = toPolymorphicCardColumns(cardRef);
+      scheduledCardKind = cardCols.cardKind;
+      scheduledCardKey = cardCols.cardKey;
+
+      const cardLookupWhere = isLexemeCard
+        ? and(
+            eq(schema.userFsrsCards.userId, user.id),
+            eq(schema.userFsrsCards.dialectId, p.dialectId),
+            eq(schema.userFsrsCards.lexemeId, cardRef.lexemeId!),
+            eq(schema.userFsrsCards.skill, p.skill)
+          )
+        : and(
+            eq(schema.userFsrsCards.userId, user.id),
+            eq(schema.userFsrsCards.dialectId, p.dialectId),
+            eq(schema.userFsrsCards.cardKey, cardCols.cardKey),
+            eq(schema.userFsrsCards.skill, p.skill)
+          );
+
       const [existing] = await db
         .select()
         .from(schema.userFsrsCards)
-        .where(
-          and(
-            eq(schema.userFsrsCards.userId, user.id),
-            eq(schema.userFsrsCards.lexemeId, p.lexemeId),
-            eq(schema.userFsrsCards.skill, p.skill)
-          )
-        )
+        .where(cardLookupWhere)
         .limit(1);
 
-      if (isTeachIntro) {
+      if (isTeachIntro && isLexemeCard) {
         // CRITICAL PEDAGOGY FIX: teach_card introduces the card with neutral state=0, reps=0!
         // It does NOT poison FSRS difficulty or stability with a fake Rating.Hard!
         if (!existing) {
@@ -432,7 +477,9 @@ export async function POST(req: Request) {
             .values({
               userId: user.id,
               dialectId: p.dialectId,
-              lexemeId: p.lexemeId,
+              lexemeId: cardCols.lexemeId,
+              cardKind: cardCols.cardKind,
+              cardKey: cardCols.cardKey,
               skill: p.skill,
               state: intro.state,
               dueAt: intro.dueAt,
@@ -461,31 +508,38 @@ export async function POST(req: Request) {
           cardId = inserted?.id ?? null;
           isNewCard = Boolean(inserted);
         }
-      } else {
+      } else if (!isTeachIntro) {
         const hintLevelUsed = effectiveHintLevel;
+
+        const priorLogsWhere = isLexemeCard
+          ? and(
+              eq(schema.reviewLogs.userId, user.id),
+              eq(schema.reviewLogs.dialectId, p.dialectId),
+              eq(schema.reviewLogs.lexemeId, cardRef.lexemeId!)
+            )
+          : and(
+              eq(schema.reviewLogs.userId, user.id),
+              eq(schema.reviewLogs.dialectId, p.dialectId),
+              eq(schema.reviewLogs.cardKey, cardCols.cardKey)
+            );
 
         const priorLogs = await db
           .select({
             lexemeId: schema.reviewLogs.lexemeId,
+            cardKey: schema.reviewLogs.cardKey,
             wasCorrect: schema.reviewLogs.wasCorrect,
             responseMs: schema.reviewLogs.responseMs,
             fsrsLog: schema.reviewLogs.fsrsLog,
             createdAt: schema.reviewLogs.createdAt,
           })
           .from(schema.reviewLogs)
-          .where(
-            and(
-              eq(schema.reviewLogs.userId, user.id),
-              eq(schema.reviewLogs.dialectId, p.dialectId),
-              eq(schema.reviewLogs.lexemeId, p.lexemeId)
-            )
-          )
+          .where(priorLogsWhere)
           .orderBy(desc(schema.reviewLogs.createdAt))
           .limit(30);
 
         const priorReinforcement = computeLexemeReinforcement(
           priorLogs.map((l) => ({
-            lexemeId: l.lexemeId,
+            lexemeId: l.cardKey ?? l.lexemeId ?? cardCols.cardKey,
             wasCorrect: l.wasCorrect,
             responseMs: l.responseMs,
             hintLevelUsed: extractHintLevelFromLog(l.fsrsLog),
@@ -519,17 +573,37 @@ export async function POST(req: Request) {
 
         nextDueDays = fsrsResult.scheduledDays;
         nextHarakatStage =
-          p.usedVowelPeek && p.skill === "reading_plain" && fsrsResult.harakatStage >= 2
+          isLexemeCard &&
+          p.usedVowelPeek &&
+          p.skill === "reading_plain" &&
+          fsrsResult.harakatStage >= 2
             ? Math.min(1, existing?.harakatStage ?? 0)
             : fsrsResult.harakatStage;
 
         // Atomic upsert eliminates HTTP 500 unique-violation races on rapid double-taps.
+        // Lexeme rows keep the legacy unique index target; non-lexeme rows use the
+        // dialect-scoped polymorphic unique index so tracks can never bleed.
+        const conflictTarget = isLexemeCard
+          ? [
+              schema.userFsrsCards.userId,
+              schema.userFsrsCards.lexemeId,
+              schema.userFsrsCards.skill,
+            ]
+          : [
+              schema.userFsrsCards.userId,
+              schema.userFsrsCards.dialectId,
+              schema.userFsrsCards.cardKey,
+              schema.userFsrsCards.skill,
+            ];
+
         const [upserted] = await db
           .insert(schema.userFsrsCards)
           .values({
             userId: user.id,
             dialectId: p.dialectId,
-            lexemeId: p.lexemeId,
+            lexemeId: cardCols.lexemeId,
+            cardKind: cardCols.cardKind,
+            cardKey: cardCols.cardKey,
             skill: p.skill,
             state: fsrsResult.state,
             dueAt: fsrsResult.dueAt,
@@ -549,12 +623,10 @@ export async function POST(req: Request) {
             rawCard: fsrsResult.rawCard,
           })
           .onConflictDoUpdate({
-            target: [
-              schema.userFsrsCards.userId,
-              schema.userFsrsCards.lexemeId,
-              schema.userFsrsCards.skill,
-            ],
+            target: conflictTarget,
             set: {
+              cardKind: cardCols.cardKind,
+              cardKey: cardCols.cardKey,
               state: fsrsResult.state,
               dueAt: fsrsResult.dueAt,
               stability: fsrsResult.stability,
@@ -581,7 +653,9 @@ export async function POST(req: Request) {
           userId: user.id,
           dialectId: p.dialectId,
           cardId,
-          lexemeId: p.lexemeId,
+          lexemeId: cardCols.lexemeId,
+          cardKind: cardCols.cardKind,
+          cardKey: cardCols.cardKey,
           skill: p.skill,
           exerciseType: p.exerciseKind,
           rating: gradeNum,
@@ -655,6 +729,8 @@ export async function POST(req: Request) {
       nextDueDays,
       nextHarakatStage,
       grade: gradeNum,
+      cardKind: scheduledCardKind,
+      cardKey: scheduledCardKey,
     });
   } catch (err) {
     console.error("session/answer error:", err);

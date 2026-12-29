@@ -11,11 +11,17 @@ import {
   type PlacementAttempt,
 } from "@/lib/engine/adaptive-policy";
 import {
+  computeEffectiveFsrsRating,
   extractHintLevelFromLog,
   extractSessionIdFromLog,
+  fsrsCardKeySchema,
+  fsrsCardKindSchema,
   isRetryLog,
   Rating,
+  resolveCardRef,
   scheduleFsrsReview,
+  toPolymorphicCardColumns,
+  type FsrsCardRef,
   type FSRSCardSkill,
 } from "@/lib/fsrs/scheduler";
 
@@ -38,11 +44,31 @@ const completeSchema = z.object({
       z.object({
         skillId: z.string().nullable().optional(),
         lexemeId: z.string().nullable().optional(),
+        cardKind: fsrsCardKindSchema.optional(),
+        cardSubtype: z.string().min(1).max(40).optional(),
+        cardKey: fsrsCardKeySchema.optional(),
         fsrsSkill: z.enum(["recognition", "production", "reading_plain", "listening"]).optional(),
         hintLevelUsed: z.number().int().min(0).max(3).optional(),
         wasCorrect: z.boolean(),
       })
     )
+    .optional(),
+  /** Optional non-lexeme drill/pattern/scenario results to schedule atomically in FSRS. */
+  drillResults: z
+    .array(
+      z.object({
+        cardKind: z.enum(["drill", "pattern", "scenario"]).optional(),
+        cardSubtype: z.string().min(1).max(40).optional(),
+        cardKey: fsrsCardKeySchema.optional(),
+        refId: z.string().min(1).max(140).optional(),
+        exerciseKind: z.string().min(1).max(40).optional(),
+        fsrsSkill: z.enum(["recognition", "production", "reading_plain", "listening"]).optional(),
+        hintLevelUsed: z.number().int().min(0).max(3).optional(),
+        responseMs: z.number().int().min(0).max(300000).optional(),
+        wasCorrect: z.boolean(),
+      })
+    )
+    .max(100)
     .optional(),
 });
 
@@ -58,6 +84,47 @@ export async function POST(req: Request) {
     }
 
     const p = parsed.data;
+
+    // Validate any explicit non-lexeme drillResults up front before touching the DB.
+    const resolvedDrills: Array<{
+      cardRef: FsrsCardRef;
+      skill: FSRSCardSkill;
+      wasCorrect: boolean;
+      hintLevelUsed: number;
+      responseMs: number;
+    }> = [];
+    if (p.drillResults && p.drillResults.length > 0) {
+      for (const item of p.drillResults) {
+        const refRes = resolveCardRef({
+          exerciseKind: item.exerciseKind,
+          lexemeId: item.refId ?? null,
+          cardKind: item.cardKind,
+          cardSubtype: item.cardSubtype,
+          cardKey: item.cardKey,
+          hasLexemeRow: false,
+        });
+        if (!refRes.ok) {
+          return NextResponse.json(
+            { error: `Invalid drillResults entry: ${refRes.message}` },
+            { status: 400 }
+          );
+        }
+        if (refRes.cardRef.cardKind === "lexeme") {
+          return NextResponse.json(
+            { error: "drillResults entries must reference non-lexeme cards (drill, pattern, or scenario)." },
+            { status: 400 }
+          );
+        }
+        resolvedDrills.push({
+          cardRef: refRes.cardRef,
+          skill: item.fsrsSkill ?? "production",
+          wasCorrect: item.wasCorrect,
+          hintLevelUsed: item.hintLevelUsed ?? 0,
+          responseMs: item.responseMs ?? 4000,
+        });
+      }
+    }
+
     const requiredAccuracyPct = getStagePassThreshold(p.stageNumber ?? 1, p.mode);
     const db = getDb();
 
@@ -360,7 +427,9 @@ export async function POST(req: Request) {
         );
         const sourceLogs = bySessionId.length > 0 ? bySessionId : sessionRow?.startedAt ? logs : [];
         const filteredLogs = sourceLogs.filter(
-          (log) =>
+          (log): log is typeof log & { lexemeId: string } =>
+            typeof log.lexemeId === "string" &&
+            log.lexemeId.length > 0 &&
             !isRetryLog(log.fsrsLog) &&
             extractHintLevelFromLog(log.fsrsLog) < 2 &&
             (planLexemeToSkill.size === 0
@@ -458,6 +527,8 @@ export async function POST(req: Request) {
                 userId: user.id,
                 dialectId: p.dialectId,
                 lexemeId: lex.id,
+                cardKind: "lexeme" as const,
+                cardKey: lex.id,
                 skill,
                 state: seeded.state,
                 dueAt: seeded.dueAt,
@@ -494,6 +565,103 @@ export async function POST(req: Request) {
       };
     }
 
+    let drillsScheduled = 0;
+    if (resolvedDrills.length > 0) {
+      const now = new Date();
+      for (const drill of resolvedDrills) {
+        const cardCols = toPolymorphicCardColumns(drill.cardRef);
+        const [existing] = await db
+          .select({
+            id: schema.userFsrsCards.id,
+            reps: schema.userFsrsCards.reps,
+            rawCard: schema.userFsrsCards.rawCard,
+            harakatStage: schema.userFsrsCards.harakatStage,
+            correctStreak: schema.userFsrsCards.correctStreak,
+            totalCorrect: schema.userFsrsCards.totalCorrect,
+            totalWrong: schema.userFsrsCards.totalWrong,
+          })
+          .from(schema.userFsrsCards)
+          .where(
+            and(
+              eq(schema.userFsrsCards.userId, user.id),
+              eq(schema.userFsrsCards.dialectId, p.dialectId),
+              eq(schema.userFsrsCards.cardKey, cardCols.cardKey),
+              eq(schema.userFsrsCards.skill, drill.skill)
+            )
+          )
+          .limit(1);
+
+        const grade = computeEffectiveFsrsRating({
+          wasCorrect: drill.wasCorrect,
+          hintLevel: drill.hintLevelUsed,
+          responseMs: drill.responseMs,
+          reps: existing?.reps ?? 0,
+        });
+        const cleanCorrect = drill.wasCorrect && drill.hintLevelUsed < 3;
+        const fsrsResult = await scheduleFsrsReview({
+          existingRawCard: existing?.reps ? existing.rawCard ?? null : null,
+          previousHarakatStage: existing?.harakatStage ?? 0,
+          grade,
+          now,
+        });
+
+        await db
+          .insert(schema.userFsrsCards)
+          .values({
+            userId: user.id,
+            dialectId: p.dialectId,
+            lexemeId: null,
+            cardKind: cardCols.cardKind,
+            cardKey: cardCols.cardKey,
+            skill: drill.skill,
+            state: fsrsResult.state,
+            dueAt: fsrsResult.dueAt,
+            stability: fsrsResult.stability,
+            difficulty: fsrsResult.difficulty,
+            elapsedDays: fsrsResult.elapsedDays,
+            scheduledDays: fsrsResult.scheduledDays,
+            learningSteps: fsrsResult.learningSteps,
+            reps: fsrsResult.reps,
+            lapses: fsrsResult.lapses,
+            lastReviewAt: fsrsResult.lastReviewAt,
+            harakatStage: fsrsResult.harakatStage,
+            correctStreak: cleanCorrect ? (existing?.correctStreak ?? 0) + 1 : 0,
+            totalCorrect: (existing?.totalCorrect ?? 0) + (cleanCorrect ? 1 : 0),
+            totalWrong: (existing?.totalWrong ?? 0) + (cleanCorrect ? 0 : 1),
+            rawCard: fsrsResult.rawCard,
+          })
+          .onConflictDoUpdate({
+            target: [
+              schema.userFsrsCards.userId,
+              schema.userFsrsCards.dialectId,
+              schema.userFsrsCards.cardKey,
+              schema.userFsrsCards.skill,
+            ],
+            set: {
+              cardKind: cardCols.cardKind,
+              state: fsrsResult.state,
+              dueAt: fsrsResult.dueAt,
+              stability: fsrsResult.stability,
+              difficulty: fsrsResult.difficulty,
+              elapsedDays: fsrsResult.elapsedDays,
+              scheduledDays: fsrsResult.scheduledDays,
+              learningSteps: fsrsResult.learningSteps,
+              reps: fsrsResult.reps,
+              lapses: fsrsResult.lapses,
+              lastReviewAt: fsrsResult.lastReviewAt,
+              harakatStage: fsrsResult.harakatStage,
+              correctStreak: cleanCorrect
+                ? sql`${schema.userFsrsCards.correctStreak} + 1`
+                : 0,
+              totalCorrect: sql`${schema.userFsrsCards.totalCorrect} + ${cleanCorrect ? 1 : 0}`,
+              totalWrong: sql`${schema.userFsrsCards.totalWrong} + ${cleanCorrect ? 0 : 1}`,
+              rawCard: fsrsResult.rawCard,
+            },
+          });
+        drillsScheduled += 1;
+      }
+    }
+
     await db
       .insert(schema.dailyActivity)
       .values({
@@ -520,6 +688,7 @@ export async function POST(req: Request) {
       passed: finalPassed,
       skillUnlocked,
       waveSavedOnly,
+      ...(drillsScheduled > 0 ? { drillsScheduled } : {}),
       ...(placementResult ? { placementResult } : {}),
     });
   } catch (err) {

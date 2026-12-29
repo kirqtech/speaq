@@ -15,6 +15,10 @@ import {
   gradeDeterministicAnswer,
   isDeterministicExerciseKind,
 } from "@/lib/engine/grading";
+import {
+  buildDrillResultPayload,
+  type DrillResultPayloadItem,
+} from "@/lib/fsrs/card-key";
 import type { ExerciseItem, ExerciseOption } from "@/lib/engine/types";
 import type { UserPrefsDTO } from "@/lib/types-client";
 import { SpeakButton } from "./SpeakButton";
@@ -136,6 +140,8 @@ export function SessionPlayer({
   const activeCardIdRef = useRef<string | null>(null);
   const activeCardIndexRef = useRef<number>(0);
   const answerTokenRef = useRef<number>(0);
+  // Tracks first-attempt non-lexeme drill/scenario outcomes using canonical card keys.
+  const drillResultsRef = useRef<Map<string, DrillResultPayloadItem>>(new Map());
   const current = queue[currentIndex];
   activeCardIdRef.current = current?.id ?? null;
   activeCardIndexRef.current = currentIndex;
@@ -299,6 +305,7 @@ export function SessionPlayer({
       const mins = Math.max(0.15, (Date.now() - sessionStartMs) / 60000);
       const wpm = totalChars > 0 ? Math.round(totalChars / 5 / mins) : null;
       const denominator = Math.max(1, quizTotalCount);
+      const drillResults = Array.from(drillResultsRef.current.values());
 
       const res = await fetch("/api/session/complete", {
         method: "POST",
@@ -315,6 +322,7 @@ export function SessionPlayer({
           avgResponseMs: avgMs,
           wpm,
           waveCompletesStage1: waveInfo ? waveInfo.completesSkillStage1 : true,
+          ...(drillResults.length > 0 ? { drillResults } : {}),
         }),
       });
       if (!res.ok) {
@@ -571,6 +579,17 @@ export function SessionPlayer({
           },
         ]);
         if (!isRetryCard) {
+          const drillPayload = buildDrillResultPayload({
+            exerciseKind: effectiveExerciseKind,
+            refId: submittedCard.lexemeId,
+            fsrsSkill: submittedCard.skill,
+            hintLevelUsed: hintLevel,
+            responseMs,
+            wasCorrect,
+          });
+          if (drillPayload && !drillResultsRef.current.has(drillPayload.cardKey)) {
+            drillResultsRef.current.set(drillPayload.cardKey, drillPayload);
+          }
           setFirstAttempts((prev) => {
             if (prev.has(key)) return prev;
             const next = new Map(prev);
@@ -736,6 +755,17 @@ export function SessionPlayer({
             },
           ]);
           if (!isRetryCard) {
+            const drillPayload = buildDrillResultPayload({
+              exerciseKind: effectiveExerciseKind,
+              refId: submittedCard.lexemeId,
+              fsrsSkill: submittedCard.skill,
+              hintLevelUsed: hintLevel,
+              responseMs,
+              wasCorrect,
+            });
+            if (drillPayload && !drillResultsRef.current.has(drillPayload.cardKey)) {
+              drillResultsRef.current.set(drillPayload.cardKey, drillPayload);
+            }
             setFirstAttempts((prev) => {
               if (prev.has(key)) return prev;
               const next = new Map(prev);
@@ -763,6 +793,17 @@ export function SessionPlayer({
             }
           }
         } else if (wasCorrect) {
+          const drillPayload = buildDrillResultPayload({
+            exerciseKind: effectiveExerciseKind,
+            refId: submittedCard.lexemeId,
+            fsrsSkill: submittedCard.skill,
+            hintLevelUsed: hintLevel,
+            responseMs,
+            wasCorrect: true,
+          });
+          if (drillPayload) {
+            drillResultsRef.current.set(drillPayload.cardKey, drillPayload);
+          }
           // Semantic override flips first-attempt score and cancels queued retry
           setFirstAttempts((prev) => {
             const next = new Map(prev);

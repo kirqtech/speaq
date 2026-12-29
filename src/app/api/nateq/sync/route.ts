@@ -128,7 +128,7 @@ export async function POST(req: Request) {
           )
         );
       for (const row of existingRows) {
-        existingLexemeIds.add(row.lexemeId);
+        if (row.lexemeId) existingLexemeIds.add(row.lexemeId);
       }
     }
 
