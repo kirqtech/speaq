@@ -24,6 +24,7 @@ import {
   buildTeachCard,
   buildVerbDrillExercise,
   isExerciseKindSupported,
+  isMorphologyDrillAllowedForUnit,
   type ContrastPairRow,
   type ScenarioRow,
 } from "@/lib/engine/exercise-generator";
@@ -35,6 +36,7 @@ import {
 import { getCliticTemplatesForDialect } from "@/lib/arabic/morphology-engine";
 import {
   computeAdaptivePriority,
+  computeDailySessionBudget,
   computeLexemeReinforcement,
   prioritizeReviewCards,
   type FsrsSnapshot,
@@ -346,6 +348,27 @@ export async function POST(req: Request) {
       return max;
     })();
 
+    // Real daily new-card & review cap derived from prefs.dailyGoalCards
+    const startOfToday = new Date();
+    startOfToday.setUTCHours(0, 0, 0, 0);
+    const todayReviewsCount = recentLogRows.filter(
+      (r) => r.createdAt && r.createdAt >= startOfToday
+    ).length;
+    const todayNewIds = new Set<string>();
+    for (const r of fsrsRows) {
+      if (r.reps === 1 && r.lastReviewAt && r.lastReviewAt >= startOfToday) {
+        todayNewIds.add(r.lexemeId);
+      }
+    }
+    const nowTs = new Date();
+    const dueReviewCount = fsrsRows.filter((r) => r.reps >= 1 && r.lastReviewAt && r.lastReviewAt <= nowTs && r.stability <= 3).length;
+    const dailyBudget = computeDailySessionBudget({
+      dailyGoalCards: prefs.dailyGoalCards,
+      todayReviewsCount,
+      todayNewCount: todayNewIds.size,
+      dueReviewCount,
+    });
+
     const listenedLexIds = new Set<string>();
     const minDueOrOldestByLex = new Map<string, number>();
     const minStabilityByLex = new Map<string, number>();
@@ -429,6 +452,7 @@ export async function POST(req: Request) {
     let exercises: ExerciseItem[] = [];
     let sessionTitle = "";
     let grammarNote: unknown = null;
+    let sessionLessonUnitNumber: number | null = null;
     let placementPlan: {
       unitId: string;
       unitSkillIds: string[];
@@ -456,11 +480,12 @@ export async function POST(req: Request) {
       const maxMorphUnit = Math.max(1, maxStartedUnitNumber);
       const inScopeDrills = drills.filter((d) => {
         const dUnit = d.unitId ? unitNumberMap.get(d.unitId) ?? 99 : 99;
-        return dUnit <= maxMorphUnit;
+        return dUnit <= maxMorphUnit && isMorphologyDrillAllowedForUnit(d, maxMorphUnit);
       });
-      const morphPool = inScopeDrills.length > 0 ? inScopeDrills : drills;
+      const morphPool = inScopeDrills.length > 0 ? inScopeDrills : drills.filter((d) => isMorphologyDrillAllowedForUnit(d, maxMorphUnit));
+      const finalMorphPool = morphPool.length > 0 ? morphPool : drills;
 
-      const sorted = [...morphPool].sort((a, b) => {
+      const sorted = [...finalMorphPool].sort((a, b) => {
         const aBoost = a.errorTagTarget && activeErrorTags.has(a.errorTagTarget) ? 100 : 0;
         const bBoost = b.errorTagTarget && activeErrorTags.has(b.errorTagTarget) ? 100 : 0;
         const aUnit = a.unitId ? unitNumberMap.get(a.unitId) ?? 99 : 99;
@@ -660,6 +685,7 @@ export async function POST(req: Request) {
           index: i,
           harakatMode,
           allowedTenses,
+          preferTyped: maxVerbUnit >= 3 && i % 2 === 1,
         });
         if (ex) exercises.push(ex);
       }
@@ -915,6 +941,7 @@ export async function POST(req: Request) {
         .limit(1);
 
       const currentUnitNumber = skill?.unitId ? unitNumberMap.get(skill.unitId) ?? 0 : 0;
+      sessionLessonUnitNumber = currentUnitNumber;
 
       if (skill?.grammarNoteId) {
         const [gn] = await db
@@ -994,8 +1021,11 @@ export async function POST(req: Request) {
               .limit(20)) as MorphologyRow[])
           : [];
 
-        // Prefer drills belonging to THIS unit first
-        const sortedMorph = [...morphRows].sort((a, b) => {
+        // Prefer drills belonging to THIS unit first, and gate root_family / hollow participles away from Unit 0-3!
+        const allowedMorphRows = morphRows.filter((d) =>
+          isMorphologyDrillAllowedForUnit(d, currentUnitNumber)
+        );
+        const sortedMorph = [...allowedMorphRows].sort((a, b) => {
           const aExact = a.unitId === skill?.unitId ? 0 : 1;
           const bExact = b.unitId === skill?.unitId ? 0 : 1;
           return aExact - bExact;
@@ -1566,9 +1596,14 @@ export async function POST(req: Request) {
         })
         .filter((x): x is ExerciseItem => Boolean(x));
 
-      // Backfill ONLY with calm teach-first intro of next unseen Unit 0/1/current-unit items!
-      if (exercises.length < Math.min(6, targetCount)) {
+      // Backfill ONLY within daily new-card cap with calm teach-first intro of next unseen items!
+      if (exercises.length < Math.min(6, targetCount) && dailyBudget.remainingNewBudget > 0) {
         const already = new Set(exercises.map((e) => e.lexemeId));
+        const maxBackfill = Math.min(
+          dailyBudget.remainingNewBudget,
+          4,
+          targetCount - exercises.length
+        );
         const fillPool = allTier1
           .filter((d) => !seenLexIds.has(d.id) && !already.has(d.id))
           .sort((a, b) => {
@@ -1576,7 +1611,7 @@ export async function POST(req: Request) {
             const bu = b.unitId ? unitNumberMap.get(b.unitId) ?? 99 : 99;
             return au - bu || a.frequencyRank - b.frequencyRank;
           })
-          .slice(0, Math.min(4, targetCount - exercises.length));
+          .slice(0, maxBackfill);
         const fillSafePool = buildSafePool([...lexRows, ...fillPool]);
         for (let i = 0; i < fillPool.length; i += 1) {
           const item = fillPool[i]!;
@@ -1618,7 +1653,7 @@ export async function POST(req: Request) {
       const mistakeAllowedUnitIds = allowedUnitIdsUpTo(maxMistakeUnit);
       const canMistakeMorph =
         features.hasMorphologyLab && isExerciseKindSupported(dialectId, "morphology_snap");
-      const morphRepair =
+      const morphRepairRaw =
         canMistakeMorph && activeErrorTags.size > 0 && mistakeAllowedUnitIds.length > 0
           ? ((await db
               .select()
@@ -1630,8 +1665,11 @@ export async function POST(req: Request) {
                   inArray(schema.morphologyDrills.unitId, mistakeAllowedUnitIds)
                 )
               )
-              .limit(4)) as MorphologyRow[])
+              .limit(6)) as MorphologyRow[])
           : [];
+      const morphRepair = morphRepairRaw
+        .filter((d) => isMorphologyDrillAllowedForUnit(d, maxMistakeUnit))
+        .slice(0, 4);
 
       const items = ids.length
         ? rankByAdaptivePriority(
@@ -2037,9 +2075,19 @@ export async function POST(req: Request) {
             ...allTier1.filter((l) => !usedLexemeIds.has(l.id)),
           ];
 
-          const morphForSkill =
-            unitMorphDrills.find((d) => d.skillId === skill.id && !usedMorphIds.has(d.id)) ??
-            unitMorphDrills.find((d) => !d.skillId && !usedMorphIds.has(d.id));
+      const morphForSkill =
+            unitMorphDrills.find(
+              (d) =>
+                d.skillId === skill.id &&
+                !usedMorphIds.has(d.id) &&
+                isMorphologyDrillAllowedForUnit(d, unitNum)
+            ) ??
+            unitMorphDrills.find(
+              (d) =>
+                !d.skillId &&
+                !usedMorphIds.has(d.id) &&
+                isMorphologyDrillAllowedForUnit(d, unitNum)
+            );
           const willAddVerb =
             !morphForSkill &&
             features.hasVerbLab &&
@@ -2163,7 +2211,7 @@ export async function POST(req: Request) {
         ? "Unit Test-Out Exam (85% Plain Arabic Gate)"
         : `Unit Test-Out Exam (85% ${getTrackMeta(dialectId).shortName} Gate)`;
     } else {
-      // Adaptive mixed practice — only reviewed items cold, unseen items get teach_card!
+      // Adaptive mixed practice — only reviewed items cold, unseen items get teach_card within daily cap!
       const basePool =
         seenTier1Pool.length >= 6
           ? rankByAdaptivePriority(seenTier1Pool).slice(0, targetCount)
@@ -2173,7 +2221,7 @@ export async function POST(req: Request) {
                 const bu = b.unitId ? unitNumberMap.get(b.unitId) ?? 99 : 99;
                 return au - bu || a.frequencyRank - b.frequencyRank;
               })
-              .slice(0, Math.min(6, targetCount));
+              .slice(0, Math.min(Math.max(2, dailyBudget.remainingNewBudget), 6, targetCount));
       const safePool = buildSafePool(basePool);
       exercises = basePool.flatMap((item, idx) => {
         const ex = buildLexemeExercise({
@@ -2216,7 +2264,11 @@ export async function POST(req: Request) {
       title: sessionTitle,
       dialectId,
       mode,
-      maxUnitNumber: maxStartedUnitNumber,
+      maxUnitNumber:
+        sessionLessonUnitNumber !== null
+          ? Math.max(1, sessionLessonUnitNumber)
+          : Math.max(1, maxStartedUnitNumber),
+      dailyBudget,
       grammarNote,
       waveInfo,
       exercises,

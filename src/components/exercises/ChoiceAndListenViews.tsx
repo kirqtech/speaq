@@ -2,6 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
+import { shouldFadeTranslit } from "@/lib/engine/adaptive-policy";
+import {
+  buildClozeOptionDisplay,
+  maskClozeEnglishHint,
+} from "@/lib/engine/exercise-generator";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 import type { ExerciseItem, ExerciseOption } from "@/lib/engine/types";
@@ -37,6 +42,8 @@ export function ChoiceAndListenViews({
   onTapCue,
   onSkipCard,
   onPeekScript,
+  onPeekTranslit,
+  stageNumber,
 }: {
   current: ExerciseItem;
   dialectId: TrackId;
@@ -58,8 +65,11 @@ export function ChoiceAndListenViews({
   onTapCue?: () => void;
   onSkipCard?: () => void;
   onPeekScript?: () => void;
+  onPeekTranslit?: () => void;
+  stageNumber?: number;
 }) {
   const [peekArabic, setPeekArabic] = useState(false);
+  const [clozeTrPeeked, setClozeTrPeeked] = useState(false);
 
   const pack = getPackForTrack(dialectId);
   const meta = getTrackMeta(dialectId);
@@ -73,9 +83,15 @@ export function ChoiceAndListenViews({
   const isMinimalPair = current.kind === "minimal_pair_snipe";
   const isRegisterSwap = current.kind === "register_swap";
   const isTypedRegisterSwap = isRegisterSwap && !current.options?.length;
+  const isTypedVerbDrill = current.kind === "verb_drill" && !current.options?.length;
+  const isTypedFallback = isTypedRegisterSwap || isTypedVerbDrill;
+  const fadeClozeTr =
+    current.kind === "cloze" &&
+    shouldFadeTranslit({ harakatStage: current.harakatStage, stageNumber });
 
   useEffect(() => {
     setPeekArabic(false);
+    setClozeTrPeeked(false);
   }, [current.id]);
 
   // Auto-play audio once on mount for ear-first drills (gracefully handles autoplay block)
@@ -96,7 +112,7 @@ export function ChoiceAndListenViews({
       ? maskClozeVoweled(current)
       : null;
 
-  const liveMatch = isTypedRegisterSwap
+  const liveMatch = isTypedFallback
     ? pack.matcher.gradeTextInput({
         trackId: dialectId,
         userInput: typedInput,
@@ -268,9 +284,16 @@ export function ChoiceAndListenViews({
           </div>
         )}
 
-      {/* Cloze sentence with ClickableArabic + masked vowels peek */}
+      {/* Cloze sentence with English context, replayable audio & ClickableArabic */}
       {current.kind === "cloze" && current.sentenceParts && (
         <div className="my-4 flex w-full flex-col items-center gap-2.5 animate-fade-up">
+          {current.promptEn && (
+            <p className="m-0 max-w-[32rem] text-center text-[0.95rem] font-medium text-[var(--text-soft)] sm:text-[1.02rem]">
+              {feedback
+                ? current.promptEn
+                : maskClozeEnglishHint(current.promptEn, current.expectedEn) ?? current.promptEn}
+            </p>
+          )}
           {showFullHarakatPeek && clozeVoweled && !feedback ? (
             <div
               dir={dir}
@@ -312,9 +335,9 @@ export function ChoiceAndListenViews({
               )}
             </div>
           )}
-          {/* Hide cloze audio before answering so it never leaks the blanked word */}
-          {feedback && current.exampleAr && (
-            <div className="flex items-center gap-2">
+          {/* Replayable sentence audio available before and after answering */}
+          {current.exampleAr && (
+            <div className="flex flex-wrap items-center justify-center gap-2">
               <SpeakButton
                 text={current.exampleAr}
                 dialectId={dialectId}
@@ -328,6 +351,19 @@ export function ChoiceAndListenViews({
                 variant="icon"
                 className="h-11 w-11 sm:h-8 sm:w-8"
               />
+              {showTranslit && fadeClozeTr && !clozeTrPeeked && !feedback && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTapCue?.();
+                    setClozeTrPeeked(true);
+                    onPeekTranslit?.();
+                  }}
+                  className="inline-flex min-h-[2.4rem] items-center rounded-full border border-[var(--border-strong)] bg-[var(--panel)] px-3.5 text-[0.74rem] font-medium text-[var(--muted)] transition hover:border-[var(--accent-line)] hover:text-[var(--text)] sm:min-h-[2.1rem]"
+                >
+                  Show tr
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -393,8 +429,16 @@ export function ChoiceAndListenViews({
                 stateCls = "opacity-45";
               }
             }
-            const rawSublabel =
-              opt.sublabel ?? (isMinimalPair && opt.arabic ? opt.label : undefined);
+            const clozeDisplay =
+              current.kind === "cloze"
+                ? buildClozeOptionDisplay({
+                    option: opt,
+                    showTranslit: showTranslit && (!fadeClozeTr || clozeTrPeeked || feedback),
+                  })
+                : null;
+            const rawSublabel = clozeDisplay
+              ? clozeDisplay.sublabel ?? undefined
+              : opt.sublabel ?? (isMinimalPair && opt.arabic ? opt.label : undefined);
             const showSublabel = Boolean(
               rawSublabel &&
                 (!opt.arabic ||
@@ -436,8 +480,8 @@ export function ChoiceAndListenViews({
                   {showSublabel && (
                     <span
                       className={`text-[0.78rem] text-[var(--muted)] ${
-                        opt.arabic && dir === "rtl" ? "text-right" : "text-left"
-                      }`}
+                        current.kind === "cloze" ? "opacity-75" : ""
+                      } ${opt.arabic && dir === "rtl" ? "text-right" : "text-left"}`}
                     >
                       {rawSublabel}
                     </span>
@@ -449,8 +493,8 @@ export function ChoiceAndListenViews({
         </div>
       )}
 
-      {/* Typed Register Swap fallback when no MCQ options provided */}
-      {isTypedRegisterSwap && (
+      {/* Typed Register Swap / Stage 3+ Verb Drill fallback when no MCQ options provided */}
+      {isTypedFallback && (
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -469,7 +513,11 @@ export function ChoiceAndListenViews({
             disabled={feedback}
             onChange={(e) => onChangeTypedInput(e.target.value)}
             placeholder={
-              meta.prompts.typingPlaceholder ?? "Type natural spoken phrasing…"
+              isTypedVerbDrill
+                ? pack.features.hasArabizi
+                  ? "Type conjugated form (Arabic or Arabizi)…"
+                  : meta.prompts.typingPlaceholder ?? `Type conjugated ${nativeScriptLabel}…`
+                : meta.prompts.typingPlaceholder ?? "Type natural spoken phrasing…"
             }
             autoComplete="off"
             autoCorrect="off"

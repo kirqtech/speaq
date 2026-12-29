@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { shouldFadeTranslit } from "@/lib/engine/adaptive-policy";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 import type { ExerciseItem } from "@/lib/engine/types";
@@ -10,37 +12,53 @@ import { ArabiziLegendStrip, BidiText, type GrammarNoteDTO } from "./helpers";
 export function TeachCardView({
   current,
   dialectId,
+  stageNumber,
   displayedArabic,
   matchedInlineRule,
   onInspectWord,
+  onPeekTranslit,
 }: {
   current: ExerciseItem;
   dialectId: TrackId;
+  stageNumber?: number;
   displayedArabic?: string;
   matchedInlineRule: GrammarNoteDTO["rules"][number] | null;
   onInspectWord?: (word: string) => void;
+  onPeekTranslit?: () => void;
 }) {
+  const [trPeeked, setTrPeeked] = useState(false);
+
+  useEffect(() => {
+    setTrPeeked(false);
+  }, [current.id]);
+
   const pack = getPackForTrack(dialectId);
   const meta = getTrackMeta(dialectId);
   const dir = pack.dir;
   const htmlLang = meta.tts.htmlLang;
   const wordCharRegex = pack.scriptAdapter.wordCharRegex;
   const showTranslit = Boolean(pack.features.hasArabizi || pack.features.hasTranslitMode);
+  const fadeTranslit = shouldFadeTranslit({
+    harakatStage: current.harakatStage,
+    stageNumber,
+  });
 
   const heroText = displayedArabic ?? current.promptArabic ?? "";
   const normHero = pack.scriptAdapter.normalizeForComparison(heroText);
-  const showPromptTranslit = Boolean(
+  const hasPromptTranslit = Boolean(
     current.promptTranslit &&
       showTranslit &&
       pack.scriptAdapter.normalizeForComparison(current.promptTranslit) !== normHero
   );
-  const showExampleTranslit = Boolean(
+  const hasExampleTranslit = Boolean(
     current.exampleTr &&
       showTranslit &&
       (!current.exampleAr ||
         pack.scriptAdapter.normalizeForComparison(current.exampleTr) !==
           pack.scriptAdapter.normalizeForComparison(current.exampleAr))
   );
+  const showPromptTranslit = hasPromptTranslit && (!fadeTranslit || trPeeked);
+  const showExampleTranslit = hasExampleTranslit && (!fadeTranslit || trPeeked);
 
   const rawNoteText = current.grammarNote ?? current.memoryTip ?? null;
   // Strip duplicated "Arabizi `7` = ح:" prefix when the crisp legend pill right above already shows it
@@ -109,13 +127,24 @@ export function TeachCardView({
         />
       </div>
 
-      {/* Transliteration + meaning cleanly below */}
-      <div className="flex flex-col items-center gap-0.5">
-        {showPromptTranslit && (
+      {/* Transliteration (adaptively faded at Stage 3+) + meaning cleanly below */}
+      <div className="flex flex-col items-center gap-1">
+        {showPromptTranslit ? (
           <div className="text-[0.98rem] font-medium tracking-[0.01em] text-[var(--accent-strong)] sm:text-[1.06rem]">
             {current.promptTranslit}
           </div>
-        )}
+        ) : hasPromptTranslit && fadeTranslit ? (
+          <button
+            type="button"
+            onClick={() => {
+              setTrPeeked(true);
+              onPeekTranslit?.();
+            }}
+            className="inline-flex min-h-[2rem] items-center rounded-full border border-[var(--border-strong)] bg-[var(--panel)] px-3 py-0.5 text-[0.74rem] font-medium text-[var(--muted)] transition hover:border-[var(--accent-line)] hover:text-[var(--text)]"
+          >
+            Show tr
+          </button>
+        ) : null}
         <div className="text-[1.35rem] font-semibold tracking-tight text-[var(--text)] sm:text-[1.58rem]">
           {current.promptEn}
         </div>

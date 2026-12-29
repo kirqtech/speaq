@@ -85,6 +85,12 @@ export interface ExerciseItem {
     en: string;
     options?: ExerciseOption[];
   }>;
+  /** Compact pre-dialogue vocabulary preview shown before starting a sprint */
+  dialoguePreviewVocab?: Array<{
+    ar: string;
+    tr: string;
+    en: string;
+  }>;
   memoryTip?: string | null;
   sentenceParts?: { before: string; blank: string; after: string };
   verbMeta?: {

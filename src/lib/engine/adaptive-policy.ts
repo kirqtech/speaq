@@ -800,3 +800,72 @@ export function evaluatePlacementSkillResults(params: {
     correctLexemeIds,
   };
 }
+
+export interface DailySessionBudget {
+  dailyGoalCards: number;
+  maxNewPerDay: number;
+  todayReviewsCount: number;
+  todayNewCount: number;
+  remainingGoalBudget: number;
+  remainingNewBudget: number;
+  newCapReached: boolean;
+  /** Recommended share (0..1) of session slots to dedicate to overdue reviews first */
+  reviewFirstRatio: number;
+  recommendReviewFirst: boolean;
+}
+
+/**
+ * Computes daily new-card and review budgets from user preferences and today's
+ * activity so learners never accidentally drown in 100 new cards in one day
+ * while still keeping explicit lessons available when requested.
+ */
+export function computeDailySessionBudget(params: {
+  dailyGoalCards: number;
+  todayReviewsCount: number;
+  todayNewCount: number;
+  dueReviewCount: number;
+  maxNewPerDay?: number;
+}): DailySessionBudget {
+  const dailyGoalCards = Math.max(10, Math.min(200, Math.round(params.dailyGoalCards || 40)));
+  const maxNewPerDay = Math.max(
+    5,
+    Math.round(params.maxNewPerDay ?? Math.min(20, Math.max(6, dailyGoalCards * 0.4)))
+  );
+  const todayReviewsCount = Math.max(0, Math.round(params.todayReviewsCount));
+  const todayNewCount = Math.max(0, Math.round(params.todayNewCount));
+  const dueReviewCount = Math.max(0, Math.round(params.dueReviewCount));
+
+  const remainingGoalBudget = Math.max(0, dailyGoalCards - todayReviewsCount);
+  const remainingNewBudget = Math.max(0, maxNewPerDay - todayNewCount);
+  const newCapReached = remainingNewBudget === 0;
+  const recommendReviewFirst = dueReviewCount >= 5;
+  const reviewFirstRatio =
+    dueReviewCount >= 20 ? 0.85 : dueReviewCount >= 10 ? 0.75 : dueReviewCount >= 5 ? 0.65 : 0.4;
+
+  return {
+    dailyGoalCards,
+    maxNewPerDay,
+    todayReviewsCount,
+    todayNewCount,
+    remainingGoalBudget,
+    remainingNewBudget,
+    newCapReached,
+    reviewFirstRatio,
+    recommendReviewFirst,
+  };
+}
+
+/**
+ * Determines whether Latin transliteration (`tr`) should adaptively fade behind
+ * a 1-tap "Show tr" peek toggle so intermediate+ learners read real script.
+ */
+export function shouldFadeTranslit(params: {
+  harakatStage?: number;
+  stageNumber?: number;
+  mode?: "adaptive" | "full" | "plain";
+}): boolean {
+  if (params.mode === "plain") return true;
+  if ((params.stageNumber ?? 0) >= 3) return true;
+  if ((params.harakatStage ?? 0) >= 1) return true;
+  return false;
+}
