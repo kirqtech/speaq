@@ -1105,7 +1105,7 @@ export function ProductionAndMorphViews({
                 onToggleArabicInputScript?.(next);
                 window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 20);
               }}
-              className="inline-flex min-h-[2.25rem] items-center rounded-full border border-[var(--border-strong)] bg-[var(--panel)] px-3.5 text-[0.76rem] font-medium text-[var(--text-soft)] transition hover:border-[var(--accent-line)] hover:text-[var(--text)]"
+              className="inline-flex min-h-[44px] touch-manipulation items-center rounded-full border border-[var(--border-strong)] bg-[var(--panel)] px-3.5 text-[0.76rem] font-medium text-[var(--text-soft)] transition hover:border-[var(--accent-line)] hover:text-[var(--text)]"
             >
               {isArabicUsingArabizi ? "Use Arabic keyboard" : "Use Arabizi instead"}
             </button>

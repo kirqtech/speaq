@@ -381,6 +381,12 @@ html.font-display {
 
   button,
   a,
+  input,
+  textarea,
+  select,
+  label,
+  summary,
+  [role="button"],
   [role="tab"] {
     touch-action: manipulation;
   }
@@ -463,8 +469,10 @@ html.font-display {
   flex-direction: column;
   min-height: 100dvh;
   overflow-x: clip;
-  padding: 0 clamp(0.75rem, 3.6vw, 2.75rem);
   padding-top: env(safe-area-inset-top, 0px);
+  padding-right: max(clamp(0.75rem, 3.6vw, 2.75rem), env(safe-area-inset-right, 0px));
+  padding-bottom: 0;
+  padding-left: max(clamp(0.75rem, 3.6vw, 2.75rem), env(safe-area-inset-left, 0px));
 }
 
 .site-header,
@@ -869,7 +877,7 @@ html[data-dir="rtl"] .hero-lattice::before {
   bottom: var(--kb-offset, 0px);
   left: 0;
   z-index: 40;
-  padding: 0.65rem clamp(0.75rem, 3.6vw, 2.75rem) max(0.75rem, env(safe-area-inset-bottom, 0px));
+  padding: 0.65rem max(clamp(0.75rem, 3.6vw, 2.75rem), env(safe-area-inset-right, 0px)) max(0.75rem, env(safe-area-inset-bottom, 0px)) max(clamp(0.75rem, 3.6vw, 2.75rem), env(safe-area-inset-left, 0px));
   border-top: 1px solid var(--border);
   background: color-mix(in srgb, var(--bg) 96%, transparent);
   box-shadow: 0 -12px 32px -12px rgba(0, 0, 0, 0.78);
@@ -898,7 +906,7 @@ html[data-kb-open="true"] .thumb-dock {
     flex-direction: column;
     gap: 0.4rem;
     overflow: hidden;
-    padding: max(0.4rem, env(safe-area-inset-top, 0px)) 0.75rem 0.5rem;
+    padding: max(0.4rem, env(safe-area-inset-top, 0px)) max(0.75rem, env(safe-area-inset-right, 0px)) 0.5rem max(0.75rem, env(safe-area-inset-left, 0px));
     background: var(--bg);
   }
 
@@ -1802,7 +1810,14 @@ html[data-kb-open="true"] .main-pb-mobile {
 }
 
 .auth-gate-shell {
-  padding: clamp(14.5rem, 26.5vh, 16.5rem) 1.25rem 1.25rem;
+  padding-top: max(clamp(14.5rem, 26.5dvh, 16.5rem), calc(env(safe-area-inset-top, 0px) + 1rem));
+  padding-right: max(1.25rem, env(safe-area-inset-right, 0px));
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 0px));
+  padding-left: max(1.25rem, env(safe-area-inset-left, 0px));
+}
+
+html[data-kb-open="true"] .auth-gate-shell {
+  padding-bottom: calc(1.25rem + var(--kb-offset, 0px));
 }
 
 @media (min-width: 640px) {
@@ -1849,6 +1864,12 @@ html.reduced-motion *::after {
   html[data-kb-open="true"] .session-player-shell {
     padding-bottom: 0;
   }
+}
+
+/* Unlayered override so DialogShell footers drop the iOS home-indicator
+   safe-area gap above --kb-offset while the mobile soft keyboard is open. */
+html[data-kb-open="true"] .dialog-shell-footer {
+  padding-bottom: 0.875rem;
 }
 
 /* Hide native scrollbar chrome on mobile and coarse-pointer devices while

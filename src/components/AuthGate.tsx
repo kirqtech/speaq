@@ -168,7 +168,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
 
   return (
     <div
-      className="auth-gate-shell relative flex min-h-[100dvh] flex-col items-center justify-start overflow-hidden lg:items-start lg:justify-center"
+      className="auth-gate-shell relative flex min-h-[100dvh] flex-col items-center justify-start overflow-x-clip lg:items-start lg:justify-center"
       style={{
         backgroundColor: "var(--bg)",
       }}

@@ -392,7 +392,7 @@ export function ChatView({
                   setMessages([]);
                   setSessionId(undefined);
                 }}
-                className="min-h-[46px] w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--panel-soft)] px-3.5 text-[0.94rem] text-[var(--text-soft)] focus:border-[var(--accent-line)] sm:w-auto sm:min-w-[12.5rem]"
+                className="min-h-[46px] w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--panel-soft)] px-3.5 text-[16px] text-[var(--text-soft)] focus:border-[var(--accent-line)] sm:w-auto sm:min-w-[12.5rem] sm:text-[0.94rem]"
               >
                 <option value="">Free café chat</option>
                 {scenarios.map((sc) => (

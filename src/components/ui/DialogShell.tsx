@@ -81,7 +81,7 @@ export function DialogShell({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center pb-[var(--kb-offset,0px)] sm:items-center sm:p-4"
       role="presentation"
     >
       <div
@@ -100,7 +100,7 @@ export function DialogShell({
         tabIndex={-1}
         style={drag.sheetStyle}
         className={cx(
-          "overlay-surface animate-sheet-up relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[22px] sm:max-h-[86dvh] sm:rounded-[20px]",
+          "overlay-surface animate-sheet-up relative z-10 flex max-h-[min(92dvh,calc(var(--vv-height,100dvh)-0.5rem))] w-full flex-col overflow-hidden rounded-t-[22px] sm:max-h-[86dvh] sm:rounded-[20px]",
           DIALOG_WIDTHS[size],
           className
         )}
@@ -154,14 +154,17 @@ export function DialogShell({
         {/* Scrollable body */}
         <div
           ref={scrollRef}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6 sm:py-5"
+          className={cx(
+            "min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6 sm:py-5",
+            !footer && "pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:pb-5"
+          )}
         >
           {children}
         </div>
 
         {/* Optional footer */}
         {footer && (
-          <div className="shrink-0 border-t border-[var(--border)] px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-4">
+          <div className="dialog-shell-footer shrink-0 border-t border-[var(--border)] px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-4">
             {footer}
           </div>
         )}
