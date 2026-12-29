@@ -11,13 +11,14 @@ import {
 import { getTrackMeta, resolveTrackId, trackIdSchema } from "@/lib/languages/registry";
 import { generateRoleplayTurn } from "@/lib/ai/gemini";
 import { todayIsoDate } from "@/lib/ai/models";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 const uuidSchema = z.string().uuid();
 
 const chatSchema = z.object({
   sessionId: z.string().uuid().optional(),
   dialectId: trackIdSchema.optional(),
-  scenarioId: z.string().optional(),
+  scenarioId: z.string().max(128).optional(),
   message: z.string().trim().min(1).max(600),
 });
 
@@ -79,7 +80,15 @@ export async function POST(req: Request) {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const body = await req.json();
+    const rl = checkRateLimit(`ai:chat:${user.id}`, { max: 30, windowMs: 60_000 });
+    if (!rl.ok) {
+      return NextResponse.json(
+        { error: "Too many chat messages. Please slow down." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
+    const body = await req.json().catch(() => null);
     const parsed = chatSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "Invalid chat message." }, { status: 400 });

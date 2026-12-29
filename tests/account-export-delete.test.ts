@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { resetRateLimitsForTest } from "../src/lib/rate-limit";
 
 const { mockGetSessionUser, mockDestroySession, mockGetDb } = vi.hoisted(() => ({
   mockGetSessionUser: vi.fn(),
@@ -27,6 +28,7 @@ import { DELETE as deleteAccount } from "../src/app/api/account/route";
 describe("account export & delete routes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetRateLimitsForTest();
   });
 
   it("GET /api/account/export returns 401 when unauthenticated", async () => {
@@ -131,7 +133,13 @@ describe("account export & delete routes", () => {
       [schema.userErrorMastery, []],
       [schema.userPassageProgress, []],
       [schema.voiceSessions, []],
-      [schema.aiChatSessions, []],
+      [schema.aiChatSessions, [{ id: "chat-1", userId, dialectId: "algerian", title: "Coffee" }]],
+      [schema.aiChatMessages, [{ id: "msg-1", sessionId: "chat-1", role: "user", english: "Salam" }]],
+      [schema.userProfiles, [{ userId, handle: "nadia_dz", bio: "Learning Darja", isPublic: false }]],
+      [schema.userFollows, [{ followerId: userId, followingId: "22222222-2222-4222-8222-222222222222" }]],
+      [schema.userScriptTrainerProgress, [{ userId, scriptKey: "arabic", drillAttempts: 10, drillCorrect: 8 }]],
+      [schema.errorEvents, [{ id: "err-1", userId, dialectId: "algerian", errorTag: "fusha_leak" }]],
+      [schema.nateqSyncLog, [{ id: "sync-1", userId, direction: "import", entriesSeeded: 4 }]],
     ]);
 
     mockGetDb.mockReturnValue({
@@ -203,6 +211,19 @@ describe("account export & delete routes", () => {
     expect((data.fsrsCards as unknown[]).length).toBe(2);
     expect((data.reviewLogs as unknown[]).length).toBe(1);
     expect((data.learningSessions as unknown[]).length).toBe(1);
+    expect((data.aiChatSessions as unknown[]).length).toBe(1);
+    expect((data.aiChatMessages as unknown[]).length).toBe(1);
+    expect(data.profile).toMatchObject({ handle: "nadia_dz", isPublic: false });
+    expect((data.userFollows as unknown[]).length).toBe(1);
+    expect((data.scriptTrainerProgress as unknown[]).length).toBe(1);
+    expect((data.errorEvents as unknown[]).length).toBe(1);
+    expect((data.nateqSyncLog as unknown[]).length).toBe(1);
+    expect(queriedTables).toContain(schema.userProfiles);
+    expect(queriedTables).toContain(schema.userFollows);
+    expect(queriedTables).toContain(schema.userScriptTrainerProgress);
+    expect(queriedTables).toContain(schema.aiChatMessages);
+    expect(queriedTables).toContain(schema.errorEvents);
+    expect(queriedTables).toContain(schema.nateqSyncLog);
     expect(data.streak).toMatchObject({
       currentStreakDays: 1,
       activeDaysCount: 1,
@@ -247,7 +268,7 @@ describe("account export & delete routes", () => {
     expect(mockDestroySession).not.toHaveBeenCalled();
   });
 
-  it("DELETE /api/account deletes user rows and clears the session cookie when confirmed", async () => {
+  it("DELETE /api/account deletes user rows atomically via db.batch and clears the session cookie", async () => {
     const userId = "11111111-1111-4111-8111-111111111111";
     mockGetSessionUser.mockResolvedValue({
       id: userId,
@@ -255,12 +276,17 @@ describe("account export & delete routes", () => {
       displayName: "Nadia",
     });
 
-    const deletedTables: unknown[] = [];
+    const batchedTables: unknown[] = [];
+    const mockBatch = vi.fn(async (queries: Array<{ table: unknown }>) => {
+      for (const q of queries) {
+        batchedTables.push(q.table);
+      }
+      return [];
+    });
     mockGetDb.mockReturnValue({
+      batch: mockBatch,
       delete: (table: unknown) => ({
-        where: async () => {
-          deletedTables.push(table);
-        },
+        where: () => ({ table }),
       }),
     });
     mockDestroySession.mockResolvedValue(undefined);
@@ -275,7 +301,8 @@ describe("account export & delete routes", () => {
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
-    expect(deletedTables).toEqual([schema.aiUsageLog, schema.users]);
+    expect(mockBatch).toHaveBeenCalledTimes(1);
+    expect(batchedTables).toEqual([schema.aiUsageLog, schema.users]);
     expect(mockDestroySession).toHaveBeenCalledTimes(1);
   });
 });

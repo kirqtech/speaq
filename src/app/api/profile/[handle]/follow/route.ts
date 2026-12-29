@@ -90,6 +90,11 @@ export async function DELETE(
       )
     );
 
+  // Never leak handle existence or follower counts for private profiles.
+  if (!target.isPublic) {
+    return NextResponse.json({ ok: true, isFollowing: false });
+  }
+
   const counts = await getFollowCounts(target.userId);
   return NextResponse.json({
     ok: true,

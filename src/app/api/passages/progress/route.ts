@@ -5,6 +5,7 @@ import { getDb, schema } from "@/db";
 import { getSessionUser } from "@/lib/auth";
 import { todayIsoDate } from "@/lib/ai/models";
 import { trackIdSchema } from "@/lib/languages/registry";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 const bodySchema = z.object({
   passageId: z.string().min(1),
@@ -17,7 +18,15 @@ export async function POST(req: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const body = await req.json();
+  const rl = checkRateLimit(`passages:progress:${user.id}`, { max: 60, windowMs: 60_000 });
+  if (!rl.ok) {
+    return NextResponse.json(
+      { error: "Too many progress updates. Please wait a moment." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+    );
+  }
+
+  const body = await req.json().catch(() => null);
   const parsed = bodySchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid passage progress." }, { status: 400 });

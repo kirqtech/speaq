@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
 import {
@@ -12,6 +12,7 @@ import {
 import { resolveTrackId, trackIdSchema } from "@/lib/languages/registry";
 import { generateMiniStory } from "@/lib/ai/gemini";
 import { todayIsoDate } from "@/lib/ai/models";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 const storySchema = z.object({
   dialectId: trackIdSchema.optional(),
@@ -34,7 +35,15 @@ export async function POST(req: Request) {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const body = await req.json();
+    const rl = checkRateLimit(`ai:story:${user.id}`, { max: 15, windowMs: 60_000 });
+    if (!rl.ok) {
+      return NextResponse.json(
+        { error: "Too many story requests. Please wait a moment." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
+    const body = await req.json().catch(() => null);
     const parsed = storySchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "Invalid story request." }, { status: 400 });
@@ -75,7 +84,13 @@ export async function POST(req: Request) {
             en: schema.lexemes.translationEn,
           })
           .from(schema.lexemes)
-          .where(and(eq(schema.lexemes.dialectId, dialectId), eq(schema.lexemes.a1Tier, 1)))
+          .where(
+            and(
+              eq(schema.lexemes.dialectId, dialectId),
+              eq(schema.lexemes.a1Tier, 1),
+              ne(schema.lexemes.source, "ai_saved")
+            )
+          )
           .orderBy(asc(schema.lexemes.frequencyRank), asc(schema.lexemes.id))
           .limit(40),
         db
