@@ -266,17 +266,16 @@ export function ChatView({
   const registerLabel = activeMeta.prompts.registerComparisonLabel ?? "Textbook phrasing";
   const otherDialectLabel = activeMeta.prompts.judgeOtherLabel;
 
-  const activeTabStyle = {
-    background: "var(--raised-surface)",
-    boxShadow: "var(--raised-shadow)",
-  } as const;
-
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-[54rem] flex-col gap-4 animate-fade-up">
-      {/* Unified 3-mode switcher under one calm tonal track */}
+      {/* Unified 3-mode switcher matching LabView / mode-tabs pill track */}
       <div className="flex flex-col items-center gap-2.5">
         <div
-          className="grid w-full grid-cols-3 gap-1 rounded-[16px] bg-white/[0.035] p-1 sm:mx-auto sm:inline-grid sm:w-auto"
+          className="grid w-full grid-cols-3 items-center gap-[3px] rounded-full border border-[var(--specular-border)] p-[3px] sm:mx-auto sm:inline-flex sm:w-auto"
+          style={{
+            background: "color-mix(in srgb, var(--bg-elevated) 78%, transparent)",
+            boxShadow: "var(--specular-rim)",
+          }}
           role="tablist"
           aria-label="Conversation modes"
         >
@@ -285,11 +284,10 @@ export function ChatView({
             role="tab"
             aria-selected={subTab === "live"}
             onClick={() => setSubTab("live")}
-            style={subTab === "live" ? activeTabStyle : undefined}
-            className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[12px] px-2 text-[0.82rem] font-semibold transition sm:min-h-[46px] sm:px-5 ${
+            className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border px-2 text-[0.82rem] font-medium transition-colors sm:px-5 ${
               subTab === "live"
-                ? "text-[var(--text)]"
-                : "text-[var(--muted)] hover:text-[var(--text-soft)]"
+                ? "border-[var(--border-strong)] bg-[var(--panel-raised)] text-[var(--text)] shadow-[0_2px_8px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(245,241,234,0.12)]"
+                : "border-transparent bg-transparent text-[var(--muted)] hover:bg-[var(--panel-soft)] hover:text-[var(--text-soft)]"
             }`}
           >
             <Mic className="h-4 w-4 shrink-0" />
@@ -300,11 +298,10 @@ export function ChatView({
             role="tab"
             aria-selected={subTab === "roleplay"}
             onClick={() => setSubTab("roleplay")}
-            style={subTab === "roleplay" ? activeTabStyle : undefined}
-            className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[12px] px-2 text-[0.82rem] font-semibold transition sm:min-h-[46px] sm:px-5 ${
+            className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border px-2 text-[0.82rem] font-medium transition-colors sm:px-5 ${
               subTab === "roleplay"
-                ? "text-[var(--text)]"
-                : "text-[var(--muted)] hover:text-[var(--text-soft)]"
+                ? "border-[var(--border-strong)] bg-[var(--panel-raised)] text-[var(--text)] shadow-[0_2px_8px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(245,241,234,0.12)]"
+                : "border-transparent bg-transparent text-[var(--muted)] hover:bg-[var(--panel-soft)] hover:text-[var(--text-soft)]"
             }`}
           >
             <MessageSquare className="h-4 w-4 shrink-0" />
@@ -315,11 +312,10 @@ export function ChatView({
             role="tab"
             aria-selected={subTab === "story"}
             onClick={() => setSubTab("story")}
-            style={subTab === "story" ? activeTabStyle : undefined}
-            className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[12px] px-2 text-[0.82rem] font-semibold transition sm:min-h-[46px] sm:px-5 ${
+            className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border px-2 text-[0.82rem] font-medium transition-colors sm:px-5 ${
               subTab === "story"
-                ? "text-[var(--text)]"
-                : "text-[var(--muted)] hover:text-[var(--text-soft)]"
+                ? "border-[var(--border-strong)] bg-[var(--panel-raised)] text-[var(--text)] shadow-[0_2px_8px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(245,241,234,0.12)]"
+                : "border-transparent bg-transparent text-[var(--muted)] hover:bg-[var(--panel-soft)] hover:text-[var(--text-soft)]"
             }`}
           >
             <BookOpen className="h-4 w-4 shrink-0" />
@@ -335,13 +331,13 @@ export function ChatView({
       </div>
 
       {quotaNotice && (
-        <div className="note-card rounded-[12px] px-4 py-3 text-[0.84rem] leading-relaxed text-[var(--text-soft)]">
+        <div className="note-card rounded-[var(--radius-md)] px-4 py-3 text-[0.84rem] leading-relaxed text-[var(--text-soft)]">
           {quotaNotice}
         </div>
       )}
 
       {error && (
-        <div className="rounded-[12px] border border-[var(--error-line)] bg-[var(--error-soft)] px-4 py-3 text-[0.84rem] text-[var(--error-strong)]">
+        <div className="rounded-[var(--radius-md)] border border-[var(--error-line)] bg-[var(--error-soft)] px-4 py-3 text-[0.84rem] text-[var(--error-strong)]">
           {error}
         </div>
       )}
@@ -360,7 +356,7 @@ export function ChatView({
 
       {subTab === "roleplay" && (
         <div
-          className="hero-surface hero-lattice relative flex min-w-0 flex-col gap-4 overflow-hidden rounded-[22px] p-4 sm:p-6"
+          className="hero-surface hero-lattice relative flex min-w-0 flex-col gap-4 overflow-hidden rounded-[var(--radius-lg)] p-4 sm:p-6"
           style={{ paddingBottom: "calc(1rem + var(--kb-offset, 0px))" }}
         >
           <div className="relative z-[1] flex flex-col gap-3 border-b border-[var(--border)] pb-3.5 sm:flex-row sm:items-end sm:justify-between">
@@ -380,10 +376,10 @@ export function ChatView({
                 type="button"
                 aria-pressed={hideEn}
                 onClick={() => setHideEn((v) => !v)}
-                className={`min-h-[42px] rounded-full px-3.5 text-[0.78rem] font-medium transition ${
+                className={`min-h-[44px] rounded-full border px-3.5 text-[0.78rem] font-medium transition ${
                   hideEn
-                    ? "bg-[var(--accent-soft)] text-[var(--accent-strong)] ring-1 ring-[var(--accent-line)]"
-                    : "bg-white/[0.05] text-[var(--text-soft)] hover:bg-white/[0.09] hover:text-[var(--text)]"
+                    ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
+                    : "border-[var(--border)] bg-[var(--panel-soft)] text-[var(--text-soft)] hover:border-[var(--border-hover)] hover:bg-[var(--panel-raised)] hover:text-[var(--text)]"
                 }`}
               >
                 {hideEn ? "Show EN" : "Hide EN"}
@@ -396,7 +392,7 @@ export function ChatView({
                   setMessages([]);
                   setSessionId(undefined);
                 }}
-                className="min-h-[46px] w-full rounded-[12px] border border-[var(--border)] bg-white/[0.04] px-3.5 text-[0.94rem] text-[var(--text-soft)] focus:border-[var(--accent-line)] focus:outline-none sm:w-auto sm:min-w-[12.5rem]"
+                className="min-h-[46px] w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--panel-soft)] px-3.5 text-[0.94rem] text-[var(--text-soft)] focus:border-[var(--accent-line)] sm:w-auto sm:min-w-[12.5rem]"
               >
                 <option value="">Free café chat</option>
                 {scenarios.map((sc) => (
@@ -409,7 +405,7 @@ export function ChatView({
           </div>
 
           {messages.length === 0 && (
-            <div className="relative z-[1] flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-[var(--border)] bg-white/[0.025] px-3.5 py-2.5 text-[0.79rem]">
+            <div className="relative z-[1] flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)] px-3.5 py-2.5 text-[0.79rem]">
               <span className="text-[var(--text-soft)]">
                 <strong className="text-[var(--text)]">Goal:</strong>{" "}
                 {scenarioId
@@ -455,7 +451,7 @@ export function ChatView({
                           setInput(hint);
                           composerInputRef.current?.focus();
                         }}
-                        className="inline-flex min-h-[38px] items-center rounded-full border border-[var(--accent-line)] bg-white/[0.03] px-3 py-1 text-[0.82rem] text-[var(--text-soft)] transition hover:bg-[var(--accent-soft)] hover:text-[var(--text)]"
+                        className="inline-flex min-h-[44px] items-center rounded-full border border-[var(--accent-line)] bg-[var(--panel-soft)] px-3.5 py-1 text-[0.82rem] text-[var(--text-soft)] transition hover:bg-[var(--accent-soft)] hover:text-[var(--text)]"
                         dir={isRtlHint ? "rtl" : "ltr"}
                         lang={isRtlHint ? htmlLang : undefined}
                       >
@@ -469,10 +465,10 @@ export function ChatView({
               messages.map((m, idx) => (
                 <div
                   key={idx}
-                  className={`flex min-w-0 max-w-[94%] flex-col gap-1.5 rounded-[18px] p-3.5 sm:max-w-[88%] sm:p-4 ${
+                  className={`flex min-w-0 max-w-[94%] flex-col gap-1.5 rounded-[var(--radius-md)] border p-3.5 sm:max-w-[88%] sm:p-4 ${
                     m.role === "user"
-                      ? "ml-auto bg-[var(--accent-soft)] ring-1 ring-[var(--accent-line)]"
-                      : "mr-auto bg-white/[0.04]"
+                      ? "ml-auto border-[var(--accent-line)] bg-[var(--accent-soft)]"
+                      : "mr-auto border-[var(--border)] bg-[var(--panel-soft)]"
                   }`}
                 >
                   {m.role === "assistant" ? (
@@ -532,7 +528,7 @@ export function ChatView({
                         );
                       })()}
                       {m.feedback && (
-                        <div className="mt-1.5 space-y-2 border-t border-white/[0.07] pt-2.5 text-[0.8rem]">
+                        <div className="mt-1.5 space-y-2 border-t border-[var(--border)] pt-2.5 text-[0.8rem]">
                           <div className="flex flex-wrap gap-1.5">
                             {typeof m.feedback.naturalnessScore === "number" && (
                               <span className="rounded-full bg-[var(--correct-soft)] px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-[var(--correct-strong)]">
@@ -588,10 +584,10 @@ export function ChatView({
                                         ? `Saved for review: ${v.en}`
                                         : `Save word: ${v.en}`
                                     }
-                                    className={`inline-flex min-h-[44px] max-w-full flex-wrap items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] transition ${
+                                    className={`inline-flex min-h-[44px] max-w-full flex-wrap items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[12px] transition ${
                                       isSaved
-                                        ? "bg-[var(--correct-soft)] text-[var(--correct-strong)]"
-                                        : "bg-white/[0.03] text-[var(--text)] ring-1 ring-[var(--accent-line)] hover:bg-[var(--accent-soft)]"
+                                        ? "border-[var(--correct-line)] bg-[var(--correct-soft)] text-[var(--correct-strong)]"
+                                        : "border-[var(--accent-line)] bg-[var(--panel-soft)] text-[var(--text)] hover:bg-[var(--accent-soft)]"
                                     }`}
                                   >
                                     {isSaved ? (
@@ -657,7 +653,7 @@ export function ChatView({
               autoCorrect="off"
               spellCheck={false}
               enterKeyHint="send"
-              className={`min-h-[48px] min-w-0 flex-1 rounded-[14px] border border-[var(--border)] bg-white/[0.04] px-3.5 py-2.5 text-[1rem] text-[var(--text)] placeholder:text-[var(--muted)]/60 focus:border-[var(--accent-line)] focus:outline-none ${
+              className={`min-h-[48px] min-w-0 flex-1 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)] px-3.5 py-2.5 text-[1rem] text-[var(--text)] placeholder:text-[var(--muted)]/60 focus:border-[var(--accent-line)] ${
                 ARABIC_CHAR_RE.test(input) ? "arabic-inline" : ""
               }`}
             />
@@ -665,7 +661,7 @@ export function ChatView({
               type="submit"
               disabled={sending || !input.trim()}
               aria-label="Send message"
-              className="button button--primary min-h-[48px] min-w-[48px] shrink-0 rounded-[14px] px-4"
+              className="button button--primary min-h-[48px] min-w-[48px] shrink-0 rounded-[var(--radius-md)] px-4"
             >
               {sending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
             </button>
@@ -674,7 +670,7 @@ export function ChatView({
       )}
 
       {subTab === "story" && (
-        <div className="hero-surface hero-lattice relative flex min-w-0 flex-col gap-4 overflow-hidden rounded-[22px] p-4 sm:p-6">
+        <div className="hero-surface hero-lattice relative flex min-w-0 flex-col gap-4 overflow-hidden rounded-[var(--radius-lg)] p-4 sm:p-6">
           <div className="relative z-[1] space-y-1">
             <span className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--note)]">
               Stories at Your Level
@@ -695,10 +691,10 @@ export function ChatView({
                   key={preset.label}
                   type="button"
                   onClick={() => setTopic(preset.topic)}
-                  className={`inline-flex min-h-[42px] items-center rounded-full px-3.5 py-1.5 text-[0.82rem] font-medium transition ${
+                  className={`inline-flex min-h-[44px] items-center rounded-full border px-3.5 py-1.5 text-[0.82rem] font-medium transition ${
                     active
-                      ? "bg-[var(--accent-soft)] text-[var(--text)] ring-1 ring-[var(--accent-line)]"
-                      : "bg-white/[0.035] text-[var(--text-soft)] hover:bg-white/[0.06]"
+                      ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--text)]"
+                      : "border-[var(--border)] bg-[var(--panel-soft)] text-[var(--text-soft)] hover:border-[var(--border-hover)] hover:bg-[var(--panel-raised)]"
                   }`}
                 >
                   {preset.label}
@@ -721,13 +717,13 @@ export function ChatView({
               autoCorrect="on"
               spellCheck
               enterKeyHint="done"
-              className="min-h-[76px] w-full resize-none rounded-[14px] border border-[var(--border)] bg-white/[0.04] px-3.5 py-3 text-[1rem] leading-snug text-[var(--text)] placeholder:text-[var(--muted)]/60 focus:border-[var(--accent-line)] focus:outline-none"
+              className="min-h-[76px] w-full resize-none rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)] px-3.5 py-3 text-[1rem] leading-snug text-[var(--text)] placeholder:text-[var(--muted)]/60 focus:border-[var(--accent-line)]"
             />
             <button
               type="button"
               disabled={storyLoading || topic.trim().length < 2}
               onClick={() => void generateStory()}
-              className="button button--primary min-h-[50px] w-full justify-center rounded-[14px] px-5 sm:w-auto sm:self-end"
+              className="button button--primary min-h-[50px] w-full justify-center rounded-[var(--radius-md)] px-5 sm:w-auto sm:self-end"
             >
               {storyLoading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -749,10 +745,10 @@ export function ChatView({
                     type="button"
                     aria-pressed={hideEn}
                     onClick={() => setHideEn((v) => !v)}
-                    className={`min-h-[42px] rounded-full px-3.5 text-[0.78rem] font-medium transition ${
+                    className={`min-h-[44px] rounded-full border px-3.5 text-[0.78rem] font-medium transition ${
                       hideEn
-                        ? "bg-[var(--accent-soft)] text-[var(--accent-strong)] ring-1 ring-[var(--accent-line)]"
-                        : "bg-white/[0.05] text-[var(--text-soft)] hover:bg-white/[0.09] hover:text-[var(--text)]"
+                        ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
+                        : "border-[var(--border)] bg-[var(--panel-soft)] text-[var(--text-soft)] hover:border-[var(--border-hover)] hover:bg-[var(--panel-raised)] hover:text-[var(--text)]"
                     }`}
                   >
                     {hideEn ? "Show EN" : "Hide EN"}
@@ -761,7 +757,7 @@ export function ChatView({
                     <button
                       type="button"
                       onClick={() => setShowPlainStory((v) => !v)}
-                      className="min-h-[42px] rounded-full bg-white/[0.05] px-3.5 text-[0.78rem] font-medium text-[var(--text-soft)] transition hover:bg-white/[0.09] hover:text-[var(--text)]"
+                      className="min-h-[44px] rounded-full border border-[var(--border)] bg-[var(--panel-soft)] px-3.5 text-[0.78rem] font-medium text-[var(--text-soft)] transition hover:border-[var(--border-hover)] hover:bg-[var(--panel-raised)] hover:text-[var(--text)]"
                     >
                       {showPlainStory ? "Show vowels" : "Plain script"}
                     </button>
@@ -796,7 +792,7 @@ export function ChatView({
                 {story.lines.map((line, i) => (
                   <div
                     key={i}
-                    className="rounded-[16px] bg-white/[0.032] px-3.5 py-3 sm:px-4"
+                    className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)] px-3.5 py-3 sm:px-4"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-strong)]">
@@ -841,7 +837,7 @@ export function ChatView({
               </div>
 
               {story.keyNotes?.length > 0 && (
-                <div className="space-y-1.5 rounded-[16px] bg-[var(--note-soft)] p-3.5 text-[0.82rem] sm:p-4">
+                <div className="space-y-1.5 rounded-[var(--radius-md)] border border-[var(--note-line)] bg-[var(--note-soft)] p-3.5 text-[0.82rem] sm:p-4">
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--note)]">
                     Street Notes
                   </div>
@@ -855,7 +851,7 @@ export function ChatView({
                 </div>
               )}
 
-              <div className="rounded-[16px] bg-[var(--note-soft)] p-3.5 text-[0.84rem] sm:p-4">
+              <div className="rounded-[var(--radius-md)] border border-[var(--note-line)] bg-[var(--note-soft)] p-3.5 text-[0.84rem] sm:p-4">
                 <div className="font-semibold text-[var(--text)]">
                   Quick check:{" "}
                   <span className="font-normal text-[var(--text-soft)]">
@@ -866,7 +862,7 @@ export function ChatView({
                   <button
                     type="button"
                     onClick={() => setShowStoryAnswer((v) => !v)}
-                    className="min-h-[44px] w-full rounded-[12px] bg-white/[0.03] px-3.5 py-2 text-left text-[0.82rem] font-medium text-[var(--note)] transition hover:bg-white/[0.07] sm:w-auto"
+                    className="min-h-[44px] w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--panel-soft)] px-3.5 py-2 text-left text-[0.82rem] font-medium text-[var(--note)] transition hover:border-[var(--border-hover)] hover:bg-[var(--panel-raised)] sm:w-auto"
                   >
                     {showStoryAnswer ? (
                       <BidiText text={story.question.answerEn} dir={textDir} />

@@ -132,7 +132,7 @@ export function Unit00Preview({
     >
       <section
         aria-labelledby="unit00-preview-heading"
-        className="animate-fade-up mx-auto w-full max-w-[44rem] rounded-[24px] border border-[var(--border)] bg-[var(--bg-elevated)]/90 p-5 shadow-[0_28px_80px_-28px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(245,241,234,0.06)] sm:p-8"
+        className="animate-fade-up mx-auto w-full max-w-[44rem] rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--bg-elevated)]/90 p-5 shadow-[0_28px_80px_-28px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(245,241,234,0.06)] sm:p-8"
       >
         <div className="flex items-center justify-between gap-3">
           <button
@@ -218,7 +218,6 @@ export function Unit00Preview({
                         className="h-2.5 w-2.5 shrink-0 rounded-full transition-transform duration-200"
                         style={{
                           background: option.dotColor,
-                          boxShadow: active ? `0 0 10px ${option.dotColor}` : "none",
                           transform: active ? "scale(1.1)" : "scale(1)",
                         }}
                       />
@@ -262,7 +261,7 @@ export function Unit00Preview({
             return (
               <li
                 key={phrase.id}
-                className="rounded-[18px] border border-[var(--border)] bg-[var(--panel)]/85 transition-colors duration-200 hover:border-[var(--border-hover)]"
+                className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel)]/85 transition-colors duration-200 hover:border-[var(--border-hover)]"
               >
                 <div className="flex items-center gap-2 p-3 sm:gap-3 sm:p-4">
                   {speechSupported && (
@@ -275,16 +274,10 @@ export function Unit00Preview({
                       data-state={isPlaying ? "playing" : "idle"}
                       className={`relative inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-full border transition-all duration-150 active:scale-95 sm:h-9 sm:w-9 ${
                         isPlaying
-                          ? "border-[var(--voice-line)] bg-[var(--voice-soft)] text-[var(--voice)] shadow-[0_0_0_3px_var(--voice-soft)]"
+                          ? "border-[var(--voice-line)] bg-[var(--voice-soft)] text-[var(--voice)] shadow-[0_0_0_2px_var(--voice-soft)]"
                           : "border-[var(--border)] bg-transparent text-[var(--muted)] hover:border-[var(--voice-line)] hover:bg-[var(--panel-raised)] hover:text-[var(--voice)]"
                       }`}
                     >
-                      {isPlaying && (
-                        <span
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-0 rounded-full border border-[var(--voice)] opacity-45 animate-ping"
-                        />
-                      )}
                       <Volume2 className="h-4 w-4" />
                     </button>
                   )}
@@ -349,7 +342,7 @@ export function Unit00Preview({
                       <span className="font-medium text-[var(--text)]">
                         {phrase.translationEn}
                       </span>
-                      <span className="rounded-full border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[0.68rem] uppercase tracking-[0.06em] text-[var(--faint)]">
+                      <span className="rounded-full border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 py-0.5 text-[0.72rem] font-medium text-[var(--muted)]">
                         {phrase.kind}
                       </span>
                     </div>
@@ -364,7 +357,7 @@ export function Unit00Preview({
                     )}
 
                     {phrase.note && (
-                      <p className="mt-2 mb-0 rounded-[12px] border border-[var(--border)] bg-[var(--bg-elevated)]/75 px-3 py-2 text-[0.78rem] text-[var(--muted)]">
+                      <p className="mt-2 mb-0 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg-elevated)]/75 px-3 py-2 text-[0.78rem] text-[var(--muted)]">
                         <span className="font-medium text-[var(--text-soft)]">
                           {phrase.noteLabel}:
                         </span>{" "}
@@ -385,7 +378,7 @@ export function Unit00Preview({
           <button
             type="button"
             onClick={handleCreateAccount}
-            className="button button--primary touch-target-lg w-full rounded-[12px] text-[0.9rem] sm:w-auto"
+            className="button button--primary touch-target-lg w-full rounded-[var(--radius-sm)] text-[0.9rem] sm:w-auto"
           >
             Create free account to save progress
             <ArrowRight className="h-4 w-4" />
