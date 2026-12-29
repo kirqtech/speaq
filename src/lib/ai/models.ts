@@ -95,8 +95,8 @@ export function envInt(name: string, fallback: number): number {
 }
 
 /**
- * Optional per-user fair-share caps for hosted multi-tenant mode when users share
- * the server's GEMINI_API_KEY. Returns null when unset (global pool cap only).
+ * Legacy optional per-user caps (retained for quota-status shape compatibility).
+ * Runtime AI calls require BYOK keys and are never gated by a shared server key.
  */
 export function envOptionalInt(name: string): number | null {
   const raw = process.env[name];
@@ -163,7 +163,7 @@ export function getQuotaLimits(): QuotaLimits {
   // - gemini-decision-2:        200 RPM /  50K TPM / 10,000 RPD   → default 9000 calls
   // - gemini-3.8-flash-lite-tts:  3 RPM /  10K TPM / 10 RPD       → default 10 calls
   // - gemini-3.8-flash-tts:       3 RPM /  10K TPM / 10 RPD       → default 10 calls
-  // - gemini-4-live:          Unlimited RPM / 65K TPM / Unlimited RPD → unguarded
+  // - gemini-4-live:          No RPD cap enforced here (BYOK; short sessions keep free-tier keys usable)
   const flashCalls = envInt("AI_DAILY_FLASH_CALL_LIMIT", 450);
   const flashTokens = envInt(
     "AI_DAILY_FLASH_TOKEN_LIMIT",
@@ -446,13 +446,11 @@ export type QuotaReservation =
  * statement serialized with pg_advisory_xact_lock so concurrent neon-http requests
  * cannot race past the cap.
  *
- * - `keySource: "byok"` bypasses the server's global pool limits (and optional
- *   per-user server-key caps) so a user's own Gemini key is never blocked by
- *   another user's `ai_usage_log` counts. Usage is still recorded per user for
- *   observability.
- * - `keySource: "server"` enforces the shared server pool cap (counting ONLY
- *   `key_source = 'server'` rows) plus any optional `AI_PER_USER_*` fair-share
- *   caps when configured for hosted multi-tenant mode.
+ * - Runtime enforces pure BYOK mode (`keySource !== "byok"` returns `configError: true`).
+ * - `keySource: "byok"` bypasses the legacy pool limits so a user's own Gemini key
+ *   is never blocked by another user's `ai_usage_log` counts. Usage is still recorded
+ *   per user for observability.
+ * - The remaining server-pool branch below is retained only for schema/helper compatibility.
  * - Gemini Live always succeeds with observability logging.
  */
 export async function reserveQuotaSlot(params: {
@@ -514,7 +512,7 @@ export async function reserveQuotaSlot(params: {
   ) {
     const reason =
       perUserLimit === 0
-        ? "This AI feature is disabled per user on the shared server key. Add your own Gemini key in Settings."
+        ? "This AI feature is disabled. Add your own Gemini key in Settings."
         : limitReachedReason(params.model, limits);
     await logAiUsage({
       userId: params.userId ?? null,
@@ -608,7 +606,7 @@ export async function reserveQuotaSlot(params: {
   if (!slotId) {
     const reason =
       perUserLimit !== null
-        ? `Shared server daily limit reached (add your own free Gemini key in Settings for dedicated quota).`
+        ? "Daily AI limit reached (add your own free Gemini key in Settings for dedicated quota)."
         : limitReachedReason(params.model, limits);
     await logAiUsage({
       userId: params.userId ?? null,

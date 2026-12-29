@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ALLOWED_GEMINI_MODELS, assertAllowedModel, isTtsModel } from "../src/lib/ai/models";
 import {
   ALLOWED_TTS_VOICES,
+  TTS_VOICES,
   audioExtForMimeType,
   buildTtsCacheKey,
   defaultVoiceForDialect,
@@ -21,9 +22,12 @@ describe("Gemini 3.8 TTS allowlist & helpers", () => {
     expect(() => assertAllowedModel("gemini-2.5-pro")).toThrow();
   });
 
-  it("maps each dialect to an allowlisted default voice", () => {
-    expect(ALLOWED_TTS_VOICES.has(defaultVoiceForDialect("shami"))).toBe(true);
-    expect(ALLOWED_TTS_VOICES.has(defaultVoiceForDialect("algerian"))).toBe(true);
+  it("maps each dialect/track to an allowlisted default voice matching TTS_VOICES", () => {
+    for (const track of ["shami", "algerian", "german", "bulgarian", "lithuanian"] as const) {
+      const voice = defaultVoiceForDialect(track);
+      expect(ALLOWED_TTS_VOICES.has(voice)).toBe(true);
+      expect(TTS_VOICES[track]).toBe(voice);
+    }
   });
 
   it("normalizes BiDi marks and whitespace and separates dialect cache keys", () => {

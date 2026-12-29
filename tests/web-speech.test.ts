@@ -2,8 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   canUseWebSpeech,
   pickArabicSpeechVoice,
+  resetWebSpeechStateForTests,
   speakWithWebSpeech,
   stopWebSpeech,
+  waitForSpeechVoices,
 } from "../src/lib/audio/web-speech";
 
 interface FakeUtterance {
@@ -16,9 +18,27 @@ interface FakeUtterance {
 }
 
 function installFakeSpeech(voices: Array<{ lang: string; name: string }> = []) {
+  let currentVoices = voices as SpeechSynthesisVoice[];
   const speak = vi.fn<(utterance: FakeUtterance) => void>();
   const cancel = vi.fn();
-  const getVoices = vi.fn(() => voices as SpeechSynthesisVoice[]);
+  const getVoices = vi.fn(() => currentVoices);
+  const listeners = new Map<string, Set<() => void>>();
+
+  const addEventListener = vi.fn((type: string, cb: () => void) => {
+    let set = listeners.get(type);
+    if (!set) {
+      set = new Set();
+      listeners.set(type, set);
+    }
+    set.add(cb);
+  });
+  const removeEventListener = vi.fn((type: string, cb: () => void) => {
+    listeners.get(type)?.delete(cb);
+  });
+  const emitVoicesChanged = (nextVoices: Array<{ lang: string; name: string }>) => {
+    currentVoices = nextVoices as SpeechSynthesisVoice[];
+    for (const cb of listeners.get("voiceschanged") ?? []) cb();
+  };
 
   class FakeSpeechSynthesisUtterance implements FakeUtterance {
     text: string;
@@ -34,15 +54,18 @@ function installFakeSpeech(voices: Array<{ lang: string; name: string }> = []) {
   }
 
   vi.stubGlobal("window", {
-    speechSynthesis: { speak, cancel, getVoices },
+    speechSynthesis: { speak, cancel, getVoices, addEventListener, removeEventListener },
     SpeechSynthesisUtterance: FakeSpeechSynthesisUtterance,
+    setTimeout: globalThis.setTimeout.bind(globalThis),
+    clearTimeout: globalThis.clearTimeout.bind(globalThis),
   });
   vi.stubGlobal("SpeechSynthesisUtterance", FakeSpeechSynthesisUtterance);
 
-  return { speak, cancel, getVoices };
+  return { speak, cancel, getVoices, addEventListener, emitVoicesChanged };
 }
 
 afterEach(() => {
+  resetWebSpeechStateForTests();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -54,7 +77,7 @@ describe("Web Speech preview helpers", () => {
     expect(() => stopWebSpeech()).not.toThrow();
 
     const result = speakWithWebSpeech({ text: "وَاشْ رَاكْ؟", dialectId: "algerian" });
-    expect(result).toEqual({ started: false, voiceLang: null });
+    expect(result).toEqual({ started: false, voiceLang: null, reason: "unavailable" });
   });
 
   it("selects dialect-matching Arabic voices in priority order", () => {
@@ -69,6 +92,7 @@ describe("Web Speech preview helpers", () => {
     expect(pickArabicSpeechVoice("algerian")?.lang).toBe("ar-DZ");
     expect(pickArabicSpeechVoice("shami")?.lang).toBe("ar-LB");
 
+    resetWebSpeechStateForTests();
     installFakeSpeech([
       { lang: "ar-EG", name: "Egyptian" },
       { lang: "ar-MA", name: "Moroccan" },
@@ -78,15 +102,36 @@ describe("Web Speech preview helpers", () => {
     expect(pickArabicSpeechVoice("shami")?.lang).toBe("ar-SY");
   });
 
-  it("speaks with ar-DZ / ar-LB fallback tags and makes zero network requests", () => {
+  it("honestly reports no-voice when browser lacks a matching ar/bg/lt voice", () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
-    const { speak, cancel } = installFakeSpeech([]);
+    const { speak } = installFakeSpeech([{ lang: "en-US", name: "English" }]);
+
+    const onStart = vi.fn();
+    for (const [track, sample] of [
+      ["algerian", "وَاشْ رَاكْ؟"],
+      ["shami", "كِيفَكْ؟"],
+      ["bulgarian", "Здравей"],
+      ["lithuanian", "Labas"],
+    ] as const) {
+      const res = speakWithWebSpeech({ text: sample, dialectId: track, onStart });
+      expect(res).toEqual({ started: false, voiceLang: null, reason: "no-voice" });
+    }
+    expect(onStart).not.toHaveBeenCalled();
+    expect(speak).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("speaks when a matching voice is installed and wires onStart/onEnd/onError", () => {
+    const { speak, cancel } = installFakeSpeech([
+      { lang: "ar-DZ", name: "Algerian" },
+      { lang: "ar-LB", name: "Lebanese" },
+    ]);
 
     const onStart = vi.fn();
     const onEnd = vi.fn();
     const algerian = speakWithWebSpeech({
-      text: "وَاشْ رَاكْ اليُوم؟ كُلْشِي لَابَاسْ؟",
+      text: "وَاشْ رَاكْ اليُوم؟",
       dialectId: "algerian",
       onStart,
       onEnd,
@@ -100,7 +145,7 @@ describe("Web Speech preview helpers", () => {
 
     const onError = vi.fn();
     const shami = speakWithWebSpeech({
-      text: "كِيفَكْ اليَوْم؟ كِلّو تَمَام؟",
+      text: "كِيفَكْ اليَوْم؟",
       dialectId: "shami",
       onError,
     });
@@ -113,10 +158,22 @@ describe("Web Speech preview helpers", () => {
     expect(speakWithWebSpeech({ text: "   ", dialectId: "shami" })).toEqual({
       started: false,
       voiceLang: null,
+      reason: "empty",
     });
 
     stopWebSpeech();
     expect(cancel).toHaveBeenCalledTimes(1);
-    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("waits for voiceschanged and picks up async-loaded voices", async () => {
+    const { emitVoicesChanged } = installFakeSpeech([]);
+    const promise = waitForSpeechVoices(500);
+    setTimeout(() => {
+      emitVoicesChanged([{ lang: "de-DE", name: "Anna" }]);
+    }, 10);
+
+    const voices = await promise;
+    expect(voices).toHaveLength(1);
+    expect(pickArabicSpeechVoice("german")?.lang).toBe("de-DE");
   });
 });

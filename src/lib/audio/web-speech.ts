@@ -4,6 +4,8 @@ import type { TrackId } from "@/lib/languages/types";
 export type TtsFallbackReason = "quota" | "unconfigured" | "error";
 
 const announcedReasons = new Set<TtsFallbackReason>();
+let voicesListenerAttached = false;
+let cachedVoices: SpeechSynthesisVoice[] = [];
 
 export interface TtsFallbackNoticeDetail {
   reason: TtsFallbackReason;
@@ -54,6 +56,68 @@ export function canUseWebSpeech(): boolean {
   );
 }
 
+function readAvailableVoices(): SpeechSynthesisVoice[] {
+  if (!canUseWebSpeech()) return [];
+  const synth = window.speechSynthesis;
+  if (!voicesListenerAttached && typeof synth.addEventListener === "function") {
+    voicesListenerAttached = true;
+    synth.addEventListener("voiceschanged", () => {
+      try {
+        cachedVoices = synth.getVoices();
+      } catch {
+        // Ignore browser voice enumeration edge errors.
+      }
+    });
+  }
+  try {
+    const live = synth.getVoices();
+    if (live.length > 0) {
+      cachedVoices = live;
+      return live;
+    }
+    return cachedVoices;
+  } catch {
+    return cachedVoices;
+  }
+}
+
+/**
+ * Ensures the browser's async voice list has had a chance to populate via `voiceschanged`.
+ * Resolves immediately when voices are already available or after `timeoutMs`.
+ */
+export function waitForSpeechVoices(timeoutMs = 350): Promise<SpeechSynthesisVoice[]> {
+  if (!canUseWebSpeech()) return Promise.resolve([]);
+  const existing = readAvailableVoices();
+  if (existing.length > 0) return Promise.resolve(existing);
+
+  const synth = window.speechSynthesis;
+  if (typeof synth.addEventListener !== "function") {
+    return Promise.resolve([]);
+  }
+
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      window.clearTimeout(timer);
+      if (typeof synth.removeEventListener === "function") {
+        synth.removeEventListener("voiceschanged", onChange);
+      }
+      resolve(readAvailableVoices());
+    };
+    const onChange = () => finish();
+    const timer = window.setTimeout(finish, timeoutMs);
+    synth.addEventListener("voiceschanged", onChange);
+  });
+}
+
+export function resetWebSpeechStateForTests(): void {
+  voicesListenerAttached = false;
+  cachedVoices = [];
+  announcedReasons.clear();
+}
+
 export function stopWebSpeech(): void {
   if (!canUseWebSpeech()) return;
   try {
@@ -64,8 +128,7 @@ export function stopWebSpeech(): void {
 }
 
 export function pickArabicSpeechVoice(dialectId: TrackId): SpeechSynthesisVoice | null {
-  if (!canUseWebSpeech()) return null;
-  const voices = window.speechSynthesis.getVoices();
+  const voices = readAvailableVoices();
   if (!voices.length) return null;
 
   const priorities = getTrackMeta(dialectId).tts.bcp47Priority;
@@ -86,25 +149,37 @@ export interface WebSpeechPlayOptions {
   onError?: () => void;
 }
 
-/**
- * Plays spoken text using the browser's built-in Web Speech API with track-aware
- * voice selection. Returns true when playback was started successfully.
- */
-export function speakWithWebSpeech(options: WebSpeechPlayOptions): {
+export type WebSpeechPlayFailureReason = "unavailable" | "empty" | "no-voice" | "error";
+
+export interface WebSpeechPlayResult {
   started: boolean;
   voiceLang: string | null;
-} {
+  reason?: WebSpeechPlayFailureReason;
+}
+
+/**
+ * Plays spoken text using the browser's built-in Web Speech API with track-aware
+ * voice selection. Only returns `{ started: true }` when a matching voice for the
+ * target language is actually installed; never fakes playback when `voice === null`.
+ */
+export function speakWithWebSpeech(options: WebSpeechPlayOptions): WebSpeechPlayResult {
   const clean = options.text.trim();
-  if (!clean || !canUseWebSpeech()) {
-    return { started: false, voiceLang: null };
+  if (!clean) {
+    return { started: false, voiceLang: null, reason: "empty" };
+  }
+  if (!canUseWebSpeech()) {
+    return { started: false, voiceLang: null, reason: "unavailable" };
+  }
+
+  const voice = pickArabicSpeechVoice(options.dialectId);
+  if (!voice) {
+    return { started: false, voiceLang: null, reason: "no-voice" };
   }
 
   try {
     const utterance = new SpeechSynthesisUtterance(clean);
-    const voice = pickArabicSpeechVoice(options.dialectId);
-    const fallbackLang = getTrackMeta(options.dialectId).tts.fallbackLang;
-    utterance.lang = voice?.lang ?? fallbackLang;
-    if (voice) utterance.voice = voice;
+    utterance.lang = voice.lang;
+    utterance.voice = voice;
     utterance.rate = options.slow ? 0.72 : 0.94;
 
     utterance.onend = () => {
@@ -118,6 +193,6 @@ export function speakWithWebSpeech(options: WebSpeechPlayOptions): {
     window.speechSynthesis.speak(utterance);
     return { started: true, voiceLang: utterance.lang };
   } catch {
-    return { started: false, voiceLang: null };
+    return { started: false, voiceLang: null, reason: "error" };
   }
 }

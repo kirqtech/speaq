@@ -1,4 +1,4 @@
-import { GoogleGenAI, Modality, type LiveServerMessage, type Session } from "@google/genai";
+import { GoogleGenAI, Modality, type LiveServerMessage } from "@google/genai";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 import { ALLOWED_GEMINI_MODELS } from "./models";
@@ -33,17 +33,15 @@ export function buildLiveTtsSystemPrompt(dialectId: TrackId): string {
     `Natural spoken ${meta.prompts.liveLabel}.`;
 
   const lines = [
-    "ROLE: You are a silent studio voice-over engine (pure text-to-speech reader).",
-    `LANGUAGE & DIALECT: ${guidance}`,
-    "STRICT VERBATIM RULES:",
-    "- Read ONLY the exact text inside <speak>...</speak> in the user turn, word for word, once.",
-    "- Do NOT add any greeting, intro, outro, acknowledgment, filler sound, apology, explanation, or translation.",
-    "- Do NOT ask any question, do NOT invite follow-up, and do NOT continue the conversation after reading.",
-    "- Do NOT read the <speak> or </speak> tags aloud.",
+    "You are a pure text-to-speech reader.",
+    `Dialect/language: ${guidance}`,
+    "Read ONLY the exact text inside <speak>...</speak> once, verbatim.",
+    "Do NOT add greetings, intros, outros, fillers, explanations, or translations. Do NOT ask any question.",
+    "Do NOT read the <speak> or </speak> tags aloud.",
     pack.features.hasDialectContrast
-      ? "- Stay 100% in the requested spoken dialect. ZERO Fusha (MSA) drift and ZERO cross-dialect substitution."
-      : `- Stay 100% in natural spoken ${meta.shortName}.`,
-    "- Speak clearly at a calm, natural native pace and stop immediately after the final syllable.",
+      ? "ZERO Fusha (MSA) drift and ZERO cross-dialect substitution."
+      : `Stay 100% in natural spoken ${meta.shortName}.`,
+    "Speak clearly at a natural native pace and stop immediately after the final syllable.",
   ];
 
   return lines.join("\n");
@@ -51,9 +49,11 @@ export function buildLiveTtsSystemPrompt(dialectId: TrackId): string {
 
 /**
  * Wraps the exact target text unambiguously for one-shot verbatim reading.
+ * Strips literal `<speak>` / `</speak>` tags so input text cannot escape the delimiter.
  */
 export function buildLiveTtsUserPrompt(text: string): string {
-  return `<speak>${text.trim()}</speak>`;
+  const sanitized = text.replace(/<\/?speak\b[^>]*>/gi, " ").replace(/\s+/g, " ").trim();
+  return `<speak>${sanitized}</speak>`;
 }
 
 /**
@@ -156,7 +156,10 @@ export async function synthesizeWithLiveTts(params: {
   if (!apiKey) {
     throw new Error("Missing Gemini API key for Live TTS fallback.");
   }
-  const cleanedText = params.text.trim();
+  const cleanedText = params.text
+    .replace(/<\/?speak\b[^>]*>/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   if (!cleanedText) {
     throw new Error("Cannot synthesize empty text with Live TTS.");
   }
@@ -167,11 +170,7 @@ export async function synthesizeWithLiveTts(params: {
 
   const client: LiveTtsClientLike = params.clientFactory
     ? params.clientFactory(apiKey)
-    : (new GoogleGenAI({ apiKey, httpOptions: { apiVersion: "v1alpha" } }) as unknown as {
-        live: {
-          connect(p: unknown): Promise<Session>;
-        };
-      } as unknown as LiveTtsClientLike);
+    : (new GoogleGenAI({ apiKey, httpOptions: { apiVersion: "v1alpha" } }) as unknown as LiveTtsClientLike);
 
   const chunks: Buffer[] = [];
   let totalBytes = 0;
@@ -288,7 +287,10 @@ export async function synthesizeWithLiveTts(params: {
               return;
             }
 
-            if (sc.generationComplete && totalBytes > 0 && !genCompleteTimer) {
+            if (sc.generationComplete && totalBytes > 0) {
+              if (genCompleteTimer) {
+                clearTimeout(genCompleteTimer);
+              }
               genCompleteTimer = setTimeout(() => {
                 finishOk();
               }, GENERATION_COMPLETE_GRACE_MS);
