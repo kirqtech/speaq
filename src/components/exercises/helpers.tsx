@@ -128,7 +128,7 @@ export function isTypingKind(item: ExerciseItem): boolean {
   ) {
     return true;
   }
-  return item.kind === "register_swap" && !item.options?.length;
+  return (item.kind === "register_swap" || item.kind === "verb_drill") && !item.options?.length;
 }
 
 export function isChoiceViewKind(kind: ExerciseKind): boolean {
@@ -756,7 +756,8 @@ export function AnswerFeedbackBanner({
       current.kind === "tile_build" ||
       current.kind === "dictation_arabizi" ||
       current.kind === "dictation" ||
-      (current.kind === "register_swap" && !current.options?.length));
+      ((current.kind === "register_swap" || current.kind === "verb_drill") &&
+        !current.options?.length));
 
   const shortTitle = feedback.wasCorrect
     ? feedback.aiJudged

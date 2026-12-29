@@ -3,12 +3,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, Eye, EyeOff, RotateCcw } from "lucide-react";
 import type { ArabiziSettings } from "@/db/schema";
+import { shouldFadeTranslit } from "@/lib/engine/adaptive-policy";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 import type { ExerciseItem, ExerciseOption } from "@/lib/engine/types";
 import { InvisibleInk } from "../InvisibleInk";
 import { SpeakButton } from "../SpeakButton";
 import {
+  ArabiziLegendStrip,
   BidiText,
   CLITIC_ROLE_LABELS,
   CLITIC_ROLE_ORDER,
@@ -46,7 +48,11 @@ export function ProductionAndMorphViews({
   onOutcomeCue,
   onSkipCard,
   onPeekScript,
+  onPeekTranslit,
   onActiveDialogueHintChange,
+  onToggleArabicInputScript,
+  arabicInputScript = "arabic",
+  stageNumber,
   soundEffects = true,
   reducedMotion = false,
 }: {
@@ -76,7 +82,11 @@ export function ProductionAndMorphViews({
   onOutcomeCue?: (ok: boolean) => void;
   onSkipCard?: () => void;
   onPeekScript?: () => void;
+  onPeekTranslit?: () => void;
   onActiveDialogueHintChange?: (hint: string | null) => void;
+  onToggleArabicInputScript?: (next: "arabic" | "arabizi") => void;
+  arabicInputScript?: "arabic" | "arabizi";
+  stageNumber?: number;
   soundEffects?: boolean;
   reducedMotion?: boolean;
 }) {
@@ -98,9 +108,17 @@ export function ProductionAndMorphViews({
     current.kind === "free_translate" ||
     isDictation;
 
+  const isArabicUsingArabizi =
+    current.kind === "type_arabic" && pack.features.hasArabizi && arabicInputScript === "arabizi";
+  const fadeDialogueTr =
+    isDialogueSprint &&
+    shouldFadeTranslit({ harakatStage: current.harakatStage, stageNumber });
+
   const [peekDictationArabic, setPeekDictationArabic] = useState(false);
   const [activeSlotIdx, setActiveSlotIdx] = useState<number>(0);
   const [revealedNpcEn, setRevealedNpcEn] = useState<Record<number, boolean>>({});
+  const [dialogueTrPeeked, setDialogueTrPeeked] = useState(false);
+  const [dialoguePreviewDone, setDialoguePreviewDone] = useState(false);
 
   // Dialogue Sprint multi-turn state
   const turns = current.dialogueTurns ?? [];
@@ -121,6 +139,8 @@ export function ProductionAndMorphViews({
     setPeekDictationArabic(false);
     setActiveSlotIdx(0);
     setRevealedNpcEn({});
+    setDialogueTrPeeked(false);
+    setDialoguePreviewDone(false);
     setDialogueStep(0);
     setDialogueChosen({});
     setDialogueAllCorrect(true);
@@ -186,7 +206,7 @@ export function ProductionAndMorphViews({
 
   const liveMatch = useMemo(() => {
     if (!isTyping) return null;
-    if (current.kind === "type_arabic") {
+    if (current.kind === "type_arabic" && !isArabicUsingArabizi) {
       return getPackForTrack(dialectId).matcher.matchNativeScript(
         current.expectedArabic,
         typedInput
@@ -200,7 +220,7 @@ export function ProductionAndMorphViews({
       arabiziSettings,
       fuzzy: true,
     });
-  }, [isTyping, current, typedInput, dialectId, arabiziSettings]);
+  }, [isTyping, current, isArabicUsingArabizi, typedInput, dialectId, arabiziSettings]);
 
   // Clitic slot definitions derived in canonical RTL reading order (neg_open rightmost -> neg_close leftmost)
   const cliticSlotDefs = useMemo(() => {
@@ -348,8 +368,62 @@ export function ProductionAndMorphViews({
 
   // --- DIALOGUE SPRINT ---
   if (isDialogueSprint) {
+    const previewWords = current.dialoguePreviewVocab ?? [];
+    if (previewWords.length > 0 && !dialoguePreviewDone && !feedback) {
+      return (
+        <div className="flex w-full max-w-[38rem] min-w-0 flex-col gap-4 animate-fade-up">
+          <div className="text-center">
+            <div className="text-[0.76rem] font-medium uppercase tracking-[0.1em] text-[var(--accent-strong)]">
+              Before you listen
+            </div>
+            <h3 className="m-0 mt-1 text-[1.25rem] font-semibold tracking-tight text-[var(--text)]">
+              Key words you&apos;ll hear
+            </h3>
+          </div>
+          <div className="surface-card flex flex-col divide-y divide-[var(--border)] rounded-[18px] border border-[var(--border)] bg-[var(--panel)]/70 px-4 py-1">
+            {previewWords.map((w, idx) => (
+              <div
+                key={`${w.ar}:${idx}`}
+                className="flex min-h-[3.5rem] items-center justify-between gap-3 py-2.5"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="text-[0.9rem] font-medium text-[var(--text)]">{w.en}</div>
+                  {showTranslit && w.tr && !fadeDialogueTr && (
+                    <div className="mt-0.5 text-[0.76rem] text-[var(--muted)]">{w.tr}</div>
+                  )}
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span
+                    className={`${dir === "rtl" ? "arabic-inline text-[1.2rem]" : "target-inline text-[1.02rem]"} font-semibold text-[var(--text)]`}
+                    lang={htmlLang}
+                    dir={dir}
+                  >
+                    {w.ar}
+                  </span>
+                  <SpeakButton text={w.ar} dialectId={dialectId} variant="icon" />
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => {
+                onTapCue?.();
+                setDialoguePreviewDone(true);
+              }}
+              className="button button--primary min-h-[3rem] w-full rounded-[12px] sm:w-auto sm:min-w-[12rem]"
+            >
+              Start dialogue <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      );
+    }
+
     const visibleUpTo =
       feedback || activeUserTurnIdx < 0 ? turns.length - 1 : activeUserTurnIdx;
+    const allowTurnTr = showTranslit && (!fadeDialogueTr || dialogueTrPeeked || feedback);
 
     return (
       <div className="flex w-full max-w-[42rem] min-w-0 flex-col gap-4 animate-fade-up">
@@ -358,7 +432,22 @@ export function ProductionAndMorphViews({
             Turn {Math.min(dialogueStep + 1, Math.max(1, userTurnIndices.length))} /{" "}
             {Math.max(1, userTurnIndices.length)}
           </span>
-          <span className="truncate">Pick the natural reply</span>
+          <div className="flex items-center gap-2">
+            {showTranslit && fadeDialogueTr && !dialogueTrPeeked && !feedback && (
+              <button
+                type="button"
+                onClick={() => {
+                  onTapCue?.();
+                  setDialogueTrPeeked(true);
+                  onPeekTranslit?.();
+                }}
+                className="inline-flex min-h-[2rem] items-center rounded-full border border-[var(--border-strong)] bg-[var(--panel)] px-3 text-[0.74rem] font-medium text-[var(--muted)] transition hover:border-[var(--accent-line)] hover:text-[var(--text)]"
+              >
+                Show tr
+              </button>
+            )}
+            <span className="truncate">Pick the natural reply</span>
+          </div>
         </div>
 
         <div className="surface-card flex flex-col gap-3 rounded-[18px] border border-[var(--border)] bg-[var(--panel)]/65 p-4">
@@ -367,7 +456,7 @@ export function ProductionAndMorphViews({
               const isCurrentNpc = activeNpcTurn === turn;
               const showTurnTr = Boolean(
                 turn.tr &&
-                  showTranslit &&
+                  allowTurnTr &&
                   pack.scriptAdapter.normalizeForComparison(turn.tr) !==
                     pack.scriptAdapter.normalizeForComparison(turn.ar)
               );
@@ -440,7 +529,7 @@ export function ProductionAndMorphViews({
 
             const showBetterTr = Boolean(
               turn.tr &&
-                showTranslit &&
+                allowTurnTr &&
                 pack.scriptAdapter.normalizeForComparison(turn.tr) !==
                   pack.scriptAdapter.normalizeForComparison(turn.ar)
             );
@@ -502,7 +591,7 @@ export function ProductionAndMorphViews({
               const showOptSublabel = Boolean(
                 opt.sublabel &&
                   (!opt.arabic ||
-                    showTranslit ||
+                    allowTurnTr ||
                     pack.scriptAdapter.normalizeForComparison(opt.sublabel) !==
                       pack.scriptAdapter.normalizeForComparison(opt.arabic))
               );
@@ -923,7 +1012,24 @@ export function ProductionAndMorphViews({
 
       {/* Pack-directed Word-Tile Builder & Morphology Snap */}
       {(current.kind === "tile_build" || current.kind === "morphology_snap") && current.tiles && (
-        <div className="mt-5 flex w-full flex-col gap-4">
+        <div className="mt-5 flex w-full flex-col gap-3">
+          <div className="flex w-full items-center justify-between px-1 text-[0.76rem] text-[var(--muted)]">
+            <span className="font-medium text-[var(--text-soft)]">
+              {dir === "rtl" ? "← Start on the right (right to left)" : "Start on the left (left to right) →"}
+            </span>
+            {pickedTileIds.length > 0 && !feedback && (
+              <button
+                type="button"
+                onClick={() => {
+                  triggerTileFeedback();
+                  for (const id of pickedTileIds) onRemoveTile(id);
+                }}
+                className="inline-flex min-h-[2rem] items-center gap-1 text-[var(--muted)] hover:text-[var(--text)]"
+              >
+                <RotateCcw className="h-3 w-3" /> Reset
+              </button>
+            )}
+          </div>
           <div
             dir={dir}
             className="flex min-h-[4.25rem] flex-wrap items-center justify-center gap-2 rounded-[14px] border border-white/[0.07] bg-white/[0.035] p-3"
@@ -931,8 +1037,8 @@ export function ProductionAndMorphViews({
             {pickedTileIds.length === 0 ? (
               <span className="text-[0.8rem] text-[var(--muted)]/65" dir="ltr">
                 {dir === "rtl"
-                  ? `Tap ${nativeScriptLabel} pieces below right to left…`
-                  : `Tap ${nativeScriptLabel} pieces below left to right…`}
+                  ? `← Tap ${nativeScriptLabel} pieces below right to left…`
+                  : `Tap ${nativeScriptLabel} pieces below left to right… →`}
               </span>
             ) : (
               pickedTileIds.map((id) => {
@@ -990,12 +1096,28 @@ export function ProductionAndMorphViews({
           }}
           className="kb-compact-form mt-5 flex w-full max-w-[30rem] flex-col items-center gap-2.5"
         >
+          {current.kind === "type_arabic" && pack.features.hasArabizi && !feedback && (
+            <button
+              type="button"
+              onClick={() => {
+                onTapCue?.();
+                const next = isArabicUsingArabizi ? "arabic" : "arabizi";
+                onToggleArabicInputScript?.(next);
+                window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 20);
+              }}
+              className="inline-flex min-h-[2.25rem] items-center rounded-full border border-[var(--border-strong)] bg-[var(--panel)] px-3.5 text-[0.76rem] font-medium text-[var(--text-soft)] transition hover:border-[var(--accent-line)] hover:text-[var(--text)]"
+            >
+              {isArabicUsingArabizi ? "Use Arabic keyboard" : "Use Arabizi instead"}
+            </button>
+          )}
           <input
             ref={inputRef}
             type="text"
             dir={
               current.kind === "type_arabic"
-                ? "rtl"
+                ? isArabicUsingArabizi
+                  ? "ltr"
+                  : "rtl"
                 : current.kind === "free_translate"
                   ? /[\u0600-\u06FF]/.test(typedInput)
                     ? "rtl"
@@ -1008,7 +1130,9 @@ export function ProductionAndMorphViews({
             }
             lang={
               current.kind === "type_arabic"
-                ? "ar"
+                ? isArabicUsingArabizi
+                  ? "en"
+                  : "ar"
                 : current.kind === "free_translate"
                   ? /[\u0600-\u06FF]/.test(typedInput)
                     ? "ar"
@@ -1025,7 +1149,9 @@ export function ProductionAndMorphViews({
             onChange={(e) => onChangeTypedInput(e.target.value)}
             placeholder={
               current.kind === "type_arabic"
-                ? "اكتب هنا…"
+                ? isArabicUsingArabizi
+                  ? "Type Arabizi (3=ع, 7=ح, 9=ق)…"
+                  : "اكتب هنا…"
                 : current.kind === "type_target"
                   ? meta.prompts.typingPlaceholder ?? `Type in ${nativeScriptLabel}…`
                   : current.kind === "free_translate"
@@ -1040,13 +1166,13 @@ export function ProductionAndMorphViews({
             spellCheck={false}
             enterKeyHint="done"
             style={
-              current.kind === "type_arabic" ||
+              (current.kind === "type_arabic" && !isArabicUsingArabizi) ||
               (current.kind === "free_translate" && /[\u0600-\u06FF]/.test(typedInput))
                 ? { fontFamily: "var(--font-arabic)" }
                 : undefined
             }
             className={`w-full rounded-[14px] border bg-white/[0.03] px-4 py-3 text-center text-[1.1875rem] focus:outline-none ${
-              current.kind === "type_arabic"
+              current.kind === "type_arabic" && !isArabicUsingArabizi
                 ? ""
                 : current.kind === "type_target" ||
                     (current.kind === "free_translate" && !pack.features.hasArabizi)
@@ -1062,6 +1188,9 @@ export function ProductionAndMorphViews({
                     : "border-[var(--error-line)] text-[var(--error-strong)]"
             }`}
           />
+          {isArabicUsingArabizi && current.arabiziLegend && current.arabiziLegend.length > 0 && !feedback && (
+            <ArabiziLegendStrip entries={current.arabiziLegend} compact />
+          )}
           {liveMatch?.complete && !feedback && (
             <span className="text-[0.78rem] font-medium text-[var(--correct)]">
               Exact match<span className="hidden sm:inline"> — hit Enter</span>

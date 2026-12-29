@@ -6,7 +6,11 @@ import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 import { aiFetch } from "@/lib/ai/client";
 import { playTactile } from "@/lib/audio/tactile";
-import { getVisiblePromptQuestion } from "@/lib/engine/exercise-generator";
+import {
+  getVisiblePromptQuestion,
+  isMorphologyDrillAllowedForUnit,
+  resolveUnitNumberFromId,
+} from "@/lib/engine/exercise-generator";
 import {
   gradeDeterministicAnswer,
   isDeterministicExerciseKind,
@@ -89,10 +93,14 @@ export function SessionPlayer({
   const isPlacement = mode === "placement";
 
   const [typedInput, setTypedInput] = useState("");
+  const [arabicInputScript, setArabicInputScript] = useState<"arabic" | "arabizi">("arabic");
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
   const [pickedTileIds, setPickedTileIds] = useState<string[]>([]);
   const [cliticAssignments, setCliticAssignments] = useState<Record<number, string>>({});
   const [dialogueAudioText, setDialogueAudioText] = useState<string | undefined>(undefined);
+  const [mobileViewportStyle, setMobileViewportStyle] = useState<React.CSSProperties | undefined>(
+    undefined
+  );
   const [submitting, setSubmitting] = useState(false);
   const [aiChecking, setAiChecking] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -137,6 +145,18 @@ export function SessionPlayer({
   const pack = useMemo(() => getPackForTrack(dialectId), [dialectId]);
   const meta = useMemo(() => getTrackMeta(dialectId), [dialectId]);
   const showTranslit = Boolean(pack.features.hasArabizi || pack.features.hasTranslitMode);
+  const effectiveMaxUnitNumber = useMemo(() => {
+    const parsedUnit =
+      resolveUnitNumberFromId(unitId) ?? resolveUnitNumberFromId(skillId);
+    if (mode === "lesson" && parsedUnit !== null) {
+      return Math.max(1, parsedUnit);
+    }
+    if (typeof maxUnitNumber === "number" && Number.isFinite(maxUnitNumber)) {
+      return Math.max(1, Math.round(maxUnitNumber));
+    }
+    if (parsedUnit !== null) return Math.max(1, parsedUnit);
+    return mode === "lesson" ? 1 : undefined;
+  }, [maxUnitNumber, unitId, skillId, mode]);
 
   const activeAudioText = useMemo(() => {
     if (!current) return undefined;
@@ -157,17 +177,39 @@ export function SessionPlayer({
     return () => window.clearInterval(id);
   }, [sessionStartMs, finished]);
 
-  // Keep typing input centered inside our scroll container when the soft keyboard opens or resizes
+  // Keep typing input centered AND Check button fully visible above soft keyboard on mobile
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const centerInputInScroll = () => {
+    const isMobile = () => window.innerWidth < 640;
+
+    const syncViewportAndScroll = () => {
       const el = inputRef.current;
       const scroller = scrollContainerRef.current;
-      if (!el || !scroller) return;
-      if (document.activeElement !== el) return;
+      const vv = window.visualViewport;
+      const focusedEditable = Boolean(
+        el && document.activeElement === el && isMobile()
+      );
+
+      if (focusedEditable && vv) {
+        const safeHeight = Math.max(240, Math.min(vv.height, window.innerHeight));
+        const kbDelta = window.innerHeight - safeHeight - vv.offsetTop;
+        if (kbDelta > 60) {
+          setMobileViewportStyle({
+            height: `${Math.round(safeHeight)}px`,
+            maxHeight: `${Math.round(safeHeight)}px`,
+            top: `${Math.max(0, Math.round(vv.offsetTop))}px`,
+          });
+        } else {
+          setMobileViewportStyle(undefined);
+        }
+      } else {
+        setMobileViewportStyle(undefined);
+      }
+
+      if (!el || !scroller || document.activeElement !== el) return;
       const cRect = scroller.getBoundingClientRect();
       const eRect = el.getBoundingClientRect();
-      const margin = 12;
+      const margin = 16;
       if (eRect.bottom > cRect.bottom - margin || eRect.top < cRect.top + margin) {
         const delta = eRect.top + eRect.height / 2 - (cRect.top + cRect.height / 2);
         scroller.scrollBy({
@@ -178,18 +220,27 @@ export function SessionPlayer({
     };
 
     const vv = window.visualViewport;
-    let timer: number | null = null;
+    let timer1: number | null = null;
+    let timer2: number | null = null;
     const schedule = () => {
-      if (timer !== null) window.clearTimeout(timer);
-      timer = window.setTimeout(centerInputInScroll, 80);
+      if (timer1 !== null) window.clearTimeout(timer1);
+      if (timer2 !== null) window.clearTimeout(timer2);
+      timer1 = window.setTimeout(syncViewportAndScroll, 80);
+      timer2 = window.setTimeout(syncViewportAndScroll, 300);
     };
 
     document.addEventListener("focusin", schedule);
+    document.addEventListener("focusout", schedule);
     vv?.addEventListener("resize", schedule);
+    vv?.addEventListener("scroll", schedule);
     return () => {
-      if (timer !== null) window.clearTimeout(timer);
+      if (timer1 !== null) window.clearTimeout(timer1);
+      if (timer2 !== null) window.clearTimeout(timer2);
       document.removeEventListener("focusin", schedule);
+      document.removeEventListener("focusout", schedule);
       vv?.removeEventListener("resize", schedule);
+      vv?.removeEventListener("scroll", schedule);
+      setMobileViewportStyle(undefined);
     };
   }, [reducedMotion]);
 
@@ -414,10 +465,17 @@ export function SessionPlayer({
       const submittedIndex = currentIndex;
       const token = ++answerTokenRef.current;
 
+      const effectiveExerciseKind =
+        submittedCard.kind === "type_arabic" &&
+        pack.features.hasArabizi &&
+        arabicInputScript === "arabizi"
+          ? "type_arabizi"
+          : submittedCard.kind;
+
       const payload = {
         dialectId,
         lexemeId: submittedCard.lexemeId,
-        exerciseKind: submittedCard.kind,
+        exerciseKind: effectiveExerciseKind,
         skill: submittedCard.skill,
         userInput,
         selectedOptionCorrect,
@@ -432,7 +490,7 @@ export function SessionPlayer({
         alreadyKnown: override?.alreadyKnown,
         isRetry: isRetryCard,
         usedVowelPeek: showFullHarakatPeek,
-        maxUnitNumber,
+        maxUnitNumber: effectiveMaxUnitNumber,
         // Only full reveal (level 3) sets legacy usedHint; exact hintLevelUsed (0..3) is always persisted
         usedHint: hintLevel >= 3,
         hintLevelUsed: hintLevel,
@@ -460,10 +518,10 @@ export function SessionPlayer({
       }
 
       // Fast path: instant optimistic grading (<16ms) for all deterministic exercises
-      if (isDeterministicExerciseKind(submittedCard.kind, allowAiJudge)) {
+      if (isDeterministicExerciseKind(effectiveExerciseKind, allowAiJudge)) {
         const local = gradeDeterministicAnswer({
           dialectId,
-          exerciseKind: submittedCard.kind,
+          exerciseKind: effectiveExerciseKind,
           userInput,
           selectedOptionCorrect,
           selectedTrapReason,
@@ -471,6 +529,7 @@ export function SessionPlayer({
           expectedTranslit: submittedCard.expectedTranslit,
           expectedTileOrder,
           errorTagTarget: submittedCard.morphMeta?.errorTagTarget ?? null,
+          morphExplanation: submittedCard.morphMeta?.explanation ?? null,
           arabiziSettings: prefs.arabiziSettings,
         });
 
@@ -574,19 +633,35 @@ export function SessionPlayer({
           }
 
           if (data.remedialDrill && !wasCorrect) {
-            setQueue((prev) => {
-              // Avoid adding duplicate remedial drill or exceeding queue cap
-              const withoutRetry = prev.filter((item) => item.id !== `${submittedCardId}:retry`);
-              if (withoutRetry.length >= baseExercises.length + 6) return prev;
-              const insertAt = Math.min(
-                withoutRetry.length,
-                Math.max(activeCardIndexRef.current, submittedIndex) + 1
-              );
-              const copy = [...withoutRetry];
-              copy.splice(insertAt, 0, data.remedialDrill as ExerciseItem);
-              return copy;
-            });
-            if (stillOnCard) setRemedialAdded(true);
+            const incoming = data.remedialDrill as ExerciseItem;
+            const remedialAllowed =
+              !isIntroStage &&
+              (effectiveMaxUnitNumber === undefined ||
+                incoming.kind !== "morphology_snap" ||
+                isMorphologyDrillAllowedForUnit(
+                  {
+                    drillKind: incoming.morphMeta?.drillKind ?? "suffix_snap",
+                    promptEn: incoming.promptEn ?? "",
+                    stemAr: incoming.morphMeta?.stemAr ?? "",
+                    memoryTip: incoming.memoryTip ?? null,
+                  },
+                  effectiveMaxUnitNumber
+                ));
+            if (remedialAllowed) {
+              setQueue((prev) => {
+                // Avoid adding duplicate remedial drill or exceeding queue cap
+                const withoutRetry = prev.filter((item) => item.id !== `${submittedCardId}:retry`);
+                if (withoutRetry.length >= baseExercises.length + 6) return prev;
+                const insertAt = Math.min(
+                  withoutRetry.length,
+                  Math.max(activeCardIndexRef.current, submittedIndex) + 1
+                );
+                const copy = [...withoutRetry];
+                copy.splice(insertAt, 0, incoming);
+                return copy;
+              });
+              if (stillOnCard) setRemedialAdded(true);
+            }
           }
         });
         return;
@@ -720,8 +795,13 @@ export function SessionPlayer({
       typedInput,
       cardStartTime,
       dialectId,
+      pack.features.hasArabizi,
+      arabicInputScript,
       prefs.arabiziSettings,
       stageNumber,
+      isIntroStage,
+      effectiveMaxUnitNumber,
+      showFullHarakatPeek,
       hintLevel,
       streak,
       currentIndex,
@@ -880,19 +960,42 @@ export function SessionPlayer({
     advanceHint,
   ]);
 
-  const progressPct = queue.length
-    ? Math.min(100, Math.round(((currentIndex + (feedback ? 1 : 0)) / queue.length) * 100))
-    : 0;
   const teachTotal = useMemo(() => queue.filter((e) => e.kind === "teach_card").length, [queue]);
-  const quizQueueTotal = queue.length - teachTotal;
+  const baseTeachTotal = useMemo(
+    () => baseExercises.filter((e) => e.kind === "teach_card").length,
+    [baseExercises]
+  );
+  const coreQuizTotal = Math.max(0, baseExercises.length - baseTeachTotal);
+  const extraRetryCount = Math.max(0, queue.length - baseExercises.length);
+  const isCurrentRetry = Boolean(
+    current?.id.endsWith(":retry") || current?.reinforcementSource === "remedial_burst"
+  );
   const teachPosition =
     current?.kind === "teach_card"
       ? queue.slice(0, currentIndex + 1).filter((e) => e.kind === "teach_card").length
       : 0;
   const quizPosition =
     current && current.kind !== "teach_card"
-      ? queue.slice(0, currentIndex + 1).filter((e) => e.kind !== "teach_card").length
+      ? Math.min(
+          coreQuizTotal || 1,
+          queue
+            .slice(0, currentIndex + 1)
+            .filter(
+              (e) =>
+                e.kind !== "teach_card" &&
+                !e.id.endsWith(":retry") &&
+                e.reinforcementSource !== "remedial_burst"
+            ).length
+        )
       : 0;
+  const coreCompletedCount =
+    queue
+      .slice(0, currentIndex + (feedback ? 1 : 0))
+      .filter((e) => !e.id.endsWith(":retry") && e.reinforcementSource !== "remedial_burst")
+      .length;
+  const progressPct = baseExercises.length
+    ? Math.min(100, Math.round((coreCompletedCount / baseExercises.length) * 100))
+    : 0;
 
   const matchedInlineRule = useMemo(() => {
     if (!grammarNote || !current || current.kind !== "teach_card") return null;
@@ -1014,7 +1117,10 @@ export function SessionPlayer({
   const showChoiceOrListen = isChoiceViewKind(current.kind);
 
   return (
-    <div className="session-player-shell mx-auto flex w-full max-w-[54rem] flex-col gap-3 overflow-x-hidden pb-44 sm:pb-6">
+    <div
+      style={mobileViewportStyle}
+      className="session-player-shell mx-auto flex w-full max-w-[54rem] flex-col gap-3 overflow-x-hidden pb-44 sm:pb-6"
+    >
       {/* Top bar */}
       <div className="flex shrink-0 items-center justify-between gap-2">
         <button
@@ -1127,11 +1233,15 @@ export function SessionPlayer({
               )}
               {teachTotal > 0 ? (
                 <span>
-                  {quizPosition}/{quizQueueTotal}
+                  {isCurrentRetry ? "Retry" : `${quizPosition}/${coreQuizTotal}`}
+                  {extraRetryCount > 0 ? ` · +${extraRetryCount} ${extraRetryCount === 1 ? "retry" : "retries"}` : ""}
                 </span>
               ) : (
                 <span>
-                  {currentIndex + 1}/{queue.length}
+                  {isCurrentRetry
+                    ? "Retry"
+                    : `${Math.min(baseExercises.length, currentIndex + 1)}/${baseExercises.length}`}
+                  {extraRetryCount > 0 ? ` · +${extraRetryCount} ${extraRetryCount === 1 ? "retry" : "retries"}` : ""}
                 </span>
               )}
             </div>
@@ -1262,9 +1372,11 @@ export function SessionPlayer({
           <TeachCardView
             current={current}
             dialectId={dialectId}
+            stageNumber={stageNumber}
             displayedArabic={displayedArabic}
             matchedInlineRule={matchedInlineRule}
             onInspectWord={onInspectWord}
+            onPeekTranslit={() => setHintLevel((prev) => (prev >= 1 ? prev : 1))}
           />
         ) : showChoiceOrListen ? (
           <ChoiceAndListenViews
@@ -1288,6 +1400,8 @@ export function SessionPlayer({
             onTapCue={() => playTactile("tap", sfx)}
             onSkipCard={goNext}
             onPeekScript={() => setHintLevel((prev) => (prev >= 2 ? prev : 2))}
+            onPeekTranslit={() => setHintLevel((prev) => (prev >= 1 ? prev : 1))}
+            stageNumber={stageNumber}
           />
         ) : (
           <ProductionAndMorphViews
@@ -1329,7 +1443,14 @@ export function SessionPlayer({
             }
             onSkipCard={goNext}
             onPeekScript={() => setHintLevel((prev) => (prev >= 2 ? prev : 2))}
+            onPeekTranslit={() => setHintLevel((prev) => (prev >= 1 ? prev : 1))}
             onActiveDialogueHintChange={setActiveDialogueHint}
+            onToggleArabicInputScript={(next) => {
+              setArabicInputScript(next);
+              setTypedInput("");
+            }}
+            arabicInputScript={arabicInputScript}
+            stageNumber={stageNumber}
             soundEffects={sfx}
             reducedMotion={Boolean(prefs.reducedMotion)}
           />
@@ -1355,7 +1476,7 @@ export function SessionPlayer({
       </div>
 
       {/* Sleek mobile-docked bottom answer sheet / thumb-zone action dock */}
-      <div className="thumb-dock">
+      <div className="thumb-dock pb-[max(0.65rem,env(safe-area-inset-bottom,0px))] sm:pb-0">
         <div className="mx-auto flex w-full max-w-[44rem] items-center justify-end gap-2.5">
           {current.kind === "teach_card" ? (
             <div className="flex w-full flex-col-reverse items-center gap-1.5 sm:flex-row sm:justify-center sm:gap-5">

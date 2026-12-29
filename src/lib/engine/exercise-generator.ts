@@ -151,6 +151,197 @@ function orderByEnglishLengthProximity(
   return [...close, ...rest];
 }
 
+/**
+ * Mirrors English length balancing for target-script options (`arabic_choice`)
+ * so learners cannot guess the answer by character length or diacritic count.
+ */
+export function orderByTargetLengthProximity(
+  candidates: LexemeRow[],
+  targetLength: number,
+  normalizeLen: (text: string) => number
+): LexemeRow[] {
+  const safeTarget = Math.max(1, targetLength);
+  const closeThreshold = Math.max(3, Math.round(safeTarget * 0.45));
+  const close: LexemeRow[] = [];
+  const rest: LexemeRow[] = [];
+  for (const cand of candidates) {
+    const candLen = normalizeLen(cand.arabicPlain || cand.arabicVoweled);
+    const diff = Math.abs(candLen - safeTarget);
+    if (diff <= closeThreshold) close.push(cand);
+    else rest.push(cand);
+  }
+  rest.sort(
+    (a, b) =>
+      Math.abs(normalizeLen(a.arabicPlain || a.arabicVoweled) - safeTarget) -
+      Math.abs(normalizeLen(b.arabicPlain || b.arabicVoweled) - safeTarget)
+  );
+  return [...close, ...rest];
+}
+
+/**
+ * Parses a numeric unit index from curriculum IDs such as `algerian-u01`,
+ * `algerian-u01-s4`, or `shami-u09-s2`. Returns `null` if no unit token exists.
+ */
+export function resolveUnitNumberFromId(id?: string | null): number | null {
+  if (!id) return null;
+  const match = /-u(\d{1,2})(?:-|$)/i.exec(id);
+  if (!match) return null;
+  const parsed = Number.parseInt(match[1]!, 10);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+const HOLLOW_PARTICIPLE_RE = /\b(hollow|active\s+participle|participle)\b/i;
+
+/**
+ * Gates advanced morphology drills away from early 0->A1 units so Unit 1
+ * beginners are never ambushed by untaught roots or hollow active participles.
+ */
+export function isMorphologyDrillAllowedForUnit(
+  drill: Pick<MorphologyRow, "drillKind" | "promptEn" | "stemAr" | "memoryTip">,
+  unitNumber: number
+): boolean {
+  const combined = `${drill.promptEn} ${drill.stemAr} ${drill.memoryTip ?? ""}`;
+  if (HOLLOW_PARTICIPLE_RE.test(combined)) {
+    return unitNumber >= 6;
+  }
+  if (drill.drillKind === "root_family") {
+    return unitNumber >= 4;
+  }
+  return true;
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Masks the target transliteration / Arabic form out of pre-answer morphology
+ * clues so hints never spoil the exact word being assembled.
+ */
+export function maskMorphologyHint(
+  text: string | null | undefined,
+  resultTr: string,
+  resultAr?: string,
+  resultPlain?: string
+): string | null {
+  if (!text) return null;
+  let masked = text;
+  const trCandidates = [resultTr, resultTr.replace(/[’']/g, "")].filter(
+    (v) => v && v.trim().length >= 3
+  );
+  for (const cand of trCandidates) {
+    const re = new RegExp(`\\b${escapeRegExp(cand.trim())}\\b`, "gi");
+    masked = masked.replace(re, "___");
+  }
+  for (const ar of [resultAr, resultPlain]) {
+    if (ar && ar.trim().length >= 2) {
+      masked = masked.split(ar.trim()).join("___");
+    }
+  }
+  return masked.replace(/\s+/g, " ").trim() || null;
+}
+
+/**
+ * Keeps cloze English sentence context legible while masking the exact blanked
+ * target gloss if it appears verbatim inside the sentence hint.
+ */
+export function maskClozeEnglishHint(
+  sentenceEn: string | null | undefined,
+  targetEn: string | null | undefined
+): string | null {
+  if (!sentenceEn) return null;
+  const cleanSentence = sentenceEn.trim();
+  if (!cleanSentence) return null;
+  if (!targetEn) return cleanSentence;
+  const cleanTarget = targetEn.split("/")[0]?.replace(/\([^)]*\)/g, "").trim();
+  if (!cleanTarget || cleanTarget.length < 3) return cleanSentence;
+  const re = new RegExp(`\\b${escapeRegExp(cleanTarget)}\\b`, "i");
+  if (!re.test(cleanSentence)) return cleanSentence;
+  return cleanSentence.replace(re, "___");
+}
+
+/**
+ * Strips English translation spoilers from `cloze` option buttons while
+ * keeping target script + optional transliteration (`sublabel`) intact.
+ */
+export function buildClozeOptionDisplay(params: {
+  option: ExerciseOption;
+  showTranslit: boolean;
+}): {
+  primaryText: string;
+  sublabel: string | null;
+} {
+  const { option, showTranslit } = params;
+  const primaryText = option.arabic ?? option.label;
+  const sublabel = showTranslit && option.arabic && option.sublabel ? option.sublabel : null;
+  return { primaryText, sublabel };
+}
+
+/**
+ * Extracts 2-4 compact key vocabulary items from a dialogue's turns for a
+ * 1-screen pre-dialogue micro-intro ("Key words you'll hear").
+ */
+export function extractDialoguePreviewWords(
+  turns: Array<{
+    speaker: "npc" | "user";
+    ar: string;
+    plain?: string;
+    tr: string;
+    en: string;
+    choices?: Array<{ ar: string; tr: string; en: string; isBest?: boolean }>;
+  }>,
+  maxItems = 4
+): Array<{ ar: string; tr: string; en: string }> {
+  const out: Array<{ ar: string; tr: string; en: string }> = [];
+  const seen = new Set<string>();
+
+  const pushCandidate = (cand: { ar: string; tr: string; en: string }) => {
+    if (out.length >= maxItems) return;
+    const arClean = cand.ar.trim();
+    const enClean = cand.en.trim();
+    if (!arClean || !enClean) return;
+    const key = arClean.replace(/[\u064B-\u065F\u0670\u0640،؛؟,.!?]/g, "").toLowerCase();
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    out.push({ ar: arClean, tr: cand.tr.trim(), en: enClean });
+  };
+
+  // Prefer concise lines (<= 5 words) from NPC openings and best user replies
+  const candidates: Array<{ ar: string; tr: string; en: string; wordCount: number; priority: number }> = [];
+  for (let i = 0; i < turns.length; i += 1) {
+    const t = turns[i]!;
+    const wc = t.ar.trim().split(/\s+/).filter(Boolean).length;
+    if (wc >= 1 && wc <= 6) {
+      candidates.push({
+        ar: t.ar,
+        tr: t.tr,
+        en: t.en,
+        wordCount: wc,
+        priority: t.speaker === "npc" ? (i === 0 ? 0 : 1) : 2,
+      });
+    }
+    if (t.choices) {
+      const best = t.choices.find((c) => c.isBest);
+      if (best) {
+        const bwc = best.ar.trim().split(/\s+/).filter(Boolean).length;
+        if (bwc >= 1 && bwc <= 6) {
+          candidates.push({
+            ar: best.ar,
+            tr: best.tr,
+            en: best.en,
+            wordCount: bwc,
+            priority: 1,
+          });
+        }
+      }
+    }
+  }
+
+  candidates.sort((a, b) => a.priority - b.priority || a.wordCount - b.wordCount);
+  for (const c of candidates) pushCandidate(c);
+  return out;
+}
+
 const CLITIC_ROLE_RANK: Record<
   "neg_open" | "prefix" | "stem" | "object" | "indirect" | "neg_close",
   number
@@ -676,13 +867,17 @@ export function buildLexemeExercise(params: {
   }
 
   if (kind === "arabic_choice") {
+    const normalizeLen = (text: string) =>
+      pack.scriptAdapter.normalizeForComparison(text).replace(/\s+/g, "").length;
+    const targetLen = normalizeLen(item.arabicPlain || item.arabicVoweled);
     const distractors = pickDistractors(
       pool,
       item.id,
       3,
       (c) => c.pos === item.pos,
       dedupeFn,
-      new Set(dedupeFn(item))
+      new Set(dedupeFn(item)),
+      (cands) => orderByTargetLengthProximity(cands, targetLen, normalizeLen)
     );
     const options: ExerciseOption[] = shuffle([item, ...distractors]).map((c, optIdx) => ({
       id: `${baseId}:opt:${optIdx}:${c.id}`,
@@ -816,18 +1011,21 @@ export function buildLexemeExercise(params: {
       ])
     ).map((c, optIdx) => ({
       id: `${baseId}:opt:d:${optIdx}:${c.id}`,
-      label: c.translationEn,
+      // No English spoiler label on cloze options — forces real target-script comprehension
+      label: "",
       arabic: makeDisplayArabic(c, effectiveStage, harakatMode, dialectId),
       arabicPlain: c.arabicPlain,
+      sublabel: c.translit[0] ?? undefined,
       isCorrect: false,
     }));
 
     const options: ExerciseOption[] = shuffle([
       {
         id: `${baseId}:opt:correct:${item.id}`,
-        label: item.translationEn,
+        label: "",
         arabic: blankDisplay,
         arabicPlain: blankPlain,
+        sublabel: blankTrFallback || undefined,
         isCorrect: true,
       },
       ...distractors,
@@ -968,8 +1166,17 @@ export function buildVerbDrillExercise(params: {
   index: number;
   harakatMode: "adaptive" | "full" | "plain";
   allowedTenses?: Array<"present" | "past" | "negatedPresent" | "negatedPast" | "imperative" | "participle">;
+  /** When true (Stage 3+), emits a typed conjugation prompt instead of MCQ */
+  preferTyped?: boolean;
 }): ExerciseItem | null {
-  const { verb, dialectId, index, harakatMode, allowedTenses } = params;
+  const {
+    verb,
+    dialectId,
+    index,
+    harakatMode,
+    allowedTenses,
+    preferTyped = false,
+  } = params;
   const pack = getPackForTrack(dialectId);
   const pronounLabels = pack.morphology?.pronounLabels ?? PRONOUN_LABELS;
   const fadeVerbForm = (ar: string, plain: string) =>
@@ -990,6 +1197,40 @@ export function buildVerbDrillExercise(params: {
   const pronoun = pronouns[index % pronouns.length]!;
   const target = forms[pronoun]!;
 
+  const baseVerbId = `verb:${verb.id}:${tense}:${pronoun}:${index}`;
+  const targetDisplay = fadeVerbForm(target.ar, target.plain);
+
+  if (preferTyped) {
+    return {
+      id: baseVerbId,
+      kind: "verb_drill",
+      skill: "production",
+      dialectId,
+      lexemeId: verb.lexemeId ?? verb.id,
+      promptBadge: `Type Verb · ${TENSE_LABELS[tense] ?? tense}`,
+      promptQuestion: `Conjugate "${verb.meaningEn}" for ${pronounLabels[pronoun] ?? pronoun}`,
+      promptArabic: verb.lemmaAr,
+      promptArabicPlain: verb.lemmaPlain,
+      promptArabicFull: verb.lemmaAr,
+      promptEn: verb.meaningEn,
+      grammarNote: verb.notes ?? undefined,
+      harakatStage: 0,
+      expectedArabic: target.ar,
+      expectedPlain: target.plain,
+      expectedTranslit: [target.tr],
+      expectedEn: `${pronounLabels[pronoun] ?? pronoun} — ${verb.meaningEn}`,
+      ...makeHintMeta(target.ar, target.tr, dialectId),
+      verbMeta: {
+        lemmaAr: verb.lemmaAr,
+        meaningEn: verb.meaningEn,
+        pronounLabel: pronounLabels[pronoun] ?? pronoun,
+        tenseLabel: TENSE_LABELS[tense] ?? tense,
+      },
+      invisibleInkEligible: false,
+      source: "speaq",
+    };
+  }
+
   const sameVerbDistractors: ExerciseOption[] = [];
   for (const t of tenses) {
     const fMap = verb.conjugations[t]!;
@@ -1009,8 +1250,6 @@ export function buildVerbDrillExercise(params: {
   const distractors = shuffle(sameVerbDistractors).slice(0, 3);
   if (distractors.length < 2) return null;
 
-  const baseVerbId = `verb:${verb.id}:${tense}:${pronoun}:${index}`;
-  const targetDisplay = fadeVerbForm(target.ar, target.plain);
   const options: ExerciseOption[] = shuffle([
     {
       id: `${baseVerbId}:opt:correct`,
@@ -1082,6 +1321,14 @@ export function buildMorphologyExercise(params: {
           ? "Root Family"
           : "Suffixes";
 
+  const safePromptEn =
+    maskMorphologyHint(drill.promptEn, drill.resultTr, drill.resultAr, drill.resultPlain) ??
+    drill.promptEn;
+  const safeStemAr =
+    maskMorphologyHint(drill.stemAr, drill.resultTr, drill.resultAr, drill.resultPlain) ??
+    drill.stemAr;
+  const baseHints = makeHintMeta(drill.resultAr, drill.resultTr, dialectId);
+
   return {
     id: `morph:${drill.id}:${index}:${Date.now().toString(36).slice(-4)}`,
     kind: "morphology_snap",
@@ -1090,23 +1337,38 @@ export function buildMorphologyExercise(params: {
     lexemeId: drill.id,
     promptBadge: reinforcementSource === "remedial_burst" ? `Repair · ${kindLabel}` : kindLabel,
     promptQuestion: "",
-    promptEn: drill.promptEn,
+    promptEn: safePromptEn,
     grammarNote: drill.explanation,
     memoryTip: drill.memoryTip ?? null,
     harakatStage: 0,
     expectedArabic: drill.resultAr,
     expectedPlain: drill.resultPlain,
     expectedTranslit: [drill.resultTr],
-    expectedEn: drill.promptEn,
+    expectedEn: safePromptEn,
     tiles,
     expectedTileOrder: drill.morphemes,
-    ...makeHintMeta(drill.resultAr, drill.resultTr, dialectId),
+    ...baseHints,
+    ...(baseHints.hintLevels
+      ? {
+          hintLevels: {
+            nudge:
+              maskMorphologyHint(
+                baseHints.hintLevels.nudge,
+                drill.resultTr,
+                drill.resultAr,
+                drill.resultPlain
+              ) ?? "Start with the rightmost piece (←).",
+            skeleton: baseHints.hintLevels.skeleton,
+            full: baseHints.hintLevels.full,
+          },
+        }
+      : {}),
     grammarRuleIntro: includeRuleIntro
       ? resolveMorphRuleIntro(drill, dialectId)
       : undefined,
     morphMeta: {
       drillKind: drill.drillKind,
-      stemAr: drill.stemAr,
+      stemAr: safeStemAr,
       root: drill.root,
       explanation: drill.explanation,
       errorTagTarget: drill.errorTagTarget,
@@ -1852,6 +2114,7 @@ export function buildDialogueSprintExercise(params: {
 
   if (userDecisions === 0 || !lastBestUserTurn) return null;
   const activeHintTurn = firstUserTurn ?? lastBestUserTurn;
+  const previewVocab = extractDialoguePreviewWords(pathTurns, 4);
 
   return {
     id: baseId,
@@ -1864,6 +2127,7 @@ export function buildDialogueSprintExercise(params: {
     promptEn: scenario.title,
     harakatStage: 0,
     dialogueTurns: builtTurns,
+    dialoguePreviewVocab: previewVocab.length > 0 ? previewVocab : undefined,
     expectedArabic: lastBestUserTurn.ar,
     expectedPlain: lastBestUserTurn.plain,
     expectedTranslit: [lastBestUserTurn.tr],

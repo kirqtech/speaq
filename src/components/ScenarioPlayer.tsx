@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import type { ScenarioTurn, ScenarioTurnChoice } from "@/db/schema";
 import { splitScriptSegments } from "@/lib/bidi";
+import { shouldFadeTranslit } from "@/lib/engine/adaptive-policy";
+import { extractDialoguePreviewWords } from "@/lib/engine/exercise-generator";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TextDirection, TrackId } from "@/lib/languages/types";
 import { ClickableArabic } from "./ClickableArabic";
@@ -87,12 +89,14 @@ export function ScenarioPlayer({
   scenarioId,
   dialectId,
   harakatMode = "full",
+  fadeTranslit: fadeTranslitProp,
   onExit,
   onInspectWord,
 }: {
   scenarioId: string;
   dialectId: TrackId;
   harakatMode?: "adaptive" | "full" | "plain";
+  fadeTranslit?: boolean;
   onExit: () => void;
   onInspectWord?: (word: string) => void;
 }) {
@@ -104,12 +108,16 @@ export function ScenarioPlayer({
   const hasHarakatFading = activePack.features.hasHarakatFading;
   const showTranslit =
     activePack.features.hasArabizi || Boolean(activePack.features.hasTranslitMode);
+  const defaultFadeTr =
+    fadeTranslitProp ?? shouldFadeTranslit({ mode: harakatMode });
   const [scenario, setScenario] = useState<ScenarioData | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [turnIdx, setTurnIdx] = useState(0);
   const [selectedChoice, setSelectedChoice] = useState<ScenarioTurnChoice | null>(null);
   const [showTranslations, setShowTranslations] = useState(false);
+  const [showTr, setShowTr] = useState(!defaultFadeTr);
+  const [previewDismissed, setPreviewDismissed] = useState(false);
   const [history, setHistory] = useState<
     Array<{ speaker: string; ar: string; plain: string; tr: string; en: string; isUser: boolean }>
   >([]);
@@ -118,7 +126,8 @@ export function ScenarioPlayer({
 
   useEffect(() => {
     setShowPlain(harakatMode === "plain");
-  }, [harakatMode]);
+    setShowTr(!(fadeTranslitProp ?? shouldFadeTranslit({ mode: harakatMode })));
+  }, [harakatMode, fadeTranslitProp]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -128,6 +137,7 @@ export function ScenarioPlayer({
     setTurnIdx(0);
     setSelectedChoice(null);
     setHistory([]);
+    setPreviewDismissed(false);
 
     fetch(`/api/scenarios/${scenarioId}`, { signal: controller.signal })
       .then(async (r) => {
@@ -197,6 +207,8 @@ export function ScenarioPlayer({
 
   const currentTurn = scenario.turns[turnIdx];
   const done = turnIdx >= scenario.turns.length;
+  const previewWords = extractDialoguePreviewWords(scenario.turns, 4);
+  const showPreview = previewWords.length > 0 && !previewDismissed && turnIdx === 0 && !selectedChoice;
 
   const advance = (chosen?: ScenarioTurnChoice) => {
     let nextIdx = turnIdx + 1;
@@ -259,6 +271,18 @@ export function ScenarioPlayer({
           <ArrowLeft className="h-3.5 w-3.5" /> Scenarios
         </button>
         <div className="flex items-center gap-1.5">
+          {showTranslit && (
+            <button
+              type="button"
+              onClick={() => setShowTr((v) => !v)}
+              aria-pressed={showTr}
+              className={`glass-pill min-h-[40px] ${
+                showTr ? "border-[var(--accent-line)] text-[var(--accent-strong)]" : ""
+              }`}
+            >
+              {showTr ? "Hide tr" : "Show tr"}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setShowTranslations((v) => !v)}
@@ -301,6 +325,56 @@ export function ScenarioPlayer({
           </p>
         </header>
 
+        {/* Pre-dialogue vocabulary micro-intro */}
+        {showPreview ? (
+          <div className="animate-fade-up flex flex-col gap-4 border-t border-[var(--border)] pt-5">
+            <div>
+              <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--accent-strong)]">
+                Before you start
+              </div>
+              <h3 className="m-0 mt-1 text-[1.2rem] font-semibold text-[var(--text)]">
+                Key words you&apos;ll hear
+              </h3>
+            </div>
+            <div className="surface-card flex flex-col divide-y divide-[var(--border)] rounded-[18px] border border-[var(--border)] bg-[var(--panel)]/70 px-4 py-1">
+              {previewWords.map((w, idx) => (
+                <div
+                  key={`${w.ar}:${idx}`}
+                  className="flex min-h-[3.5rem] items-center justify-between gap-3 py-2.5"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[0.9rem] font-medium text-[var(--text)]">{w.en}</div>
+                    {showTranslit && showTr && w.tr && (
+                      <div className="mt-0.5 text-[12px] text-[var(--muted)]">{w.tr}</div>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span
+                      className={`${
+                        textDir === "rtl" ? "arabic-inline text-[1.25rem]" : "text-[1.04rem]"
+                      } font-semibold text-[var(--text)]`}
+                      dir={textDir}
+                      lang={htmlLang}
+                    >
+                      {w.ar}
+                    </span>
+                    <SpeakButton text={w.ar} dialectId={dialectId} variant="icon" />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setPreviewDismissed(true)}
+                className="button button--primary min-h-[44px] px-5"
+              >
+                Start conversation <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        ) : (
+        <>
         {/* Calm tonal chat bubbles */}
         <div className="flex flex-col gap-3.5">
           {history.map((msg, i) => {
@@ -347,7 +421,7 @@ export function ScenarioPlayer({
                     </span>
                   )}
                 </div>
-                {showTranslit && msg.tr && msg.tr !== msg.ar && (
+                {showTranslit && showTr && msg.tr && msg.tr !== msg.ar && (
                   <div className="mt-1 text-[12px] text-[var(--text-soft)]">{msg.tr}</div>
                 )}
                 {showTranslations && (
@@ -469,7 +543,7 @@ export function ScenarioPlayer({
                         <XCircle className="h-4 w-4 shrink-0 text-[var(--error-strong)]" />
                       )}
                     </div>
-                    {showTranslit && ch.tr && ch.tr !== ch.ar && (
+                    {showTranslit && showTr && ch.tr && ch.tr !== ch.ar && (
                       <span className="text-[12px] text-[var(--text-soft)]">{ch.tr}</span>
                     )}
                     {(selectedChoice || showTranslations) && (
@@ -514,6 +588,8 @@ export function ScenarioPlayer({
               </div>
             )}
           </div>
+        )}
+        </>
         )}
       </section>
     </div>
