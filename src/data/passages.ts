@@ -1609,10 +1609,10 @@ export const READING_PASSAGES: PassageInsert[] = [
         "algerian-rp01-q2",
         "Why does Jonas say شْوِيَّة شْوِيَّة تْعَيِّشِي?",
         [
-          "He wants a small cup of mint tea right away",
+          "He wants a small cup of tea now",
           "He wants Meriem to speak more slowly",
-          "He is telling them he's a bit tired today",
-          "He only wants to stay for a short while",
+          "He is saying he's a bit tired",
+          "He wants to stay a short while",
         ],
         1,
         "شْوِيَّة شْوِيَّة means 'slowly / take it easy' and تْعَيِّشِي is polite feminine 'please' (to Meriem), followed by رَانِي نَتْعَلَّم الدَّارْجَة ('I'm learning Darja')."
@@ -1621,8 +1621,8 @@ export const READING_PASSAGES: PassageInsert[] = [
         "algerian-rp01-q3",
         "Which drink does Jonas choose?",
         [
-          "Cold bottled water",
-          "Strong black coffee",
+          "Cold water",
+          "Black coffee",
           "Half-milk coffee",
           "Hot mint tea",
         ],
@@ -1937,9 +1937,9 @@ export const READING_PASSAGES: PassageInsert[] = [
         "Why do they pick the coastal road (طْرِيق الْبْحَر)?",
         [
           "To avoid heavy traffic jams",
-          "The driver wanted to stop for fish",
+          "To stop and buy fresh fish",
           "It's shorter than the highway",
-          "The pharmacy is right on the beach",
+          "The pharmacy is on the beach",
         ],
         0,
         "بَاش نَهَرْبُو مْن الزَّحْمَة literally means 'so we flee from the traffic'."
@@ -2140,9 +2140,9 @@ export const READING_PASSAGES: PassageInsert[] = [
         "What is Dad's playful advice when Mom insists on refilling the narrator's plate?",
         [
           "Don't argue with your mom!",
-          "Go straight to the kitchen to make tea",
-          "Pass the extra spoonful to the aunt",
-          "Tell her he doesn't like the broth",
+          "Go make tea in the kitchen",
+          "Pass the spoon to the aunt",
+          "Say he dislikes the broth",
         ],
         0,
         "مَا تْضَارَبْش مْعَ يَمَّاك، مَا تَرْبَحْش مْعَاهَا literally translates to 'don't fight your mom, you won't win against her!'"
@@ -2354,10 +2354,10 @@ export const READING_PASSAGES: PassageInsert[] = [
         "algerian-rp08-q2",
         "What stopped him from buying lunch at midday?",
         [
-          "All the nearby restaurants were closed",
-          "He was cleaning coffee off his papers",
+          "Nearby restaurants were closed",
+          "Coffee spilled on his papers",
           "He forgot his wallet back at home",
-          "He didn't have much of an appetite",
+          "He didn't feel very hungry",
         ],
         2,
         "مَا جَبْتْش الْبُورْتْفُوي ('I didn't bring the wallet') left him unable to buy lunch, and his dead phone blocked him from borrowing cash."
@@ -2366,10 +2366,10 @@ export const READING_PASSAGES: PassageInsert[] = [
         "algerian-rp08-q3",
         "How did he finally get home?",
         [
-          "His brother drove by and picked him up",
+          "His brother picked him up",
           "He walked back home on foot",
-          "He took a Yassir ride straight home",
-          "The tram restarted after 20 minutes",
+          "He took a Yassir ride home",
+          "The tram restarted later",
         ],
         1,
         "رَجَعْت لَلدَّار مْشِي عْلَى رَجْلَيَّ ('I went back home walking on my feet')."
@@ -2584,10 +2584,10 @@ export const READING_PASSAGES: PassageInsert[] = [
         "algerian-rp10-q3",
         "What does Walid offer to bring for the trip?",
         [
-          "Beach blankets and two chairs",
+          "Blankets and chairs",
           "Cold water and mint tea",
-          "Hot coffee from Algiers Centre",
-          "Fresh sandwiches and fruit",
+          "Hot coffee from downtown",
+          "Sandwiches and fruit",
         ],
         1,
         "Yasmine brings sandwiches and fruit; Walid handles الْما الْبَارَد وَتِيرْمُوس تَاع أَتَاي بْالنَّعْنَاع."
@@ -2681,10 +2681,10 @@ export const READING_PASSAGES: PassageInsert[] = [
         "algerian-rp11-q2",
         "What does the pharmacist ask before handing over the medicine?",
         [
-          "Whether she already drank mint tea today",
-          "Whether she works in downtown Algiers",
+          "If she drank mint tea today",
+          "If she works downtown",
           "Whether she has any drug allergies",
-          "Whether she prefers syrup over pills",
+          "If she prefers syrup to pills",
         ],
         2,
         "Line 6 checks safety first: عَنْدَك حَسَاسِيَّة مْن أَيّ دْوَا؟ ('do you have any allergy to a medicine?')."
@@ -2797,9 +2797,9 @@ export const READING_PASSAGES: PassageInsert[] = [
         "What practical middle-ground does Mourad propose?",
         [
           "Try just one year abroad first",
-          "Ask the university to delay admission ten years",
-          "Turn down the master's degree completely",
-          "Take the whole family abroad immediately",
+          "Delay admission for ten years",
+          "Turn down the degree completely",
+          "Move the whole family abroad",
         ],
         0,
         "بَالَاك تْجَرّبِي عَام وَاحَد بَرْك ('maybe try just one year') paired with 'home's door is always open' removes the all-or-nothing panic."
@@ -2984,10 +2984,10 @@ export const READING_PASSAGES: PassageInsert[] = [
         "algerian-rp14-q1",
         "What is inside the missing suitcase?",
         [
-          "His passport and ticket",
-          "His medicine and laptop",
+          "Passport and ticket",
+          "Medicine and laptop",
           "His work clothes",
-          "Food and family gifts",
+          "Food and gifts",
         ],
         2,
         "Mehdi kept medicine and laptop with him and says غِير حْوَايْج الْخَدْمَة لْتَمَّ ('only my work clothes are in there')."
@@ -2996,10 +2996,10 @@ export const READING_PASSAGES: PassageInsert[] = [
         "algerian-rp14-q2",
         "What does نْعَيّطُولَك mean in the agent's final line?",
         [
-          "We'll shout out to you",
+          "We'll shout at you",
           "We'll call your phone",
-          "We'll fly back with you",
-          "We'll pay for your hotel",
+          "We'll fly back too",
+          "We'll pay your hotel",
         ],
         1,
         "Classic Algerian false friend: عَيَّط means 'to call (by phone)' in Darja, not 'to cry / shout'!"

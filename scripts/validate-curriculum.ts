@@ -157,7 +157,10 @@ const DIALECT_MAX_GLOBAL_MEAN_RATIO = 1.15;
 const TWO_CHOICE_MAX_STRICT_SHORTEST = 0.65;
 const TWO_CHOICE_MIN_MEAN_RATIO = 0.85;
 const TWO_CHOICE_MAX_MEAN_RATIO = 1.18;
+const PASSAGE_Q_MIN_STRICT_LONGEST = 0.15;
 const PASSAGE_Q_MAX_STRICT_LONGEST = 0.4;
+const PASSAGE_Q_MAX_STRICT_SHORTEST = 0.4;
+const PASSAGE_Q_MIN_MEAN_RATIO = 0.85;
 const PASSAGE_Q_MAX_MEAN_RATIO = 1.25;
 const BANG_RATE_MAX_DIFF_PP = 12;
 
@@ -769,15 +772,19 @@ function auditPassageQuestionBalance(bundles: DialectBundle[]): PassageQuestionB
     const strictShortestPct = Number(((strictShortest / questions) * 100).toFixed(1));
     const meanRatio = Number((sumRatio / questions).toFixed(2));
 
-    if (
+    const passageSkewed =
       strictLongest / questions > PASSAGE_Q_MAX_STRICT_LONGEST ||
-      meanRatio > PASSAGE_Q_MAX_MEAN_RATIO
-    ) {
+      strictLongest / questions < PASSAGE_Q_MIN_STRICT_LONGEST ||
+      strictShortest / questions > PASSAGE_Q_MAX_STRICT_SHORTEST ||
+      meanRatio < PASSAGE_Q_MIN_MEAN_RATIO ||
+      meanRatio > PASSAGE_Q_MAX_MEAN_RATIO;
+
+    if (passageSkewed) {
       addWarning(
         bundle.dialectId,
         "passage_question_length_skew",
         bundle.dialectId,
-        `Passage comprehension length skew (n=${questions}): strictLongest=${strictLongest}/${questions} (${strictLongestPct}%, max ${PASSAGE_Q_MAX_STRICT_LONGEST * 100}%), meanRatio=${meanRatio}x (max ${PASSAGE_Q_MAX_MEAN_RATIO}x)`
+        `Passage comprehension length skew (n=${questions}): strictLongest=${strictLongest}/${questions} (${strictLongestPct}%, range ${PASSAGE_Q_MIN_STRICT_LONGEST * 100}%..${PASSAGE_Q_MAX_STRICT_LONGEST * 100}%), strictShortest=${strictShortest}/${questions} (${strictShortestPct}%, max ${PASSAGE_Q_MAX_STRICT_SHORTEST * 100}%), meanRatio=${meanRatio}x (range ${PASSAGE_Q_MIN_MEAN_RATIO}x..${PASSAGE_Q_MAX_MEAN_RATIO}x)`
       );
     }
 
@@ -2281,10 +2288,13 @@ async function main(): Promise<void> {
     }
   }
 
-  console.log("\nPASSAGE COMPREHENSION QUESTION LENGTH BALANCE (strict-longest <=40%, meanRatio <=1.25x):");
+  console.log("\nPASSAGE COMPREHENSION QUESTION LENGTH BALANCE (longest 15-40%, shortest <=40%, meanRatio 0.85-1.25x):");
   for (const pb of passageQuestionBalance) {
     const flag =
       pb.strictLongest / pb.questions > PASSAGE_Q_MAX_STRICT_LONGEST ||
+      pb.strictLongest / pb.questions < PASSAGE_Q_MIN_STRICT_LONGEST ||
+      pb.strictShortest / pb.questions > PASSAGE_Q_MAX_STRICT_SHORTEST ||
+      pb.meanRatio < PASSAGE_Q_MIN_MEAN_RATIO ||
       pb.meanRatio > PASSAGE_Q_MAX_MEAN_RATIO
         ? "WARN"
         : "OK  ";

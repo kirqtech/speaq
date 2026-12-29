@@ -99,10 +99,10 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         "algerian-rp15-q1",
         "What did the narrator and his friends usually do every Saturday morning?",
         [
-          "Work at the office together",
+          "Work at the office",
           "Head out to the sea",
-          "Fix his brother's car",
-          "Stay home baking bread",
+          "Fix his car",
+          "Bake bread at home",
         ],
         1,
         "Line 1 uses habitual كُنَّا نَتْلَاقَاو ('we used to meet up') every Saturday morning بَاش نْرُوحُو لَلْبْحَر ('to go to the sea')."
@@ -111,10 +111,10 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         "algerian-rp15-q2",
         "What sudden twist ruined the beach plan?",
         [
-          "The café was closed for a holiday",
-          "He lost his house keys on the taxi",
+          "The café was closed",
+          "He lost his house keys",
           "Heavy rain started falling",
-          "His sister refused to lend the car",
+          "No car was available",
         ],
         2,
         "عْلَى غَفْلَة طَاحَت الشْتَا بَزَّاف ('all of a sudden heavy rain fell') forced them to run back to the neighborhood."
@@ -432,10 +432,10 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         "algerian-rp18-q1",
         "According to the voice note, how do housing size and cost compare?",
         [
-          "Bab El Oued is more expensive and bigger",
+          "Bab El Oued costs more",
           "Hydra is pricier with bigger flats",
-          "Both neighborhoods have identical rent and size",
-          "Hydra is cheaper with smaller old buildings",
+          "Both areas have the same rent",
+          "Hydra is cheaper and smaller",
         ],
         1,
         "Line 3 states حَيْدْرَة أَغْلَى مِن بَاب الْوَاد ('Hydra is more expensive than Bab El Oued') and السُّكْنَة هْنَاك أَكْبَر ('housing there is bigger')."
@@ -457,9 +457,9 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         "Who does the speaker say should pick Bab El Oued?",
         [
           "Whoever loves the sea",
-          "Whoever wants the biggest office",
-          "Whoever hates neighborhood cafés",
-          "Whoever enjoys morning traffic jams",
+          "Whoever wants big offices",
+          "Whoever hates local cafés",
+          "Whoever enjoys traffic",
         ],
         0,
         "Line 8: الْوَاحَد اللِّي يْحَبّ الْبْحَر يْمْشِي لْبَاب الْوَاد ('the person who loves the sea goes to Bab El Oued')."
@@ -550,10 +550,10 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         "algerian-rp19-q1",
         "Why couldn't Nadia send the digital file (الفِيشْيِي) right away?",
         [
-          "She deleted the whole folder by mistake",
+          "She deleted the folder",
           "Her phone died and is charging now",
-          "The boss cancelled the project yesterday",
-          "She forgot her laptop back in Bab El Oued",
+          "The boss cancelled it",
+          "She forgot her laptop",
         ],
         1,
         "Line 2: التِّلِيفُون طَفَا، رَانِي نْشَارْجِي دُرْك بَاش نْبَعْثْلَك الفِيشْيِي ('my phone died, I'm charging it now to send you the file')."
@@ -668,10 +668,10 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         "algerian-rp20-q1",
         "Why did Hicham stand in line (وَقَفْت فِي لَاشَان) at the baladiya?",
         [
-          "To pay his pharmacy prescription bill",
+          "To pay his pharmacy bill",
           "To get his birth certificate",
-          "To open a postal bank account",
-          "To complain about his noisy neighbor",
+          "To open a bank account",
+          "To report a noisy neighbor",
         ],
         1,
         "Line 3: وَقَفْت فِي لَاشَان سَاعَتَيْن عْلَى جَال شَهَادَة الْمِيلَاد ('stood in line two hours for a birth certificate')."
@@ -680,10 +680,10 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         "algerian-rp20-q2",
         "What two problems did Hicham discover back at the apartment?",
         [
-          "Missing keys and a broken front door",
-          "A bad landlord and missing rent contract",
+          "Missing keys, broken door",
+          "Bad landlord, missing lease",
           "A leaking faucet and power outage",
-          "No water bill and a broken elevator",
+          "No bill, broken elevator",
         ],
         2,
         "Line 7 reports الرُّوبِينِي فِي الْكُوزِينَة خَاسَر وَرَاه يَسِيل, and line 9 adds الْكَهْرَبَا رَاهِي مَقْطُوعَة فِي الْبِيت."
@@ -771,10 +771,10 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         "algerian-rp21-q1",
         "Why does the narrator say حَشَاك in the very first line?",
         [
-          "To apologize for arriving two hours late",
+          "To say sorry for being late",
           "To politely mention his shoes",
-          "To ask Karim's mom for more mint tea",
-          "To joke that Karim is exaggerating",
+          "To ask for more mint tea",
+          "To tease Karim's story",
         ],
         1,
         "حَشَاك ('pardon the mention') is classic Algiers politeness whenever mentioning shoes, garbage, or blunt everyday nouns."
@@ -784,9 +784,9 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         "What blessing does the narrator give Karim's dad when he sees him working?",
         [
           "اللَّه يْعَاوْنَك",
-          "بْرَبَّك ('seriously?')",
-          "هَذَا قَاع خَرْط ('nonsense')",
-          "سَهْرَة مْلِيحَة ('nice evening')",
+          "بْرَبَّك",
+          "هَذَا قَاع خَرْط",
+          "سَهْرَة مْلِيحَة",
         ],
         0,
         "Line 3: كِي شُفْت بَابَاه يَخْدَم قُلْتْلُو: اللَّه يْعَاوْنَك! — the go-to Algerian greeting for anyone working."
@@ -902,9 +902,9 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         "How does Sara politely push back against Anis's café idea in line 5?",
         [
           "She politely weighs both sides",
-          "She calls him wrong aggressively",
-          "She leaves the group chat immediately",
-          "She tells him never to drink mint tea again",
+          "She calls him wrong harshly",
+          "She leaves the group chat",
+          "She refuses more mint tea",
         ],
         0,
         "Classic A2+ soft disagreement: concede first (كْلَامَك مَعْقُول), mark nuance (فِيهَا نَظَر), then balance pros and cons."
