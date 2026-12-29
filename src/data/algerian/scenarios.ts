@@ -241,11 +241,11 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
       npc("t1", "Karim", "سَلَام! صَبَاح الْخِير، وَاش رَاك؟", "ssalam! sba7 lkhir, wach rak?", "Peace! Good morning, how are you?"),
       user(
         "t2",
-        "صَبَاح النُّور. لَابَاس الْحَمْدُ لِلَّه، وَنْتَا؟",
-        "sba7 nnour. labas l7amdoullah, w nta?",
+        "صَبَاح النُّور. لَابَاس الْحَمْدُ لِلَّه، نْتَا؟",
+        "sba7 nnour. labas l7amdoullah, nta?",
         "Good morning. All good thank God, and you?",
         [
-          c("c1", "صَبَاح النُّور. لَابَاس الْحَمْدُ لِلَّه، وَنْتَا؟", "sba7 nnour. labas l7amdoullah, w nta?", "Good morning. All good thank God, and you?", true, "Warm, natural, and core Unit 01 Darja!"),
+          c("c1", "صَبَاح النُّور. لَابَاس الْحَمْدُ لِلَّه، نْتَا؟", "sba7 nnour. labas l7amdoullah, nta?", "Good morning. All good thank God, and you?", true, "Warm, natural, and core Unit 01 Darja!"),
           c("c2", "مَسَا الْخِير! لَابَاس الْحَمْدُ لِلَّه، وَنْتَا؟", "msa lkhir! labas l7amdoullah, w nta?", "Good evening! All good thank God, and you?", false, "Good reply structure, but Karim said صَبَاح الْخِير ('good morning') — reply with صَبَاح النُّور!"),
           c("c3", "صَبَاح النُّور! تَبْقَى عَلَى خِير خُويَا.", "sba7 nnour! teb9a 3la khir khouya.", "Good morning! Take care brother.", false, "Watch the context: تَبْقَى عَلَى خِير is a goodbye, not an answer to وَاش رَاك."),
         ]
@@ -265,13 +265,13 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
       npc("t5", "Karim", "تْشَرَّفْنَا سَامِي! نْتَا مْن وِين؟", "tcharrafna sami! nta men win?", "Nice to meet you Sami! Where are you from?"),
       user(
         "t6",
-        "نَسْكُن ف دْزَايَر، نَهْدَر شْوِيَّة دَارْجَة.",
-        "neskoun f dzayer, nehder chwiya darja.",
+        "نَسْكُن فِي دْزَايَر، نَهْدَر شْوِيَّة دَارْجَة.",
+        "neskoun fi dzayer, nehder chwiya darja.",
         "I live in Algiers, I speak a little Darja.",
         [
-          c("c1", "نَسْكُن ف دْزَايَر، نَهْدَر شْوِيَّة دَارْجَة.", "neskoun f dzayer, nehder chwiya darja.", "I live in Algiers, I speak a little Darja.", true, "Great! Right out of Unit 01 — نَسْكُن ف دْزَايَر + شْوِيَّة دَارْجَة."),
+          c("c1", "نَسْكُن فِي دْزَايَر، نَهْدَر شْوِيَّة دَارْجَة.", "neskoun fi dzayer, nehder chwiya darja.", "I live in Algiers, I speak a little Darja.", true, "Great! Right out of Unit 01 — نَسْكُن فِي دْزَايَر + شْوِيَّة دَارْجَة."),
           c("c2", "سْمَحْلِي، مَا فْهَمْتْش مْلِيح.", "sma7li, ma fhemtch mli7.", "Sorry, I didn't understand well.", false, "Handy survival phrase, though here Karim just asked where you're from."),
-          c("c3", "عَاوَدْلِي بْشْوِيَّة مِنْ فَضْلَك.", "3awedli bchwiya men faDlek.", "Repeat slowly for me please.", false, "Great if you missed it — try answering with نَسْكُن ف دْزَايَر!"),
+          c("c3", "عَاوَدْلِي بْشْوِيَّة مِنْ فَضْلَك.", "3awedli bchwiya men faDlek.", "Repeat slowly for me please.", false, "Great if you missed it — try answering with نَسْكُن فِي دْزَايَر!"),
         ]
       ),
       npc("t7", "Karim", "مَرْحْبَا بْك! سْمَحْلِي، تَبْقَى عَلَى خِير!", "mar7ba bik! sma7li, teb9a 3la khir!", "Welcome! Excuse me, take care!"),
@@ -304,38 +304,38 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
     vocabFocus: ["مِيسَاج", "نَتْلَاقَاو", "عْلَى قَدَّاش", "نْعَطِّل شْوِيَّة", "صَافِي"],
     sortOrder: 12,
     turns: [
-      npc("t1", "Amine (WhatsApp)", "واش خويا راك فارغ الليلة؟ نخرجو نتعشاو برا", "wach khouya rak faragh llila? nakherjou net3achaw barra", "Hey bro, free tonight? Let's go out for dinner", "Unvoweled text practice: واش / راك / نخرجو / نتعشاو"),
+      npc("t1", "Amine (WhatsApp)", "واش خويا راك لاباس اليوم؟ نخرجو نتعشاو برا", "wach khouya rak labas lyoum? nakherjou net3achaw barra", "Hey bro, doing good today? Let's go out for dinner", "Unvoweled text practice: واش / راك / نخرجو / نتعشاو"),
       user(
         "t2",
-        "إيه راني فارغ، وين تحب نتلاقاو؟",
-        "ih rani faragh, win t7ebb netla9aw?",
-        "Yeah I'm free, where do you want to meet?",
+        "إيه راني لاباس، وين تحب نتلاقاو؟",
+        "ih rani labas, win t7ebb netla9aw?",
+        "Yeah I'm good, where do you want to meet?",
         [
-          c("c1", "إيه راني فارغ، وين تحب نتلاقاو؟", "ih rani faragh, win t7ebb netla9aw?", "Yeah I'm free, where do you want to meet?", true, "Spot-on Algiers texting rhythm!"),
+          c("c1", "إيه راني لاباس، وين تحب نتلاقاو؟", "ih rani labas, win t7ebb netla9aw?", "Yeah I'm good, where do you want to meet?", true, "Spot-on Algiers texting rhythm!"),
           c("c2", "إيه بدي نطلع الليلة، فينك ووين نتلاقى؟", "ih beddi naTla3 llila, finek w win netla9a?", "Yeah I wanna go out tonight, where are you and where shall we meet?", false, "Double leak: بدي is Shami, فين is Moroccan/Egyptian — use نَحَبّ and وِين."),
           c("c3", "أين نلتقي الليلة؟", "ayna nalta9i llila?", "Where shall we meet tonight?", false, "Pure Fusha — far too stiff for WhatsApp!"),
         ]
       ),
-      npc("t3", "Amine (WhatsApp)", "نديروها ف السونتر حدا لابوست، على قداش تواتيك؟", "ndirouha f ssountr 7da lapost, 3la geddach twatik?", "Let's do downtown near the post office, what time suits you?"),
+      npc("t3", "Amine (WhatsApp)", "السونتر حدا لابوست، على قداش؟", "ssountr 7da lapost, 3la geddach?", "Downtown near the post office, what time?"),
       user(
         "t4",
-        "تواتيني، بصح بالك نعطل شوية خاطر السيركولاسيون.",
-        "twatini, bassa7 balak n3aTTel chwiya khater ssirkoulasyoun.",
-        "Works for me, though maybe I'll be a bit late because of traffic.",
+        "مليح، بصح بالك نعطل شوية خاطر السيركولاسيون.",
+        "mli7, bassa7 balak n3aTTel chwiya khater ssirkoulasyoun.",
+        "Good, though maybe I'll be a bit late because of traffic.",
         [
-          c("c1", "تواتيني، بصح بالك نعطل شوية خاطر السيركولاسيون.", "twatini, bassa7 balak n3aTTel chwiya khater ssirkoulasyoun.", "Works for me, though maybe I'll be a bit late because of traffic.", true, "Connector masterclass: بَصَّح + بَالَاك + خَاطَر in one WhatsApp message!"),
+          c("c1", "مليح، بصح بالك نعطل شوية خاطر السيركولاسيون.", "mli7, bassa7 balak n3aTTel chwiya khater ssirkoulasyoun.", "Good, though maybe I'll be a bit late because of traffic.", true, "Connector masterclass: بَصَّح + بَالَاك + خَاطَر in one WhatsApp message!"),
           c("c2", "مليح، بس يمكن أتأخر لأنو في زحمة كتير على الطريق اليوم.", "mli7, bas yemken at'akhkhar la'enno fi za7ma ktir 3la TTri9 lyoum.", "Good, just maybe I'll be late because there's lots of traffic on the road today.", false, "Shami connectors leaked in — switch to بَصَّح / خَاطَر / كَايْن!"),
           c("c3", "مليح، ما نجيش.", "mli7, ma njich.", "Good, I won't come.", false, "Contradictory — مْلِيح says yes while مَا نْجِيش says you're canceling!"),
         ]
       ),
-      npc("t5", "Amine (WhatsApp)", "مكانش مشكل، كي توصل عيطلي ولا بعّثلي ميساج", "makanch mouchkil, ki twassel 3ayyeTli wella b3athli misaj", "No problem, when you arrive call me or send a message"),
+      npc("t5", "Amine (WhatsApp)", "ماكاينش مشكل، كي توصل عيطلي ولا ميساج", "makaynch mouchkil, ki twassel 3ayyeTli wella misaj", "No problem, when you arrive call me or text"),
       user(
         "t6",
-        "صافي متفاهمين، لا كونيكسيون راهي ضعيفة هنا بصح نعيطلك.",
-        "safi mtefahmin, la kouniksyoun rahi D3ifa hna bassa7 n3ayyeTlek.",
+        "صافي متفقين، لا كونيكسيون راهي شوية هنا بصح نعيطلك.",
+        "safi mtef9in, la kouniksyoun rahi chwiya hna bassa7 n3ayyeTlek.",
         "Deal, agreed — connection's weak here but I'll call you.",
         [
-          c("c1", "صافي متفاهمين، لا كونيكسيون راهي ضعيفة هنا بصح نعيطلك.", "safi mtefahmin, la kouniksyoun rahi D3ifa hna bassa7 n3ayyeTlek.", "Deal, agreed — connection's weak here but I'll call you.", true, "Sounds indistinguishable from a real Algiers group chat."),
+          c("c1", "صافي متفقين، لا كونيكسيون راهي شوية هنا بصح نعيطلك.", "safi mtef9in, la kouniksyoun rahi chwiya hna bassa7 n3ayyeTlek.", "Deal, agreed — connection's weak here but I'll call you.", true, "Sounds indistinguishable from a real Algiers group chat."),
           c("c2", "صافي متفاهمين، بصح ما نقدرش نهدر ولا نعيطلك درك.", "safi mtefahmin, bassa7 ma ne9derch nehder wella n3ayyeTlek dourk.", "Okay agreed, though I can't talk or call you right now.", false, "Doesn't reassure him you'll call when you arrive."),
           c("c3", "شكرا خويا، سأرسل لك رسالة قصيرة عندما أصل هناك.", "choukran khouya, sa'oursil laka risala 9asira 3indama aSil hounak.", "Thanks brother, I will send you a short message when I arrive there.", false, "Fusha leak! Never text formal future verbs on WhatsApp."),
         ]
@@ -358,7 +358,7 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
     vocabFocus: ["حَانُوت", "خُبْز", "كَايْن", "مَاكَايْنْش", "شْحَال", "صَحَّا"],
     sortOrder: 9,
     turns: [
-      npc("t1", "Moul l-hanout", "السَّلَام خُويَا، مَرْحْبَا بْك، وَاش تَسْحَق؟", "ssalam khouya, mar7ba bik, wach tes7a9?", "Peace brother, welcome, what do you need?"),
+      npc("t1", "Moul l-hanout", "السَّلَام خُويَا، مَرْحْبَا بْك، وَاش تَحَبّ؟", "ssalam khouya, mar7ba bik, wach t7ebb?", "Peace brother, welcome, what would you like?"),
       user(
         "t2",
         "السَّلَام، تْعَيِّش كَايْن خُبْز سْخُون دُرْك؟",
@@ -370,7 +370,7 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
           c("c3", "فِيه خُبْز هَلَّق؟", "fih khobz halla9?", "Is there bread right now?", false, "Shami leak! Swap فِيه/هَلَّق for كَايْن/دُرْك.", "t3"),
         ]
       ),
-      npc("t2_rec", "Moul l-hanout", "السَّلَام خُويَا! قُول السَّلَام قْبَل، مَازَال كَايْن!", "ssalam khouya! 9oul ssalam 9bel, mazal kayen!", "Peace brother! Say peace first — there's still some!"),
+      npc("t2_rec", "Moul l-hanout", "السَّلَام خُويَا! قْبَل كُلّ شِي، مَازَال كَايْن!", "ssalam khouya! 9bel koul chi, mazal kayen!", "Peace brother! First of all, there's still some!"),
       user(
         "t2b",
         "سْمَحْلِي، السَّلَام خُويَا، تْعَيِّش كَايْن خُبْز سْخُون؟",
@@ -382,38 +382,38 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
         ],
         "Branch follow-up: soften your request with Algiers politeness."
       ),
-      npc("t3", "Moul l-hanout", "إِيه رَاهُو عَاد خْرَج مِن الْكُوشَة! حَاجَة وَحْدُخْرَى؟", "ih rahou 3ad khrej mel koucha! 7aja wa7doukhra?", "Yes it just came out of the oven! Anything else?"),
+      npc("t3", "Moul l-hanout", "إِيه رَاهُو خْرَج مِن الدَّار! حَاجَة تَانْيَة؟", "ih rahou khrej men ddar! 7aja tanya?", "Yes it just came out fresh! Anything else?"),
       user(
         "t4",
-        "أَعْطِينِي مْعَاه حْلِيب بَارَد وَقَارُورَة مَا.",
-        "a3Tini m3ah 7lib bared w 9aroura ma.",
-        "Give me cold milk and a bottle of water with it.",
+        "أَعْطِينِي حْلِيب بَارَد وَ مَا.",
+        "a3Tini 7lib bared w ma.",
+        "Give me cold milk and water.",
         [
-          c("c1", "أَعْطِينِي مْعَاه حْلِيب بَارَد وَقَارُورَة مَا.", "a3Tini m3ah 7lib bared w 9aroura ma.", "Give me cold milk and a bottle of water with it.", true, "Perfect hanout phrasing with مْعَاه ('with it')."),
+          c("c1", "أَعْطِينِي حْلِيب بَارَد وَ مَا.", "a3Tini 7lib bared w ma.", "Give me cold milk and water.", true, "Perfect hanout phrasing — crisp and natural."),
           c("c2", "بِدِّي عُلْبِة حْلِيب بَارَد وَقَارُورِة مَيّ بَارْدِة مَعُو.", "beddi 3oulbet 7lib bared w 9arouret mayy barde ma3o.", "I want a carton of cold milk and a bottle of cold water with it.", false, "Shami leak! Use أَعْطِينِي/نَحَبّ and مَا instead of مَيّ."),
           c("c3", "لَا، مَازَالْش.", "la, mazalch.", "No, not yet.", false, "Awkward reply — say صَافِي، غِير الْخُبْز if you don't want anything else."),
         ]
       ),
-      npc("t5", "Moul l-hanout", "سْمَحْلِي، الْحْلِيب خْلَاص الْيُوم، بَصَّح كَايْن الْيَاوُورْت.", "sma7li, l7lib khlas lyoum, bassa7 kayen lyawourt.", "Sorry, milk ran out today, but there's yogurt."),
+      npc("t5", "Moul l-hanout", "سْمَحْلِي، حْلِيب خْلَاص الْيُوم، مَاكَايْنْش.", "sma7li, 7lib khlas lyoum, makaynch.", "Sorry, milk ran out today, there's none."),
       user(
         "t6",
-        "مَاكَايْنْش مُشْكِل، خَلِّي غِير الْخُبْز وَالْمَا. شْحَال كُلّ شِي؟",
-        "makaynch mouchkil, khalli ghir lkhoubz w lma. ch7al koul chi?",
+        "مَاكَايْنْش مُشْكِل، خَلِّي غِير خُبْز وَ مَا. شْحَال كُلّ شِي؟",
+        "makaynch mouchkil, khalli ghir khobz w ma. ch7al koul chi?",
         "No problem, just leave the bread and water. How much is everything?",
         [
-          c("c1", "مَاكَايْنْش مُشْكِل، خَلِّي غِير الْخُبْز وَالْمَا. شْحَال كُلّ شِي؟", "makaynch mouchkil, khalli ghir lkhoubz w lma. ch7al koul chi?", "No problem, just leave the bread and water. How much is everything?", true, "Smooth recovery using خَلِّي غِير ('just keep')!"),
+          c("c1", "مَاكَايْنْش مُشْكِل، خَلِّي غِير خُبْز وَ مَا. شْحَال كُلّ شِي؟", "makaynch mouchkil, khalli ghir khobz w ma. ch7al koul chi?", "No problem, just leave the bread and water. How much is everything?", true, "Smooth recovery using خَلِّي غِير ('just keep')!"),
           c("c2", "وِين رَاه الْحْلِيب الْيُوم؟ كُنْت نَحَبّ نَشْرِي قَارُورَة حْلِيب بَارَد مْعَا الْخُبْز.", "win rah l7lib lyoum? kount n7ebb nechri 9aroura 7lib bared m3a lkhoubz.", "Where is the milk today? I wanted to buy cold milk with the bread.", false, "He already told you it ran out (خْلَاص)!"),
           c("c3", "وَلَّه غِير غَالِي بَزَّاف الْيُوم، خَلِّيه خُويَا مَا نَسْحَقْش.", "wellah ghir ghali bezzaf lyoum, khallih khouya ma nes7a9ch.", "Honestly way too expensive today, leave it brother I don't need it.", false, "He hasn't even told you the price yet!"),
         ]
       ),
-      npc("t7", "Moul l-hanout", "تَفْضَل خُويَا، رَبِّي يْخَلِّيك!", "tfaDDel khouya, rabbi ykhallik!", "Here you go brother, may God keep you!"),
+      npc("t7", "Moul l-hanout", "تَفْضَل خُويَا، يَعْطِيك الصَّحَّة!", "tfaDDel khouya, ya3Tik ssa77a!", "Here you go brother, bless you!"),
       user(
         "t8",
-        "صَحَّا خُويَا، نَهَارَك مَبْرُوك.",
-        "sa77a khouya, nharek mebrouk.",
-        "Thanks brother, have a blessed day.",
+        "صَحَّا خُويَا، تَبْقَى عَلَى خِير.",
+        "sa77a khouya, teb9a 3la khir.",
+        "Thanks brother, take care.",
         [
-          c("c1", "صَحَّا خُويَا، نَهَارَك مَبْرُوك.", "sa77a khouya, nharek mebrouk.", "Thanks brother, have a blessed day.", true, "Classic Algiers shopkeeper goodbye — warm and effortless!"),
+          c("c1", "صَحَّا خُويَا، تَبْقَى عَلَى خِير.", "sa77a khouya, teb9a 3la khir.", "Thanks brother, take care.", true, "Classic Algiers shopkeeper goodbye — warm and effortless!"),
           c("c2", "وَالُو خُويَا، يَعْطِيك الصَّحَّة وَبَاسْلَامَة!", "walou khouya, ya3Tik ssa77a w bsalama!", "Nothing brother, bless you and bye!", false, "وَالُو means 'nothing / you're welcome' — not ideal when thanking him."),
           c("c3", "يَلَّا بَاي خُويَا!", "yalla bay khouya!", "Come on bye bro!", false, "Okay with close peers, less respectful for a neighborhood elder/shopkeeper."),
         ]
@@ -505,16 +505,16 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
       npc("t1", "Yasmine's Mom", "أَهْلًا بْك، مَرْحْبَا فِي دَارْنَا! تَفْضَل.", "ahlan bik, mar7ba f darna! tfaDDel.", "Welcome, welcome to our home! Please come in."),
       user(
         "t2",
-        "صَحِّيت خَالْتِي، تْشَرَّفْنَا، الدَّار تَاعْكُم شَابَّة بَزَّاف.",
-        "sa77it khalti, tcharrafna, ddar ta3koum chabba bezzaf.",
-        "Thanks auntie, honored, your home is gorgeous.",
+        "صَحِّيت خَالْتِي، تْشَرَّفْنَا، دَار تَاعْكُم مْلِيح بَزَّاف.",
+        "sa77it khalti, tcharrafna, dar ta3koum mli7 bezzaf.",
+        "Thanks auntie, honored, your home is really nice.",
         [
-          c("c1", "صَحِّيت خَالْتِي، تْشَرَّفْنَا، الدَّار تَاعْكُم شَابَّة بَزَّاف.", "sa77it khalti, tcharrafna, ddar ta3koum chabba bezzaf.", "Thanks auntie, honored, your home is gorgeous.", true, "Calling an older woman خَالْتِي ('auntie') + feminine شَابَّة wins hearts instantly!"),
+          c("c1", "صَحِّيت خَالْتِي، تْشَرَّفْنَا، دَار تَاعْكُم مْلِيح بَزَّاف.", "sa77it khalti, tcharrafna, dar ta3koum mli7 bezzaf.", "Thanks auntie, honored, your home is really nice.", true, "Calling an older woman خَالْتِي ('auntie') wins hearts instantly!"),
           c("c2", "شُكْرًا يَا خَالْتِي، بَيْتَكُم كْبِير وَحِلْو كْتِير مَا شَاءَ اللَّه!", "choukran ya khalti, baytkoum kbir w 7elou ktir machallah!", "Thanks auntie, your house is big and really pretty ma sha Allah!", false, "Sounds Levantine/formal. In Algiers say الدَّار تَاعْكُم شَابَّة / كْبِيرَة."),
           c("c3", "السَّلَام خَالْتِي، أَنَا جِيعَان بَزَّاف وَنَحَبّ نَاكُل دُرْك.", "ssalam khalti, ana ji3an bezzaf w n7ebb nakoul dourk.", "Peace auntie, I'm very hungry and I want to eat right now.", false, "Funny with close friends, way too bold as your very first line to mom!"),
         ]
       ),
-      npc("t3", "Yasmine's Mom", "يْعَيَّشَك، تَفْضَل قَهْوَة! كُلّ، مَا تْحْشَمْش.", "y3aychek, tfaDDel 9ahwa! koul, ma t7chemch.", "Bless you, have coffee! Eat, don't be shy."),
+      npc("t3", "Yasmine's Mom", "يْعَيَّشَك، تَفْضَل قَهْوَة! كُلّ، بْصَحَّتَك.", "y3aychek, tfaDDel 9ahwa! koul, bsa7tek.", "Bless you, have coffee! Eat, enjoy."),
       user(
         "t4",
         "يَعْطِيك الصَّحَّة خَالْتِي، وَلَّه كُلّ شِي بْنِين.",
@@ -526,19 +526,19 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
           c("c3", "سْمَحْلِي خَالْتِي، مَا كْلِيت وَالُو الْيُوم وَرَانِي مْزَرُوب شْوِيَّة.", "sma7li khalti, ma klit walou lyoum w rani mzroub chwiya.", "Sorry auntie, I didn't eat anything today and I'm a bit in a rush.", false, "Grammatically good negative concord, though doesn't compliment the host."),
         ]
       ),
-      npc("t5", "Yasmine's Mom", "كُول شْوِيَّة، مَا كْلِيت وَالُو! نْتَا مِنْ أَلْمَانْيَا؟", "koul chwiya, ma klit walou! nta men almanya?", "Eat a little, you didn't eat anything! Are you from Germany?"),
+      npc("t5", "Yasmine's Mom", "كُلّ شْوِيَّة، مَاكَايْنْش وَالُو! نْتَا مِنْ أَلْمَانْيَا؟", "koul chwiya, makaynch walou! nta men almanya?", "Eat a little, there's plenty! Are you from Germany?"),
       user(
         "t6",
-        "إِيه مِنْ أَلْمَانْيَا، خْلَاص رَانِي شَبْعَان الْحَمْدُ لِلَّه.",
-        "ih men almanya, khlas rani cheb3an l7amdoullah.",
-        "Yes from Germany, I'm full now thank God.",
+        "إِيه مِنْ دْزَايَر، خْلَاص رَانِي شَبْعَان الْحَمْدُ لِلَّه.",
+        "ih men dzayer, khlas rani cheb3an l7amdoullah.",
+        "Yes from Algiers, I'm full now thank God.",
         [
-          c("c1", "إِيه مِنْ أَلْمَانْيَا، خْلَاص رَانِي شَبْعَان الْحَمْدُ لِلَّه.", "ih men almanya, khlas rani cheb3an l7amdoullah.", "Yes from Germany, I'm full now thank God.", true, "Warm, respectful, and uses خْلَاص + رَانِي شَبْعَان + الْحَمْدُ لِلَّه."),
+          c("c1", "إِيه مِنْ دْزَايَر، خْلَاص رَانِي شَبْعَان الْحَمْدُ لِلَّه.", "ih men dzayer, khlas rani cheb3an l7amdoullah.", "Yes from Algiers, I'm full now thank God.", true, "Warm, respectful, and uses خْلَاص + رَانِي شَبْعَان + الْحَمْدُ لِلَّه."),
           c("c2", "لَالَا، مَا نَحَبّْش الْحَلْوَة بَزَّاف، عَنْدِيش سُكَّر.", "lala, ma n7ebbch l7alwa bezzaf, 3andich soukker.", "No, I don't like sweets much, I don't want sugar.", false, "A bit blunt after she baked/prepared them — better say شَبْعَان الْحَمْدُ لِلَّه."),
           c("c3", "إِيه مْن أَلْمَانْيَا، وَقْتَاش نَرُوحُو لَلدَّار تَاعْنَا؟", "ih men almanya, wa9tach nrou7ou l ddar ta3na?", "Yes from Germany, when are we going back to our place?", false, "Definitely don't ask the host when you can leave!"),
         ]
       ),
-      npc("t7", "Yasmine's Mom", "مَرْحْبَا بْك دِيمَا، سَلِّم عْلَى الْوَالِد وَالْوَالِدَة!", "mar7ba bik dima, sellem 3la lwalid w lwalida!", "Welcome anytime, send greetings to your dad and mom!"),
+      npc("t7", "Yasmine's Mom", "مَرْحْبَا بْك دِيمَا، سَلَام عْلَى الْوَالِد وَ الْوَالِدَة!", "mar7ba bik dima, salam 3la lwalid w lwalida!", "Welcome anytime, peace to your dad and mom!"),
       user(
         "t8",
         "يَعْطِيك الصَّحَّة خَالْتِي، صَحِّيت بَزَّاف، اللَّه يْبَارَك!",
@@ -645,43 +645,43 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
           c("c3", "عَنْدِي الْبَرْد.", "3andi lberd.", "I have cold weather.", false, "الْبَرْد usually means cold weather/chill; specify السْخَانَة or مَرِيض."),
         ]
       ),
-      npc("t3", "Pharmacien", "مِنْ وَقْتَاش؟ وَكَايْن دُوخَة وَلَّا كَرْشَك تْضُرَّك؟", "men wa9tach? w kayen doukha wella kerchek tDorrek?", "Since when? Any dizziness or stomach pain?"),
+      npc("t3", "Pharmacien", "مِنْ وَقْتَاش؟ كَايْن كْرْشِي تْضُرّ؟", "men wa9tach? kayen kerchi tDorr?", "Since when? Any stomach pain?"),
       user(
         "t4",
-        "مِنْ الْبَارَح، كَايْن دُوخَة بَصَّح كْرْشِي لَابَاس.",
-        "men lbare7, kayen doukha bassa7 kerchi labas.",
-        "Since yesterday, some dizziness but my stomach is fine.",
+        "مِنْ الْبَارَح، بَصَّح كْرْشِي لَابَاس.",
+        "men lbare7, bassa7 kerchi labas.",
+        "Since yesterday, though my stomach is fine.",
         [
-          c("c1", "مِنْ الْبَارَح، كَايْن دُوخَة بَصَّح كْرْشِي لَابَاس.", "men lbare7, kayen doukha bassa7 kerchi labas.", "Since yesterday, some dizziness but my stomach is fine.", true, "Clear, calm, and uses لَابَاس idiomatically for a healthy body part!"),
+          c("c1", "مِنْ الْبَارَح، بَصَّح كْرْشِي لَابَاس.", "men lbare7, bassa7 kerchi labas.", "Since yesterday, though my stomach is fine.", true, "Clear, calm, and uses لَابَاس idiomatically for a healthy body part!"),
           c("c2", "كْرْشِي تْضُرْنِي بَزَّاف، مَا نَعْرَفْش وَقْتَاش بْدَات.", "kerchi tDorni bezzaf, ma na3refch wa9tach bdat.", "My stomach hurts a lot, I don't know when it started.", false, "Contradicts the headache symptom prompt, though the grammar tDorni (f.) is accurate."),
           c("c3", "سْمَحْلِي خُويَا، مَا فْهَمْت السُّؤَال تَاعَك مْلِيح.", "sma7li khouya, ma fhemt ssou'al ta3ek mli7.", "Sorry brother, I didn't understand your question well.", false, "Always close negated past with -ش: مَا فْهَمْتْش."),
         ]
       ),
-      npc("t5", "Pharmacien", "هَاك هَذَا الدْوَا، تَاخْدُو مْرَّة الصَّبَاح وَمْرَّة فِي اللِّيل. وَإِذَا مَا تَحْسَنْتْش، شُوف الطْبِيب.", "hak hada ddwa, takhdou merra sba7 w merra f llil. w ida ma t7assentch, chouf TTbib.", "Take this medicine, once in the morning and once at night. If you don't improve, see a doctor."),
+      npc("t5", "Pharmacien", "تَفْضَل هَذَا دْوَا، مَرَّة الصَّبَاح وَ مَرَّة فِي اللِّيل، بَعْد الطْبِيب.", "tfaDDel hada dwa, merra sba7 w merra f llil, ba3d TTbib.", "Here's this medicine, once morning and once at night, after the doctor."),
       user(
         "t6",
-        "صَافِي فْهَمْت، شْحَال الْحْسَاب تْعَيِّش؟",
-        "safi fhemt, ch7al l7sab t3ayyech?",
+        "صَافِي فْهَمْت، شْحَال حْسَاب تْعَيِّش؟",
+        "safi fhemt, ch7al 7sab t3ayyech?",
         "Got it, understood — how much is it please?",
         [
-          c("c1", "صَافِي فْهَمْت، شْحَال الْحْسَاب تْعَيِّش؟", "safi fhemt, ch7al l7sab t3ayyech?", "Got it, understood — how much is it please?", true, "Clear confirmation + polite payment check.", "t7"),
+          c("c1", "صَافِي فْهَمْت، شْحَال حْسَاب تْعَيِّش؟", "safi fhemt, ch7al 7sab t3ayyech?", "Got it, understood — how much is it please?", true, "Clear confirmation + polite payment check.", "t7"),
           c("c2", "وَقْتَاش نَاخُد الدْوَا؟ قْبَل الْمَاكْلَة وَلَّا بَعْد الْمَاكْلَة؟", "wa9tach nakhoud ddwa? 9bel lmakla wella ba3d lmakla?", "When do I take the medicine? Before eating or after eating?", false, "Good check! Confirm the timing and ask the price next.", "t6_rec"),
           c("c3", "أَدِّيش الدْوَا؟", "addich ddwa?", "How much is the medicine?", false, "Shami أَدِّيش leak — always شْحَال!", "t7"),
         ]
       ),
-      npc("t6_rec", "Pharmacien", "بَعْد الْمَاكْلَة خُويَا، بَاش مَا يْضُرَّكْش كَرْشَك.", "ba3d lmakla khouya, bach ma yDorrekch kerchek.", "After eating brother, so it doesn't upset your stomach."),
+      npc("t6_rec", "Pharmacien", "بَعْد الْمَاكْلَة خُويَا، بَاش تْكُون لَابَاس.", "ba3d lmakla khouya, bach tkoun labas.", "After eating brother, so you'll be fine."),
       user(
         "t6b",
-        "مْرَّة الصَّبَاح وَمْرَّة فِي اللِّيل، صَحّ؟ شْحَال الْحْسَاب؟",
-        "merra sba7 w merra f llil, sa77? ch7al l7sab?",
+        "مَرَّة الصَّبَاح وَ مَرَّة فِي اللِّيل، صَحّ؟ شْحَال حْسَاب؟",
+        "merra sba7 w merra f llil, sa77? ch7al 7sab?",
         "Once morning and once at night, right? How much is the bill?",
         [
-          c("c1", "مْرَّة الصَّبَاح وَمْرَّة فِي اللِّيل، صَحّ؟ شْحَال الْحْسَاب؟", "merra sba7 w merra f llil, sa77? ch7al l7sab?", "Once morning and once at night, right? How much is the bill?", true, "Smart safety confirmation + natural شْحَال الْحْسَاب!", "t7"),
+          c("c1", "مَرَّة الصَّبَاح وَ مَرَّة فِي اللِّيل، صَحّ؟ شْحَال حْسَاب؟", "merra sba7 w merra f llil, sa77? ch7al 7sab?", "Once morning and once at night, right? How much is the bill?", true, "Smart safety confirmation + natural شْحَال حْسَاب!", "t7"),
           c("c2", "صَافِي، عَاوَدْلِي بْشْوِيَّة وَشْحَال الدْوَا.", "safi, 3awedli bchwiya w ch7al ddwa.", "Got it, repeat slowly and how much is the medicine.", false, "Also handy when double-checking a prescription!", "t7"),
         ],
         "Branch follow-up: confirm dosing and ask the price."
       ),
-      npc("t7", "Pharmacien", "رَبِّي يْشَافِيك خُويَا، ارْتَاح مْلِيح!", "rabbi ychafik khouya, rta7 mli7!", "May God heal you brother, rest well!"),
+      npc("t7", "Pharmacien", "رَبِّي يْشَافِيك خُويَا، لَابَاس!", "rabbi ychafik khouya, labas!", "May God heal you brother, get well!"),
       user(
         "t8",
         "اللَّه يْسَلْمَك، بَارَك اللَّه فِيك.",
@@ -711,7 +711,7 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
     vocabFocus: ["الْوِيكَاند", "رَاح نَرُوحُو", "الْبْحَر", "الْحَال سْخُون", "الطُّومُوبِيل", "إِنْ شَاءَ اللَّه"],
     sortOrder: 11,
     turns: [
-      npc("t1", "Meriem", "وَاش الْبْرُوقْرَام تَاع الْوِيكَاند؟ نَرُوحُو لَلْبْحَر فِي تِيبَازَا؟", "wach lprogram ta3 lweekend? nrou7ou l lb7ar f tipaza?", "What's the weekend plan? Shall we go to the beach in Tipaza?"),
+      npc("t1", "Meriem", "وَاش الْوِيكَاند؟ نَرُوحُو الْبْحَر؟", "wach lweekend? nrou7ou lb7ar?", "What about the weekend? Shall we go to the beach?"),
       user(
         "t2",
         "فِكْرَة هَايْلَة! وَقْتَاش غَادِي يْكُون الْحَال سْخُون؟",
@@ -726,47 +726,47 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
       npc("t2_rec", "Meriem", "هَاهَا سَوْفَ؟ اهْدَر دَارْجَة خُويَا!", "haha sawfa? hder darja khouya!", "Haha 'sawfa'? Speak Darja brother!"),
       user(
         "t2b",
-        "يَعْنِي رَاح نَرُوحُو كِي يْكُون الْحَال سْخُون.",
-        "ya3ni ra7 nrou7ou ki ykoun l7al skhoun.",
-        "I mean we'll go when it's warm.",
+        "رَاح نَرُوحُو، الْحَال سْخُون.",
+        "ra7 nrou7ou, l7al skhoun.",
+        "We'll go, the weather's warm.",
         [
-          c("c1", "يَعْنِي رَاح نَرُوحُو كِي يْكُون الْحَال سْخُون.", "ya3ni ra7 nrou7ou ki ykoun l7al skhoun.", "I mean we'll go when it's warm.", true, "Much better! Natural Algiers رَاح نَرُوحُو + الْحَال سْخُون.", "t3"),
+          c("c1", "رَاح نَرُوحُو، الْحَال سْخُون.", "ra7 nrou7ou, l7al skhoun.", "We'll go, the weather's warm.", true, "Much better! Natural Algiers رَاح نَرُوحُو + الْحَال سْخُون.", "t3"),
           c("c2", "الْحَال سْخُون فِي تِيبَازَا هَاد الْوِيكَاند؟", "l7al skhoun f tipaza had lwikand?", "Is it hot in Tipaza this weekend?", false, "Also clean Algiers Darja!", "t3"),
         ],
         "Branch follow-up: rephrase in spoken Algiers Darja."
       ),
-      npc("t3", "Meriem", "السَّبْت الصَّبَاح رَاهْ كَايْنَة الشَّمْس وَالْحَال تْرَانْكِيل، بَصَّح مَاكَايْنْش طُومُوبِيل.", "ssebt sba7 rah kayna chchems w l7al trankil, bassa7 makaynch Toumoubil.", "Saturday morning it'll be sunny and calm, though there's no car."),
+      npc("t3", "Meriem", "السَّبْت الصَّبَاح الشَّمْس وَ الْحَال تْرَانْكِيل، مَاكَايْنْش طُومُوبِيل.", "ssebt sba7 chchems w l7al trankil, makaynch Toumoubil.", "Saturday morning it's sunny and calm, there's no car."),
       user(
         "t4",
-        "مَا تْقَلَّقِيش، نْشُوفو مْعَا خُويَا عْلَى الطُّومُوبِيل.",
-        "ma t9ell9ich, nchoufou m3a khouya 3la TToumoubil.",
-        "Don't worry (f.), we'll check with my brother about the car.",
+        "لَابَاس، نْشُوفو مَعَ خُويَا عْلَى طُومُوبِيل.",
+        "labas, nchoufou ma3a khouya 3la Toumoubil.",
+        "All good, we'll check with my brother about a car.",
         [
-          c("c1", "مَا تْقَلَّقِيش، نْشُوفو مْعَا خُويَا عْلَى الطُّومُوبِيل.", "ma t9ell9ich, nchoufou m3a khouya 3la TToumoubil.", "Don't worry (f.), we'll check with my brother about the car.", true, "Feminine مَا تْقَلَّقِيش for Meriem + نْشُوفو — natural and crisp!"),
+          c("c1", "لَابَاس، نْشُوفو مَعَ خُويَا عْلَى طُومُوبِيل.", "labas, nchoufou ma3a khouya 3la Toumoubil.", "All good, we'll check with my brother about a car.", true, "Natural and crisp Algiers reply with نْشُوفو مَعَ خُويَا!"),
           c("c2", "مَا تْقَلَّقْش، الطُّومُوبِيل دْيَالِي رَاهِي هْنَا قْرِيبَة.", "ma t9elle9ch, TToumoubil dyali rahi hna 9riba.", "Don't worry (m.), my car is here close by.", false, "Watch gender (Meriem → تْقَلَّقِيش) and prefer Algiers تَاعِي over Moroccan دْيَالِي."),
           c("c3", "عَنْدِيش طُومُوبِيل الْيُوم بَصَّح بَالَاك خُويَا يْجِيبْهَالْنَا.", "3andich Toumoubil lyoum bassa7 balak khouya yjibhalna.", "I have no car today but maybe my brother brings it to us.", false, "Keep the opening مَا in negation: مَا عَنْدِيش!"),
         ]
       ),
-      npc("t5", "Meriem", "هَايْلَة! مَلَا رَاح نَخَرْجُو بْكَرِي بَاش مَا نَتْعَطَّلُوش فِي السِّيرْكُولَاسْيُون؟", "hayla! mala ra7 nakherjou bekri bach ma net3aTTlouch f ssirkoulasyoun?", "Awesome! So we'll leave early so we don't get stuck in traffic?"),
+      npc("t5", "Meriem", "هَايْلَة! رَاح نَخَرْجُو بْكَرِي، السِّيرْكُولَاسْيُون؟", "hayla! ra7 nakherjou bekri, ssirkoulasyoun?", "Awesome! We'll leave early, traffic?"),
       user(
         "t6",
-        "إِيه بَالَاك نَخَرْجُو الصَّبَاح بْكَرِي إِنْ شَاءَ اللَّه.",
-        "ih balak nakherjou sba7 bekri nchallah.",
-        "Yeah maybe we'll head out early morning God willing.",
+        "إِيه نَخَرْجُو الصَّبَاح بْكَرِي إِنْ شَاءَ اللَّه.",
+        "ih nakherjou sba7 bekri nchallah.",
+        "Yeah we'll head out early morning God willing.",
         [
-          c("c1", "إِيه بَالَاك نَخَرْجُو الصَّبَاح بْكَرِي إِنْ شَاءَ اللَّه.", "ih balak nakherjou sba7 bekri nchallah.", "Yeah maybe we'll head out early morning God willing.", true, "Natural Algiers cadence: بَالَاك + plural نَخَرْجُو + بْكَرِي + إِنْ شَاءَ اللَّه."),
+          c("c1", "إِيه نَخَرْجُو الصَّبَاح بْكَرِي إِنْ شَاءَ اللَّه.", "ih nakherjou sba7 bekri nchallah.", "Yeah we'll head out early morning God willing.", true, "Natural Algiers cadence: plural نَخَرْجُو + بْكَرِي + إِنْ شَاءَ اللَّه."),
           c("c2", "لَا، أَنَا نَخَرْج بْكَرِي الصَّبَاح وَحْدِي بْلَا السِّيرْكُولَاسْيُون.", "la, ana nakhrej bekri SSba7 wa7di bla ssirkoulasyoun.", "No, I leave early morning alone without traffic.", false, "Mixes 'I' instead of 'we' (نَخَرْجُو) and says 'no' before agreeing."),
           c("c3", "غُدْوَا الصَّبَاح كُنْت فِي الْبْحَر مْعَا صْحَابِي.", "ghoudwa SSba7 kount f lb7ar m3a s7abi.", "Tomorrow morning I was at the beach with my friends.", false, "Tense clash — future غُدْوَا takes رَاح نْكُون, not past كُنْت."),
         ]
       ),
-      npc("t7", "Meriem", "صَافِي رَانَا مْتَفَقِّين! رَاسْلْنِي الْجُمْعَة فِي اللِّيل.", "safi rana mtef9in! raselni ljem3a f llil.", "Set, we're agreed! Text me Friday night."),
+      npc("t7", "Meriem", "صَافِي رَانَا مْلِيح! غُدْوَا فِي اللِّيل.", "safi rana mli7! ghoudwa f llil.", "Set, we're good! Tomorrow night."),
       user(
         "t8",
-        "صَافِي، غِير نَأَكَّدْلَك فِي وَاتْسَاب، بَاسْلَامَة.",
-        "safi, ghir n'ekkedlek f watsab, bsalama.",
-        "Deal, I'll confirm on WhatsApp, bye.",
+        "صَافِي، تَبْقَى عَلَى خِير.",
+        "safi, teb9a 3la khir.",
+        "Deal, take care.",
         [
-          c("c1", "صَافِي، غِير نَأَكَّدْلَك فِي وَاتْسَاب، بَاسْلَامَة.", "safi, ghir n'ekkedlek f watsab, bsalama.", "Deal, I'll confirm on WhatsApp, bye.", true, "Pure Algiers closer — crisp, modern, and warm!"),
+          c("c1", "صَافِي، تَبْقَى عَلَى خِير.", "safi, teb9a 3la khir.", "Deal, take care.", true, "Pure Algiers closer — crisp and warm!"),
           c("c2", "مَلَا وَيْن الْبْحَر تَاع تِيبَازَا؟ مَازَال مَا شُفْتُوش قْبَل!", "mala win lb7ar ta3 tipaza? mazal ma chouftouch 9bel!", "So where's the beach in Tipaza? I haven't seen it before!", false, "You already agreed on Tipaza — confirm the plan instead."),
           c("c3", "سْمَحْلِي مَرْيَم، رَانِي مَا فْهَمْت وَالُو دُرْك.", "sma7li meryem, rani ma fhemt walou dourk.", "Sorry Meriem, I didn't understand anything right now.", false, "Wait — don't backtrack now!"),
         ]
@@ -900,35 +900,35 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
       npc("t1", "Samir", "صَبَاح الْخِير! وَاش دَرْت الْبَارَح فِي اللِّيل؟", "sba7 lkhir! wach dert lbare7 f llil?", "Morning! What did you do last night?"),
       user(
         "t2",
-        "رُحْت لَلسُّونْتْر مْعَا خُويَا وَكْلِينَا بُورَاك.",
-        "rou7t l ssountr m3a khouya w klina bourek.",
-        "I went downtown with my brother and we ate bourek.",
+        "رُحْت مَعَ خُويَا وَ كْلِينَا بُورَاك.",
+        "rou7t ma3a khouya w klina bourek.",
+        "I went with my brother and we ate bourek.",
         [
-          c("c1", "رُحْت لَلسُّونْتْر مْعَا خُويَا وَكْلِينَا بُورَاك.", "rou7t l ssountr m3a khouya w klina bourek.", "I went downtown with my brother and we ate bourek.", true, "Hollow رُحْت + defective كْلِينَا — textbook Algiers past tense!"),
+          c("c1", "رُحْت مَعَ خُويَا وَ كْلِينَا بُورَاك.", "rou7t ma3a khouya w klina bourek.", "I went with my brother and we ate bourek.", true, "Hollow رُحْت + defective كْلِينَا — textbook Algiers past tense!"),
           c("c2", "رِحْت عَالسُّونْتْر مَعَ أَخُويَا الْبَارِح وَأَكَلْنَا بُورَاك.", "ri7t 3a ssountr ma3a akhouya lbari7 w akalna bourek.", "I went downtown with my brother yesterday and we ate bourek.", false, "Shami vowel (رِحْت)! Algiers rounds hollow رَاح to رُحْت (rou7t)."),
           c("c3", "الْبَارَح أَكَلْت بُورَاك مَعَ أَخِي فِي السُّونْتْر.", "lbare7 akalt bourek ma3a akhi f ssountr.", "Yesterday I ate bourek with my brother downtown.", false, "Fusha/eastern hamza! Algiers drops it: كْلِيت / كْلِينَا."),
         ]
       ),
-      npc("t3", "Samir", "هَايْل! وَشُفْت كَرِيم تَمَّا وَلَّا مَا جَاش؟", "hayel! w chouft karim temma wella ma jach?", "Awesome! Did you see Karim there or didn't he come?"),
+      npc("t3", "Samir", "هَايْل! شُفْت كَرِيم تَمَّا؟", "hayel! chouft karim temma?", "Awesome! Did you see Karim there?"),
       user(
         "t4",
-        "إِيه شُفْتُو وَهْدَرْنَا بَزَّاف، وَلَّه غِير ضْحَكْنَا.",
-        "ih chouftou w hderna bezzaf, wellah ghir D7akna.",
-        "Yeah I saw him and we talked a lot, honestly laughed tons.",
+        "إِيه شُفْت، هْدَرْنَا بَزَّاف، وَلَّه غِير ضْحَكْنَا.",
+        "ih chouft, hderna bezzaf, wellah ghir D7akna.",
+        "Yeah I saw him, we talked a lot, honestly laughed tons.",
         [
-          c("c1", "إِيه شُفْتُو وَهْدَرْنَا بَزَّاف، وَلَّه غِير ضْحَكْنَا.", "ih chouftou w hderna bezzaf, wellah ghir D7akna.", "Yeah I saw him and we talked a lot, honestly laughed tons.", true, "Pure Algiers storytelling: شُفْتُو + هْدَرْنَا + ضْحَكْنَا!"),
+          c("c1", "إِيه شُفْت، هْدَرْنَا بَزَّاف، وَلَّه غِير ضْحَكْنَا.", "ih chouft, hderna bezzaf, wellah ghir D7akna.", "Yeah I saw him, we talked a lot, honestly laughed tons.", true, "Pure Algiers storytelling: شُفْت + هْدَرْنَا + ضْحَكْنَا!"),
           c("c2", "إِيه، شُفْتُو وَحَكِينَا كْتِير عَنْ الشُّغُل وَضْحِكْنَا سَوَا!", "ih, chouftou w 7kina ktir 3an chchoughl w D7ikna sawa!", "Yeah, I saw him and we talked a lot about work and laughed together!", false, "Shami كْتِير leak — swap for بَزَّاف (and Algiers prefers هْدَرْنَا for talking)."),
           c("c3", "لَالَا، مَا شُفْت كَرِيم الْبَارَح فِي السُّونْتْر.", "lala, ma chouft karim lbare7 f ssountr.", "No, I didn't see Karim yesterday downtown.", false, "Dropped the closing -ش! Say مَا شُفْتُوش / مَا شُفْتْش."),
         ]
       ),
-      npc("t5", "Samir", "وَرَجَعْت بْكَرِي لَلدَّار؟", "w rja3t bekri l ddar?", "And did you get back home early?"),
+      npc("t5", "Samir", "رَجَعْت بْكَرِي لَلدَّار؟", "rja3t bekri l ddar?", "Did you get back home early?"),
       user(
         "t6",
-        "لَالَا، مَا رَجَعْتْش بْكَرِي، رْقَدْت عْلَى السَّاعَة زُوج.",
-        "lala, ma rja3tch bekri, rgedt 3la ssa3a zouj.",
-        "No, I didn't get back early, I slept at two.",
+        "لَالَا، رْقَدْت عْلَى السَّاعَة زُوج.",
+        "lala, rgedt 3la ssa3a zouj.",
+        "No, I slept at two.",
         [
-          c("c1", "لَالَا، مَا رَجَعْتْش بْكَرِي، رْقَدْت عْلَى السَّاعَة زُوج.", "lala, ma rja3tch bekri, rgedt 3la ssa3a zouj.", "No, I didn't get back early, I slept at two.", true, "Tight مَا رَجَعْتْش + Algerian رْقَدْت ('I slept') + زُوج!"),
+          c("c1", "لَالَا، رْقَدْت عْلَى السَّاعَة زُوج.", "lala, rgedt 3la ssa3a zouj.", "No, I slept at two.", true, "Tight Algerian رْقَدْت ('I slept') + زُوج!"),
           c("c2", "لَالَا، مَا رَجَعْت بْكَرِي، قْعَدْت بَرَّا حَتَّى السَّاعَة زُوج فِي اللِّيل!", "lala, ma rja3t bekri, 93adt barra 7etta ssa3a zouj f llil!", "No, I didn't return early, I stayed out until two at night!", false, "Always close negated past verbs with -ش: مَا رَجَعْتْش."),
           c("c3", "إِيه، نِمْت بْكَرِي الْبَارَح فِي الدَّار.", "ih, nimt bekri lbare7 f ddar.", "Yes, I slept early yesterday at home.", false, "Shami نِمْت! Algiers Darja uses رْقَدْت (rgedt)."),
         ]
