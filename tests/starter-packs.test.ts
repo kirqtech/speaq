@@ -342,9 +342,14 @@ describe("Optional non-Latin script bootcamps", () => {
     expect(source).not.toMatch(/\b(?:emerald|rose)-[0-9]+/);
     expect(source).not.toContain("font-mono");
     expect(source).not.toContain("Latin/Arabizi");
-    expect(source).toContain("createPortal");
-    expect(source).toContain("useFocusTrap");
-    expect(source).toContain("useSheetDragDismiss");
+    expect(source).toContain("DialogShell");
+    const dialogSource = readFileSync(
+      resolve(__dirname, "../src/components/ui/DialogShell.tsx"),
+      "utf8"
+    );
+    expect(dialogSource).toContain("createPortal");
+    expect(dialogSource).toContain("useFocusTrap");
+    expect(dialogSource).toContain("useSheetDragDismiss");
   });
 });
 
