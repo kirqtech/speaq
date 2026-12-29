@@ -75,7 +75,7 @@ const ARABIC_BOOTCAMP: ScriptBootcamp = {
   dir: "rtl",
   htmlLang: "ar",
   defaultTrackId: "shami",
-  estimatedMinutes: 5,
+  estimatedMinutes: 8,
   translitLabel: "Arabizi",
   modules: [
     {
@@ -621,7 +621,7 @@ const CYRILLIC_BOOTCAMP: ScriptBootcamp = {
   dir: "ltr",
   htmlLang: "bg",
   defaultTrackId: "bulgarian",
-  estimatedMinutes: 4,
+  estimatedMinutes: 6,
   translitLabel: "Translit",
   modules: [
     {

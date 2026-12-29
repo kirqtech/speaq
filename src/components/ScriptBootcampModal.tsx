@@ -870,29 +870,39 @@ export function ScriptBootcampModal({
         {/* Stage 1: Learn */}
         {stage === "learn" ? (
           <div className="space-y-4">
-            <div className="flex gap-1.5 overflow-x-auto pb-1">
-              {pack.families.map((fam) => {
-                const active = fam.id === activeFamily?.id;
-                return (
-                  <button
-                    key={fam.id}
-                    type="button"
-                    onClick={() => setFamilyId(fam.id)}
-                    className={`min-h-[44px] shrink-0 rounded-full border px-3.5 text-[0.8rem] font-medium transition-colors sm:min-h-[38px] ${
-                      active
-                        ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
-                        : "border-[var(--border)] bg-transparent text-[var(--muted)] hover:bg-white/[0.04] hover:text-[var(--text)]"
-                    }`}
-                  >
-                    {fam.shortLabel}
-                  </button>
-                );
-              })}
+            <div className="relative -mx-1 px-1">
+              <div
+                className="flex gap-1.5 overflow-x-auto pb-1 pr-8"
+                style={{
+                  WebkitMaskImage:
+                    "linear-gradient(to right, black calc(100% - 2.5rem), transparent 100%)",
+                  maskImage:
+                    "linear-gradient(to right, black calc(100% - 2.5rem), transparent 100%)",
+                }}
+              >
+                {pack.families.map((fam) => {
+                  const active = fam.id === activeFamily?.id;
+                  return (
+                    <button
+                      key={fam.id}
+                      type="button"
+                      onClick={() => setFamilyId(fam.id)}
+                      className={`min-h-[44px] shrink-0 rounded-full border px-3.5 text-[0.8rem] font-medium transition-colors sm:min-h-[38px] ${
+                        active
+                          ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
+                          : "border-[var(--border)] bg-transparent text-[var(--muted)] hover:bg-white/[0.04] hover:text-[var(--text)]"
+                      }`}
+                    >
+                      <BidiText text={fam.shortLabel} dir={pack.dir} />
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {activeFamily ? (
               <div className="space-y-2">
-                <h3 className="m-0 text-[1rem] font-medium text-[var(--text)]">
+                <h3 dir="ltr" className="m-0 text-[1rem] font-medium text-[var(--text)]">
                   <BidiText text={activeFamily.label} dir={pack.dir} />
                 </h3>
                 <p className="m-0 text-[0.84rem] leading-relaxed text-[var(--muted)]">
