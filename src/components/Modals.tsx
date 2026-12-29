@@ -16,6 +16,13 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import {
+  Button,
+  DialogShell,
+  GroupedList,
+  ListRow,
+  SectionTitle,
+} from "@/components/ui";
 import { useSheetDragDismiss } from "@/hooks/useSheetDragDismiss";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import {
@@ -630,6 +637,7 @@ export function ReferenceSheet({
   onUpdatePrefs,
   onUpdateDisplayName,
   onLogout,
+  onAccountDeleted,
   onClose,
 }: {
   open: boolean;
@@ -641,6 +649,7 @@ export function ReferenceSheet({
   onUpdatePrefs: (patch: Partial<UserPrefsDTO>) => Promise<void>;
   onUpdateDisplayName?: (next: string | null) => Promise<boolean>;
   onLogout: () => Promise<void>;
+  onAccountDeleted?: () => void;
   onClose: () => void;
 }) {
   const [tab, setTab] = useState<"legend" | "settings">(initialTab);
@@ -652,6 +661,15 @@ export function ReferenceSheet({
   } | null>(null);
   const [syncText, setSyncText] = useState("");
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
+  const [exportingAccount, setExportingAccount] = useState(false);
+  const [dataFeedback, setDataFeedback] = useState<{
+    kind: "ok" | "error";
+    text: string;
+  } | null>(null);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [quota, setQuota] = useState<QuotaResponse | null>(null);
   const [quotaLoading, setQuotaLoading] = useState(false);
   const [quotaError, setQuotaError] = useState<string | null>(null);
@@ -915,6 +933,84 @@ export function ReferenceSheet({
       setSyncStatus(`Matched ${data.matched} Shami items · added ${data.seeded} reading cards.`);
     } catch {
       setSyncStatus("Paste valid JSON exported from Nateq.");
+    }
+  };
+
+  const handleExportAccountJson = async () => {
+    setExportingAccount(true);
+    setDataFeedback(null);
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+      const url = tz
+        ? `/api/account/export?tz=${encodeURIComponent(tz)}`
+        : "/api/account/export";
+      const res = await fetch(url, { method: "GET" });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => null)) as { error?: string } | null;
+        setDataFeedback({
+          kind: "error",
+          text: err?.error ?? "Couldn't export your progress right now.",
+        });
+        return;
+      }
+      const blob = await res.blob();
+      const disposition = res.headers.get("content-disposition") ?? "";
+      const match = /filename="([^"]+)"/.exec(disposition);
+      const fallbackDate = new Date().toISOString().slice(0, 10);
+      const filename = match?.[1] ?? `speaq-export-${fallbackDate}.json`;
+
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(objectUrl);
+
+      setDataFeedback({
+        kind: "ok",
+        text: `Downloaded ${filename}.`,
+      });
+    } catch {
+      setDataFeedback({
+        kind: "error",
+        text: "Network error exporting data — try again.",
+      });
+    } finally {
+      setExportingAccount(false);
+    }
+  };
+
+  const handleConfirmDeleteAccount = async () => {
+    if (deleteConfirmText.trim() !== "DELETE") {
+      setDeleteError('Type "DELETE" to confirm.');
+      return;
+    }
+    setDeletingAccount(true);
+    setDeleteError(null);
+    try {
+      const res = await fetch("/api/account", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: "DELETE" }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => null)) as { error?: string } | null;
+        setDeleteError(data?.error ?? "Couldn't delete account — try again.");
+        return;
+      }
+      setDeleteDialogOpen(false);
+      setDeleteConfirmText("");
+      if (onAccountDeleted) {
+        onAccountDeleted();
+      } else {
+        await onLogout();
+      }
+    } catch {
+      setDeleteError("Network error deleting account — try again.");
+    } finally {
+      setDeletingAccount(false);
     }
   };
 
@@ -1712,6 +1808,54 @@ export function ReferenceSheet({
               </details>
               )}
 
+              {/* Data & Privacy */}
+              <div className="flex flex-col gap-2 border-t border-[var(--border)] pt-4">
+                <div className="flex items-center justify-between gap-2">
+                  <SectionTitle size="sm">Data &amp; Privacy</SectionTitle>
+                  {dataFeedback && (
+                    <span
+                      role="status"
+                      className={`text-[11px] font-medium ${
+                        dataFeedback.kind === "ok"
+                          ? "text-[var(--correct-strong)]"
+                          : "text-[var(--error-strong)]"
+                      }`}
+                    >
+                      {dataFeedback.text}
+                    </span>
+                  )}
+                </div>
+                <GroupedList topBorder={true} bottomBorder={true}>
+                  <ListRow
+                    title="Export progress JSON"
+                    subtitle="Download cards, review logs, sessions, preferences, and streak."
+                    leading={
+                      exportingAccount ? (
+                        <Loader2 className="h-4 w-4 animate-spin text-[var(--muted)]" aria-hidden="true" />
+                      ) : (
+                        <Download className="h-4 w-4 text-[var(--muted)]" aria-hidden="true" />
+                      )
+                    }
+                    disabled={exportingAccount}
+                    onClick={() => void handleExportAccountJson()}
+                  />
+                  <ListRow
+                    title={
+                      <span className="text-[var(--error-strong)]">Delete account</span>
+                    }
+                    subtitle="Permanently remove your profile and all saved learning history."
+                    leading={
+                      <Trash2 className="h-4 w-4 text-[var(--error-strong)]" aria-hidden="true" />
+                    }
+                    onClick={() => {
+                      setDeleteConfirmText("");
+                      setDeleteError(null);
+                      setDeleteDialogOpen(true);
+                    }}
+                  />
+                </GroupedList>
+              </div>
+
               {/* Account */}
               <div className="flex flex-col gap-3 border-t border-[var(--border)] pt-4">
                 {onUpdateDisplayName && (
@@ -1799,6 +1943,97 @@ export function ReferenceSheet({
         />
         </div>
       </div>
+      <DialogShell
+        open={deleteDialogOpen}
+        onClose={() => {
+          if (deletingAccount) return;
+          setDeleteDialogOpen(false);
+          setDeleteConfirmText("");
+          setDeleteError(null);
+        }}
+        title="Delete account?"
+        eyebrow="Permanent action"
+        subtitle="This permanently deletes your profile, preferences, FSRS cards, review logs, sessions, and saved AI keys. This cannot be undone."
+        size="sm"
+        closeLabel="Cancel account deletion"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              variant="ghost"
+              size="md"
+              disabled={deletingAccount}
+              onClick={() => {
+                setDeleteDialogOpen(false);
+                setDeleteConfirmText("");
+                setDeleteError(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              size="md"
+              loading={deletingAccount}
+              disabled={deleteConfirmText.trim() !== "DELETE"}
+              onClick={() => void handleConfirmDeleteAccount()}
+            >
+              Delete permanently
+            </Button>
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
+            <span className="text-[12.5px] text-[var(--muted)]">
+              Want a backup first?
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              loading={exportingAccount}
+              onClick={() => void handleExportAccountJson()}
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Export JSON
+            </Button>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="delete-account-confirm"
+              className="text-[12.5px] font-medium text-[var(--text-soft)]"
+            >
+              Type <strong className="text-[var(--text)]">DELETE</strong> to confirm
+            </label>
+            <input
+              id="delete-account-confirm"
+              type="text"
+              value={deleteConfirmText}
+              onChange={(e) => {
+                setDeleteConfirmText(e.target.value);
+                if (deleteError) setDeleteError(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && deleteConfirmText.trim() === "DELETE") {
+                  e.preventDefault();
+                  void handleConfirmDeleteAccount();
+                }
+              }}
+              placeholder="DELETE"
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              disabled={deletingAccount}
+              className="min-h-[44px] w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--panel-soft)] px-3 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)] focus:border-[var(--error-strong)] focus:outline-none"
+            />
+            {deleteError && (
+              <p role="alert" className="m-0 text-[12px] font-medium text-[var(--error-strong)]">
+                {deleteError}
+              </p>
+            )}
+          </div>
+        </div>
+      </DialogShell>
     </div>
   );
 }
