@@ -291,17 +291,19 @@ export function PathView({
             <button
               type="button"
               onClick={() => setScriptBootcampOpen(true)}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[rgba(var(--accent-rgb),0.28)] bg-[rgba(var(--accent-rgb),0.08)] px-3 text-[12px] font-medium text-[var(--accent-strong)] transition-colors hover:bg-[rgba(var(--accent-rgb),0.14)]"
+              className="group -my-1 inline-flex min-h-[44px] items-center bg-transparent p-0 focus-visible:outline-none"
             >
-              <BookOpen className="h-3.5 w-3.5" />
-              <span>{scriptBootcamp.title}</span>
-              <Badge
-                tone="neutral"
-                size="xs"
-                className="border-transparent bg-black/25 px-1.5 text-[var(--text-soft)]"
-              >
-                Optional
-              </Badge>
+              <span className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[rgba(var(--accent-rgb),0.28)] bg-[rgba(var(--accent-rgb),0.08)] px-3 text-[12px] font-medium text-[var(--accent-strong)] transition-colors group-hover:bg-[rgba(var(--accent-rgb),0.14)] group-focus-visible:ring-2 group-focus-visible:ring-[var(--accent)]">
+                <BookOpen className="h-3.5 w-3.5" />
+                <span>{scriptBootcamp.title}</span>
+                <Badge
+                  tone="neutral"
+                  size="xs"
+                  className="border-transparent bg-black/25 px-1.5 text-[var(--text-soft)]"
+                >
+                  Optional
+                </Badge>
+              </span>
             </button>
           )}
           <span className="hidden text-[12px] tabular-nums text-[var(--muted)] sm:inline">
@@ -542,15 +544,19 @@ export function PathView({
                             <button
                               type="button"
                               onClick={() => onStartBossCall(unit.id)}
-                              className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold transition-opacity hover:opacity-90"
-                              style={{
-                                border: "1px solid var(--voice-line)",
-                                background: "var(--voice-soft)",
-                                color: "var(--voice)",
-                              }}
+                              className="group -my-[3px] inline-flex min-h-[44px] items-center justify-center bg-transparent p-0 focus-visible:outline-none"
                             >
-                              <Mic className="h-3.5 w-3.5" />
-                              Boss Call
+                              <span
+                                className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold transition-opacity group-hover:opacity-90 group-focus-visible:ring-2 group-focus-visible:ring-[var(--accent)]"
+                                style={{
+                                  border: "1px solid var(--voice-line)",
+                                  background: "var(--voice-soft)",
+                                  color: "var(--voice)",
+                                }}
+                              >
+                                <Mic className="h-3.5 w-3.5" />
+                                Boss Call
+                              </span>
                             </button>
 
                             {unit.grammarNote && (
@@ -558,11 +564,15 @@ export function PathView({
                                 type="button"
                                 onClick={() => toggleGrammar(unit.id)}
                                 aria-expanded={grammarOpen}
-                                className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border border-[var(--border)] bg-white/[0.02] px-3.5 text-[12.5px] font-medium transition-colors hover:bg-white/[0.05]"
-                                style={{ color: "var(--note)" }}
+                                className="group -my-[3px] inline-flex min-h-[44px] items-center justify-center bg-transparent p-0 focus-visible:outline-none"
                               >
-                                <BookOpen className="h-3.5 w-3.5" />
-                                Grammar
+                                <span
+                                  className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border border-[var(--border)] bg-white/[0.02] px-3.5 text-[12.5px] font-medium transition-colors group-hover:bg-white/[0.05] group-focus-visible:ring-2 group-focus-visible:ring-[var(--accent)]"
+                                  style={{ color: "var(--note)" }}
+                                >
+                                  <BookOpen className="h-3.5 w-3.5" />
+                                  Grammar
+                                </span>
                               </button>
                             )}
 
@@ -573,14 +583,16 @@ export function PathView({
                                 onClick={() =>
                                   onStartSession({ mode: "placement", unitId: unit.id, count: 14 })
                                 }
-                                className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border border-[var(--border)] bg-white/[0.02] px-3.5 text-[12.5px] font-medium text-[var(--muted)] transition-colors hover:bg-white/[0.05] hover:text-[var(--text)] disabled:opacity-50"
+                                className="group -my-[3px] inline-flex min-h-[44px] items-center justify-center bg-transparent p-0 focus-visible:outline-none disabled:opacity-50"
                               >
-                                {startingMode === unit.id ? (
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                ) : (
-                                  <Target className="h-3.5 w-3.5" />
-                                )}
-                                {locked ? "Unlock test" : "Test out"}
+                                <span className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border border-[var(--border)] bg-white/[0.02] px-3.5 text-[12.5px] font-medium text-[var(--muted)] transition-colors group-hover:bg-white/[0.05] group-hover:text-[var(--text)] group-focus-visible:ring-2 group-focus-visible:ring-[var(--accent)]">
+                                  {startingMode === unit.id ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  ) : (
+                                    <Target className="h-3.5 w-3.5" />
+                                  )}
+                                  {locked ? "Unlock test" : "Test out"}
+                                </span>
                               </button>
                             )}
                           </div>
@@ -701,8 +713,12 @@ export function PathView({
                                             count: st === 5 ? 6 : 10,
                                           })
                                         }
-                                        className={`grid min-h-[36px] min-w-[20px] place-items-center border-0 bg-transparent p-0 sm:min-w-[26px] ${
-                                          clickable ? "cursor-pointer" : "cursor-default"
+                                        className={`-mx-[12px] grid min-h-[44px] min-w-[44px] place-items-center border-0 bg-transparent p-0 sm:-mx-[9px] ${
+                                          isNext
+                                            ? "relative z-[2] cursor-pointer"
+                                            : clickable
+                                              ? "relative z-[1] cursor-pointer"
+                                              : "cursor-default"
                                         }`}
                                       >
                                         <span
