@@ -209,13 +209,43 @@ describe("sanitizeLiveTranscriptText — edge cases & safety guards", () => {
     ).toBe("Hallo, wie geht's?");
   });
 
-  it("lightly sanitizes learner STT without stripping short replies", () => {
+  it("lightly sanitizes learner STT and strips [noise], [inaudible], and (sighs) markers", () => {
     expect(
       sanitizeLiveTranscriptText("  <noise> قَهْوَة  ", {
         trackId: "algerian",
         isUser: true,
       })
     ).toBe("قَهْوَة");
+    expect(
+      sanitizeLiveTranscriptText("  [noise] وَاشْ رَاك [inaudible] (sighs) ", {
+        trackId: "algerian",
+        isUser: true,
+      })
+    ).toBe("وَاشْ رَاك");
+  });
+
+  it("preserves Darja French/numeric/unit/ordinal code-switching tokens and handles ,;: echoes", () => {
+    expect(
+      sanitizeLiveTranscriptText("نْتْلَاقَاو، 3h", { trackId: "algerian" })
+    ).toBe("نْتْلَاقَاو، 3h");
+    expect(
+      sanitizeLiveTranscriptText("السُّوكْنَة، 2eme", { trackId: "algerian" })
+    ).toBe("السُّوكْنَة، 2eme");
+    expect(
+      sanitizeLiveTranscriptText("عَنْدِي 5G", { trackId: "algerian" })
+    ).toBe("عَنْدِي 5G");
+    expect(
+      sanitizeLiveTranscriptText("بْـ 200DA", { trackId: "algerian" })
+    ).toBe("بْـ 200DA");
+    expect(
+      sanitizeLiveTranscriptText("نْرُوح، 12h30", { trackId: "algerian" })
+    ).toBe("نْرُوح، 12h30");
+    expect(
+      sanitizeLiveTranscriptText("قَهْوَة: 9ahwa", { trackId: "algerian" })
+    ).toBe("قَهْوَة");
+    expect(
+      sanitizeLiveTranscriptText("أَهْلًا،, Ahlan", { trackId: "algerian" })
+    ).toBe("أَهْلًا");
   });
 
   it("deduplicates repeated unpunctuated phrase halves", () => {

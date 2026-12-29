@@ -29,6 +29,7 @@ import { useFocusTrap } from "@/hooks/useFocusTrap";
 import {
   aiFetch,
   clearStoredByokKey,
+  dispatchByokChanged,
   getStoredByokKey,
   maskApiKey,
   setStoredByokKey,
@@ -800,6 +801,7 @@ export function ReferenceSheet({
           kind: "ok",
           text: `Saved encrypted to your account (••••${data.keyLast4 ?? maskApiKey(trimmed)}). Syncs across devices.`,
         });
+        dispatchByokChanged();
       } else {
         setStoredByokKey(trimmed);
         const last4 = maskApiKey(trimmed);
@@ -876,6 +878,7 @@ export function ReferenceSheet({
         setKeyStatus((prev) =>
           prev ? { ...prev, hasSavedKey: false, keyLast4: null, updatedAt: null } : prev
         );
+        dispatchByokChanged();
       }
       setKeyFeedback({
         kind: "ok",

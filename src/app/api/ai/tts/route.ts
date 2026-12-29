@@ -4,6 +4,7 @@ import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
 import { resolveGeminiKey } from "@/lib/ai/byok";
 import { resolveTrackId, trackIdSchema } from "@/lib/languages/registry";
 import { synthesizeArabicSpeech } from "@/lib/ai/tts";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 const ttsSchema = z.object({
   textArabic: z.string().min(1).max(320),
@@ -16,6 +17,14 @@ export async function POST(req: Request) {
     const user = await getSessionUser();
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const rl = checkRateLimit(`ai:tts:${user.id}`, { max: 60, windowMs: 60_000 });
+    if (!rl.ok) {
+      return NextResponse.json(
+        { error: "Too many audio requests. Please wait a moment.", quotaBlocked: true },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
     }
 
     const body = await req.json();

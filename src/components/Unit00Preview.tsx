@@ -14,6 +14,7 @@ import {
   canUseWebSpeech,
   speakWithWebSpeech,
   stopWebSpeech,
+  waitForSpeechVoices,
 } from "@/lib/audio/web-speech";
 import { BidiText } from "./BidiText";
 
@@ -53,7 +54,11 @@ export function Unit00Preview({
   }, []);
 
   useEffect(() => {
-    setSpeechSupported(canUseWebSpeech());
+    const supported = canUseWebSpeech();
+    setSpeechSupported(supported);
+    if (supported) {
+      void waitForSpeechVoices(500);
+    }
     backButtonRef.current?.focus();
 
     return () => {
@@ -90,7 +95,7 @@ export function Unit00Preview({
     onCreateAccount();
   };
 
-  const togglePlay = (phrase: Unit00PreviewPhrase) => {
+  const togglePlay = async (phrase: Unit00PreviewPhrase) => {
     if (playingId === phrase.id) {
       stopAudio();
       return;
@@ -98,26 +103,34 @@ export function Unit00Preview({
 
     const playbackId = ++playbackIdRef.current;
     stopWebSpeech();
-    const { started } = speakWithWebSpeech({
-      text: phrase.arabicVoweled,
-      dialectId: phrase.dialectId,
-      onStart: () => {
-        if (playbackIdRef.current === playbackId) {
-          setPlayingId(phrase.id);
-        }
-      },
-      onEnd: () => {
-        if (playbackIdRef.current === playbackId) {
-          setPlayingId(null);
-        }
-      },
-      onError: () => {
-        if (playbackIdRef.current === playbackId) {
-          setPlayingId(null);
-        }
-      },
-    });
-    if (!started && playbackIdRef.current === playbackId) {
+    const attemptSpeak = () =>
+      speakWithWebSpeech({
+        text: phrase.arabicVoweled,
+        dialectId: phrase.dialectId,
+        onStart: () => {
+          if (playbackIdRef.current === playbackId) {
+            setPlayingId(phrase.id);
+          }
+        },
+        onEnd: () => {
+          if (playbackIdRef.current === playbackId) {
+            setPlayingId(null);
+          }
+        },
+        onError: () => {
+          if (playbackIdRef.current === playbackId) {
+            setPlayingId(null);
+          }
+        },
+      });
+
+    let result = attemptSpeak();
+    if (!result.started && result.reason === "no-voice" && canUseWebSpeech()) {
+      await waitForSpeechVoices(350);
+      if (playbackIdRef.current !== playbackId) return;
+      result = attemptSpeak();
+    }
+    if (!result.started && playbackIdRef.current === playbackId) {
       setPlayingId(null);
     }
   };

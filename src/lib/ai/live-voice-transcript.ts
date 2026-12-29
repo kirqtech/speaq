@@ -50,9 +50,24 @@ const ARABIC_CHAR_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uF
 const ENGLISH_HELPER_WORDS_RE =
   /\b(?:means|meaning|literally|try|say|saying|asking|want|repeat|slower|english|hello|hi|welcome|sorry|please|good|great|job|well|done|coffee|tea|water|that|this|you|your|how|what|where|when|why|who|can|could|would|should|don't|do|did|is|are|was|were|it|it's|in|for|with|and|or|to|the|a|an)\b/i;
 
-const ARABIZI_WORD_DIGIT_RE = /[A-Za-z][2356789]|[2356789][A-Za-z]/;
+const USER_NOISE_MARKER_RE =
+  /\[(?:noise|inaudible|unintelligible|silence|music|laughter|laughs?|sighs?|coughs?|applause|crosstalk|static|background(?:\s+noise)?)\]|\((?:noise|inaudible|unintelligible|silence|music|laughter|laughs?|sighs?|coughs?|chuckles?|giggles?|sniffs?|yawns?|clears?\s+throat|applause|crosstalk|static)\)/gi;
+
+const NON_ARABIZI_UNIT_OR_ORDINAL_RE =
+  /^\d+(?:h(?:\d{0,2})?|min|sec|ms|s|km|cm|mm|m|kg|mg|g|ml|cl|dl|l|da|dzd|dh|mad|tnd|eur|usd|gbp|am|pm|er|re|eme|ème|e|st|nd|rd|th|d|k|mb|gb|tb|x|c|f)$/i;
+const ARABIZI_WORD_DIGIT_RE =
+  /[A-Za-z][2356789][A-Za-z]|[A-Za-z]{2,}[2356789]|[2356789][A-Za-z]{2,}/;
 const LEADING_PUNCT_ECHO_RE = /^[,;:]\s*[A-Za-z]/;
 const JAMMED_LATIN_PUNCT_RE = /[A-Za-z][,;!?][A-Za-z]/;
+
+function hasArabiziEchoToken(trailing: string): boolean {
+  const tokens = trailing.split(/[^A-Za-z0-9À-ÿ'-]+/).filter(Boolean);
+  for (const tok of tokens) {
+    if (NON_ARABIZI_UNIT_OR_ORDINAL_RE.test(tok)) continue;
+    if (ARABIZI_WORD_DIGIT_RE.test(tok)) return true;
+  }
+  return false;
+}
 
 function foldPhoneticSkeleton(text: string): string {
   return text
@@ -136,31 +151,38 @@ function stripTrailingTranslitEcho(text: string, trackId?: TrackId): string {
 
   // Keep immediate closing punctuation attached to the non-Latin utterance.
   let splitIdx = lastNonLatinIdx + 1;
-  while (splitIdx < text.length && /[.?!؟؛…،"'»)\]]/.test(text[splitIdx]!)) {
+  while (splitIdx < text.length && /[.?!؟؛…،,;:"'»)\]]/.test(text[splitIdx]!)) {
     splitIdx += 1;
   }
 
   const prefix = text.slice(0, splitIdx);
+  const boundaryPunct = text.slice(lastNonLatinIdx + 1, splitIdx);
   const rawTrailing = text.slice(splitIdx);
   const trailing = rawTrailing.trim();
   if (!trailing) return text;
 
-  const hasArabizi = ARABIZI_WORD_DIGIT_RE.test(trailing);
-  const hasLeadingPunct = LEADING_PUNCT_ECHO_RE.test(trailing);
+  const hasArabizi = hasArabiziEchoToken(trailing);
+  const hasLeadingPunct =
+    LEADING_PUNCT_ECHO_RE.test(trailing) ||
+    (/[,;:]/.test(boundaryPunct) &&
+      !ARABIC_CHAR_RE.test(boundaryPunct) &&
+      /^[A-Za-z]/.test(trailing) &&
+      !ENGLISH_HELPER_WORDS_RE.test(trailing));
   const hasJammedPunct = JAMMED_LATIN_PUNCT_RE.test(trailing);
   const hasEnglishHelper = ENGLISH_HELPER_WORDS_RE.test(trailing);
+  const cleanEchoPrefix = () => prefix.replace(/[,;:،؛\s]+$/, "").trimEnd();
 
   if (hasArabizi || hasLeadingPunct) {
-    return prefix.trimEnd();
+    return cleanEchoPrefix();
   }
 
   // Only treat jammed punctuation as an echo when there is no natural English framing.
   if (hasJammedPunct && !hasEnglishHelper) {
-    return prefix.trimEnd();
+    return cleanEchoPrefix();
   }
 
   if (!hasEnglishHelper && matchesTransliterationEcho(prefix, trailing, trackId)) {
-    return prefix.trimEnd();
+    return cleanEchoPrefix();
   }
 
   return text;
@@ -436,7 +458,11 @@ export function sanitizeLiveTranscriptText(
   }
 
   if (isUser) {
-    return text.replace(EMOJI_RE, "").replace(/\s+/g, " ").trim();
+    return text
+      .replace(USER_NOISE_MARKER_RE, " ")
+      .replace(EMOJI_RE, "")
+      .replace(/\s+/g, " ")
+      .trim();
   }
 
   text = text.replace(EMOJI_RE, " ");

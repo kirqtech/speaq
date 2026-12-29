@@ -12,14 +12,17 @@ vi.mock("@/db", async () => {
   };
 });
 
+import { PgDialect } from "drizzle-orm/pg-core";
 import {
   ALLOWED_GEMINI_MODELS,
   assertAllowedModel,
   checkQuotaAvailable,
   envInt,
   evaluateQuotaForModel,
+  getDailyTtsUsageCount,
   getQuotaLimits,
   reserveQuotaSlot,
+  reserveTtsQuotaSlot,
 } from "../src/lib/ai/models";
 
 const ENV_KEYS = [
@@ -312,5 +315,48 @@ describe("AI quota env parsing & model allowlist", () => {
         model: ALLOWED_GEMINI_MODELS.TTS_LITE,
       })
     );
+  });
+
+  it("scopes getDailyTtsUsageCount and reserveTtsQuotaSlot to user_id IS NULL when userId === null", async () => {
+    const dialect = new PgDialect();
+    const capturedWhere: unknown[] = [];
+    const capturedExecute: unknown[] = [];
+
+    mockGetDb.mockReturnValue({
+      select: () => ({
+        from: () => ({
+          where: async (cond: unknown) => {
+            capturedWhere.push(cond);
+            return [{ count: 3 }];
+          },
+        }),
+      }),
+      execute: async (query: unknown) => {
+        capturedExecute.push(query);
+        return { rows: [{ id: "cli-slot-1" }] };
+      },
+    });
+
+    const cliCount = await getDailyTtsUsageCount({
+      model: ALLOWED_GEMINI_MODELS.TTS_LITE,
+      userId: null,
+      date: "2026-12-29",
+    });
+    expect(cliCount).toBe(3);
+    const cliSql = dialect.sqlToQuery(capturedWhere[0] as never);
+    expect(cliSql.sql).toMatch(/"user_id"\s+is\s+null/i);
+
+    const cliSlot = await reserveTtsQuotaSlot({
+      model: ALLOWED_GEMINI_MODELS.TTS_LITE,
+      task: "tts",
+      userId: null,
+      keySource: "byok",
+      cap: 10,
+    });
+    expect(cliSlot).toEqual({ allowed: true, slotId: "cli-slot-1" });
+    const execSql = dialect.sqlToQuery(capturedExecute[0] as never);
+    expect(execSql.sql).toMatch(/pg_advisory_xact_lock/i);
+    expect(execSql.sql).toMatch(/user_id\s+IS\s+NULL/i);
+    expect(execSql.params).toContain("2026-12-29:gemini-3.8-flash-lite-tts:cli".replace("2026-12-29", new Date().toISOString().slice(0, 10)));
   });
 });

@@ -58,13 +58,29 @@ import {
   type LiveTtsClientLike,
 } from "../src/lib/ai/live-tts";
 import { ALLOWED_GEMINI_MODELS, DEFAULT_TTS_RPD_CAP, getTtsDailyCap } from "../src/lib/ai/models";
-import { synthesizeArabicSpeech } from "../src/lib/ai/tts";
+import {
+  isInvalidByokError,
+  normalizeRawAudioToWavIfPcm,
+  sanitizeLiveTtsErrorMessage,
+  synthesizeArabicSpeech,
+} from "../src/lib/ai/tts";
 import { ttsAudioCache, aiUsageLog } from "../src/db/schema";
 
 let usageCountQueryIndex = 0;
 
 function makeFakeDb() {
   return {
+    execute: async () => {
+      const isLite = usageCountQueryIndex === 0;
+      usageCountQueryIndex += 1;
+      const count = isLite ? mockCounts.ttsLite : mockCounts.ttsFlash;
+      if (count >= getTtsDailyCap(isLite ? ALLOWED_GEMINI_MODELS.TTS_LITE : ALLOWED_GEMINI_MODELS.TTS_FLASH)) {
+        return { rows: [] };
+      }
+      const id = `slot-${usageLogRows.length + 1}`;
+      usageLogRows.push({ id, status: "reserved" });
+      return { rows: [{ id }] };
+    },
     select: (fields?: Record<string, unknown>) => ({
       from: (table: unknown) => ({
         where: () => {
@@ -588,10 +604,12 @@ describe("synthesizeArabicSpeech RPD cap & gemini-4-live fallback orchestration"
     expect(mockLiveSynthesize).toHaveBeenCalledTimes(1);
   });
 
-  it("surfaces a clean error when gemini-4-live fallback also fails", async () => {
+  it("surfaces a clean redacted error when gemini-4-live fallback also fails", async () => {
     mockCounts.ttsLite = 10;
     mockCounts.ttsFlash = 10;
-    mockLiveSynthesize.mockRejectedValueOnce(new Error("WebSocket unsupported in runtime"));
+    mockLiveSynthesize.mockRejectedValueOnce(
+      new Error("WebSocket failed at wss://secret.example?key=AIzaSyFakeKey123456789")
+    );
 
     const res = await synthesizeArabicSpeech({
       userId: "u1",
@@ -604,8 +622,66 @@ describe("synthesizeArabicSpeech RPD cap & gemini-4-live fallback orchestration"
     expect(res.ok).toBe(false);
     if (!res.ok) {
       expect(res.status).toBe(502);
-      expect(res.error).toMatch(/WebSocket unsupported/i);
+      expect(res.error).not.toMatch(/AIza|wss:\/\/|secret\.example|WebSocket/i);
+      expect(res.error).toMatch(/try again/i);
     }
+  });
+
+  it("maps 401/403/API_KEY_INVALID from TTS models to 403 BYOK_INVALID", async () => {
+    mockCounts.ttsLite = 0;
+    mockGenerateContent.mockRejectedValueOnce({ status: 403, message: "API_KEY_INVALID" });
+
+    const res = await synthesizeArabicSpeech({
+      userId: "u1",
+      dialectId: "algerian",
+      textArabic: "سَلَام",
+      apiKey: "bad-key",
+      keySource: "byok",
+    });
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.status).toBe(403);
+      expect(res.code).toBe("BYOK_INVALID");
+    }
+    expect(mockLiveSynthesize).not.toHaveBeenCalled();
+  });
+
+  it("converts raw audio/pcm and audio/L16 responses to RIFF/WAV before caching", () => {
+    const rawPcm = Buffer.from([0x01, 0x00, 0x02, 0x00, 0x03, 0x00, 0x04, 0x00]);
+    const fromPcm = normalizeRawAudioToWavIfPcm(
+      rawPcm,
+      rawPcm.toString("base64"),
+      "audio/pcm;rate=24000"
+    );
+    expect(fromPcm.mimeType).toBe("audio/wav");
+    expect(fromPcm.audioBuffer.subarray(0, 4).toString("ascii")).toBe("RIFF");
+    expect(fromPcm.audioBuffer.readUInt32LE(24)).toBe(24000);
+
+    const fromL16 = normalizeRawAudioToWavIfPcm(
+      rawPcm,
+      rawPcm.toString("base64"),
+      "audio/L16;rate=16000"
+    );
+    expect(fromL16.mimeType).toBe("audio/wav");
+    expect(fromL16.audioBuffer.readUInt32LE(24)).toBe(16000);
+
+    const alreadyWav = Buffer.from("RIFF1234WAVE");
+    const untouched = normalizeRawAudioToWavIfPcm(
+      alreadyWav,
+      alreadyWav.toString("base64"),
+      "audio/wav"
+    );
+    expect(untouched.mimeType).toBe("audio/wav");
+    expect(untouched.audioBuffer).toBe(alreadyWav);
+
+    expect(isInvalidByokError({ status: 401 })).toBe(true);
+    expect(isInvalidByokError({ status: 403 })).toBe(true);
+    expect(isInvalidByokError({ message: "API_KEY_INVALID" })).toBe(true);
+    expect(isInvalidByokError({ status: 429 })).toBe(false);
+    expect(
+      sanitizeLiveTtsErrorMessage(new Error("token=abc123 wss://host/path"))
+    ).not.toMatch(/abc123|wss:\/\//);
   });
 
   it("returns live-fallback audio even if best-effort DB cache insert throws", async () => {
@@ -624,6 +700,7 @@ describe("synthesizeArabicSpeech RPD cap & gemini-4-live fallback orchestration"
     });
     mockGetDb.mockImplementation(() => ({
       ...makeFakeDb(),
+      execute: async () => ({ rows: [] }),
       insert: (table: unknown) => {
         if (table === ttsAudioCache) {
           return {
@@ -653,5 +730,64 @@ describe("synthesizeArabicSpeech RPD cap & gemini-4-live fallback orchestration"
     }
     expect(warnSpy).toHaveBeenCalled();
     warnSpy.mockRestore();
+  });
+
+  it("caps concurrent server-side live-tts WebSockets per user", async () => {
+    mockCounts.ttsLite = 10;
+    mockCounts.ttsFlash = 10;
+    const wav = encodePcm16ToWav(Buffer.from([0x12, 0x34, 0x56, 0x78]));
+
+    const resolvers: Array<() => void> = [];
+    mockLiveSynthesize.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvers.push(() =>
+            resolve({
+              audioBuffer: wav,
+              audioBase64: wav.toString("base64"),
+              mimeType: "audio/wav",
+              sampleRate: 24000,
+              modelUsed: ALLOWED_GEMINI_MODELS.LIVE,
+              voiceName: "Kore",
+              latencyMs: 100,
+            })
+          );
+        })
+    );
+
+    const p1 = synthesizeArabicSpeech({
+      userId: "u-conc",
+      dialectId: "shami",
+      textArabic: "كلمة ١",
+      apiKey: "byok-key",
+      keySource: "byok",
+    });
+    const p2 = synthesizeArabicSpeech({
+      userId: "u-conc",
+      dialectId: "shami",
+      textArabic: "كلمة ٢",
+      apiKey: "byok-key",
+      keySource: "byok",
+    });
+    // Wait for both calls to enter live-tts before firing the third.
+    await new Promise((r) => setTimeout(r, 10));
+
+    const p3 = await synthesizeArabicSpeech({
+      userId: "u-conc",
+      dialectId: "shami",
+      textArabic: "كلمة ٣",
+      apiKey: "byok-key",
+      keySource: "byok",
+    });
+    expect(p3.ok).toBe(false);
+    if (!p3.ok) {
+      expect(p3.status).toBe(429);
+      expect(p3.quotaBlocked).toBe(true);
+    }
+
+    for (const finish of resolvers) finish();
+    const [r1, r2] = await Promise.all([p1, p2]);
+    expect(r1.ok).toBe(true);
+    expect(r2.ok).toBe(true);
   });
 });
