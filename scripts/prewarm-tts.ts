@@ -7,236 +7,18 @@ dotenv.config({ path: ".env" });
 
 import { inArray } from "drizzle-orm";
 import { getDb, schema } from "../src/db";
-import type { DialectId } from "../src/db/schema";
-import { ALGERIAN_LEXEMES } from "../src/data/algerian/lexemes";
-import { ALGERIAN_SCENARIOS } from "../src/data/algerian/scenarios";
-import { ALGERIAN_UNITS } from "../src/data/algerian/structure";
-import { SHAMI_LEXEMES } from "../src/data/shami/lexemes";
-import { SHAMI_SCENARIOS } from "../src/data/shami/scenarios";
-import { SHAMI_UNITS } from "../src/data/shami/structure";
-import { getMinimalPairsForDialect } from "../src/lib/arabic/minimal-pairs";
 import {
   audioExtForMimeType,
-  buildTtsCacheKey,
-  defaultVoiceForDialect,
-  normalizeTtsText,
   synthesizeArabicSpeech,
   type StaticTtsManifest,
 } from "../src/lib/ai/tts";
-
-type DialectFilter = DialectId | "all";
-
-interface CliOptions {
-  dialect: DialectFilter;
-  tier: number | null; // null = all tiers
-  unitRange: { min: number; max: number } | null;
-  includeExamples: boolean;
-  includeScenarios: boolean;
-  includeMinimalPairs: boolean;
-  exportStaticDir: string | null;
-  limit: number;
-  delayMs: number;
-  dryRun: boolean;
-}
-
-interface CandidateClip {
-  dialectId: DialectId;
-  voiceName: string;
-  textArabic: string;
-  cacheKey: string;
-  source: "lexeme" | "example" | "scenario" | "minimal_pair";
-  label: string;
-}
-
-function parsePositiveInt(value: string | undefined, fallback: number): number {
-  if (!value) return fallback;
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed) || parsed < 0) return fallback;
-  return Math.floor(parsed);
-}
-
-function parseUnitRange(raw: string): { min: number; max: number } {
-  const trimmed = raw.trim();
-  const rangeMatch = trimmed.match(/^(\d+)\s*(?:\.\.|-)\s*(\d+)$/);
-  if (rangeMatch) {
-    const a = Number(rangeMatch[1]);
-    const b = Number(rangeMatch[2]);
-    return { min: Math.min(a, b), max: Math.max(a, b) };
-  }
-  const single = Number(trimmed);
-  if (Number.isInteger(single) && single >= 0) {
-    return { min: single, max: single };
-  }
-  throw new Error(`Invalid --units="${raw}". Expected e.g. "0..5" or "0".`);
-}
-
-function parseArgs(argv: string[]): CliOptions {
-  let dialect: DialectFilter = "all";
-  let tier: number | null = 1;
-  let unitRange: { min: number; max: number } | null = null;
-  let includeExamples = false;
-  let includeScenarios = false;
-  let includeMinimalPairs = false;
-  let exportStaticDir: string | null = null;
-  let limit = 20;
-  let delayMs = 21000; // 3 RPM safe spacing on Google AI Studio free tier
-  let sawRun = false;
-  let sawDryRun = false;
-
-  for (const arg of argv) {
-    if (arg.startsWith("--dialect=")) {
-      const val = arg.slice("--dialect=".length).trim().toLowerCase();
-      if (val === "algerian" || val === "shami" || val === "all") {
-        dialect = val;
-      } else {
-        throw new Error(`Invalid --dialect="${val}". Expected algerian | shami | all.`);
-      }
-    } else if (arg.startsWith("--tier=")) {
-      const val = arg.slice("--tier=".length).trim().toLowerCase();
-      if (val === "all") {
-        tier = null;
-      } else {
-        const parsed = Number(val);
-        if (!Number.isInteger(parsed) || parsed < 1) {
-          throw new Error(`Invalid --tier="${val}". Expected positive integer or "all".`);
-        }
-        tier = parsed;
-      }
-    } else if (arg.startsWith("--units=")) {
-      unitRange = parseUnitRange(arg.slice("--units=".length));
-    } else if (arg.startsWith("--export-static=")) {
-      const dir = arg.slice("--export-static=".length).trim();
-      if (!dir) throw new Error("Invalid --export-static path.");
-      exportStaticDir = dir;
-    } else if (arg === "--include-examples") {
-      includeExamples = true;
-    } else if (arg === "--include-scenarios") {
-      includeScenarios = true;
-    } else if (arg === "--include-minimal-pairs") {
-      includeMinimalPairs = true;
-    } else if (arg.startsWith("--limit=")) {
-      limit = parsePositiveInt(arg.slice("--limit=".length), 20);
-    } else if (arg.startsWith("--delay-ms=")) {
-      delayMs = parsePositiveInt(arg.slice("--delay-ms=".length), 21000);
-    } else if (arg === "--run") {
-      sawRun = true;
-    } else if (arg === "--dry-run") {
-      sawDryRun = true;
-    } else if (arg === "--help" || arg === "-h") {
-      console.log(
-        [
-          "Usage: npx tsx scripts/prewarm-tts.ts [options]",
-          "  --dialect=algerian|shami|all  (default: all)",
-          "  --tier=1                      (default: 1; use 'all' for every tier)",
-          "  --units=0..5                  (filter by display unitNumber, e.g. 0..5 for onboarding)",
-          "  --include-examples            (also include lexeme exampleAr sentences)",
-          "  --include-scenarios           (also include scenario turn lines)",
-          "  --include-minimal-pairs       (also include minimal-pair a/b sides)",
-          "  --export-static=public/audio/tts  (export already-cached DB clips to static files + manifest.json; 0 API calls)",
-          "  --limit=20                    (max uncached clips to generate in --run mode)",
-          "  --delay-ms=21000              (delay between API calls in ms; 21000 respects 3 RPM free tier)",
-          "  --dry-run                     (default unless --run is explicitly passed)",
-          "  --run                         (actually call TTS and write to tts_audio_cache)",
-        ].join("\n")
-      );
-      process.exit(0);
-    } else {
-      throw new Error(`Unknown flag: ${arg}`);
-    }
-  }
-
-  // Default to dry-run for safety whenever --run is omitted or --dry-run is explicitly set.
-  const dryRun = sawDryRun || !sawRun;
-
-  return {
-    dialect,
-    tier,
-    unitRange,
-    includeExamples,
-    includeScenarios,
-    includeMinimalPairs,
-    exportStaticDir,
-    limit,
-    delayMs,
-    dryRun,
-  };
-}
-
-function collectCandidates(options: CliOptions): CandidateClip[] {
-  const byKey = new Map<string, CandidateClip>();
-
-  const add = (
-    dialectId: DialectId,
-    rawText: string | null | undefined,
-    source: CandidateClip["source"],
-    label: string
-  ) => {
-    if (!rawText) return;
-    const cleaned = normalizeTtsText(rawText);
-    if (!cleaned) return;
-    const voiceName = defaultVoiceForDialect(dialectId);
-    const cacheKey = buildTtsCacheKey(dialectId, voiceName, cleaned);
-    if (!byKey.has(cacheKey)) {
-      byKey.set(cacheKey, {
-        dialectId,
-        voiceName,
-        textArabic: cleaned,
-        cacheKey,
-        source,
-        label,
-      });
-    }
-  };
-
-  const dialects: DialectId[] =
-    options.dialect === "all" ? ["algerian", "shami"] : [options.dialect];
-
-  for (const dialectId of dialects) {
-    const units = dialectId === "algerian" ? ALGERIAN_UNITS : SHAMI_UNITS;
-    const allowedUnitIds = options.unitRange
-      ? new Set(
-          units
-            .filter(
-              (u) => u.unitNumber >= options.unitRange!.min && u.unitNumber <= options.unitRange!.max
-            )
-            .map((u) => u.id)
-        )
-      : null;
-
-    const lexemes = dialectId === "algerian" ? ALGERIAN_LEXEMES : SHAMI_LEXEMES;
-    const filteredLexemes = lexemes.filter((lex) => {
-      if (options.tier !== null && (lex.a1Tier ?? 1) > options.tier) return false;
-      if (allowedUnitIds && (!lex.unitId || !allowedUnitIds.has(lex.unitId))) return false;
-      return true;
-    });
-
-    for (const lex of filteredLexemes) {
-      add(dialectId, lex.arabicVoweled, "lexeme", lex.id);
-      if (options.includeExamples && lex.exampleAr) {
-        add(dialectId, lex.exampleAr, "example", `${lex.id}:ex`);
-      }
-    }
-
-    if (options.includeScenarios) {
-      const scenarios = dialectId === "algerian" ? ALGERIAN_SCENARIOS : SHAMI_SCENARIOS;
-      for (const sc of scenarios) {
-        if (allowedUnitIds && (!sc.unitId || !allowedUnitIds.has(sc.unitId))) continue;
-        for (const turn of sc.turns ?? []) {
-          add(dialectId, turn.ar, "scenario", `${sc.slug}:${turn.id}`);
-        }
-      }
-    }
-
-    if (options.includeMinimalPairs) {
-      for (const pair of getMinimalPairsForDialect(dialectId)) {
-        add(dialectId, pair.a.ar, "minimal_pair", `${pair.id}:a`);
-        add(dialectId, pair.b.ar, "minimal_pair", `${pair.id}:b`);
-      }
-    }
-  }
-
-  return Array.from(byKey.values());
-}
+import {
+  collectPrewarmCandidates,
+  formatBytes,
+  formatPrewarmUsage,
+  parsePrewarmArgs,
+  summarizePrewarmCandidates,
+} from "../src/lib/audio/prewarm";
 
 async function fetchExistingCacheKeys(keys: string[]): Promise<Set<string>> {
   const db = getDb();
@@ -303,7 +85,11 @@ async function exportStaticPack(outDir: string, keys: string[]): Promise<void> {
     generatedAt: new Date().toISOString(),
     entries,
   };
-  await fs.writeFile(path.join(absOut, "manifest.json"), JSON.stringify(manifest, null, 2), "utf8");
+  await fs.writeFile(
+    path.join(absOut, "manifest.json"),
+    JSON.stringify(manifest, null, 2),
+    "utf8"
+  );
   console.log(`Exported ${exported} cached clip(s) + manifest.json to ${absOut}`);
   console.log(
     "Serve locally from public/audio/tts or upload this folder to R2/S3/CDN and set TTS_STATIC_BASE_URL."
@@ -311,14 +97,23 @@ async function exportStaticPack(outDir: string, keys: string[]): Promise<void> {
 }
 
 async function main() {
-  const options = parseArgs(process.argv.slice(2));
-  const candidates = collectCandidates(options);
+  const options = parsePrewarmArgs(process.argv.slice(2));
+  if (options.help) {
+    console.log(formatPrewarmUsage());
+    return;
+  }
 
-  const unitsLabel = options.unitRange
-    ? `${options.unitRange.min}..${options.unitRange.max}`
-    : "all";
+  const candidates = await collectPrewarmCandidates(options);
+  const unitsLabel = options.units ? options.units.join(",") : "all";
+  const modeLabel =
+    options.exportStaticDir && options.dryRun
+      ? "EXPORT ONLY"
+      : options.dryRun
+        ? "DRY RUN"
+        : "LIVE RUN";
+
   console.log(
-    `Prewarm TTS (${options.exportStaticDir && options.dryRun ? "EXPORT ONLY" : options.dryRun ? "DRY RUN" : "LIVE RUN"}) — dialect=${options.dialect} tier=${options.tier ?? "all"} units=${unitsLabel} examples=${options.includeExamples} scenarios=${options.includeScenarios} minimalPairs=${options.includeMinimalPairs} limit=${options.limit} delayMs=${options.delayMs}`
+    `Prewarm TTS (${modeLabel}) — dialect=${options.dialect} tier=${options.tier ?? "all"} units=${unitsLabel} examples=${options.includeExamples} scenarios=${options.includeScenarios} minimalPairs=${options.includeMinimalPairs} limit=${options.limit} delayMs=${options.delayMs}`
   );
 
   if (candidates.length === 0) {
@@ -326,30 +121,49 @@ async function main() {
     return;
   }
 
-  const existingKeys = await fetchExistingCacheKeys(candidates.map((c) => c.cacheKey));
-  const missing = candidates.filter((c) => !existingKeys.has(c.cacheKey));
+  let existingKeys = new Set<string>();
+  let checkedCache = false;
+  const hasDatabaseUrl = Boolean(process.env.DATABASE_URL?.trim());
 
-  const perDialect = new Map<DialectId, { total: number; cached: number; missing: number }>();
-  for (const clip of candidates) {
-    const entry = perDialect.get(clip.dialectId) ?? { total: 0, cached: 0, missing: 0 };
-    entry.total += 1;
-    if (existingKeys.has(clip.cacheKey)) entry.cached += 1;
-    else entry.missing += 1;
-    perDialect.set(clip.dialectId, entry);
+  if (hasDatabaseUrl) {
+    try {
+      existingKeys = await fetchExistingCacheKeys(candidates.map((c) => c.cacheKey));
+      checkedCache = true;
+    } catch (err) {
+      if (!options.dryRun || options.exportStaticDir) {
+        throw err;
+      }
+      console.warn(
+        `Warning: could not query tts_audio_cache during dry run (${err instanceof Error ? err.message : String(err)}). Showing offline plan.`
+      );
+    }
+  } else if (options.exportStaticDir || !options.dryRun) {
+    throw new Error("DATABASE_URL is required for --run or --export-static.");
+  } else {
+    console.log("Note: DATABASE_URL not set — skipping cache lookup (offline dry run).");
   }
 
-  for (const [dialectId, counts] of perDialect.entries()) {
+  const summary = summarizePrewarmCandidates(candidates, existingKeys);
+  for (const track of summary.perTrack) {
+    const cacheInfo = checkedCache
+      ? `cached=${track.cached} missing=${track.missing}`
+      : "cache=unknown";
     console.log(
-      `  [${dialectId}] total=${counts.total} cached=${counts.cached} missing=${counts.missing}`
+      `  [${track.dialectId}] total=${track.total} ${cacheInfo} estSize=${formatBytes(track.estimatedBytes)}`
     );
   }
-  const freeTierDays = missing.length > 0 ? Math.ceil(missing.length / 20) : 0;
+
+  const cacheSummary = checkedCache
+    ? `${summary.cached} already cached | ${summary.missing} missing`
+    : "cache lookup skipped (no DB)";
   console.log(
-    `Summary: ${candidates.length} unique clips | ${existingKeys.size} already cached | ${missing.length} missing` +
-      (freeTierDays > 0
-        ? ` (~${freeTierDays} day(s) at 20 uncached clips/day free tier, or instant with a billed key)`
+    `Summary: ${summary.total} unique clips | ${cacheSummary} | estSize=${formatBytes(summary.estimatedTotalBytes)}` +
+      (checkedCache && summary.missing > 0
+        ? ` | estMissing=${formatBytes(summary.estimatedMissingBytes)} (~${summary.freeTierDays} day(s) at 20 uncached clips/day free tier, or instant with a billed key)`
         : "")
   );
+
+  const missing = candidates.filter((c) => !existingKeys.has(c.cacheKey));
 
   if (options.dryRun) {
     if (options.exportStaticDir) {
@@ -358,7 +172,7 @@ async function main() {
     }
     const preview = missing.slice(0, 10);
     if (preview.length > 0) {
-      console.log("Sample missing clips (pass --run to synthesize):");
+      console.log("Sample clips (pass --run to synthesize into tts_audio_cache):");
       for (const clip of preview) {
         console.log(`  - [${clip.dialectId}/${clip.source}] ${clip.label}: ${clip.textArabic}`);
       }
