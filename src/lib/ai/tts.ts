@@ -29,7 +29,10 @@ function normalizeLoggedTtsModel(raw?: string | null): AllowedGeminiModel {
 export const TTS_VOICES = {
   shami: "Kore",
   algerian: "Puck",
-} as const;
+  german: "Charon",
+  bulgarian: "Aoede",
+  lithuanian: "Leda",
+} as const satisfies Record<TrackId, string>;
 
 export const ALLOWED_TTS_VOICES = new Set([
   "Kore",
@@ -540,20 +543,25 @@ async function synthesizeUncachedTts(params: {
       voiceName: params.voiceName,
     });
 
-    await db
-      .insert(schema.ttsAudioCache)
-      .values({
-        cacheKey: params.cacheKey,
-        dialectId: params.dialectId,
-        textArabic: params.cleaned,
-        voiceName: params.voiceName,
-        modelUsed: ALLOWED_GEMINI_MODELS.LIVE,
-        mimeType: live.mimeType,
-        audioBase64: live.audioBase64,
-        byteLength: live.audioBuffer.byteLength,
-        hits: 0,
-      })
-      .onConflictDoNothing({ target: schema.ttsAudioCache.cacheKey });
+    try {
+      await db
+        .insert(schema.ttsAudioCache)
+        .values({
+          cacheKey: params.cacheKey,
+          dialectId: params.dialectId,
+          textArabic: params.cleaned,
+          voiceName: params.voiceName,
+          modelUsed: ALLOWED_GEMINI_MODELS.LIVE,
+          mimeType: live.mimeType,
+          audioBase64: live.audioBase64,
+          byteLength: live.audioBuffer.byteLength,
+          hits: 0,
+        })
+        .onConflictDoNothing({ target: schema.ttsAudioCache.cacheKey });
+    } catch (cacheErr) {
+      // Cache persistence is best-effort; do not discard valid live-synthesized audio.
+      console.warn("ttsAudioCache live-fallback insert failed:", cacheErr);
+    }
 
     await logAiUsage({
       userId: params.userId,
