@@ -1,9 +1,11 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { GERMAN_LEXEMES } from "../src/data/german/lexemes";
 import { BULGARIAN_LEXEMES } from "../src/data/bulgarian/lexemes";
 import { LITHUANIAN_LEXEMES } from "../src/data/lithuanian/lexemes";
 import { UNIT00_PREVIEW_DATA } from "../src/data/unit00-preview";
-import { getScriptBootcampForTrack } from "../src/data/script-bootcamps";
+import { getScriptBootcamp, getScriptBootcampForTrack } from "../src/data/script-bootcamps";
 import { isExerciseKindSupported } from "../src/lib/engine/exercise-generator";
 import { bulgarianPack, stripBulgarianStress, transliterateBulgarian } from "../src/lib/languages/bulgarian";
 import { germanPack, matchGermanInput } from "../src/lib/languages/german";
@@ -245,6 +247,104 @@ describe("Optional non-Latin script bootcamps", () => {
     expect(getScriptBootcampForTrack("lithuanian")).toBeNull();
     expect(getScriptBootcampForTrack("future-lang", "latin")).toBeNull();
     expect(getScriptBootcampForTrack("future-lang", "arabic")?.key).toBe("arabic");
+  });
+
+  it("covers all 30/30 Bulgarian Cyrillic letters including И and uses canonical 2009 transliteration", () => {
+    const bg = getScriptBootcamp("cyrillic");
+    expect(bg).not.toBeNull();
+    expect(bg?.translitLabel).toBe("Translit");
+
+    const allCards = bg!.modules.flatMap((m) => m.cards);
+    const letterGlyphs = new Set(
+      allCards
+        .filter((c) => /^[А-Я] [а-я]$/.test(c.glyph))
+        .map((c) => c.glyph[0])
+    );
+
+    const expectedBulgarianAlphabet = Array.from("АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЬЮЯ");
+    expect(expectedBulgarianAlphabet).toHaveLength(30);
+    for (const letter of expectedBulgarianAlphabet) {
+      expect(letterGlyphs.has(letter), `Missing Bulgarian letter ${letter}`).toBe(true);
+    }
+    expect(letterGlyphs.size).toBe(30);
+
+    const serialized = JSON.stringify(bg);
+    expect(serialized).not.toContain("shufyor");
+    const shaCard = allCards.find((c) => c.id === "bg-sh");
+    expect(shaCard?.exampleTr).toBe("shofyor");
+  });
+
+  it("covers Arabic core letters, 14 sun + 14 moon letters, and special glyph notes", () => {
+    const ar = getScriptBootcamp("arabic");
+    expect(ar).not.toBeNull();
+    expect(ar?.translitLabel).toBe("Arabizi");
+
+    const allCards = ar!.modules.flatMap((m) => m.cards);
+    const sunGlyphs = allCards
+      .filter((c) => c.isSunLetter)
+      .flatMap((c) => c.glyph.trim().split(/\s+/));
+    expect(sunGlyphs).toHaveLength(14);
+
+    const moonCard = allCards.find((c) => c.id === "ar-moon-contrast");
+    expect(moonCard).toBeDefined();
+    expect(moonCard!.glyph.trim().split(/\s+/)).toHaveLength(14);
+
+    const allGlyphText = allCards.map((c) => c.glyph).join(" ");
+    for (const special of ["ة", "ى", "لا", "ء", "أ", "إ", "آ", "ً"]) {
+      expect(allGlyphText, `Missing Arabic special glyph note for ${special}`).toContain(special);
+    }
+
+    const zayCard = allCards.find((c) => c.id === "ar-nc-zay");
+    expect(zayCard?.exampleEn).toMatch(/Darja/i);
+  });
+
+  it("has zero empty transliterations/glosses or blank ttsText across all bootcamps", () => {
+    for (const key of ["arabic", "cyrillic"] as const) {
+      const bootcamp = getScriptBootcamp(key);
+      expect(bootcamp).not.toBeNull();
+
+      for (const mod of bootcamp!.modules) {
+        for (const card of mod.cards) {
+          expect(card.name.trim().length, `${card.id} name`).toBeGreaterThan(0);
+          expect(card.sound.trim().length, `${card.id} sound`).toBeGreaterThan(0);
+          if (card.translit !== undefined) {
+            expect(card.translit.trim().length, `${card.id} translit`).toBeGreaterThan(0);
+          }
+          if (card.example !== undefined) {
+            expect(card.example.trim().length, `${card.id} example`).toBeGreaterThan(0);
+            expect((card.exampleTr ?? "").trim().length, `${card.id} exampleTr`).toBeGreaterThan(0);
+            expect((card.exampleEn ?? "").trim().length, `${card.id} exampleEn`).toBeGreaterThan(0);
+          }
+          if (card.ttsText !== undefined) {
+            expect(card.ttsText.trim().length, `${card.id} ttsText`).toBeGreaterThan(0);
+          }
+        }
+        for (const quiz of mod.quiz ?? []) {
+          expect(quiz.prompt.trim().length, `${quiz.id} prompt`).toBeGreaterThan(0);
+          expect(quiz.explanation.trim().length, `${quiz.id} explanation`).toBeGreaterThan(0);
+          expect(quiz.options.length, `${quiz.id} options`).toBeGreaterThanOrEqual(2);
+          expect(quiz.answerIndex).toBeGreaterThanOrEqual(0);
+          expect(quiz.answerIndex).toBeLessThan(quiz.options.length);
+          if (quiz.ttsText !== undefined) {
+            expect(quiz.ttsText.trim().length, `${quiz.id} ttsText`).toBeGreaterThan(0);
+          }
+        }
+      }
+    }
+  });
+
+  it("keeps ScriptBootcampModal free of undefined CSS vars, raw Tailwind hues, and font-mono", () => {
+    const source = readFileSync(
+      resolve(__dirname, "../src/components/ScriptBootcampModal.tsx"),
+      "utf8"
+    );
+    expect(source).not.toContain("--text-muted");
+    expect(source).not.toMatch(/\b(?:emerald|rose)-[0-9]+/);
+    expect(source).not.toContain("font-mono");
+    expect(source).not.toContain("Latin/Arabizi");
+    expect(source).toContain("createPortal");
+    expect(source).toContain("useFocusTrap");
+    expect(source).toContain("useSheetDragDismiss");
   });
 });
 
