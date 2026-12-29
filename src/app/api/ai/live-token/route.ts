@@ -10,11 +10,20 @@ import {
 } from "@/lib/ai/byok";
 import { getTrackMeta, resolveTrackId, trackIdSchema } from "@/lib/languages/registry";
 import { createLiveVoiceToken } from "@/lib/ai/gemini";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function GET(req: Request) {
   try {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    const rl = checkRateLimit(`ai:live-token:${user.id}`, { max: 20, windowMs: 60_000 });
+    if (!rl.ok) {
+      return NextResponse.json(
+        { error: "Too many voice call requests. Please wait a moment.", code: "RATE_LIMITED" },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
 
     const { searchParams } = new URL(req.url);
     const prefs = await ensureUserPreferences(user.id);
@@ -88,6 +97,14 @@ export async function POST(req: Request) {
   try {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    const rl = checkRateLimit(`ai:live-token:${user.id}`, { max: 20, windowMs: 60_000 });
+    if (!rl.ok) {
+      return NextResponse.json(
+        { error: "Too many voice call requests. Please wait a moment.", code: "RATE_LIMITED" },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
 
     const body = await req.json().catch(() => null);
     if (body === null || typeof body !== "object") {
@@ -169,7 +186,7 @@ export async function POST(req: Request) {
             )
           )
           .orderBy(desc(schema.userFsrsCards.stability), asc(schema.lexemes.id))
-          .limit(45),
+          .limit(30),
         db
           .select({ count: sql<number>`count(*)::int` })
           .from(schema.userFsrsCards)
@@ -213,10 +230,9 @@ export async function POST(req: Request) {
     const targetWordStrings = targetWords.map((w) =>
       w.tr ? `${w.ar} (${w.tr} = ${w.en})` : `${w.ar} (${w.en})`
     );
-    const knownWords = seenLexemeRows.map((row) => {
-      const tr = row.translit[0];
-      return tr ? `${row.ar} (${tr} = ${row.en})` : `${row.ar} (${row.en})`;
-    });
+    const knownWords = Array.from(
+      new Set(seenLexemeRows.map((row) => row.ar.trim()).filter(Boolean))
+    ).slice(0, 30);
 
     const trackMeta = getTrackMeta(dialectId);
     const defaultContext =

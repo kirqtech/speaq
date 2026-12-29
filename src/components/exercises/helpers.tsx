@@ -194,33 +194,22 @@ export function maskClozeVoweled(item: ExerciseItem): string | null {
   return masked ? out.join("") : null;
 }
 
-import { aiFetch } from "@/lib/ai/client";
+import {
+  claimWebSpeechSlot,
+  getActivePlayId,
+  isActivePlayOwner,
+  playTtsAudio,
+  releasePlaySlot,
+  stopAllAppAudio,
+} from "@/lib/audio/player";
 import {
   canUseWebSpeech,
-  classifyTtsFailure,
   notifyTtsFallbackOnce,
   speakWithWebSpeech,
   stopWebSpeech,
+  waitForSpeechVoices,
   type TtsFallbackReason,
 } from "@/lib/audio/web-speech";
-
-// Shared blob cache for audio cue playback across cards
-const audioCueCache = new Map<string, string>();
-let sharedAudioEl: HTMLAudioElement | null = null;
-let sharedStopCb: (() => void) | null = null;
-
-function stopSharedCue() {
-  if (sharedAudioEl) {
-    sharedAudioEl.pause();
-    sharedAudioEl.currentTime = 0;
-    sharedAudioEl = null;
-  }
-  stopWebSpeech();
-  if (sharedStopCb) {
-    sharedStopCb();
-    sharedStopCb = null;
-  }
-}
 
 export function useAudioCue(text: string | undefined, dialectId: TrackId): AudioCueController {
   const [status, setStatus] = useState<AudioCueController["status"]>("idle");
@@ -232,70 +221,137 @@ export function useAudioCue(text: string | undefined, dialectId: TrackId): Audio
   const playTokenRef = useRef(0);
   currentTextRef.current = normalizedText;
 
+  const stopSelfRef = useRef<() => void>(() => {
+    if (mountedRef.current) setStatus("idle");
+  });
+
   useEffect(() => {
     mountedRef.current = true;
-    setHasSpeechFallback(canUseWebSpeech());
+    const supported = canUseWebSpeech();
+    setHasSpeechFallback(supported);
+    if (supported) {
+      void waitForSpeechVoices(350);
+    }
     return () => {
       mountedRef.current = false;
       playTokenRef.current += 1;
-      stopSharedCue();
+      if (isActivePlayOwner(stopSelfRef.current)) {
+        stopAllAppAudio();
+      }
     };
   }, []);
 
   useEffect(() => {
     playTokenRef.current += 1;
-    stopSharedCue();
+    if (isActivePlayOwner(stopSelfRef.current)) {
+      stopAllAppAudio();
+    }
     setStatus("idle");
     setError(null);
   }, [normalizedText, dialectId]);
 
   const stop = useCallback(() => {
     playTokenRef.current += 1;
-    stopSharedCue();
-    if (mountedRef.current) setStatus("idle");
+    if (isActivePlayOwner(stopSelfRef.current)) {
+      stopAllAppAudio();
+    } else if (mountedRef.current) {
+      setStatus("idle");
+    }
   }, []);
 
-  const playSpeechFallback = useCallback(
-    (slow = false, reason?: TtsFallbackReason): boolean => {
+  const playSpeechFallbackInternal = useCallback(
+    async (slow = false, reason?: TtsFallbackReason, expectedToken?: number): Promise<boolean> => {
       const clean = currentTextRef.current;
       if (!clean || !canUseWebSpeech()) {
         return false;
       }
 
-      stopSharedCue();
-      const token = ++playTokenRef.current;
+      const token = expectedToken ?? ++playTokenRef.current;
+      if (expectedToken === undefined) {
+        stopAllAppAudio();
+      }
       const notice = reason ? notifyTtsFallbackOnce(reason) : null;
 
-      const { started } = speakWithWebSpeech({
+      const attemptSpeak = () =>
+        speakWithWebSpeech({
+          text: clean,
+          dialectId,
+          slow,
+          onStart: () => {
+            if (!mountedRef.current || playTokenRef.current !== token) {
+              stopWebSpeech();
+              return;
+            }
+            claimWebSpeechSlot(stopSelfRef.current);
+            setError(notice);
+            setStatus("playing");
+          },
+          onEnd: () => {
+            releasePlaySlot(stopSelfRef.current);
+            if (playTokenRef.current !== token) return;
+            if (mountedRef.current) setStatus("idle");
+          },
+          onError: () => {
+            releasePlaySlot(stopSelfRef.current);
+            if (playTokenRef.current !== token) return;
+            if (mountedRef.current) {
+              setError("Audio couldn't play on this device.");
+              setStatus("error");
+            }
+          },
+        });
+
+      let result = attemptSpeak();
+      if (!result.started && result.reason === "no-voice") {
+        await waitForSpeechVoices(350);
+        if (!mountedRef.current || playTokenRef.current !== token) {
+          return false;
+        }
+        result = attemptSpeak();
+      }
+      return result.started;
+    },
+    [dialectId]
+  );
+
+  const playSpeechFallback = useCallback(
+    (slow = false, reason?: TtsFallbackReason): boolean => {
+      const clean = currentTextRef.current;
+      if (!clean || !canUseWebSpeech()) return false;
+      stopAllAppAudio();
+      const token = ++playTokenRef.current;
+      const notice = reason ? notifyTtsFallbackOnce(reason) : null;
+      const { started, reason: wsReason } = speakWithWebSpeech({
         text: clean,
         dialectId,
         slow,
         onStart: () => {
-          sharedStopCb = () => {
-            if (mountedRef.current) setStatus("idle");
-          };
+          claimWebSpeechSlot(stopSelfRef.current);
           if (mountedRef.current) {
             setError(notice);
             setStatus("playing");
           }
         },
         onEnd: () => {
+          releasePlaySlot(stopSelfRef.current);
           if (playTokenRef.current !== token) return;
-          sharedStopCb = null;
           if (mountedRef.current) setStatus("idle");
         },
         onError: () => {
+          releasePlaySlot(stopSelfRef.current);
           if (playTokenRef.current !== token) return;
-          sharedStopCb = null;
           if (mountedRef.current) {
             setError("Audio couldn't play on this device.");
             setStatus("error");
           }
         },
       });
+      if (!started && wsReason === "no-voice") {
+        void playSpeechFallbackInternal(slow, reason, token);
+      }
       return started;
     },
-    [dialectId]
+    [dialectId, playSpeechFallbackInternal]
   );
 
   const play = useCallback(
@@ -305,106 +361,65 @@ export function useAudioCue(text: string | undefined, dialectId: TrackId): Audio
       currentTextRef.current = clean;
       const token = ++playTokenRef.current;
 
-      stopSharedCue();
       if (mountedRef.current) setError(null);
 
-      const cacheKey = `${dialectId}|${clean}`;
-      let url = audioCueCache.get(cacheKey);
-
-      try {
-        if (!url) {
+      const outcome = await playTtsAudio({
+        text: clean,
+        dialectId,
+        slow,
+        isMounted: () =>
+          mountedRef.current && currentTextRef.current === clean && playTokenRef.current === token,
+        onLoading: () => {
           if (mountedRef.current) setStatus("loading");
-          const res = await aiFetch("/api/ai/tts", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ textArabic: clean, dialectId }),
-          });
-          if (!mountedRef.current || currentTextRef.current !== clean || playTokenRef.current !== token) {
-            return;
-          }
-          if (!res.ok) {
-            const errData = (await res.json().catch(() => ({}))) as {
-              error?: string;
-              quotaBlocked?: boolean;
-            };
-            const reason = classifyTtsFailure(res.status, errData.quotaBlocked);
-            const fallbackStarted = playSpeechFallback(slow, reason);
-            if (!fallbackStarted && mountedRef.current) {
-              setError(errData.error ?? notifyTtsFallbackOnce(reason));
-              setStatus("error");
-            }
-            return;
-          }
-          const blob = await res.blob();
-          url = URL.createObjectURL(blob);
-          audioCueCache.set(cacheKey, url);
-          if (!mountedRef.current || currentTextRef.current !== clean || playTokenRef.current !== token) {
-            return;
-          }
-        }
-
-        if (!mountedRef.current || currentTextRef.current !== clean || playTokenRef.current !== token) {
-          return;
-        }
-
-        const audio = new Audio(url);
-        audio.playbackRate = slow ? 0.78 : 1.0;
-        audio.preservesPitch = true;
-        sharedAudioEl = audio;
-        sharedStopCb = () => {
+        },
+        onPlaying: () => {
+          if (mountedRef.current) setStatus("playing");
+        },
+        onEnded: () => {
           if (mountedRef.current) setStatus("idle");
-        };
-
-        audio.onended = () => {
-          if (sharedAudioEl === audio) {
-            sharedAudioEl = null;
-            sharedStopCb = null;
-          }
-          if (mountedRef.current) setStatus("idle");
-        };
-        audio.onerror = () => {
-          if (sharedAudioEl === audio) {
-            sharedAudioEl = null;
-            sharedStopCb = null;
-          }
-          const fallbackStarted = playSpeechFallback(slow, "error");
-          if (!fallbackStarted && mountedRef.current) {
-            setError("Audio is unavailable right now.");
-            setStatus("error");
-          }
-        };
-
-        await audio.play();
-        if (mountedRef.current && currentTextRef.current === clean && playTokenRef.current === token) {
-          setStatus("playing");
-        } else {
-          audio.pause();
-          audio.currentTime = 0;
-        }
-      } catch (err) {
-        if (!mountedRef.current || currentTextRef.current !== clean || playTokenRef.current !== token) {
-          return;
-        }
-        const isAutoplayBlock =
-          err instanceof DOMException && err.name === "NotAllowedError";
-        if (isAutoplayBlock) {
-          setStatus("blocked");
-          setError(null);
-        } else {
-          const fallbackStarted = playSpeechFallback(slow, "error");
-          if (!fallbackStarted) {
-            if (isAutoPlay) {
-              setStatus("blocked");
-              setError(null);
-            } else {
-              setStatus("error");
+        },
+        onStop: stopSelfRef.current,
+        onAudioError: () => {
+          void playSpeechFallbackInternal(slow, "error", token).then((started) => {
+            if (!started && mountedRef.current && playTokenRef.current === token) {
               setError("Audio is unavailable right now.");
+              setStatus("error");
             }
+          });
+        },
+      });
+
+      if (outcome.status === "stale" || playTokenRef.current !== token) {
+        return;
+      }
+
+      if (outcome.status === "fallback") {
+        if (outcome.autoplayBlocked) {
+          if (mountedRef.current) {
+            setStatus("blocked");
+            setError(null);
+          }
+          return;
+        }
+        const activeIdBefore = getActivePlayId();
+        const fallbackStarted = await playSpeechFallbackInternal(slow, outcome.reason, token);
+        if (
+          !fallbackStarted &&
+          mountedRef.current &&
+          playTokenRef.current === token &&
+          getActivePlayId() === activeIdBefore
+        ) {
+          if (isAutoPlay) {
+            setStatus("blocked");
+            setError(null);
+          } else {
+            setError(outcome.serverError ?? notifyTtsFallbackOnce(outcome.reason));
+            setStatus("error");
           }
         }
       }
     },
-    [dialectId, playSpeechFallback]
+    [dialectId, playSpeechFallbackInternal]
   );
 
   return { status, error, hasSpeechFallback, play, playSpeechFallback, stop };

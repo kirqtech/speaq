@@ -30,7 +30,16 @@ import {
   X,
 } from "lucide-react";
 import type { VoiceScorecard } from "@/db/schema";
-import { aiFetch, getStoredByokKey } from "@/lib/ai/client";
+import { BYOK_CHANGED_EVENT, aiFetch, getStoredByokKey } from "@/lib/ai/client";
+import {
+  INITIAL_JITTER_LOOKAHEAD_SEC,
+  computeFloat32Rms,
+  createSilenceVadState,
+  evaluateSilenceVad,
+  parsePcmRate,
+  resampleTo16k,
+} from "@/lib/audio/live-dsp";
+import { stopAllAppAudio } from "@/lib/audio/player";
 import { friendlyErrorTag } from "@/lib/copy";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
@@ -263,28 +272,7 @@ class PcmCaptureProcessor extends AudioWorkletProcessor {
 registerProcessor("pcm-capture-processor", PcmCaptureProcessor);
 `;
 
-function downsampleTo16k(input: Float32Array, sourceRate: number): Float32Array {
-  if (sourceRate <= 16000 || input.length === 0) return input;
-  const ratio = sourceRate / 16000;
-  const outLength = Math.max(1, Math.round(input.length / ratio));
-  const out = new Float32Array(outLength);
-  let offsetResult = 0;
-  let offsetBuffer = 0;
-  while (offsetResult < outLength) {
-    const nextOffsetBuffer = Math.min(input.length, Math.round((offsetResult + 1) * ratio));
-    let accum = 0;
-    let count = 0;
-    for (let i = offsetBuffer; i < nextOffsetBuffer; i += 1) {
-      accum += input[i]!;
-      count += 1;
-    }
-    out[offsetResult] =
-      count > 0 ? accum / count : input[Math.min(offsetBuffer, input.length - 1)]!;
-    offsetResult += 1;
-    offsetBuffer = nextOffsetBuffer;
-  }
-  return out;
-}
+// Audio resampling & silence VAD helpers live in @/lib/audio/live-dsp.
 
 function floatToPcm16Base64(float32: Float32Array): string {
   const buf = new ArrayBuffer(float32.length * 2);
@@ -956,6 +944,8 @@ export function LiveVoicePanel({
   const [keyStatus, setKeyStatus] = useState<"checking" | "ready" | "missing">("checking");
   const [elapsedSec, setElapsedSec] = useState(0);
   const [activeSpeaker, setActiveSpeaker] = useState<"idle" | "you" | "partner">("idle");
+  const [audioSuspended, setAudioSuspended] = useState(false);
+  const [isReconnecting, setIsReconnecting] = useState(false);
   const [targetStripOpen, setTargetStripOpen] = useState(false);
   const [isMobileViewport, setIsMobileViewport] = useState(false);
 
@@ -988,10 +978,29 @@ export function LiveVoicePanel({
   const connectGenRef = useRef(0);
   const lineIdRef = useRef(1);
   const sawOutputTranscriptionInTurnRef = useRef(false);
+  const partnerTurnHadProvisionalTextRef = useRef(false);
   const callStartMsRef = useRef(0);
   const callTimerRef = useRef<number | null>(null);
   const transcriptRef = useRef<TranscriptLine[]>([]);
   const callMetaRef = useRef<CallMetadata | null>(null);
+  const finalizedLineCacheRef = useRef<
+    Map<string, { cleanText: string; latinLine: string | null }>
+  >(new Map());
+  const clientSessionIdRef = useRef<string | null>(null);
+  const resumptionHandleRef = useRef<string | null>(null);
+  const expiresAtMsRef = useRef<number | null>(null);
+  const reconnectAttemptsRef = useRef(0);
+  const goAwaySeenRef = useRef(false);
+  const activeTokenPayloadRef = useRef<{
+    dialectId: TrackId;
+    unitId?: string;
+    scenarioSlug?: string;
+    scenarioContext?: string;
+    mode: CallMode;
+    pace: PaceMode;
+    registerMode: RegisterMode;
+  } | null>(null);
+  const vadStateRef = useRef(createSilenceVadState());
   const lastDebriefInputRef = useRef<{
     meta: CallMetadata;
     durationSec: number;
@@ -1010,6 +1019,7 @@ export function LiveVoicePanel({
   const outAnalyserRef = useRef<AnalyserNode | null>(null);
   const outGainRef = useRef<GainNode | null>(null);
   const outDestRef = useRef<MediaStreamAudioDestinationNode | null>(null);
+  const batchGainRef = useRef<GainNode | null>(null);
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const connectedDirectFallbackRef = useRef(false);
   const workletNodeRef = useRef<AudioNode | null>(null);
@@ -1080,67 +1090,143 @@ export function LiveVoicePanel({
   }, []);
 
   const clearPlaybackQueue = useCallback(() => {
-    for (const src of activeSourcesRef.current) {
-      safeTeardown(() => {
-        src.onended = null;
-        src.stop();
-      });
-    }
-    activeSourcesRef.current.clear();
-    nextPlayTimeRef.current = ctxOutRef.current?.currentTime ?? 0;
-  }, []);
-
-  const applySpeakerRoute = useCallback(async (wantSpeaker: boolean) => {
     const outCtx = ctxOutRef.current;
-    const gainNode = outGainRef.current;
-    const audioEl = audioElRef.current;
-    let routedExplicitSink = false;
+    const batchGain = batchGainRef.current;
+    batchGainRef.current = null;
+    const sources = Array.from(activeSourcesRef.current);
+    activeSourcesRef.current.clear();
 
-    if (
-      audioEl &&
-      typeof HTMLMediaElement !== "undefined" &&
-      "setSinkId" in HTMLMediaElement.prototype &&
-      typeof audioEl.setSinkId === "function"
-    ) {
-      try {
-        let targetSinkId = "";
-        if (navigator.mediaDevices?.enumerateDevices) {
-          const devices = await navigator.mediaDevices.enumerateDevices();
-          const outputs = devices.filter((d) => d.kind === "audiooutput");
-          if (wantSpeaker) {
-            const speakerDev = outputs.find(
-              (d) =>
-                /speaker|loudspeaker|main/i.test(d.label) &&
-                !/earpiece|receiver|handset|bluetooth/i.test(d.label)
-            );
-            targetSinkId = speakerDev?.deviceId ?? "";
-            if (speakerDev) routedExplicitSink = true;
-          } else {
-            const earpieceDev = outputs.find((d) =>
-              /earpiece|receiver|handset|phone/i.test(d.label)
-            );
-            if (earpieceDev) {
-              targetSinkId = earpieceDev.deviceId;
-              routedExplicitSink = true;
-            }
-          }
-        }
-        await audioEl.setSinkId(targetSinkId);
-      } catch {
-        // Sink selection may be blocked or unsupported on this OS/browser.
+    if (outCtx && batchGain && sources.length > 0) {
+      const now = outCtx.currentTime;
+      const stopAt = now + 0.006;
+      safeTeardown(() => {
+        batchGain.gain.cancelScheduledValues(now);
+        batchGain.gain.setValueAtTime(Math.max(0.0001, batchGain.gain.value), now);
+        batchGain.gain.linearRampToValueAtTime(0.0001, now + 0.005);
+      });
+      for (const src of sources) {
+        safeTeardown(() => {
+          src.onended = () => {
+            safeTeardown(() => batchGain.disconnect());
+          };
+          src.stop(stopAt);
+        });
+      }
+    } else {
+      for (const src of sources) {
+        safeTeardown(() => {
+          src.onended = null;
+          src.stop();
+        });
+      }
+      if (batchGain) {
+        safeTeardown(() => batchGain.disconnect());
       }
     }
+    nextPlayTimeRef.current = outCtx?.currentTime ?? 0;
+  }, []);
 
-    if (gainNode && outCtx) {
-      const targetGain = wantSpeaker ? 1.0 : routedExplicitSink ? 1.0 : 0.28;
+  const disconnectAudioElRoute = useCallback(() => {
+    const gainNode = outGainRef.current;
+    const dest = outDestRef.current;
+    const audioEl = audioElRef.current;
+    if (gainNode && dest) {
+      safeTeardown(() => gainNode.disconnect(dest));
+    }
+    outDestRef.current = null;
+    if (audioEl) {
       safeTeardown(() => {
-        gainNode.gain.setTargetAtTime(targetGain, outCtx.currentTime, 0.03);
+        audioEl.pause();
+        audioEl.srcObject = null;
       });
     }
-    if (audioEl) {
-      audioEl.volume = wantSpeaker ? 1.0 : routedExplicitSink ? 1.0 : 0.45;
-    }
   }, []);
+
+  const connectDirectDestination = useCallback(() => {
+    const outCtx = ctxOutRef.current;
+    const gainNode = outGainRef.current;
+    if (!outCtx || !gainNode) return;
+    // Always disconnect outDest first so partner audio is never doubled.
+    disconnectAudioElRoute();
+    if (!connectedDirectFallbackRef.current) {
+      connectedDirectFallbackRef.current = true;
+      safeTeardown(() => gainNode.connect(outCtx.destination));
+    }
+  }, [disconnectAudioElRoute]);
+
+  const applySpeakerRoute = useCallback(
+    async (wantSpeaker: boolean) => {
+      const outCtx = ctxOutRef.current;
+      const gainNode = outGainRef.current;
+      const audioEl = audioElRef.current;
+      let routedExplicitSink = false;
+
+      if (
+        audioEl &&
+        outCtx &&
+        gainNode &&
+        supportsSetSinkId() &&
+        typeof audioEl.setSinkId === "function"
+      ) {
+        try {
+          let targetSinkId = "";
+          if (navigator.mediaDevices?.enumerateDevices) {
+            const devices = await navigator.mediaDevices.enumerateDevices();
+            const outputs = devices.filter((d) => d.kind === "audiooutput");
+            if (!wantSpeaker) {
+              const earpieceDev = outputs.find((d) =>
+                /earpiece|receiver|handset|phone/i.test(d.label)
+              );
+              if (earpieceDev) {
+                targetSinkId = earpieceDev.deviceId;
+                routedExplicitSink = true;
+              }
+            }
+          }
+
+          if (routedExplicitSink && typeof outCtx.createMediaStreamDestination === "function") {
+            if (connectedDirectFallbackRef.current) {
+              safeTeardown(() => gainNode.disconnect(outCtx.destination));
+              connectedDirectFallbackRef.current = false;
+            }
+            let dest = outDestRef.current;
+            if (!dest) {
+              dest = outCtx.createMediaStreamDestination();
+              outDestRef.current = dest;
+              gainNode.connect(dest);
+            }
+            audioEl.srcObject = dest.stream;
+            audioEl.muted = false;
+            audioEl.volume = 1.0;
+            await audioEl.setSinkId(targetSinkId);
+            await audioEl.play();
+            if (audioEl.paused) {
+              throw new Error("Audio element stayed paused after play()");
+            }
+          } else {
+            await audioEl.setSinkId("");
+            connectDirectDestination();
+          }
+        } catch {
+          routedExplicitSink = false;
+          connectDirectDestination();
+        }
+      } else {
+        connectDirectDestination();
+      }
+
+      if (gainNode && outCtx) {
+        const targetGain = wantSpeaker ? 1.0 : routedExplicitSink ? 1.0 : 0.28;
+        safeTeardown(() => {
+          gainNode.gain.setTargetAtTime(targetGain, outCtx.currentTime, 0.03);
+        });
+      }
+      if (audioEl) {
+        audioEl.volume = wantSpeaker ? 1.0 : routedExplicitSink ? 1.0 : 0.45;
+      }
+    },
+    [connectDirectDestination]
+  );
 
   const toggleSpeaker = useCallback(() => {
     setSpeakerOn((prev) => {
@@ -1150,6 +1236,20 @@ export function LiveVoicePanel({
       return next;
     });
   }, [applySpeakerRoute]);
+
+  const toggleMute = useCallback(() => {
+    setMuted((prev) => {
+      const next = !prev;
+      mutedRef.current = next;
+      if (next) {
+        vadStateRef.current = createSilenceVadState();
+        safeTeardown(() => {
+          sessionRef.current?.sendRealtimeInput?.({ audioStreamEnd: true });
+        });
+      }
+      return next;
+    });
+  }, []);
 
   const toggleTranslit = useCallback(() => {
     setTranslitOn((prev) => {
@@ -1187,18 +1287,21 @@ export function LiveVoicePanel({
     inAnalyserRef.current = null;
     safeTeardown(() => outAnalyserRef.current?.disconnect());
     outAnalyserRef.current = null;
+    safeTeardown(() => batchGainRef.current?.disconnect());
+    batchGainRef.current = null;
+    disconnectAudioElRoute();
     safeTeardown(() => outGainRef.current?.disconnect());
     outGainRef.current = null;
-    outDestRef.current = null;
     connectedDirectFallbackRef.current = false;
-    safeTeardown(() => {
-      const el = audioElRef.current;
-      if (el) {
-        el.pause();
-        el.srcObject = null;
-      }
-    });
     setAudioSessionType("auto");
+    setAudioSuspended(false);
+    setIsReconnecting(false);
+    resumptionHandleRef.current = null;
+    expiresAtMsRef.current = null;
+    reconnectAttemptsRef.current = 0;
+    goAwaySeenRef.current = false;
+    activeTokenPayloadRef.current = null;
+    vadStateRef.current = createSilenceVadState();
     if (workletUrlRef.current) {
       URL.revokeObjectURL(workletUrlRef.current);
       workletUrlRef.current = null;
@@ -1218,7 +1321,7 @@ export function LiveVoicePanel({
     ctxOutRef.current = null;
     nextPlayTimeRef.current = 0;
     setActiveSpeaker("idle");
-  }, [clearPlaybackQueue, stopMeterLoop]);
+  }, [clearPlaybackQueue, disconnectAudioElRoute, stopMeterLoop]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -1274,31 +1377,76 @@ export function LiveVoicePanel({
     return () => controller.abort();
   }, [dialectId, activeUnit?.id, seenWordsProp, unitProgressProp]);
 
+  const resumeAudioContexts = useCallback(async () => {
+    const inCtx = ctxInRef.current;
+    const outCtx = ctxOutRef.current;
+    const tasks: Array<Promise<unknown>> = [];
+    if (inCtx && inCtx.state !== "running") {
+      tasks.push(inCtx.resume().catch(() => undefined));
+    }
+    if (outCtx && outCtx.state !== "running") {
+      tasks.push(outCtx.resume().catch(() => undefined));
+    }
+    if (tasks.length > 0) {
+      await Promise.all(tasks);
+    }
+    const stillSuspended =
+      (ctxInRef.current !== null && ctxInRef.current.state !== "running") ||
+      (ctxOutRef.current !== null && ctxOutRef.current.state !== "running");
+    if (mountedRef.current) {
+      setAudioSuspended(stillSuspended);
+    }
+  }, []);
+
   useEffect(() => {
-    if (phase !== "active" || typeof navigator === "undefined") return;
-    if (!navigator.wakeLock?.request) return;
+    if (phase !== "active" && phase !== "connecting") return;
     let cancelled = false;
-    navigator.wakeLock
-      .request("screen")
-      .then((sentinel) => {
-        if (cancelled) {
-          void sentinel.release?.().catch(() => undefined);
-          return;
-        }
-        wakeLockRef.current = sentinel;
-      })
-      .catch(() => {
-        // Wake lock may be denied on low-battery or unsupported browsers.
-      });
+
+    const acquireWakeLock = () => {
+      if (typeof navigator === "undefined" || !navigator.wakeLock?.request) return;
+      if (wakeLockRef.current) return;
+      navigator.wakeLock
+        .request("screen")
+        .then((sentinel) => {
+          if (cancelled || phaseRef.current !== "active") {
+            void sentinel.release?.().catch(() => undefined);
+            return;
+          }
+          wakeLockRef.current = sentinel;
+        })
+        .catch(() => {
+          // Wake lock may be denied on low-battery or unsupported browsers.
+        });
+    };
+
+    if (phase === "active") {
+      acquireWakeLock();
+    }
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible" && phaseRef.current === "active") {
+        acquireWakeLock();
+        void resumeAudioContexts();
+      }
+    };
+
+    const onPageHide = () => {
+      teardownMedia();
+    };
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", onPageHide);
     return () => {
       cancelled = true;
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pagehide", onPageHide);
       if (wakeLockRef.current) {
         const wl = wakeLockRef.current;
         wakeLockRef.current = null;
         void wl.release?.().catch(() => undefined);
       }
     };
-  }, [phase]);
+  }, [phase, resumeAudioContexts, teardownMedia]);
 
   const grantVoiceOverride = useCallback(() => {
     setVoiceOverride(true);
@@ -1374,12 +1522,17 @@ export function LiveVoicePanel({
     const onStorage = () => {
       void checkKeyReadiness();
     };
+    const onByokChanged = () => {
+      void checkKeyReadiness();
+    };
     window.addEventListener("focus", onFocus);
     window.addEventListener("storage", onStorage);
+    window.addEventListener(BYOK_CHANGED_EVENT, onByokChanged);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("storage", onStorage);
+      window.removeEventListener(BYOK_CHANGED_EVENT, onByokChanged);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [checkKeyReadiness]);
@@ -1446,6 +1599,9 @@ export function LiveVoicePanel({
       debriefAbortRef.current = null;
       teardownMedia();
       sawOutputTranscriptionInTurnRef.current = false;
+      partnerTurnHadProvisionalTextRef.current = false;
+      finalizedLineCacheRef.current.clear();
+      clientSessionIdRef.current = null;
       transcriptRef.current = [];
       callMetaRef.current = null;
       lastDebriefInputRef.current = null;
@@ -1560,7 +1716,12 @@ export function LiveVoicePanel({
   }, [stopMeterLoop]);
 
   const appendTranscriptChunk = useCallback(
-    (speaker: "you" | "partner", chunk: string, finished?: boolean) => {
+    (
+      speaker: "you" | "partner",
+      chunk: string,
+      finished?: boolean,
+      replaceActive = false
+    ) => {
       if (!chunk) return;
       const trackId = prevDialectRef.current;
       const isUser = speaker === "you";
@@ -1568,7 +1729,9 @@ export function LiveVoicePanel({
       const last = prev[prev.length - 1];
       let next: TranscriptLine[];
       if (last && last.speaker === speaker && last.active) {
-        const rawText = joinTranscriptChunk(last.rawText ?? last.text, chunk);
+        const rawText = replaceActive
+          ? chunk
+          : joinTranscriptChunk(last.rawText ?? last.text, chunk);
         const text = sanitizeLiveTranscriptText(rawText, {
           trackId,
           streaming: !finished,
@@ -1635,7 +1798,7 @@ export function LiveVoicePanel({
     setTranscript(next);
   }, []);
 
-  const playPcmChunk = useCallback((b64: string) => {
+  const playPcmChunk = useCallback((b64: string, mimeType?: string) => {
     const outCtx = ctxOutRef.current;
     if (!outCtx) return;
     if (outCtx.state === "suspended") {
@@ -1643,20 +1806,29 @@ export function LiveVoicePanel({
     }
     const floats = base64Pcm16ToFloat32(b64);
     if (!floats.length) return;
-    const buffer = outCtx.createBuffer(1, floats.length, 24000);
+    const sampleRate = parsePcmRate(mimeType);
+    const buffer = outCtx.createBuffer(1, floats.length, sampleRate);
     buffer.copyToChannel(floats as Float32Array<ArrayBuffer>, 0);
     const src = outCtx.createBufferSource();
     src.buffer = buffer;
-    if (outAnalyserRef.current) {
-      src.connect(outAnalyserRef.current);
-    } else {
-      src.connect(outCtx.destination);
+
+    let batchGain = batchGainRef.current;
+    if (!batchGain) {
+      batchGain = outCtx.createGain();
+      batchGain.gain.value = 1.0;
+      batchGain.connect(outAnalyserRef.current ?? outCtx.destination);
+      batchGainRef.current = batchGain;
     }
+    src.connect(batchGain);
+
     activeSourcesRef.current.add(src);
     src.onended = () => {
       activeSourcesRef.current.delete(src);
     };
-    const startAt = Math.max(outCtx.currentTime, nextPlayTimeRef.current);
+    const isQueueEmpty = nextPlayTimeRef.current <= outCtx.currentTime;
+    const startAt = isQueueEmpty
+      ? outCtx.currentTime + INITIAL_JITTER_LOOKAHEAD_SEC
+      : nextPlayTimeRef.current;
     src.start(startAt);
     nextPlayTimeRef.current = startAt + buffer.duration;
   }, []);
@@ -1716,6 +1888,9 @@ export function LiveVoicePanel({
           headers: { "Content-Type": "application/json" },
           signal: controller.signal,
           body: JSON.stringify({
+            ...(clientSessionIdRef.current
+              ? { clientSessionId: clientSessionIdRef.current }
+              : {}),
             dialectId: input.meta.dialectId,
             unitId: input.meta.unitId ?? null,
             scenarioSlug: input.meta.scenarioSlug ?? null,
@@ -1747,18 +1922,42 @@ export function LiveVoicePanel({
         ) {
           return;
         }
-        if (!res.ok || !data.scorecard) {
+        // Always render data.scorecard when present (including degraded 429/403 responses)
+        // and refresh history so saved sessions appear immediately.
+        if (data.scorecard) {
+          setDebrief({
+            loading: false,
+            error: null,
+            notice:
+              data.notice ??
+              (!res.ok
+                ? (data.error ??
+                  "Saved your call with a basic score — detailed AI coaching was unavailable.")
+                : null),
+            quotaBlocked: Boolean(data.quotaBlocked || res.status === 429),
+            configError: Boolean(data.configError || res.status === 403),
+            shortCall: false,
+            sessionId: data.sessionId ?? null,
+            scorecard: data.scorecard,
+            durationSec: input.durationSec,
+            scenarioTitle: input.meta.scenarioTitle,
+            dialectId: input.meta.dialectId,
+          });
+          void loadHistory(input.meta.dialectId);
+          return;
+        }
+
+        if (!res.ok) {
           const isQuota = Boolean(data.quotaBlocked || res.status === 429);
           setDebrief({
             loading: false,
             error: isQuota
               ? null
               : (data.notice ?? data.error ?? "Could not generate debrief scorecard."),
-            notice:
-              isQuota
-                ? (data.notice ??
-                  "Daily debrief summaries are paused for today — your call stays available to replay and try again anytime.")
-                : (data.notice ?? null),
+            notice: isQuota
+              ? (data.notice ??
+                "Daily debrief summaries are paused for today — your call stays available to replay and try again anytime.")
+              : (data.notice ?? null),
             quotaBlocked: isQuota,
             configError: Boolean(data.configError),
             shortCall: false,
@@ -1779,7 +1978,7 @@ export function LiveVoicePanel({
           configError: Boolean(data.configError),
           shortCall: false,
           sessionId: data.sessionId ?? null,
-          scorecard: data.scorecard,
+          scorecard: null,
           durationSec: input.durationSec,
           scenarioTitle: input.meta.scenarioTitle,
           dialectId: input.meta.dialectId,
@@ -1842,6 +2041,7 @@ export function LiveVoicePanel({
   }, [dialectId, elapsedSec, runDebrief, teardownMedia]);
 
   const startLive = async () => {
+    stopAllAppAudio();
     debriefReqIdRef.current += 1;
     debriefAbortRef.current?.abort();
     debriefAbortRef.current = null;
@@ -1852,18 +2052,34 @@ export function LiveVoicePanel({
     setError(null);
     setErrorIsKeyIssue(false);
     setMuted(false);
+    mutedRef.current = false;
+    setAudioSuspended(false);
+    setIsReconnecting(false);
     setElapsedSec(0);
     setDebrief(null);
     setTargetStripOpen(false);
     setRescueOpen(false);
     setRescueDismissed(false);
     sawOutputTranscriptionInTurnRef.current = false;
+    partnerTurnHadProvisionalTextRef.current = false;
+    finalizedLineCacheRef.current.clear();
+    resumptionHandleRef.current = null;
+    expiresAtMsRef.current = null;
+    reconnectAttemptsRef.current = 0;
+    goAwaySeenRef.current = false;
+    vadStateRef.current = createSilenceVadState();
+    clientSessionIdRef.current =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `vs_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
     transcriptRef.current = [];
     setTranscript([]);
     setPhase("connecting");
 
-    // Synchronously unlock AudioContexts + hidden <audio> element inside the user click
-    // gesture before ANY await so iOS Safari / PWA standalone never blocks playback.
+    // Synchronously unlock AudioContexts inside the user click gesture before ANY await
+    // so iOS Safari / PWA standalone never blocks playback.
+    // Route outGain directly to outCtx.destination unless supportsSetSinkId() is true
+    // and explicit sink switching is requested (eliminates silent partner audio & doubled echo).
     let outCtx: AudioContext | null = null;
     let inCtx: AudioContext | null = null;
     try {
@@ -1879,48 +2095,23 @@ export function LiveVoicePanel({
       outAnalyser.connect(outGain);
       outAnalyserRef.current = outAnalyser;
       outGainRef.current = outGain;
-      connectedDirectFallbackRef.current = false;
-
-      const audioEl = audioElRef.current;
-      let routedViaAudioEl = false;
-      if (audioEl && typeof outCtx.createMediaStreamDestination === "function") {
-        try {
-          const dest = outCtx.createMediaStreamDestination();
-          outDestRef.current = dest;
-          outGain.connect(dest);
-          audioEl.srcObject = dest.stream;
-          audioEl.muted = false;
-          audioEl.volume = speakerOnRef.current ? 1.0 : 0.45;
-          const playPromise = audioEl.play();
-          routedViaAudioEl = true;
-          if (playPromise && typeof playPromise.catch === "function") {
-            const capturedCtx = outCtx;
-            const capturedGain = outGain;
-            void playPromise.catch(() => {
-              if (
-                !connectedDirectFallbackRef.current &&
-                ctxOutRef.current === capturedCtx &&
-                outGainRef.current === capturedGain
-              ) {
-                connectedDirectFallbackRef.current = true;
-                safeTeardown(() => capturedGain.connect(capturedCtx.destination));
-              }
-            });
-          }
-        } catch {
-          routedViaAudioEl = false;
-        }
-      }
-      if (!routedViaAudioEl) {
-        connectedDirectFallbackRef.current = true;
-        outGain.connect(outCtx.destination);
-      }
-
+      outGain.connect(outCtx.destination);
+      connectedDirectFallbackRef.current = true;
       nextPlayTimeRef.current = outCtx.currentTime;
 
       inCtx = createAudioContextSafe();
       ctxInRef.current = inCtx;
       void inCtx.resume().catch(() => undefined);
+
+      const syncAudioState = () => {
+        if (!mountedRef.current) return;
+        const suspended =
+          (ctxInRef.current !== null && ctxInRef.current.state !== "running") ||
+          (ctxOutRef.current !== null && ctxOutRef.current.state !== "running");
+        setAudioSuspended(suspended);
+      };
+      outCtx.onstatechange = syncAudioState;
+      inCtx.onstatechange = syncAudioState;
     } catch (audioErr) {
       errorOccurredRef.current = true;
       teardownMedia();
@@ -1957,6 +2148,7 @@ export function LiveVoicePanel({
       if (resolvedUnitId) tokenPayload.unitId = resolvedUnitId;
       if (resolvedSlug) tokenPayload.scenarioSlug = resolvedSlug;
       if (resolvedContext) tokenPayload.scenarioContext = resolvedContext;
+      activeTokenPayloadRef.current = tokenPayload;
 
       const res = await aiFetch("/api/ai/live-token", {
         method: "POST",
@@ -1966,6 +2158,7 @@ export function LiveVoicePanel({
       const data = (await res.json()) as {
         token?: string;
         model?: string;
+        expiresAt?: string;
         code?: string;
         unitTitle?: string | null;
         scenarioTitle?: string | null;
@@ -1992,6 +2185,8 @@ export function LiveVoicePanel({
         setPhase("error");
         return;
       }
+
+      expiresAtMsRef.current = data.expiresAt ? Date.parse(data.expiresAt) : null;
 
       const fallbackTitle =
         preset.mode === "boss" && (data.unitTitle ?? activeUnit?.title)
@@ -2027,6 +2222,14 @@ export function LiveVoicePanel({
       // Apply speaker/earpiece routing once mic permission grants device labels.
       void applySpeakerRoute(speakerOnRef.current);
 
+      // Verify <audio> is not stuck paused when explicit sink routing is active.
+      const routedAudioEl = audioElRef.current;
+      if (routedAudioEl && outDestRef.current && routedAudioEl.paused) {
+        routedAudioEl.play().catch(() => {
+          connectDirectDestination();
+        });
+      }
+
       // Ensure contexts stay resumed after async permission prompt on iOS Safari.
       if (outCtx.state === "suspended") {
         void outCtx.resume().catch(() => undefined);
@@ -2042,149 +2245,296 @@ export function LiveVoicePanel({
         return;
       }
 
-      const ai = new GoogleGenAI({
-        apiKey: data.token,
-        httpOptions: { apiVersion: "v1alpha" },
-      });
-
-      const liveSession = await ai.live.connect({
-        model: `models/${data.model}`,
-        config: {
-          responseModalities: [Modality.AUDIO],
-          outputAudioTranscription: {},
-          inputAudioTranscription: {},
-        },
-        callbacks: {
-          onopen: () => {
-            if (connectGenRef.current !== myGen) return;
-            callStartMsRef.current = Date.now();
-            setElapsedSec(0);
-            phaseRef.current = "active";
-            setPhase("active");
-            if (callTimerRef.current !== null) {
-              window.clearInterval(callTimerRef.current);
-            }
-            callTimerRef.current = window.setInterval(() => {
-              setElapsedSec(Math.max(0, Math.floor((Date.now() - callStartMsRef.current) / 1000)));
-            }, 1000);
-            startMeterLoop();
-            sawOutputTranscriptionInTurnRef.current = false;
-            transcriptRef.current = [];
-            setTranscript([]);
-          },
-          onmessage: (msg: {
-            serverContent?: {
-              interrupted?: boolean;
-              turnComplete?: boolean;
-              modelTurn?: {
-                parts?: Array<{
-                  text?: string;
-                  thought?: boolean;
-                  inlineData?: { data?: string; mimeType?: string };
-                }>;
-              };
-              outputTranscription?: { text?: string; finished?: boolean };
-              inputTranscription?: { text?: string; finished?: boolean };
-            };
-          }) => {
-            if (connectGenRef.current !== myGen) return;
-            const sc = msg.serverContent;
-            if (!sc) return;
-
-            if (sc.interrupted) {
-              sawOutputTranscriptionInTurnRef.current = false;
-              clearPlaybackQueue();
-              finalizeSpeakerLine("partner");
-              return;
-            }
-
-            if (sc.inputTranscription?.text) {
-              appendTranscriptChunk(
-                "you",
-                sc.inputTranscription.text,
-                sc.inputTranscription.finished
-              );
-            }
-
-            const parts = sc.modelTurn?.parts ?? [];
-            for (const part of parts) {
-              if (part.inlineData?.data && part.inlineData.mimeType?.includes("pcm")) {
-                playPcmChunk(part.inlineData.data);
-              }
-            }
-
-            if (sc.outputTranscription?.text) {
-              sawOutputTranscriptionInTurnRef.current = true;
-              appendTranscriptChunk(
-                "partner",
-                sc.outputTranscription.text,
-                sc.outputTranscription.finished
-              );
-            } else if (!sawOutputTranscriptionInTurnRef.current) {
-              for (const part of parts) {
-                if (part.text && !part.thought) {
-                  appendTranscriptChunk("partner", part.text, sc.turnComplete);
-                }
-              }
-            }
-
-            if (sc.turnComplete) {
-              sawOutputTranscriptionInTurnRef.current = false;
-              finalizeSpeakerLine();
-            }
-          },
-          onerror: (ev: ErrorEvent | unknown) => {
-            if (connectGenRef.current !== myGen || intentionalCloseRef.current) return;
-            errorOccurredRef.current = true;
-            const info = describeLiveError(ev);
-            setError(info.message || "Live voice WebSocket error.");
-            setErrorIsKeyIssue(info.isKeyIssue);
-            teardownMedia();
-            setPhase("error");
-          },
-          onclose: (ev?: CloseEvent) => {
-            if (connectGenRef.current !== myGen || intentionalCloseRef.current) return;
-            if (errorOccurredRef.current) {
-              teardownMedia();
-              setPhase("error");
-              return;
-            }
-            const turns = transcriptRef.current.filter(
-              (l) => l.speaker !== "system" && l.text.trim().length > 0
-            );
-            if (turns.length >= 2) {
-              finishAndDebrief();
-              return;
-            }
-            const code = typeof ev?.code === "number" ? ev.code : 0;
-            const reason = typeof ev?.reason === "string" ? ev.reason.trim() : "";
-            if (code !== 1000 && (code !== 0 || reason.length > 0)) {
-              errorOccurredRef.current = true;
-              const msg = describeCloseEvent(ev);
-              setError(msg);
-              setErrorIsKeyIssue(/API_KEY|invalid|expired|auth|permission/i.test(reason));
-              teardownMedia();
-              setPhase("error");
-            } else {
-              teardownMedia();
-              setPhase("setup");
-            }
-          },
-        },
-      });
-
-      if (connectGenRef.current !== myGen) {
-        safeTeardown(() => (liveSession as { close?: () => void }).close?.());
-        return;
-      }
-
-      sessionRef.current = liveSession as unknown as {
-        close?: () => void;
-        sendRealtimeInput?: (p: unknown) => void;
-        sendClientContent?: (p: unknown) => void;
+      const pushSystemLine = (text: string) => {
+        const tsMs = callStartMsRef.current > 0 ? Math.max(0, Date.now() - callStartMsRef.current) : 0;
+        const nextLine: TranscriptLine = {
+          id: lineIdRef.current++,
+          speaker: "system",
+          text,
+          tsMs,
+          active: false,
+        };
+        const next = [...transcriptRef.current.slice(-119), nextLine];
+        transcriptRef.current = next;
+        setTranscript(next);
       };
 
-      // Use native device sample rate and downsample cleanly to 16kHz PCM for Gemini Live.
+      const fetchFreshTokenForReconnect = async (): Promise<{
+        token: string;
+        model: string;
+      } | null> => {
+        const payload = activeTokenPayloadRef.current;
+        if (!payload) return null;
+        try {
+          const r = await aiFetch("/api/ai/live-token", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          if (!r.ok) return null;
+          const d = (await r.json()) as { token?: string; model?: string; expiresAt?: string };
+          if (!d.token || !d.model) return null;
+          expiresAtMsRef.current = d.expiresAt ? Date.parse(d.expiresAt) : null;
+          return { token: d.token, model: d.model };
+        } catch {
+          return null;
+        }
+      };
+
+      const connectLiveSession = async (
+        initialToken: string,
+        modelName: string,
+        isReconnect: boolean
+      ) => {
+        if (connectGenRef.current !== myGen) return;
+        const ai = new GoogleGenAI({
+          apiKey: initialToken,
+          httpOptions: { apiVersion: "v1alpha" },
+        });
+        const resumeHandle = isReconnect ? resumptionHandleRef.current : null;
+        let goAwayTriggeredReconnect = false;
+
+        const liveSession = await ai.live.connect({
+          model: `models/${modelName}`,
+          config: {
+            responseModalities: [Modality.AUDIO],
+            outputAudioTranscription: {},
+            inputAudioTranscription: {},
+            sessionResumption: resumeHandle ? { handle: resumeHandle } : {},
+          },
+          callbacks: {
+            onopen: () => {
+              if (connectGenRef.current !== myGen) return;
+              setIsReconnecting(false);
+              if (!isReconnect) {
+                callStartMsRef.current = Date.now();
+                setElapsedSec(0);
+                phaseRef.current = "active";
+                setPhase("active");
+                if (callTimerRef.current !== null) {
+                  window.clearInterval(callTimerRef.current);
+                }
+                callTimerRef.current = window.setInterval(() => {
+                  setElapsedSec(
+                    Math.max(0, Math.floor((Date.now() - callStartMsRef.current) / 1000))
+                  );
+                }, 1000);
+                startMeterLoop();
+                sawOutputTranscriptionInTurnRef.current = false;
+                partnerTurnHadProvisionalTextRef.current = false;
+                transcriptRef.current = [];
+                setTranscript([]);
+              } else {
+                reconnectAttemptsRef.current = 0;
+                pushSystemLine("Reconnected — keep speaking!");
+              }
+            },
+            onmessage: (msg: {
+              goAway?: { timeLeft?: string };
+              sessionResumptionUpdate?: { newHandle?: string; resumable?: boolean };
+              serverContent?: {
+                interrupted?: boolean;
+                turnComplete?: boolean;
+                modelTurn?: {
+                  parts?: Array<{
+                    text?: string;
+                    thought?: boolean;
+                    inlineData?: { data?: string; mimeType?: string };
+                  }>;
+                };
+                outputTranscription?: { text?: string; finished?: boolean };
+                inputTranscription?: { text?: string; finished?: boolean };
+              };
+            }) => {
+              if (connectGenRef.current !== myGen) return;
+
+              if (msg.sessionResumptionUpdate) {
+                const { resumable, newHandle } = msg.sessionResumptionUpdate;
+                if (resumable && newHandle) {
+                  resumptionHandleRef.current = newHandle;
+                }
+              }
+
+              if (msg.goAway && !goAwaySeenRef.current) {
+                goAwaySeenRef.current = true;
+                pushSystemLine("Refreshing voice connection…");
+              }
+
+              const sc = msg.serverContent;
+              if (!sc) return;
+
+              // Always process user STT BEFORE handling barge-in interruption so user speech is not dropped.
+              if (sc.inputTranscription?.text) {
+                appendTranscriptChunk(
+                  "you",
+                  sc.inputTranscription.text,
+                  sc.inputTranscription.finished
+                );
+              }
+
+              if (sc.interrupted) {
+                sawOutputTranscriptionInTurnRef.current = false;
+                partnerTurnHadProvisionalTextRef.current = false;
+                clearPlaybackQueue();
+                finalizeSpeakerLine("partner");
+                return;
+              }
+
+              const parts = sc.modelTurn?.parts ?? [];
+              for (const part of parts) {
+                if (part.inlineData?.data && part.inlineData.mimeType?.includes("pcm")) {
+                  playPcmChunk(part.inlineData.data, part.inlineData.mimeType);
+                }
+              }
+
+              if (sc.outputTranscription?.text) {
+                // On the first outputTranscription chunk in a turn, replace any provisional
+                // modelTurn.parts[].text instead of concatenating duplicates.
+                const shouldReplace =
+                  !sawOutputTranscriptionInTurnRef.current &&
+                  partnerTurnHadProvisionalTextRef.current;
+                sawOutputTranscriptionInTurnRef.current = true;
+                partnerTurnHadProvisionalTextRef.current = false;
+                appendTranscriptChunk(
+                  "partner",
+                  sc.outputTranscription.text,
+                  sc.outputTranscription.finished,
+                  shouldReplace
+                );
+              } else if (!sawOutputTranscriptionInTurnRef.current) {
+                for (const part of parts) {
+                  if (part.text && !part.thought) {
+                    partnerTurnHadProvisionalTextRef.current = true;
+                    appendTranscriptChunk("partner", part.text, sc.turnComplete);
+                  }
+                }
+              }
+
+              if (sc.turnComplete) {
+                sawOutputTranscriptionInTurnRef.current = false;
+                partnerTurnHadProvisionalTextRef.current = false;
+                finalizeSpeakerLine();
+              }
+            },
+            onerror: (ev: ErrorEvent | unknown) => {
+              if (connectGenRef.current !== myGen || intentionalCloseRef.current) return;
+              errorOccurredRef.current = true;
+              const info = describeLiveError(ev);
+              setError(info.message || "Live voice WebSocket error.");
+              setErrorIsKeyIssue(info.isKeyIssue);
+              teardownMedia();
+              setPhase("error");
+            },
+            onclose: (ev?: CloseEvent) => {
+              if (connectGenRef.current !== myGen || intentionalCloseRef.current) return;
+              if (goAwayTriggeredReconnect) return;
+
+              const code = typeof ev?.code === "number" ? ev.code : 0;
+              const reason = typeof ev?.reason === "string" ? ev.reason.trim() : "";
+              const isAuthOrQuotaError =
+                /API_KEY|invalid|expired|auth|permission|quota|rate|RESOURCE_EXHAUSTED/i.test(
+                  reason
+                );
+              const isAbnormalClose =
+                (code !== 1000 && (code !== 0 || reason.length > 0)) || goAwaySeenRef.current;
+
+              // Attempt 1-2 bounded reconnects on abnormal close / goAway before falling into debrief/error.
+              if (
+                isAbnormalClose &&
+                !isAuthOrQuotaError &&
+                !errorOccurredRef.current &&
+                reconnectAttemptsRef.current < 2
+              ) {
+                goAwayTriggeredReconnect = true;
+                reconnectAttemptsRef.current += 1;
+                goAwaySeenRef.current = false;
+                setIsReconnecting(true);
+                pushSystemLine(
+                  `Reconnecting voice session (${reconnectAttemptsRef.current}/2)…`
+                );
+                void (async () => {
+                  if (connectGenRef.current !== myGen) return;
+                  // Ephemeral Live tokens are single-use (uses: 1), so always mint a fresh
+                  // token before reconnecting with the stored resumptionHandle.
+                  const nextCreds = await fetchFreshTokenForReconnect();
+                  if (connectGenRef.current !== myGen) return;
+                  if (!nextCreds) {
+                    setIsReconnecting(false);
+                    const turns = transcriptRef.current.filter(
+                      (l) => l.speaker !== "system" && l.text.trim().length > 0
+                    );
+                    if (turns.length >= 2) {
+                      finishAndDebrief();
+                    } else {
+                      setError(describeCloseEvent(ev));
+                      teardownMedia();
+                      setPhase("error");
+                    }
+                    return;
+                  }
+                  try {
+                    await connectLiveSession(nextCreds.token, nextCreds.model, true);
+                  } catch {
+                    if (connectGenRef.current !== myGen) return;
+                    setIsReconnecting(false);
+                    const turns = transcriptRef.current.filter(
+                      (l) => l.speaker !== "system" && l.text.trim().length > 0
+                    );
+                    if (turns.length >= 2) {
+                      finishAndDebrief();
+                    } else {
+                      setError(describeCloseEvent(ev));
+                      teardownMedia();
+                      setPhase("error");
+                    }
+                  }
+                })();
+                return;
+              }
+
+              if (errorOccurredRef.current) {
+                teardownMedia();
+                setPhase("error");
+                return;
+              }
+              const turns = transcriptRef.current.filter(
+                (l) => l.speaker !== "system" && l.text.trim().length > 0
+              );
+              if (turns.length >= 2) {
+                finishAndDebrief();
+                return;
+              }
+              if (code !== 1000 && (code !== 0 || reason.length > 0)) {
+                errorOccurredRef.current = true;
+                const msg = describeCloseEvent(ev);
+                setError(msg);
+                setErrorIsKeyIssue(/API_KEY|invalid|expired|auth|permission/i.test(reason));
+                teardownMedia();
+                setPhase("error");
+              } else {
+                teardownMedia();
+                setPhase("setup");
+              }
+            },
+          },
+        });
+
+        if (connectGenRef.current !== myGen) {
+          safeTeardown(() => (liveSession as { close?: () => void }).close?.());
+          return;
+        }
+
+        sessionRef.current = liveSession as unknown as {
+          close?: () => void;
+          sendRealtimeInput?: (p: unknown) => void;
+          sendClientContent?: (p: unknown) => void;
+        };
+      };
+
+      await connectLiveSession(data.token, data.model, false);
+      if (connectGenRef.current !== myGen) return;
+
+      // Use native device sample rate and anti-aliased linear interpolation to 16kHz PCM for Gemini Live.
       const source = inCtx.createMediaStreamSource(micStream);
       const inAnalyser = inCtx.createAnalyser();
       inAnalyser.fftSize = 256;
@@ -2198,7 +2548,16 @@ export function LiveVoicePanel({
       const captureCtx = inCtx;
       const sendChunk = (raw: Float32Array) => {
         if (mutedRef.current || !sessionRef.current?.sendRealtimeInput) return;
-        const downsampled = downsampleTo16k(raw, captureCtx.sampleRate);
+        const rms = computeFloat32Rms(raw);
+        const vad = evaluateSilenceVad(vadStateRef.current, rms, Date.now());
+        if (vad.sendAudioStreamEnd) {
+          safeTeardown(() => {
+            sessionRef.current?.sendRealtimeInput?.({ audioStreamEnd: true });
+          });
+        }
+        if (!vad.shouldSendAudio) return;
+
+        const downsampled = resampleTo16k(raw, captureCtx.sampleRate);
         const pcmB64 = floatToPcm16Base64(downsampled);
         safeTeardown(() => {
           sessionRef.current?.sendRealtimeInput?.({
@@ -2333,11 +2692,13 @@ export function LiveVoicePanel({
   const singleStatusLabel =
     phase === "connecting"
       ? "Connecting"
-      : muted
-        ? "Muted"
-        : activeSpeaker === "partner"
-          ? "Speaking"
-          : "Listening";
+      : isReconnecting
+        ? "Reconnecting"
+        : muted
+          ? "Muted"
+          : activeSpeaker === "partner"
+            ? "Speaking"
+            : "Listening";
 
   const hasTargets = Boolean(
     callMeta && (callMeta.targetWords.length > 0 || callMeta.activeErrorTags.length > 0)
@@ -2347,8 +2708,8 @@ export function LiveVoicePanel({
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-4">
-      {/* Hidden audio element for speakerphone routing on mobile browsers */}
-      <audio ref={audioElRef} playsInline autoPlay className="hidden" aria-hidden="true" />
+      {/* Hidden audio element (sr-only, never display:none) for explicit sink switching */}
+      <audio ref={audioElRef} playsInline autoPlay className="sr-only" aria-hidden="true" />
 
       {/* Main Studio Stage (full-screen dedicated studio on mobile while connecting/active) */}
       {(() => {
@@ -2858,6 +3219,15 @@ export function LiveVoicePanel({
               >
                 {singleStatusLabel}
               </div>
+              {phase === "active" && audioSuspended && (
+                <button
+                  type="button"
+                  onClick={() => void resumeAudioContexts()}
+                  className="mt-0.5 inline-flex min-h-[44px] items-center justify-center rounded-full border border-[var(--note-line)] bg-[var(--note-soft)] px-4 text-[0.78rem] font-medium text-[var(--text)] transition hover:brightness-110"
+                >
+                  Tap to resume audio
+                </button>
+              )}
             </div>
 
             {/* Scrollable Live Transcript Region */}
@@ -2886,11 +3256,37 @@ export function LiveVoicePanel({
                     );
                   }
                   const isYou = line.speaker === "you";
-                  const cleanText = sanitizeLiveTranscriptText(line.rawText ?? line.text, {
-                    trackId: dialectId,
-                    streaming: line.active,
-                    isUser: isYou,
-                  }).trim();
+                  const cacheKey = `${line.id}:${dialectId}:${showLiveTranslit ? 1 : 0}`;
+                  let cleanText: string;
+                  let latinLine: string | null;
+                  if (!line.active) {
+                    const cached = finalizedLineCacheRef.current.get(cacheKey);
+                    if (cached) {
+                      cleanText = cached.cleanText;
+                      latinLine = cached.latinLine;
+                    } else {
+                      cleanText = sanitizeLiveTranscriptText(line.rawText ?? line.text, {
+                        trackId: dialectId,
+                        streaming: false,
+                        isUser: isYou,
+                      }).trim();
+                      latinLine =
+                        cleanText && showLiveTranslit
+                          ? transliterateLiveText(cleanText, dialectId)
+                          : null;
+                      finalizedLineCacheRef.current.set(cacheKey, { cleanText, latinLine });
+                    }
+                  } else {
+                    cleanText = sanitizeLiveTranscriptText(line.rawText ?? line.text, {
+                      trackId: dialectId,
+                      streaming: true,
+                      isUser: isYou,
+                    }).trim();
+                    latinLine =
+                      cleanText && showLiveTranslit
+                        ? transliterateLiveText(cleanText, dialectId)
+                        : null;
+                  }
                   if (!cleanText) return null;
                   const showClickable = Boolean(onInspectWord);
                   const isRtlTrack = activePack.dir === "rtl";
@@ -2900,9 +3296,6 @@ export function LiveVoicePanel({
                   const effectiveDir = isRtlTrack ? (lineHasRtl ? "rtl" : "ltr") : activePack.dir;
                   const effectiveLang =
                     isRtlTrack && !lineHasRtl ? "en" : activeMeta.tts.htmlLang;
-                  const latinLine = showLiveTranslit
-                    ? transliterateLiveText(cleanText, dialectId)
-                    : null;
                   return (
                     <div
                       key={line.id}
@@ -3051,7 +3444,7 @@ export function LiveVoicePanel({
                 type="button"
                 aria-pressed={muted}
                 disabled={phase !== "active"}
-                onClick={() => setMuted((v) => !v)}
+                onClick={toggleMute}
                 className={`flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-[18px] border px-2 text-[11px] font-semibold transition active:scale-[0.97] disabled:opacity-50 ${
                   muted
                     ? "border-[var(--error-line)] bg-[var(--error-soft)] text-[var(--error-strong)]"
@@ -3123,6 +3516,19 @@ export function LiveVoicePanel({
                   </button>
                 )}
               </div>
+            ) : debrief.scorecard ? (
+              <ScorecardView
+                scorecard={debrief.scorecard}
+                dialectId={debrief.dialectId}
+                scenarioTitle={debrief.scenarioTitle}
+                durationSec={debrief.durationSec}
+                notice={debrief.notice}
+                onInspectWord={onInspectWord}
+                savedStates={savedVocabMap}
+                onSaveVocab={(item) => {
+                  void handleSaveVocab(debrief.dialectId, item);
+                }}
+              />
             ) : debrief.quotaBlocked ? (
               <div className="note-card rounded-[12px] px-4 py-3 text-[0.84rem] leading-relaxed text-[var(--text-soft)]">
                 {debrief.notice ??
@@ -3147,19 +3553,6 @@ export function LiveVoicePanel({
                   </button>
                 )}
               </div>
-            ) : debrief.scorecard ? (
-              <ScorecardView
-                scorecard={debrief.scorecard}
-                dialectId={debrief.dialectId}
-                scenarioTitle={debrief.scenarioTitle}
-                durationSec={debrief.durationSec}
-                notice={debrief.notice}
-                onInspectWord={onInspectWord}
-                savedStates={savedVocabMap}
-                onSaveVocab={(item) => {
-                  void handleSaveVocab(debrief.dialectId, item);
-                }}
-              />
             ) : null}
 
             <div className="grid grid-cols-2 gap-2.5 pt-1">

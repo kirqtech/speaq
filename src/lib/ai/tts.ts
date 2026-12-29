@@ -9,14 +9,17 @@ import type { TrackId } from "@/lib/languages/types";
 import {
   ALLOWED_GEMINI_MODELS,
   finalizeQuotaSlot,
-  getDailyTtsUsageCount,
   getTtsDailyCap,
   logAiUsage,
-  reserveQuotaSlot,
+  reserveTtsQuotaSlot,
   type AiUsageKeySource,
   type AllowedGeminiModel,
 } from "./models";
-import { synthesizeWithLiveTts } from "./live-tts";
+import {
+  encodePcm16ToWav,
+  parsePcmSampleRate,
+  synthesizeWithLiveTts,
+} from "./live-tts";
 
 export type TtsSource = "static" | "cache" | "tts" | "live-fallback";
 
@@ -260,7 +263,65 @@ export type TtsResult =
       code?: string;
     };
 
+export function isInvalidByokError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const status = Number((err as { status?: unknown }).status ?? 0);
+  if (status === 401 || status === 403) return true;
+  const msg = String((err as { message?: unknown }).message ?? "");
+  return /API_KEY_INVALID|invalid api key|PERMISSION_DENIED|UNAUTHENTICATED/i.test(msg);
+}
+
+export function sanitizeLiveTtsErrorMessage(raw: unknown): string {
+  const msg =
+    raw instanceof Error
+      ? raw.message
+      : typeof raw === "string"
+        ? raw
+        : "";
+  if (!msg) return "Voice fallback failed. Please try again in a moment.";
+  // Strip any secret-like tokens, API keys, or upstream URLs before returning/logging.
+  const redacted = msg
+    .replace(/AIza[0-9A-Za-z_-]{10,}/g, "[REDACTED_KEY]")
+    .replace(/((?:api[_-]?key|key|access_token|token|authorization)\s*[=:]\s*)[^\s&"']+/gi, "$1[REDACTED]")
+    .replace(/wss?:\/\/\S+/gi, "[REDACTED_WS_URL]");
+  if (isRateLimitOrTransientTtsError(raw)) {
+    return "TTS and Live fallback are temporarily rate-limited. Try again in a moment.";
+  }
+  if (isInvalidByokError(raw)) {
+    return "Google AI Studio rejected your Gemini API key. Check that it is valid and active in Settings.";
+  }
+  if (redacted !== msg || /socket|websocket|econn|enotfound|etimedout|stack|\n/i.test(msg)) {
+    return "Voice fallback failed. Please try again in a moment.";
+  }
+  return "Voice fallback failed. Please try again in a moment.";
+}
+
+export const MAX_CONCURRENT_LIVE_TTS_PER_USER = 2;
+const activeLiveTtsByUser = new Map<string, number>();
+
+export function getActiveLiveTtsCount(userId: string | null): number {
+  return activeLiveTtsByUser.get(userId ?? "cli") ?? 0;
+}
+
 const inFlightTts = new Map<string, Promise<TtsResult>>();
+
+export function normalizeRawAudioToWavIfPcm(
+  audioBuffer: Buffer,
+  audioBase64: string,
+  rawMimeType?: string
+): { audioBuffer: Buffer; audioBase64: string; mimeType: string } {
+  const mime = rawMimeType?.trim() || "audio/wav";
+  if (/^audio\/(?:pcm|l16)/i.test(mime)) {
+    const sampleRate = parsePcmSampleRate(mime);
+    const wavBuffer = encodePcm16ToWav(audioBuffer, sampleRate, 1);
+    return {
+      audioBuffer: wavBuffer,
+      audioBase64: wavBuffer.toString("base64"),
+      mimeType: "audio/wav",
+    };
+  }
+  return { audioBuffer, audioBase64, mimeType: mime };
+}
 
 async function callSingleTtsModel(
   ai: GoogleGenAI,
@@ -295,10 +356,13 @@ async function callSingleTtsModel(
     throw new Error(`No audio data returned by ${model}.`);
   }
 
+  const rawBuffer = Buffer.from(inline.data, "base64");
+  const normalized = normalizeRawAudioToWavIfPcm(rawBuffer, inline.data, inline.mimeType);
+
   return {
-    audioBuffer: Buffer.from(inline.data, "base64"),
-    audioBase64: inline.data,
-    mimeType: inline.mimeType || "audio/wav",
+    audioBuffer: normalized.audioBuffer,
+    audioBase64: normalized.audioBase64,
+    mimeType: normalized.mimeType,
     inTokens: Number(res.usageMetadata?.promptTokenCount ?? 0),
     outTokens: Number(res.usageMetadata?.candidatesTokenCount ?? 0),
   };
@@ -435,105 +499,127 @@ async function synthesizeUncachedTts(params: {
     };
   }
 
-  // 2. Strict per-user daily RPD check (default 10 RPD) for TTS_LITE across BYOK + server calls.
-  //    If under cap, reserve isolated slot and call AI Studio; on cap hit or 429/transient error, fall through.
+  // 2. Atomic per-user daily RPD reservation (default 10 RPD) for TTS_LITE.
+  //    Serialized with pg_advisory_xact_lock scoped by (date, model, userId ?? 'cli').
   const liteCap = getTtsDailyCap(ALLOWED_GEMINI_MODELS.TTS_LITE);
-  const liteUsed = await getDailyTtsUsageCount({
+  const liteSlot = await reserveTtsQuotaSlot({
     model: ALLOWED_GEMINI_MODELS.TTS_LITE,
+    task: "tts",
     userId: params.userId,
+    keySource: params.keySource,
+    cap: liteCap,
   });
+  if (!liteSlot.allowed && liteSlot.configError) {
+    return {
+      ok: false,
+      quotaBlocked: false,
+      status: 403,
+      code: BYOK_REQUIRED_CODE,
+      error: liteSlot.reason ?? BYOK_REQUIRED_MESSAGE,
+    };
+  }
 
-  if (liteUsed < liteCap) {
-    const liteSlot = await reserveQuotaSlot({
+  if (liteSlot.allowed) {
+    const liteOutcome = await synthesizeAndCacheWithSlot({
+      ai,
       model: ALLOWED_GEMINI_MODELS.TTS_LITE,
-      task: "tts",
-      userId: params.userId,
-      keySource: params.keySource,
+      slotId: liteSlot.slotId,
+      dialectId: params.dialectId,
+      cleaned: params.cleaned,
+      voiceName: params.voiceName,
+      cacheKey: params.cacheKey,
     });
-    if (!liteSlot.allowed && liteSlot.configError) {
+    if (liteOutcome.ok) return liteOutcome.result;
+
+    if (isInvalidByokError(liteOutcome.err)) {
       return {
         ok: false,
         quotaBlocked: false,
         status: 403,
-        code: BYOK_REQUIRED_CODE,
-        error: liteSlot.reason ?? BYOK_REQUIRED_MESSAGE,
+        code: "BYOK_INVALID",
+        error:
+          "Google AI Studio rejected your Gemini API key. Check that it is valid and active in Settings.",
       };
     }
 
-    if (liteSlot.allowed) {
-      const liteOutcome = await synthesizeAndCacheWithSlot({
-        ai,
-        model: ALLOWED_GEMINI_MODELS.TTS_LITE,
-        slotId: liteSlot.slotId,
-        dialectId: params.dialectId,
-        cleaned: params.cleaned,
-        voiceName: params.voiceName,
-        cacheKey: params.cacheKey,
-      });
-      if (liteOutcome.ok) return liteOutcome.result;
-
-      // Only fall back on rate-limit/transient TTS_LITE error.
-      if (!isRateLimitOrTransientTtsError(liteOutcome.err)) {
-        return {
-          ok: false,
-          quotaBlocked: false,
-          status: 502,
-          error: "Could not synthesize audio.",
-        };
-      }
+    // Only fall back on rate-limit/transient TTS_LITE error.
+    if (!isRateLimitOrTransientTtsError(liteOutcome.err)) {
+      return {
+        ok: false,
+        quotaBlocked: false,
+        status: 502,
+        error: "Could not synthesize audio.",
+      };
     }
   }
 
-  // 3. Strict per-user daily RPD check (default 10 RPD) for TTS_FLASH fallback.
+  // 3. Atomic per-user daily RPD reservation (default 10 RPD) for TTS_FLASH fallback.
   const flashCap = getTtsDailyCap(ALLOWED_GEMINI_MODELS.TTS_FLASH);
-  const flashUsed = await getDailyTtsUsageCount({
+  const flashSlot = await reserveTtsQuotaSlot({
     model: ALLOWED_GEMINI_MODELS.TTS_FLASH,
+    task: "tts_fallback",
     userId: params.userId,
+    keySource: params.keySource,
+    cap: flashCap,
   });
+  if (!flashSlot.allowed && flashSlot.configError) {
+    return {
+      ok: false,
+      quotaBlocked: false,
+      status: 403,
+      code: BYOK_REQUIRED_CODE,
+      error: flashSlot.reason ?? BYOK_REQUIRED_MESSAGE,
+    };
+  }
 
-  if (flashUsed < flashCap) {
-    const flashSlot = await reserveQuotaSlot({
+  if (flashSlot.allowed) {
+    const flashOutcome = await synthesizeAndCacheWithSlot({
+      ai,
       model: ALLOWED_GEMINI_MODELS.TTS_FLASH,
-      task: "tts_fallback",
-      userId: params.userId,
-      keySource: params.keySource,
+      slotId: flashSlot.slotId,
+      dialectId: params.dialectId,
+      cleaned: params.cleaned,
+      voiceName: params.voiceName,
+      cacheKey: params.cacheKey,
     });
-    if (!flashSlot.allowed && flashSlot.configError) {
+    if (flashOutcome.ok) return flashOutcome.result;
+
+    if (isInvalidByokError(flashOutcome.err)) {
       return {
         ok: false,
         quotaBlocked: false,
         status: 403,
-        code: BYOK_REQUIRED_CODE,
-        error: flashSlot.reason ?? BYOK_REQUIRED_MESSAGE,
+        code: "BYOK_INVALID",
+        error:
+          "Google AI Studio rejected your Gemini API key. Check that it is valid and active in Settings.",
       };
     }
 
-    if (flashSlot.allowed) {
-      const flashOutcome = await synthesizeAndCacheWithSlot({
-        ai,
-        model: ALLOWED_GEMINI_MODELS.TTS_FLASH,
-        slotId: flashSlot.slotId,
-        dialectId: params.dialectId,
-        cleaned: params.cleaned,
-        voiceName: params.voiceName,
-        cacheKey: params.cacheKey,
-      });
-      if (flashOutcome.ok) return flashOutcome.result;
-
-      if (!isRateLimitOrTransientTtsError(flashOutcome.err)) {
-        return {
-          ok: false,
-          quotaBlocked: false,
-          status: 502,
-          error: "Could not synthesize audio.",
-        };
-      }
+    if (!isRateLimitOrTransientTtsError(flashOutcome.err)) {
+      return {
+        ok: false,
+        quotaBlocked: false,
+        status: 502,
+        error: "Could not synthesize audio.",
+      };
     }
   }
 
   // 4. Automatic one-shot gemini-4-live read-aloud fallback when both TTS models hit
-  //    their 10 RPD cap or return 429/transient errors. Cached identically in ttsAudioCache
-  //    and logged under model="gemini-4-live" so it never consumes TTS RPD budget.
+  //    their 10 RPD cap or return 429/transient errors. Guarded per user for concurrency,
+  //    cached identically in ttsAudioCache, and logged under model="gemini-4-live".
+  const userSlotKey = params.userId ?? "cli";
+  const currentConcurrent = activeLiveTtsByUser.get(userSlotKey) ?? 0;
+  if (currentConcurrent >= MAX_CONCURRENT_LIVE_TTS_PER_USER) {
+    return {
+      ok: false,
+      quotaBlocked: true,
+      status: 429,
+      error: "Too many voice clips synthesizing at once. Please wait a moment and try again.",
+    };
+  }
+  activeLiveTtsByUser.set(userSlotKey, currentConcurrent + 1);
+
   const liveStart = Date.now();
   try {
     const live = await synthesizeWithLiveTts({
@@ -592,17 +678,30 @@ async function synthesizeUncachedTts(params: {
       latencyMs: Date.now() - liveStart,
       status: "error",
     });
+    if (isInvalidByokError(err)) {
+      return {
+        ok: false,
+        quotaBlocked: false,
+        status: 403,
+        code: "BYOK_INVALID",
+        error:
+          "Google AI Studio rejected your Gemini API key. Check that it is valid and active in Settings.",
+      };
+    }
     const rateLimited = isRateLimitOrTransientTtsError(err);
     return {
       ok: false,
       quotaBlocked: rateLimited,
       status: rateLimited ? 429 : 502,
-      error: rateLimited
-        ? "TTS and Live fallback are temporarily rate-limited. Try again in a moment."
-        : err instanceof Error && err.message.trim()
-          ? err.message
-          : "Could not synthesize audio.",
+      error: sanitizeLiveTtsErrorMessage(err),
     };
+  } finally {
+    const remaining = (activeLiveTtsByUser.get(userSlotKey) ?? 1) - 1;
+    if (remaining <= 0) {
+      activeLiveTtsByUser.delete(userSlotKey);
+    } else {
+      activeLiveTtsByUser.set(userSlotKey, remaining);
+    }
   }
 }
 

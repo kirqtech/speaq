@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -12,6 +13,19 @@ import {
   type VoiceDebriefTranscriptTurn,
 } from "@/lib/ai/gemini";
 import { todayIsoDate } from "@/lib/ai/models";
+import { checkRateLimit } from "@/lib/rate-limit";
+
+function deriveVoiceSessionId(userId: string, clientSessionId: string): string {
+  const hash = crypto
+    .createHash("sha256")
+    .update(`speaq:voice-session:v1|${userId}|${clientSessionId}`)
+    .digest();
+  const bytes = Buffer.from(hash.subarray(0, 16));
+  bytes[6] = (bytes[6]! & 0x0f) | 0x50;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = bytes.toString("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
 
 const transcriptItemSchema = z.union([
   z.object({
@@ -27,6 +41,13 @@ const transcriptItemSchema = z.union([
 ]);
 
 const liveDebriefSchema = z.object({
+  clientSessionId: z
+    .string()
+    .trim()
+    .min(8)
+    .max(80)
+    .regex(/^[A-Za-z0-9_-]+$/)
+    .optional(),
   dialectId: trackIdSchema.optional(),
   unitId: z.string().trim().min(1).max(100).nullable().optional(),
   scenarioSlug: z.string().trim().min(1).max(120).nullable().optional(),
@@ -43,6 +64,14 @@ export async function POST(req: Request) {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+    const rl = checkRateLimit(`ai:live-debrief:${user.id}`, { max: 15, windowMs: 60_000 });
+    if (!rl.ok) {
+      return NextResponse.json(
+        { error: "Too many debrief requests. Please wait a moment.", code: "RATE_LIMITED" },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
     const body = await req.json().catch(() => null);
     if (body === null || typeof body !== "object") {
       return NextResponse.json({ error: "Invalid request." }, { status: 400 });
@@ -56,6 +85,33 @@ export async function POST(req: Request) {
     const prefs = await ensureUserPreferences(user.id);
     const dialectId = resolveTrackId(parsed.data.dialectId, prefs.activeDialect);
     const db = getDb();
+
+    const deterministicSessionId = parsed.data.clientSessionId
+      ? deriveVoiceSessionId(user.id, parsed.data.clientSessionId)
+      : null;
+
+    if (deterministicSessionId) {
+      const [existing] = await db
+        .select({
+          id: schema.voiceSessions.id,
+          scorecardJson: schema.voiceSessions.scorecardJson,
+        })
+        .from(schema.voiceSessions)
+        .where(
+          and(
+            eq(schema.voiceSessions.id, deterministicSessionId),
+            eq(schema.voiceSessions.userId, user.id)
+          )
+        )
+        .limit(1);
+      if (existing?.scorecardJson) {
+        return NextResponse.json({
+          sessionId: existing.id,
+          scorecard: existing.scorecardJson,
+          deduplicated: true,
+        });
+      }
+    }
 
     const [unitRows, unitLexemeRows, scenarioRows, activeErrorRows] = await Promise.all([
       parsed.data.unitId
@@ -188,28 +244,58 @@ export async function POST(req: Request) {
       };
     }
 
-    const [inserted] = await db
-      .insert(schema.voiceSessions)
-      .values({
-        userId: user.id,
-        dialectId,
-        unitId: resolvedUnit?.id ?? null,
-        scenarioSlug: parsed.data.scenarioSlug ?? null,
-        scenarioTitle: resolvedScenarioTitle,
-        mode: parsed.data.mode,
-        durationSec: parsed.data.durationSec,
-        transcriptJson: normalizedTranscript,
-        scorecardJson: debrief.scorecard,
-        fluencyScore: debrief.scorecard.fluencyScore,
-        purityScore: debrief.scorecard.purityScore,
-        vocabReuseScore: debrief.scorecard.vocabReuseScore,
-        savedVocabCount: parsed.data.savedVocabCount,
-        completedAt: new Date(),
-      })
-      .returning({ id: schema.voiceSessions.id });
+    const insertValues = {
+      ...(deterministicSessionId ? { id: deterministicSessionId } : {}),
+      userId: user.id,
+      dialectId,
+      unitId: resolvedUnit?.id ?? null,
+      scenarioSlug: parsed.data.scenarioSlug ?? null,
+      scenarioTitle: resolvedScenarioTitle,
+      mode: parsed.data.mode,
+      durationSec: parsed.data.durationSec,
+      transcriptJson: normalizedTranscript,
+      scorecardJson: debrief.scorecard,
+      fluencyScore: debrief.scorecard.fluencyScore,
+      purityScore: debrief.scorecard.purityScore,
+      vocabReuseScore: debrief.scorecard.vocabReuseScore,
+      savedVocabCount: parsed.data.savedVocabCount,
+      completedAt: new Date(),
+    };
+
+    const insertQuery = db.insert(schema.voiceSessions).values(insertValues);
+    const [inserted] = deterministicSessionId
+      ? await insertQuery
+          .onConflictDoNothing({ target: schema.voiceSessions.id })
+          .returning({ id: schema.voiceSessions.id })
+      : await insertQuery.returning({ id: schema.voiceSessions.id });
+
+    let sessionId: string | null = inserted?.id ?? null;
+    if (!inserted && deterministicSessionId) {
+      const [existing] = await db
+        .select({
+          id: schema.voiceSessions.id,
+          scorecardJson: schema.voiceSessions.scorecardJson,
+        })
+        .from(schema.voiceSessions)
+        .where(
+          and(
+            eq(schema.voiceSessions.id, deterministicSessionId),
+            eq(schema.voiceSessions.userId, user.id)
+          )
+        )
+        .limit(1);
+      if (existing) {
+        sessionId = existing.id;
+        return NextResponse.json({
+          sessionId: existing.id,
+          scorecard: existing.scorecardJson ?? debrief.scorecard,
+          deduplicated: true,
+        });
+      }
+    }
 
     const minutesToAdd =
-      parsed.data.durationSec >= 30
+      inserted && parsed.data.durationSec >= 30
         ? Math.max(1, Math.round(parsed.data.durationSec / 60))
         : 0;
     if (minutesToAdd > 0) {
@@ -233,7 +319,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json(
       {
-        sessionId: inserted?.id ?? null,
+        sessionId,
         scorecard: debrief.scorecard,
         ...(debrief.quotaBlocked ? { quotaBlocked: true } : {}),
         ...(debrief.configError

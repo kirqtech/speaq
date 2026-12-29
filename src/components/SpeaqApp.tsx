@@ -28,6 +28,7 @@ import { AuthGate } from "./AuthGate";
 import { aiFetch, clearStoredByokKey } from "@/lib/ai/client";
 import { persistDialectPreference } from "@/lib/auth-client";
 import { TTS_FALLBACK_EVENT, type TtsFallbackNoticeDetail } from "@/lib/audio/web-speech";
+import { stopAllAppAudio } from "@/lib/audio/player";
 import { unlockTactileAudio } from "@/lib/audio/tactile";
 import { DailyRing } from "./DailyRing";
 import { useBackGestureStack } from "@/hooks/useBackGestureStack";
@@ -413,6 +414,20 @@ export function SpeaqApp() {
     return () => window.removeEventListener("keydown", onKey);
   }, [activeSession, activeScenarioId, dialectModalOpen, fontModalOpen]);
 
+  const clearLocalSessionState = useCallback(() => {
+    stopAllAppAudio();
+    try {
+      navigator.serviceWorker?.controller?.postMessage({ type: "CLEAR_TTS_CACHE" });
+    } catch {
+      // ignore service worker messaging errors
+    }
+    clearStoredByokKey();
+    setUser(null);
+    setPrefsSynced(false);
+    setCurriculum(null);
+    setSheetOpen(false);
+  }, []);
+
   const loadCurriculum = useCallback(async (dialectOverride?: TrackId) => {
     curriculumAbortRef.current?.abort();
     const controller = new AbortController();
@@ -428,9 +443,7 @@ export function SpeaqApp() {
       });
       if (seq !== curriculumSeqRef.current) return;
       if (res.status === 401) {
-        clearStoredByokKey();
-        setUser(null);
-        setPrefsSynced(false);
+        clearLocalSessionState();
         return;
       }
       const data = (await res.json()) as CurriculumPayload;
@@ -461,7 +474,7 @@ export function SpeaqApp() {
         setLoadingCurriculum(false);
       }
     }
-  }, [showToast]);
+  }, [clearLocalSessionState, showToast]);
 
   const probeSession = useCallback(async () => {
     setRetryingAuth(true);
@@ -559,19 +572,6 @@ export function SpeaqApp() {
       showToast("Network error updating display name.");
       return false;
     }
-  };
-
-  const clearLocalSessionState = () => {
-    try {
-      navigator.serviceWorker?.controller?.postMessage({ type: "CLEAR_TTS_CACHE" });
-    } catch {
-      // ignore service worker messaging errors
-    }
-    clearStoredByokKey();
-    setUser(null);
-    setPrefsSynced(false);
-    setCurriculum(null);
-    setSheetOpen(false);
   };
 
   const handleLogout = async () => {

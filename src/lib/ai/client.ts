@@ -1,5 +1,17 @@
 export const BYOK_HEADER_NAME = "x-speaq-gemini-key";
+export const BYOK_CHANGED_EVENT = "speaq:byok-changed";
 const BYOK_STORAGE_KEY = "speaq_byok_gemini_key";
+
+export function dispatchByokChanged(): void {
+  if (typeof window === "undefined" || typeof window.dispatchEvent !== "function") return;
+  try {
+    if (typeof CustomEvent === "function") {
+      window.dispatchEvent(new CustomEvent(BYOK_CHANGED_EVENT));
+    }
+  } catch {
+    // Ignore event dispatch failures in restricted environments.
+  }
+}
 
 export function getStoredByokKey(): string | null {
   if (typeof window === "undefined") return null;
@@ -24,6 +36,7 @@ export function setStoredByokKey(key: string): void {
   } catch {
     // Ignore storage quota or private-mode access errors.
   }
+  dispatchByokChanged();
 }
 
 export function clearStoredByokKey(): void {
@@ -33,6 +46,7 @@ export function clearStoredByokKey(): void {
   } catch {
     // Ignore storage access errors.
   }
+  dispatchByokChanged();
 }
 
 export function maskApiKey(key: string | null | undefined): string | null {

@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { BYOK_REQUIRED_MESSAGE } from "./byok";
 
@@ -56,6 +56,8 @@ export async function getDailyTtsUsageCount(params: {
   ];
   if (params.userId) {
     conditions.push(eq(schema.aiUsageLog.userId, params.userId));
+  } else {
+    conditions.push(isNull(schema.aiUsageLog.userId));
   }
   const rows = await db
     .select({ count: sql<number>`count(*)::int` })
@@ -618,6 +620,97 @@ export async function reserveQuotaSlot(params: {
     return { allowed: false, reason };
   }
 
+  return { allowed: true, slotId };
+}
+
+/**
+ * Atomically reserves a per-user (or CLI when `userId === null`) daily TTS RPD slot
+ * serialized with `pg_advisory_xact_lock` scoped to `(date, model, userId ?? 'cli')`.
+ * Prevents concurrent uncached requests from racing past the daily TTS cap and keeps
+ * CLI prewarm usage strictly isolated from real user caps.
+ */
+export async function reserveTtsQuotaSlot(params: {
+  model: AllowedGeminiModel;
+  task: string;
+  userId: string | null;
+  keySource: AiUsageKeySource | "none";
+  cap: number;
+}): Promise<QuotaReservation> {
+  assertAllowedModel(params.model);
+  if (params.keySource !== "byok") {
+    return {
+      allowed: false,
+      configError: true,
+      reason: BYOK_REQUIRED_MESSAGE,
+    };
+  }
+
+  const cap = Math.max(0, Math.floor(params.cap));
+  if (cap <= 0) {
+    return {
+      allowed: false,
+      reason: limitReachedReason(params.model, getQuotaLimits()),
+    };
+  }
+
+  const db = getDb();
+  const date = todayIsoDate();
+  const lockScope = params.userId ?? "cli";
+  const lockKey = `${date}:${params.model}:${lockScope}`;
+  const userFilter = params.userId
+    ? sql`AND user_id = ${params.userId}::uuid`
+    : sql`AND user_id IS NULL`;
+
+  const result = await db.execute<{ id: string }>(sql`
+    WITH lock AS MATERIALIZED (
+      SELECT pg_advisory_xact_lock(hashtext(${lockKey}::text)) AS locked
+    )
+    INSERT INTO ai_usage_log (
+      user_id,
+      date,
+      model,
+      task,
+      key_source,
+      input_tokens,
+      output_tokens,
+      cached,
+      latency_ms,
+      status
+    )
+    SELECT
+      ${params.userId}::uuid,
+      ${date}::text,
+      ${params.model}::text,
+      ${params.task}::text,
+      'byok',
+      0,
+      0,
+      false,
+      0,
+      'reserved'
+    FROM lock
+    WHERE (
+      SELECT count(*)::int
+      FROM ai_usage_log
+      WHERE date = ${date}::text
+        AND model = ${params.model}::text
+        AND cached = false
+        ${userFilter}
+        AND (
+          status IN ('ok', 'error')
+          OR (status = 'reserved' AND created_at >= now() - interval '5 minutes')
+        )
+    ) < ${cap}::int
+    RETURNING id
+  `);
+
+  const slotId = result.rows[0]?.id;
+  if (!slotId) {
+    return {
+      allowed: false,
+      reason: `Daily TTS cap (${cap}) reached.`,
+    };
+  }
   return { allowed: true, slotId };
 }
 

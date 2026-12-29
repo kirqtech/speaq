@@ -31,13 +31,12 @@ function normalizeTtsText(raw) {
     .slice(0, 320);
 }
 
+const VALID_DIALECT_ID_RE = /^[a-z0-9_-]{2,32}$/;
+
 function buildTtsCacheUrl(body) {
   if (!body || typeof body !== "object") return null;
   const dialectId = body.dialectId;
-  if (
-    typeof dialectId !== "string" ||
-    !Object.prototype.hasOwnProperty.call(DEFAULT_TTS_VOICE, dialectId)
-  ) {
+  if (typeof dialectId !== "string" || !VALID_DIALECT_ID_RE.test(dialectId)) {
     return null;
   }
   const normalized = normalizeTtsText(body.textArabic);
@@ -45,7 +44,7 @@ function buildTtsCacheUrl(body) {
   const voiceName =
     typeof body.voiceName === "string" && body.voiceName.trim().length > 0
       ? body.voiceName.trim()
-      : DEFAULT_TTS_VOICE[dialectId];
+      : DEFAULT_TTS_VOICE[dialectId] || "default";
   const key = `${dialectId}|${voiceName}|${normalized}`;
   return new URL(`/__tts_cache__/${encodeURIComponent(key)}`, self.location.origin).href;
 }

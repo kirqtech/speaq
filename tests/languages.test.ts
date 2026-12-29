@@ -239,6 +239,20 @@ describe("splitScriptSegments", () => {
     ]);
   });
 
+  it("does not greedily swallow trailing hyphens into RTL spans", () => {
+    expect(splitBidiSegments("كِيفَك - hello")).toEqual([
+      { text: "كِيفَك", isArabic: true },
+      { text: " - hello", isArabic: false },
+    ]);
+    expect(splitBidiSegments("قَهْوَة-")).toEqual([
+      { text: "قَهْوَة", isArabic: true },
+      { text: "-", isArabic: false },
+    ]);
+    expect(splitBidiSegments("مَا-شَاء")).toEqual([
+      { text: "مَا-شَاء", isArabic: true },
+    ]);
+  });
+
   it("passes LTR text through cleanly without RTL segmentation", () => {
     expect(splitScriptSegments("Guten Morgen, wie geht's?", "ltr")).toEqual([
       { text: "Guten Morgen, wie geht's?", isRtl: false },

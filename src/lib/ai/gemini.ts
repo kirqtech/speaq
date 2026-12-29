@@ -14,6 +14,7 @@ import {
   writeAiCache,
   type AiUsageKeySource,
 } from "./models";
+import { defaultVoiceForDialect } from "./tts";
 
 const roleplayReplySchema = z.object({
   arabic: z.string(),
@@ -867,6 +868,7 @@ export async function createLiveVoiceToken(params: {
       pace: params.pace,
     });
 
+    const voiceName = defaultVoiceForDialect(params.dialectId);
     const authToken = await ai.authTokens.create({
       config: {
         uses: 1,
@@ -878,6 +880,12 @@ export async function createLiveVoiceToken(params: {
             responseModalities: [Modality.AUDIO],
             outputAudioTranscription: {},
             inputAudioTranscription: {},
+            sessionResumption: {},
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: { voiceName },
+              },
+            },
             systemInstruction: { parts: [{ text: systemInstruction }] },
           },
         },

@@ -3,91 +3,41 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Snail, Volume2, VolumeX } from "lucide-react";
 import type { TrackId } from "@/lib/languages/types";
-import { aiFetch } from "@/lib/ai/client";
 import {
-  classifyTtsFailure,
+  MAX_CLIENT_AUDIO_CACHE_SIZE,
+  buildClientAudioCacheKey,
+  claimWebSpeechSlot,
+  clearClientAudioCache,
+  getActivePlayId,
+  getCachedAudioUrl,
+  isActivePlayOwner,
+  playTtsAudio,
+  releasePlaySlot,
+  setCachedAudioUrl,
+  stopAllAppAudio,
+} from "@/lib/audio/player";
+import {
+  canUseWebSpeech,
   notifyTtsFallbackOnce,
   speakWithWebSpeech,
   stopWebSpeech,
+  waitForSpeechVoices,
   type TtsFallbackReason,
 } from "@/lib/audio/web-speech";
 
-export const MAX_CLIENT_AUDIO_CACHE_SIZE = 60;
-
-// Bounded LRU in-memory blob URL cache + single active audio player / fetch controller
-const clientAudioCache = new Map<string, string>();
-let activeAudio: HTMLAudioElement | null = null;
-let activeAbortController: AbortController | null = null;
-let activeStopCallback: (() => void) | null = null;
-let activePlayId = 0;
+export {
+  MAX_CLIENT_AUDIO_CACHE_SIZE,
+  buildClientAudioCacheKey,
+  clearClientAudioCache,
+  getCachedAudioUrl,
+  setCachedAudioUrl,
+};
 
 // Single-owner hotkey registry so multiple mounted SpeakButtons sharing a hotkey
 // never fire simultaneously (most recently registered handler wins).
 let nextHotkeyEntryId = 1;
 const hotkeyStacks = new Map<string, Array<{ id: number; trigger: () => void }>>();
 let hotkeyListenerAttached = false;
-
-export function buildClientAudioCacheKey(
-  dialectId: TrackId,
-  text: string,
-  voiceName?: string,
-): string {
-  const normalizedVoice = voiceName?.trim() || "default";
-  return `${dialectId}|${normalizedVoice}|${text.trim()}`;
-}
-
-export function getCachedAudioUrl(key: string): string | undefined {
-  const existing = clientAudioCache.get(key);
-  if (!existing) return undefined;
-  // Promote to MRU.
-  clientAudioCache.delete(key);
-  clientAudioCache.set(key, existing);
-  return existing;
-}
-
-export function setCachedAudioUrl(
-  key: string,
-  url: string,
-  maxSize = MAX_CLIENT_AUDIO_CACHE_SIZE,
-): void {
-  const prev = clientAudioCache.get(key);
-  if (prev && prev !== url) {
-    clientAudioCache.delete(key);
-    try {
-      URL.revokeObjectURL(prev);
-    } catch {
-      // Ignore revoke errors in edge environments.
-    }
-  } else if (prev === url) {
-    clientAudioCache.delete(key);
-  }
-  clientAudioCache.set(key, url);
-
-  while (clientAudioCache.size > Math.max(1, maxSize)) {
-    const oldestKey = clientAudioCache.keys().next().value;
-    if (oldestKey === undefined) break;
-    const oldestUrl = clientAudioCache.get(oldestKey);
-    clientAudioCache.delete(oldestKey);
-    if (oldestUrl) {
-      try {
-        URL.revokeObjectURL(oldestUrl);
-      } catch {
-        // Ignore revoke errors in edge environments.
-      }
-    }
-  }
-}
-
-export function clearClientAudioCache(): void {
-  for (const url of clientAudioCache.values()) {
-    try {
-      URL.revokeObjectURL(url);
-    } catch {
-      // Ignore revoke errors in edge environments.
-    }
-  }
-  clientAudioCache.clear();
-}
 
 export function normalizeSpeakHotkey(hotkey: string): string {
   const normalized = hotkey.trim().toLowerCase();
@@ -149,24 +99,7 @@ export function registerSpeakHotkey(hotkey: string, trigger: () => void): () => 
 }
 
 function stopCurrentAudio() {
-  activePlayId += 1;
-  if (activeAbortController) {
-    activeAbortController.abort();
-    activeAbortController = null;
-  }
-  if (activeAudio) {
-    activeAudio.onended = null;
-    activeAudio.onerror = null;
-    activeAudio.pause();
-    activeAudio.currentTime = 0;
-    activeAudio = null;
-  }
-  stopWebSpeech();
-  if (activeStopCallback) {
-    const cb = activeStopCallback;
-    activeStopCallback = null;
-    cb();
-  }
+  stopAllAppAudio();
 }
 
 export interface SpeakButtonProps {
@@ -218,11 +151,14 @@ export function SpeakButton({
 
   useEffect(() => {
     mountedRef.current = true;
+    if (canUseWebSpeech()) {
+      void waitForSpeechVoices(350);
+    }
     return () => {
       mountedRef.current = false;
       clearResetTimer();
       // Abort/stop if this button owns the active playback.
-      if (activeStopCallback === stopSelfRef.current) {
+      if (isActivePlayOwner(stopSelfRef.current)) {
         stopCurrentAudio();
       }
     };
@@ -233,50 +169,70 @@ export function SpeakButton({
   });
 
   const playFallback = useCallback(
-    (clean: string, reason: TtsFallbackReason, serverError?: string): boolean => {
+    async (
+      clean: string,
+      reason: TtsFallbackReason,
+      serverError?: string,
+      expectedPlayId?: number,
+    ): Promise<boolean> => {
       if (!mountedRef.current) return false;
+      if (expectedPlayId !== undefined && getActivePlayId() !== expectedPlayId) return false;
       const notice = notifyTtsFallbackOnce(reason);
-      const { started, reason: wsReason } = speakWithWebSpeech({
-        text: clean,
-        dialectId,
-        slow,
-        onStart: () => {
-          if (!mountedRef.current) {
-            stopWebSpeech();
-            return;
-          }
-          activeStopCallback = stopSelfRef.current;
-          setErrorMsg(notice);
-          setStatus("playing");
-        },
-        onEnd: () => {
-          if (activeStopCallback === stopSelfRef.current) {
-            activeStopCallback = null;
-          }
-          if (mountedRef.current) setStatus("idle");
-        },
-        onError: () => {
-          if (activeStopCallback === stopSelfRef.current) {
-            activeStopCallback = null;
-          }
-          if (mountedRef.current) {
-            setErrorMsg(serverError ?? "Audio unavailable");
-            setStatus("error");
-            scheduleIdle(2600);
-          }
-        },
-      });
-      if (!started && mountedRef.current) {
+
+      const attemptSpeak = () =>
+        speakWithWebSpeech({
+          text: clean,
+          dialectId,
+          slow,
+          onStart: () => {
+            if (
+              !mountedRef.current ||
+              (expectedPlayId !== undefined && getActivePlayId() !== expectedPlayId)
+            ) {
+              stopWebSpeech();
+              return;
+            }
+            claimWebSpeechSlot(stopSelfRef.current);
+            setErrorMsg(notice);
+            setStatus("playing");
+          },
+          onEnd: () => {
+            releasePlaySlot(stopSelfRef.current);
+            if (mountedRef.current) setStatus("idle");
+          },
+          onError: () => {
+            releasePlaySlot(stopSelfRef.current);
+            if (mountedRef.current) {
+              setErrorMsg(serverError ?? "Audio unavailable");
+              setStatus("error");
+              scheduleIdle(2600);
+            }
+          },
+        });
+
+      let result = attemptSpeak();
+      if (!result.started && result.reason === "no-voice" && canUseWebSpeech()) {
+        await waitForSpeechVoices(350);
+        if (
+          !mountedRef.current ||
+          (expectedPlayId !== undefined && getActivePlayId() !== expectedPlayId)
+        ) {
+          return false;
+        }
+        result = attemptSpeak();
+      }
+
+      if (!result.started && mountedRef.current) {
         const honestMsg =
           serverError ??
-          (wsReason === "no-voice"
+          (result.reason === "no-voice"
             ? "No device voice installed for this language."
             : notice);
         setErrorMsg(honestMsg);
         setStatus("error");
         scheduleIdle(2600);
       }
-      return started;
+      return result.started;
     },
     [dialectId, slow, scheduleIdle],
   );
@@ -290,102 +246,32 @@ export function SpeakButton({
       return;
     }
 
-    stopCurrentAudio();
     clearResetTimer();
     setErrorMsg(null);
 
-    const myPlayId = activePlayId;
-    const cacheKey = buildClientAudioCacheKey(dialectId, clean, voiceName);
-    let url = getCachedAudioUrl(cacheKey);
+    const outcome = await playTtsAudio({
+      text: clean,
+      dialectId,
+      voiceName,
+      slow,
+      isMounted: () => mountedRef.current,
+      onLoading: () => {
+        if (mountedRef.current) setStatus("loading");
+      },
+      onPlaying: () => {
+        if (mountedRef.current) setStatus("playing");
+      },
+      onEnded: () => {
+        if (mountedRef.current) setStatus("idle");
+      },
+      onStop: stopSelfRef.current,
+      onAudioError: () => {
+        void playFallback(clean, "error", undefined, getActivePlayId());
+      },
+    });
 
-    // Create the audio element synchronously inside the user gesture so iOS Safari
-    // keeps the element eligible for playback after an async fetch.
-    const audio = new Audio();
-    audio.setAttribute("playsinline", "");
-    audio.playbackRate = slow ? 0.78 : 1.0;
-    audio.preservesPitch = true;
-    activeAudio = audio;
-    activeStopCallback = stopSelfRef.current;
-
-    const isStale = () => !mountedRef.current || activePlayId !== myPlayId;
-
-    try {
-      if (!url) {
-        setStatus("loading");
-        const controller = new AbortController();
-        activeAbortController = controller;
-        const body: { textArabic: string; dialectId: TrackId; voiceName?: string } = {
-          textArabic: clean,
-          dialectId,
-        };
-        if (voiceName?.trim()) body.voiceName = voiceName.trim();
-
-        const res = await aiFetch("/api/ai/tts", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-          signal: controller.signal,
-        });
-        if (activeAbortController === controller) {
-          activeAbortController = null;
-        }
-        if (isStale()) return;
-
-        if (!res.ok) {
-          if (activeAudio === audio) {
-            activeAudio = null;
-            activeStopCallback = null;
-          }
-          const errData = (await res.json().catch(() => ({}))) as {
-            error?: string;
-            quotaBlocked?: boolean;
-          };
-          const reason = classifyTtsFailure(res.status, errData.quotaBlocked);
-          playFallback(clean, reason, errData.error);
-          return;
-        }
-        const blob = await res.blob();
-        if (isStale()) return;
-
-        url = URL.createObjectURL(blob);
-        setCachedAudioUrl(cacheKey, url);
-      }
-
-      if (isStale()) return;
-
-      audio.src = url;
-      setStatus("playing");
-
-      audio.onended = () => {
-        if (activeAudio === audio) {
-          activeAudio = null;
-          activeStopCallback = null;
-        }
-        if (mountedRef.current && activePlayId === myPlayId) {
-          setStatus("idle");
-        }
-      };
-      audio.onerror = () => {
-        if (activeAudio === audio) {
-          activeAudio = null;
-          activeStopCallback = null;
-        }
-        if (!isStale()) {
-          playFallback(clean, "error");
-        }
-      };
-
-      await audio.play();
-    } catch (err) {
-      if (isStale()) return;
-      if (err && typeof err === "object" && "name" in err && (err as { name?: string }).name === "AbortError") {
-        return;
-      }
-      if (activeAudio === audio) {
-        activeAudio = null;
-        activeStopCallback = null;
-      }
-      playFallback(clean, "error");
+    if (outcome.status === "fallback") {
+      void playFallback(clean, outcome.reason, outcome.serverError, outcome.playId);
     }
   }, [text, dialectId, voiceName, slow, status, clearResetTimer, playFallback]);
 

@@ -64,7 +64,7 @@ describe("public/sw.js", () => {
     expect(res.status).toBe(503);
   });
 
-  it("includes default TTS voices for all 5 tracks and keeps TTS cache key intact", () => {
+  it("includes default TTS voices for all 5 tracks and supports future dynamic dialectIds", () => {
     const { sandbox } = loadSwSandbox();
     const run = (expr: string) => vm.runInContext(expr, sandbox);
 
@@ -77,7 +77,14 @@ describe("public/sw.js", () => {
     expect(run("buildTtsCacheUrl({ dialectId: 'german', textArabic: 'Hallo' })")).toContain("german%7CCharon%7C");
     expect(run("buildTtsCacheUrl({ dialectId: 'bulgarian', textArabic: 'Здрасти' })")).toContain("bulgarian%7CAoede%7C");
     expect(run("buildTtsCacheUrl({ dialectId: 'lithuanian', textArabic: 'Labas' })")).toContain("lithuanian%7CLeda%7C");
-    expect(run("buildTtsCacheUrl({ dialectId: 'unknown', textArabic: 'Hi' })")).toBeNull();
+    // Dynamic future tracks inherit offline TTS caching without modifying sw.js allowlist.
+    expect(run("buildTtsCacheUrl({ dialectId: 'french_paris', textArabic: 'Bonjour' })")).toContain("french_paris%7Cdefault%7C");
+    expect(run("buildTtsCacheUrl({ dialectId: 'french_paris', voiceName: 'Zephyr', textArabic: 'Bonjour' })")).toContain("french_paris%7CZephyr%7C");
+    // Reject malformed dialectIds.
+    expect(run("buildTtsCacheUrl({ dialectId: '', textArabic: 'Hi' })")).toBeNull();
+    expect(run("buildTtsCacheUrl({ dialectId: 'x', textArabic: 'Hi' })")).toBeNull();
+    expect(run("buildTtsCacheUrl({ dialectId: '../etc', textArabic: 'Hi' })")).toBeNull();
+    expect(run("buildTtsCacheUrl({ dialectId: 'Bad ID', textArabic: 'Hi' })")).toBeNull();
   });
 
   it("returns graceful 503 JSON on offline /api/ai/tts instead of rejecting", async () => {
