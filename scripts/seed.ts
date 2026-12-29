@@ -355,7 +355,6 @@ async function main() {
             drillKind: sql`excluded.drill_kind`,
             root: sql`excluded.root`,
             promptEn: sql`excluded.prompt_en`,
-            germanTip: sql`excluded.german_tip`,
             memoryTip: sql`COALESCE(excluded.memory_tip, morphology_drills.memory_tip)`,
             stemAr: sql`excluded.stem_ar`,
             morphemes: sql`excluded.morphemes`,

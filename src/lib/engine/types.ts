@@ -213,7 +213,6 @@ export interface MorphologyRow {
   drillKind: string;
   root: string | null;
   promptEn: string;
-  germanTip: string | null;
   memoryTip?: string | null;
   stemAr: string;
   morphemes: string[];

@@ -74,7 +74,6 @@ describe("definite article / moon- & sun-letter rule intro matching", () => {
     resultPlain: "الكتاب",
     resultTr: "le-ktab",
     explanation: "Before moon letters like ك, ل stays crisp: الْكْتَاب (le-ktab).",
-    germanTip: null,
     errorTagTarget: "vowel_length",
   };
 
@@ -94,7 +93,6 @@ describe("definite article / moon- & sun-letter rule intro matching", () => {
     resultPlain: "الدار",
     resultTr: "ed-dar",
     explanation: "Before sun letter د, ل merges into a doubled دّ (shadda).",
-    germanTip: null,
     errorTagTarget: "shadda_miss",
   };
 
@@ -114,7 +112,6 @@ describe("definite article / moon- & sun-letter rule intro matching", () => {
     resultPlain: "بيتي",
     resultTr: "bayti",
     explanation: "Adding -ي (-i) already makes بَيْتِي definite. Never add الْـ in front of a possessed noun.",
-    germanTip: null,
     errorTagTarget: "suffix_pronoun",
   };
 

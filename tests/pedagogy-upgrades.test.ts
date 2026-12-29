@@ -122,7 +122,6 @@ describe("morphology early-unit gating & hint masking", () => {
         drillKind: "root_family",
         root: "ش-و-ف",
         promptEn: "Root ش-و-ف -> chayef ('seeing / thinking')",
-        germanTip: null,
         memoryTip: "Hollow chaf swaps middle w for glide y -> chayef.",
         stemAr: "جَذْر: ش-و-ف (شَايَف)",
         morphemes: ["شَا", "يَف"],
