@@ -10,6 +10,7 @@ import {
   MessageSquare,
   SlidersHorizontal,
   Sparkles,
+  User,
   X,
 } from "lucide-react";
 import { getPackForTrack, getTrackMeta, listLanguages } from "@/lib/languages/registry";
@@ -83,6 +84,10 @@ const FontModal = dynamic(
 );
 const ReferenceSheet = dynamic(
   () => import("./Modals").then((m) => m.ReferenceSheet),
+  { ssr: false, loading: () => null }
+);
+const ProfileModal = dynamic(
+  () => import("./ProfileView").then((m) => m.ProfileModal),
   { ssr: false, loading: () => null }
 );
 
@@ -167,6 +172,7 @@ export function SpeaqApp() {
   const [dialectModalOpen, setDialectModalOpen] = useState(false);
   const [fontModalOpen, setFontModalOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [sheetTab, setSheetTab] = useState<"legend" | "settings">("legend");
   const [sheetSection, setSheetSection] = useState<"byok" | undefined>(undefined);
   const [toast, setToast] = useState<string | null>(null);
@@ -209,6 +215,11 @@ export function SpeaqApp() {
       id: "font",
       active: fontModalOpen,
       onClose: () => setFontModalOpen(false),
+    },
+    {
+      id: "profile",
+      active: profileModalOpen,
+      onClose: () => setProfileModalOpen(false),
     },
     {
       id: "sheet",
@@ -757,6 +768,16 @@ export function SpeaqApp() {
 
           <button
             type="button"
+            onClick={() => setProfileModalOpen(true)}
+            className="icon-button hidden sm:inline-grid"
+            title="Profile & Following"
+            aria-label="Profile & Following"
+          >
+            <User className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
             onClick={() => {
               setSheetTab("settings");
               setSheetSection(undefined);
@@ -952,6 +973,7 @@ export function SpeaqApp() {
           displayName={user.displayName}
           onUpdatePrefs={updatePrefs}
           onUpdateDisplayName={updateDisplayName}
+          onOpenProfile={() => setProfileModalOpen(true)}
           onLogout={handleLogout}
           onAccountDeleted={() => {
             clearLocalSessionState();
@@ -961,6 +983,15 @@ export function SpeaqApp() {
             setSheetOpen(false);
             setSheetSection(undefined);
           }}
+        />
+      )}
+      {profileModalOpen && (
+        <ProfileModal
+          open={profileModalOpen}
+          onClose={() => setProfileModalOpen(false)}
+          onDisplayNameSynced={(nextName) =>
+            setUser((prev) => (prev ? { ...prev, displayName: nextName } : prev))
+          }
         />
       )}
 

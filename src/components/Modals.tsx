@@ -14,6 +14,7 @@ import {
   LogOut,
   Trash2,
   Upload,
+  User,
   X,
 } from "lucide-react";
 import {
@@ -636,6 +637,7 @@ export function ReferenceSheet({
   displayName,
   onUpdatePrefs,
   onUpdateDisplayName,
+  onOpenProfile,
   onLogout,
   onAccountDeleted,
   onClose,
@@ -648,6 +650,7 @@ export function ReferenceSheet({
   displayName?: string | null;
   onUpdatePrefs: (patch: Partial<UserPrefsDTO>) => Promise<void>;
   onUpdateDisplayName?: (next: string | null) => Promise<boolean>;
+  onOpenProfile?: () => void;
   onLogout: () => Promise<void>;
   onAccountDeleted?: () => void;
   onClose: () => void;
@@ -1858,6 +1861,34 @@ export function ReferenceSheet({
 
               {/* Account */}
               <div className="flex flex-col gap-3 border-t border-[var(--border)] pt-4">
+                {onOpenProfile && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenProfile();
+                    }}
+                    className="group flex min-h-[52px] w-full items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--panel-soft)] px-3.5 py-2.5 text-left transition-colors hover:border-[var(--border-hover)] hover:bg-[var(--panel-raised)]"
+                  >
+                    <span className="flex min-w-0 items-center gap-3">
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-strong)]">
+                        <User className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-[13px] font-medium text-[var(--text)]">
+                          Profile &amp; Following
+                        </span>
+                        <span className="block truncate text-[11.5px] text-[var(--muted)]">
+                          Private by default · manage handle, bio &amp; follows
+                        </span>
+                      </span>
+                    </span>
+                    <ChevronRight
+                      className="h-4 w-4 shrink-0 text-[var(--faint)] transition-transform group-hover:translate-x-0.5"
+                      aria-hidden="true"
+                    />
+                  </button>
+                )}
                 {onUpdateDisplayName && (
                   <div className="flex flex-col gap-1.5">
                     <div className="flex items-center justify-between gap-2">
