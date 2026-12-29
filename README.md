@@ -31,9 +31,11 @@ All track accents, `--note`, `--voice`, and `--ink-on-accent` pairings are tuned
 
 ## What's Inside
 
-- **Flagship Arabic tracks (`0..23`):** Darja and Shami stay strictly separate with anti-Fusha and cross-dialect guards across lessons, diagnostics, contrast pairs, and voice roleplay.
-- **Starter packs (`Unit 00`):** German, Bulgarian, and Lithuanian each ship 16 everyday lexemes, 3 core verbs, 1 spoken grammar note, and 1 café scenario ready for native review in [docs/native-review-checklist.md](docs/native-review-checklist.md).
-- **FSRS v6 scheduling:** Four mastery axes (`recognition`, `production`, `reading_plain`, `listening`). Arabic tracks add adaptive harakat fading and spoken error diagnostics (split negation `ما...ش`, gender, prefixes, Fusha slips).
+- **5 language tracks (`LanguagePack`):** Flagship A0–A2 Arabic tracks (**Algerian Darja** & **Levantine Shami**, Units 00–23) stay strictly separate with anti-Fusha and cross-dialect guards, alongside Unit 00 starter packs for **German**, **Bulgarian**, and **Lithuanian** (16 everyday lexemes, 3 core verbs, 1 spoken grammar note, and 1 café scenario each, ready for native review in [docs/native-review-checklist.md](docs/native-review-checklist.md)).
+- **Interactive 3D globe & zero-account preview:** Explore tracks on the landing screen via `SpeaqGlobe` and try real Unit 00 phrases with Web Speech playback in `Unit00Preview` before creating an account.
+- **Optional Script Bootcamp:** Non-Latin learners can open `ScriptBootcampModal` for Arabic script basics (short vowels, connectors, Arabizi digits, sun letters) or Cyrillic false friends and Bulgarian signatures (`Щ`, `Ъ`, `Ь`, etc.).
+- **Guided Echo & Live Voice Call soft-lock:** Talk Studio supports `gemini-4-live` voice roleplay with unit/error context injection, Guided Echo repetition, Call soft-lock safeguards, and persistent post-call debrief scorecards saved to Postgres.
+- **FSRS v6 scheduling:** Four mastery axes (`recognition`, `production`, `reading_plain`, `listening`), leech detection, and spiral revisits across **19 exercise kinds** (including `type_target` and `dictation` for non-Arabic tracks). Arabic tracks add adaptive harakat fading and spoken error diagnostics (split negation `ما...ش`, gender, prefixes, Fusha slips).
 - **Keyless core learning:** All lessons, reviews, scenarios, morphology drills, passages, verb paradigms, and contrast pairs run deterministically with Web Speech playback and zero API key required.
 - **Stack:** Next.js 16, React 19, Drizzle ORM, Neon Postgres, TypeScript, Tailwind CSS v4, and Vitest.
 
@@ -60,6 +62,8 @@ For optional AI features (Gemini HD TTS, text roleplay, rule explanations, micro
 3. Tap **Save key**:
    - When `SPEAQ_KEY_ENCRYPTION_SECRET` is configured on the server, the key is encrypted with AES-256-GCM in Postgres and synced across devices. It is never stored in plaintext or returned by an API route.
    - Without that env var, the key stays in your browser (`localStorage` + ephemeral request header) and is cleared on sign-out.
+
+When your key hits the standard daily TTS caps (10 RPD each on `gemini-3.8-flash-lite-tts` and `gemini-3.8-flash-tts`), `speaq` automatically falls back to one-shot `gemini-4-live` read-aloud synthesis (`src/lib/ai/live-tts.ts`) and caches the WAV permanently in Postgres `tts_audio_cache`.
 
 `scripts/prewarm-tts.ts` is **CLI-only** for offline static audio pack generation (`public/audio/tts/` or CDN via `TTS_STATIC_BASE_URL`).
 
@@ -106,19 +110,24 @@ Deploy on Vercel, Docker (`Dockerfile` included), or any Node 22 host. See [docs
 
 ## Contributing & Native Review
 
+- **Code, docs & testing:** see [CONTRIBUTING.md](CONTRIBUTING.md) for local setup, pure-BYOK rules, verification checks, and PR conventions.
 - **German, Bulgarian, and Lithuanian starters:** review phrases, register labels, stress, and diacritics in [docs/native-review-checklist.md](docs/native-review-checklist.md).
 - **Arabic dialects:** check Algiers Units 00–05 and Shami Units 00–03 in [docs/native-qa.md](docs/native-qa.md), or open a [dialect slip issue](.github/ISSUE_TEMPLATE/dialect-slip.yml).
 
 ## Docs
 
+- [Design System](docs/design-system.md) *(visual tokens, typography, Bidi & mobile rules — landing in PR #53)*
+- [Architecture & Database](docs/architecture.md)
+- [AI Quota Guard, BYOK & Models](docs/ai-quota.md)
+- [Hosting & Self-Hosting](docs/hosting.md)
+- [Curriculum Overview](docs/curriculum.md)
+- [Pedagogy & Learning Engine](docs/pedagogy.md)
+- [Research Evidence](docs/research-evidence.md)
+- [Nateq Integration & Mastery Bridge](docs/nateq-bridge.md)
+- [UI Iteration Log](docs/ui-iterations.md)
+- [Masterplan v2 (Historical Snapshot)](docs/masterplan-v2.md)
 - [Native Review Checklist (DE / BG / LT)](docs/native-review-checklist.md)
 - [Native Dialect QA Checklist (AR)](docs/native-qa.md)
-- [Hosting & Self-Hosting](docs/hosting.md)
-- [AI Quota Guard, BYOK & Models](docs/ai-quota.md)
-- [Curriculum Overview](docs/curriculum.md)
-- [Architecture & Database](docs/architecture.md)
-- [Pedagogy & Learning Engine](docs/pedagogy.md)
-- [Nateq Integration & Mastery Bridge](docs/nateq-bridge.md)
 
 ## License
 

@@ -1,6 +1,6 @@
-# Speaq Pedagogy — Zero to Solid A1
+# Speaq Pedagogy — Zero to Solid A2
 
-Speaq teaches **spoken Levantine (Shami)** and **Algerian Darja** from absolute zero vocabulary and grammar (assuming basic harakat reading speed, so zero alphabet tracing or rote counting drills). Every design choice maps directly to established Second Language Acquisition (SLA) and cognitive science principles.
+Speaq teaches **spoken Levantine (Shami)** and **Algerian Darja** from absolute zero vocabulary and grammar through **A2**, alongside **Unit 00 starter packs** for **German**, **Bulgarian**, and **Lithuanian**. Learners who want a non-Latin script refresher can open the optional **Script Bootcamp** (`ScriptBootcampModal`) for Arabic (short vowels, connecting shapes, Arabizi digits, 14 sun letters) or Cyrillic (false friends & Bulgarian signatures; PR #51 adds `И и` for full 30/30 Cyrillic coverage, with follow-up issue #49 tracking full interactive script tracks). Every design choice maps directly to established Second Language Acquisition (SLA) and cognitive science principles.
 
 ## Core Invariants
 
@@ -32,7 +32,10 @@ Speaq teaches **spoken Levantine (Shami)** and **Algerian Darja** from absolute 
 5. **Clean FSRS v6 Lifecycle (No Poisoned Difficulty):**
    - Viewing a `teach_card` creates a **neutral unreviewed card** (`state: 0, reps: 0, stability: 0, difficulty: 0, lastReviewAt: null`) via `createIntroducedCardSnapshot()`. It never records a fake `Rating.Hard` rep before the first real recall test.
    - Fast multiple-choice recognition clicks cap at `Rating.Good`; `Rating.Easy` is reserved for fast unhinted **production** or plain-script reading.
-   - `review` mode is **track-aware**: it generates exercises matching the exact overdue track (`recognition`, `production`, or `reading_plain`).
+   - `review` mode is **track-aware**: it generates exercises matching the exact overdue track (`recognition`, `production`, `reading_plain`, or `listening`).
+   - **Leech detection (`computeLeechStatus` in `src/lib/engine/adaptive-policy.ts`):** Flags repeatedly forgotten cards (`lapses >= 4` or `>= 3` misses within the last `6` reviews) so sessions shift toward contrast, mnemonic, or morphology reinforcement instead of spamming retries.
+   - **Spiral revisits (`reinforcementSource: "spiral_weak"`):** Weaves weakest already-reviewed items back into Stage 3 and review flows alongside new material.
+   - **Multi-track exercise coverage (19 kinds):** Non-Arabic tracks use `type_target` and `dictation` instead of `type_arabizi` / `type_arabic` / `dictation_arabizi`, while keeping Arabic phonology/morphology drills isolated inside `arabicPack`.
    - Adaptive harakat fading moves `Full (0) → Partial (1) → Plain (2)` as stability rises; Stage 4 uses gentle partial fading in Units 0–2 and true plain unvoweled reading from Unit 3 onward, with a working `vowels` peek toggle on every card (including `cloze`).
 
 6. **Live Adaptive Weakness Loop:**
@@ -53,23 +56,41 @@ Speaq teaches **spoken Levantine (Shami)** and **Algerian Darja** from absolute 
 
 Units unlock sequentially from **Unit 0** once the prior unit reaches `>= 70%` stage progress (or passes an **85% unvoweled Test-Out**, which also seeds baseline recognition FSRS cards).
 
-## Unit Sequence (0 → 15, Both Dialects)
+## Unit Sequence — Flagship Arabic Tracks (0 → 23, Darja & Shami)
 
-| # | ID | Band | Topic |
+| # | ID | Band | Topic (Darja / Shami) |
 | ---: | --- | --- | --- |
-| 0 | `u00` | A0 | Sounds, Arabizi, Sun Letters & First Glue Words |
-| 1 | `u01` | A0+ | First Contact, Greetings & Survival |
-| 2 | `u02` | A0+ | Pronouns, Want/Have/Copula & Negation |
-| 3 | `u03` | A0+ | Present Tense & Daily Verbs |
-| 4 | `u13` | A1.1 | Numbers, Prices, Currency & Clock Time *(before cafés & shopping)* |
-| 5 | `u04` | A1.1 | Questions, Directions & Getting Around |
-| 6 | `u05` | A1.1 | Food, Café & Hosting |
-| 7 | `u06` | A1.1 | People, Family & Possession |
-| 8 | `u14` | A1.2 | Days, Months, Colors, Clothes & Descriptors |
-| 9 | `u07` | A1.2 | Home, Work & Routine |
-| 10 | `u08` | A1.2 | Past Tense & Storytelling |
-| 11 | `u09` | A1.2 | Active Participles & States |
-| 12 | `u10` | A1+ | Future, Plans & Excuses |
-| 13 | `u11` | A1+ | Connectors, Fillers & Flow |
-| 14 | `u12` | A1+ | WhatsApp, Health & Real Street Arabic |
-| 15 | `u15` | A1+ | Work, Study, Countries, Travel, Body & Emergencies |
+| 0 | `u00` | A0 | Sounds, Arabizi & First Words |
+| 1 | `u01` | A0+ | First Contact & Survival |
+| 2 | `u02` | A0+ | Copula `رَانِي`, Wants & `مَا...ش` / Wants, Needs & Haves |
+| 3 | `u03` | A0+ | Present Tense `ن-...(-و)` & Daily Rhythm / Present `ب-` & `عَم` Progressive |
+| 4 | `u13` | A1.1 | Numbers, Prices & Clock Time *(before cafés & shopping)* |
+| 5 | `u04` | A1.1 | Questions & Getting Around |
+| 6 | `u05` | A1.1 | Café, Food & Hosting / Food, Café & Hosting |
+| 7 | `u06` | A1.1 | People, Family & Possession (`تَاع` / Shami suffixes) |
+| 8 | `u14` | A1.2 | Days, Months, Colors & Clothes |
+| 9 | `u07` | A1.2 | Home, Work & Algiers Everyday / Home, Work & Routine |
+| 10 | `u08` | A1.2 | Past Tense Core |
+| 11 | `u09` | A1.2 | Active Participles & Moods / States |
+| 12 | `u10` | A1+ | Future `رَاح`/`غَادِي`, Plans & Excuses / Future `رَح`, Plans & Excuses |
+| 13 | `u11` | A1+ | Connectors & Discourse Glue / Connected Speech |
+| 14 | `u12` | A1+ | WhatsApp, Health & Algiers / City Capstone |
+| 15 | `u15` | A1+ | Work, Study, Countries, Travel & Emergencies |
+| 16 | `u16` | A2.1 | Past Storytelling & Habitual Chains |
+| 17 | `u17` | A2.1 | Indirect Objects & Clitic Chains / Attached Pronouns |
+| 18 | `u18` | A2.1 | Wishes, Obligations & Modals |
+| 19 | `u19` | A2.1 | Relative Clauses, Comparisons & Opinions |
+| 20 | `u20` | A2.2 | Honest Algiers Code-Switching *(French loan verbs `-iw`, register shifts)* / Shami register band |
+| 21 | `u21` | A2.2 | Errands, Bank, Bureaucracy & Housing |
+| 22 | `u22` | A2.2 | Social Life, Banter, Humor & Idioms |
+| 23 | `u23` | A2+ | A2 Street Fluency & Checkpoint |
+
+## Starter Packs (Unit 00 — German, Bulgarian, Lithuanian)
+
+Each non-Arabic track ships an isolated **1-unit starter pack** (`de-u00`, `bg-u00`, `lt-u00`) designed for immediate spoken utility and native review ([docs/native-review-checklist.md](native-review-checklist.md)):
+- **16 everyday lexemes** + **3 core verbs** + **1 spoken grammar note** + **1 café scenario**
+- Uses generic Latin/Cyrillic typing and listening modes (`type_target`, `dictation`) with BCP-47 Web Speech playback (`de-DE`, `bg-BG`, `lt-LT`).
+
+## Pedagogy CI Linter (`scripts/validate-curriculum.ts`)
+
+Curriculum data is guarded by `npm run curriculum:validate` (`scripts/validate-curriculum.ts`), which checks unique IDs, harakat/plain parity, Fusha/cross-dialect leaks, `0..N` unit contiguity, cumulative `i+1` reading passages, and 8/8 verb paradigms. PR #55 extends the linter with per-scenario choice length balance, exclamation-mark (`!`) parity, and tighter `i+1` closure checks.

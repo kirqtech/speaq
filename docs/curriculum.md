@@ -1,6 +1,6 @@
-# Curriculum Overview (Speaq 2.1 — A0→A2 Verified & Seeded)
+# Curriculum Overview (A0→A2 Arabic + DE/BG/LT Starter Packs)
 
-Validated by `npx tsx scripts/validate-curriculum.ts --json` (**0 errors**, 11 minor pre-existing `harakat_partial` warnings on `آه`/`بـ`/`آب`) and upserted cleanly into Neon Postgres via `npm run curriculum:seed` (preserves all user progress).
+Validated by `npm run curriculum:validate` (`npx tsx scripts/validate-curriculum.ts`) and upserted cleanly into Neon Postgres via `npm run curriculum:seed` (preserves all user progress). Run `npm run curriculum:validate` locally or in CI for current live pass/warning counts.
 
 | Dataset | Units (`0..23`) | Grammar Notes | Skills (5 stages each) | Curated Lexemes | Nateq Corpus | Morphology Drills | Reading Passages | Verbs (8/8 & linked) | Scenarios (branching) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -23,7 +23,7 @@ Validated by `npx tsx scripts/validate-curriculum.ts --json` (**0 errors**, 11 m
 ## Quality Assurance & Adversarial Review
 
 Every Wave 3 (Darja A2) and Wave 4 (Shami A2) unit underwent a **fresh read-only adversarial native-standard review** catching Fusha leaks, cross-dialect bleed, faux-amis, agreement errors, and verb-form bugs, followed by:
-- **Validator v2** (`scripts/validate-curriculum.ts --json`): dynamic `0..N` contiguity, cumulative `i+1` passage audits, duplicate normalized lexeme detection, `memoryTip`/`germanTip` telemetry, 8/8 verb completeness.
+- **Validator & Pedagogy CI Linter** (`scripts/validate-curriculum.ts`): dynamic `0..N` contiguity, cumulative `i+1` passage audits, duplicate normalized lexeme detection, `memoryTip` telemetry, 8/8 verb completeness, plus per-scenario choice length balance, `!` parity, and `i+1` closure checks added in PR #55.
 - **Monte Carlo Learner Simulation** (`tests/sim/learner-sim.test.ts`): 6 synthetic learner archetypes + full-corpus exercise generation sweep over all 1,917 lexemes.
 
 See [masterplan-v2.md](masterplan-v2.md), [research-evidence.md](research-evidence.md), and [pedagogy.md](pedagogy.md).

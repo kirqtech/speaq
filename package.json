@@ -1,6 +1,12 @@
 {
   "name": "speaq",
   "version": "0.1.0",
+  "description": "Open-source spoken-language PWA for learning languages as people actually speak them (Algerian Darja, Levantine Shami, German, Bulgarian, Lithuanian) with FSRS v6 and pure-BYOK Gemini.",
+  "homepage": "https://speaq.czett.tech",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kirqtech/speaq.git"
+  },
   "private": true,
   "license": "MIT",
   "type": "module",
