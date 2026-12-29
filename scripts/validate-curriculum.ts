@@ -135,6 +135,22 @@ const FUSHA_MARKER_KEYS = Object.keys(FUSHA_MARKERS);
 const FUSHA_SINGLE_MARKERS = new Set(FUSHA_MARKER_KEYS.filter((m) => !m.includes(" ")));
 const FUSHA_PHRASE_MARKERS = FUSHA_MARKER_KEYS.filter((m) => m.includes(" "));
 
+// Narrow explicit allowlist for meta-linguistic quoting/mocking of Fusha slips inside dialogue turns.
+// Key format: `${scenarioId}:${turnId}:${normalizedMarker}`
+const META_FUSHA_QUOTE_ALLOWLIST = new Map<string, string>([
+  [
+    "algerian-sc10:t2_rec:سوف",
+    "Meta-linguistic joke mocking the learner's Fusha slip ('sawfa'?) from t2.c2",
+  ],
+]);
+
+const SCENARIO_MAX_STRICT_LONGEST = 0.5;
+const SCENARIO_MAX_MEAN_RATIO = 1.25;
+const DIALECT_MAX_GLOBAL_STRICT_AR_TR = 0.38;
+const DIALECT_MAX_GLOBAL_STRICT_EN = 0.45;
+const DIALECT_MAX_GLOBAL_MEAN_RATIO = 1.15;
+const BANG_RATE_MAX_DIFF_PP = 12;
+
 const SHAMI_EXCLUSIVE_SET = new Set(SHAMI_EXCLUSIVE);
 const ALGERIAN_EXCLUSIVE_SET = new Set(ALGERIAN_EXCLUSIVE);
 
@@ -252,8 +268,9 @@ function checkFushaLeaks(params: {
   fieldLabel: string;
   text: string;
   allowIdiom?: boolean;
+  metaQuotePrefix?: string;
 }): void {
-  const { scope, itemId, fieldLabel, text, allowIdiom = false } = params;
+  const { scope, itemId, fieldLabel, text, allowIdiom = false, metaQuotePrefix } = params;
   const normalized = normalizeArabicForComparison(text);
   const tokens = normalized.split(/\s+/).filter(Boolean);
   const matched: string[] = [];
@@ -264,7 +281,16 @@ function checkFushaLeaks(params: {
     if (normalized.includes(phrase)) matched.push(phrase);
   }
   for (const marker of matched) {
-    if (allowIdiom) {
+    const metaKey = metaQuotePrefix ? `${metaQuotePrefix}:${marker}` : null;
+    const metaReason = metaKey ? META_FUSHA_QUOTE_ALLOWLIST.get(metaKey) : undefined;
+    if (metaReason) {
+      addWarning(
+        scope,
+        "fusha_meta_quote",
+        itemId,
+        `${fieldLabel} quotes Fusha marker "${marker}" (${metaReason}): "${text}"`
+      );
+    } else if (allowIdiom) {
       addWarning(
         scope,
         "fusha_idiom",
@@ -375,7 +401,397 @@ interface VerbCompletenessStat {
   incompleteVerbIds: string[];
 }
 
+interface ScenarioBalanceStat {
+  id: string;
+  dialectId: string;
+  unitId: string | null;
+  turns: number;
+  strictAr: number;
+  strictTr: number;
+  strictEn: number;
+  strictArRate: number;
+  strictTrRate: number;
+  strictEnRate: number;
+  meanRatioAr: number;
+  meanRatioTr: number;
+  meanRatioEn: number;
+  flagged: boolean;
+}
+
+interface DialectPedagogyBalanceStat {
+  dialectId: string;
+  turns: number;
+  globalStrictArRate: number;
+  globalStrictTrRate: number;
+  globalStrictEnRate: number;
+  globalMeanRatioAr: number;
+  globalMeanRatioTr: number;
+  globalMeanRatioEn: number;
+  bestBangCount: number;
+  bestTotal: number;
+  bestBangPct: number;
+  distractorBangCount: number;
+  distractorTotal: number;
+  distractorBangPct: number;
+  bangDiffPp: number;
+  scenarios: ScenarioBalanceStat[];
+}
+
+interface ScenarioCoverageStat {
+  id: string;
+  dialectId: string;
+  unitId: string | null;
+  unitNumber: number | null;
+  totalTokens: number;
+  knownTokens: number;
+  unseenTokens: number;
+  unseenPct: number;
+  sampleUnseen: string[];
+}
+
+interface ClozeUnitCoverageStat {
+  dialectId: string;
+  unitNumber: number;
+  clozeItems: number;
+  totalCtxTokens: number;
+  unseenCtxTokens: number;
+  unseenCtxPct: number;
+}
+
 const HAS_ARABIC_LETTER_RE = /[\u0621-\u064A]/;
+
+function buildCumulativeVocabByUnit(bundle: DialectBundle): {
+  unitNumberById: Map<string, number>;
+  cumulativeByUnit: Map<number, Set<string>>;
+} {
+  const unitNumberById = new Map<string, number>();
+  const vocabByUnit = new Map<number, Set<string>>();
+
+  for (const unit of bundle.units) {
+    unitNumberById.set(unit.id, unit.unitNumber);
+    vocabByUnit.set(unit.unitNumber, new Set<string>());
+  }
+
+  for (const lex of bundle.lexemes) {
+    if (!lex.unitId) continue;
+    const uNum = unitNumberById.get(lex.unitId);
+    if (uNum === undefined) continue;
+    const bucket = vocabByUnit.get(uNum);
+    if (!bucket) continue;
+    for (const tok of tokenizeNormalizedArabic(lex.arabicPlain)) {
+      bucket.add(tok);
+    }
+  }
+
+  const cumulativeByUnit = new Map<number, Set<string>>();
+  const running = new Set<string>();
+  const sortedUnitNumbers = [...vocabByUnit.keys()].sort((a, b) => a - b);
+  for (const uNum of sortedUnitNumbers) {
+    for (const tok of vocabByUnit.get(uNum)!) {
+      running.add(tok);
+    }
+    cumulativeByUnit.set(uNum, new Set<string>(running));
+  }
+
+  return { unitNumberById, cumulativeByUnit };
+}
+
+function auditScenarioCoverage(bundles: DialectBundle[]): ScenarioCoverageStat[] {
+  const stats: ScenarioCoverageStat[] = [];
+  for (const bundle of bundles) {
+    const { unitNumberById, cumulativeByUnit } = buildCumulativeVocabByUnit(bundle);
+    const ordered = [...bundle.scenarios].sort((a, b) => {
+      const ua = a.unitId ? (unitNumberById.get(a.unitId) ?? 999) : 999;
+      const ub = b.unitId ? (unitNumberById.get(b.unitId) ?? 999) : 999;
+      return ua - ub || a.id.localeCompare(b.id);
+    });
+
+    for (const sc of ordered) {
+      const uNum = sc.unitId ? (unitNumberById.get(sc.unitId) ?? null) : null;
+      const knownSet =
+        uNum !== null ? (cumulativeByUnit.get(uNum) ?? new Set<string>()) : new Set<string>();
+      let totalTokens = 0;
+      let knownTokens = 0;
+      const unseenSet = new Set<string>();
+
+      for (const turn of sc.turns ?? []) {
+        for (const tok of tokenizeNormalizedArabic(turn.plain)) {
+          totalTokens += 1;
+          if (knownSet.has(tok)) knownTokens += 1;
+          else unseenSet.add(tok);
+        }
+      }
+
+      const unseenTokens = totalTokens - knownTokens;
+      const unseenPct = totalTokens > 0 ? Number(((unseenTokens / totalTokens) * 100).toFixed(1)) : 0;
+      stats.push({
+        id: sc.id,
+        dialectId: sc.dialectId,
+        unitId: sc.unitId ?? null,
+        unitNumber: uNum,
+        totalTokens,
+        knownTokens,
+        unseenTokens,
+        unseenPct,
+        sampleUnseen: [...unseenSet].slice(0, 6),
+      });
+    }
+  }
+  return stats;
+}
+
+function auditClozeCoverage(bundles: DialectBundle[]): ClozeUnitCoverageStat[] {
+  const stats: ClozeUnitCoverageStat[] = [];
+  for (const bundle of bundles) {
+    const { unitNumberById, cumulativeByUnit } = buildCumulativeVocabByUnit(bundle);
+    const sortedUnitNumbers = [...cumulativeByUnit.keys()].sort((a, b) => a - b);
+
+    for (const uNum of sortedUnitNumbers) {
+      const knownSet = cumulativeByUnit.get(uNum) ?? new Set<string>();
+      let clozeItems = 0;
+      let totalCtxTokens = 0;
+      let unseenCtxTokens = 0;
+
+      for (const lex of bundle.lexemes) {
+        if (!lex.unitId || unitNumberById.get(lex.unitId) !== uNum) continue;
+        if (!isNonEmpty(lex.examplePlain)) continue;
+        const targetToks = tokenizeNormalizedArabic(lex.arabicPlain);
+        if (targetToks.length !== 1) continue;
+        const exToks = tokenizeNormalizedArabic(lex.examplePlain);
+        if (exToks.length < 3 || !exToks.includes(targetToks[0]!)) continue;
+        clozeItems += 1;
+        for (const tok of exToks) {
+          if (tok === targetToks[0]) continue;
+          totalCtxTokens += 1;
+          if (!knownSet.has(tok)) unseenCtxTokens += 1;
+        }
+      }
+
+      const unseenCtxPct =
+        totalCtxTokens > 0 ? Number(((unseenCtxTokens / totalCtxTokens) * 100).toFixed(1)) : 0;
+      stats.push({
+        dialectId: bundle.dialectId,
+        unitNumber: uNum,
+        clozeItems,
+        totalCtxTokens,
+        unseenCtxTokens,
+        unseenCtxPct,
+      });
+    }
+  }
+  return stats;
+}
+
+function auditScenarioPedagogyBalance(bundles: DialectBundle[]): DialectPedagogyBalanceStat[] {
+  const results: DialectPedagogyBalanceStat[] = [];
+
+  for (const bundle of bundles) {
+    const scope = bundle.dialectId;
+    let totalTurns = 0;
+    let gStrictAr = 0;
+    let gStrictTr = 0;
+    let gStrictEn = 0;
+    let gSumRAr = 0;
+    let gSumRTr = 0;
+    let gSumREn = 0;
+    let bestBangCount = 0;
+    let bestTotal = 0;
+    let distractorBangCount = 0;
+    let distractorTotal = 0;
+    const scenarioStats: ScenarioBalanceStat[] = [];
+
+    for (const sc of bundle.scenarios) {
+      let n = 0;
+      let strictAr = 0;
+      let strictTr = 0;
+      let strictEn = 0;
+      let sumRAr = 0;
+      let sumRTr = 0;
+      let sumREn = 0;
+
+      for (const turn of sc.turns ?? []) {
+        if (turn.speaker !== "user" || !turn.choices || turn.choices.length < 2) continue;
+        const bestChoices = turn.choices.filter((c) => c.isBest);
+        const distractors = turn.choices.filter((c) => !c.isBest);
+        if (bestChoices.length !== 1 || distractors.length === 0) continue;
+        const best = bestChoices[0]!;
+
+        n += 1;
+        totalTurns += 1;
+        bestTotal += 1;
+        if (best.ar.includes("!")) bestBangCount += 1;
+        for (const d of distractors) {
+          distractorTotal += 1;
+          if (d.ar.includes("!")) distractorBangCount += 1;
+        }
+
+        const arLen = (c: { ar: string }) => stripArabicDiacritics(c.ar).trim().length;
+        const trLen = (c: { tr: string }) => c.tr.trim().length;
+        const enLen = (c: { en: string }) => c.en.trim().length;
+
+        const isStrict = (fn: (c: typeof best) => number) => {
+          const b = fn(best);
+          return distractors.every((d) => b > fn(d));
+        };
+        const ratio = (fn: (c: typeof best) => number) => {
+          const avgD = distractors.reduce((s, d) => s + fn(d), 0) / distractors.length;
+          return avgD > 0 ? fn(best) / avgD : 1;
+        };
+
+        const rAr = ratio(arLen);
+        const rTr = ratio(trLen);
+        const rEn = ratio(enLen);
+        sumRAr += rAr;
+        sumRTr += rTr;
+        sumREn += rEn;
+        gSumRAr += rAr;
+        gSumRTr += rTr;
+        gSumREn += rEn;
+
+        if (isStrict(arLen)) {
+          strictAr += 1;
+          gStrictAr += 1;
+        }
+        if (isStrict(trLen)) {
+          strictTr += 1;
+          gStrictTr += 1;
+        }
+        if (isStrict(enLen)) {
+          strictEn += 1;
+          gStrictEn += 1;
+        }
+      }
+
+      if (n === 0) continue;
+      const strictArRate = Number(((strictAr / n) * 100).toFixed(1));
+      const strictTrRate = Number(((strictTr / n) * 100).toFixed(1));
+      const strictEnRate = Number(((strictEn / n) * 100).toFixed(1));
+      const meanRatioAr = Number((sumRAr / n).toFixed(2));
+      const meanRatioTr = Number((sumRTr / n).toFixed(2));
+      const meanRatioEn = Number((sumREn / n).toFixed(2));
+
+      const strictBreach =
+        strictAr / n > SCENARIO_MAX_STRICT_LONGEST ||
+        strictTr / n > SCENARIO_MAX_STRICT_LONGEST ||
+        strictEn / n > SCENARIO_MAX_STRICT_LONGEST;
+      const ratioBreach =
+        sumRAr / n > SCENARIO_MAX_MEAN_RATIO ||
+        sumRTr / n > SCENARIO_MAX_MEAN_RATIO ||
+        sumREn / n > SCENARIO_MAX_MEAN_RATIO;
+      const flagged = strictBreach || ratioBreach;
+
+      if (flagged) {
+        addError(
+          scope,
+          "scenario_length_skew",
+          sc.id,
+          `Length skew (n=${n}): strictLongest ar=${strictAr}/${n}(${strictArRate}%) tr=${strictTr}/${n}(${strictTrRate}%) en=${strictEn}/${n}(${strictEnRate}%) [max ${SCENARIO_MAX_STRICT_LONGEST * 100}%]; meanRatio ar=${meanRatioAr}x tr=${meanRatioTr}x en=${meanRatioEn}x [max ${SCENARIO_MAX_MEAN_RATIO}x]`
+        );
+      }
+
+      scenarioStats.push({
+        id: sc.id,
+        dialectId: scope,
+        unitId: sc.unitId ?? null,
+        turns: n,
+        strictAr,
+        strictTr,
+        strictEn,
+        strictArRate,
+        strictTrRate,
+        strictEnRate,
+        meanRatioAr,
+        meanRatioTr,
+        meanRatioEn,
+        flagged,
+      });
+    }
+
+    const globalStrictArRate =
+      totalTurns > 0 ? Number(((gStrictAr / totalTurns) * 100).toFixed(1)) : 0;
+    const globalStrictTrRate =
+      totalTurns > 0 ? Number(((gStrictTr / totalTurns) * 100).toFixed(1)) : 0;
+    const globalStrictEnRate =
+      totalTurns > 0 ? Number(((gStrictEn / totalTurns) * 100).toFixed(1)) : 0;
+    const globalMeanRatioAr = totalTurns > 0 ? Number((gSumRAr / totalTurns).toFixed(2)) : 1;
+    const globalMeanRatioTr = totalTurns > 0 ? Number((gSumRTr / totalTurns).toFixed(2)) : 1;
+    const globalMeanRatioEn = totalTurns > 0 ? Number((gSumREn / totalTurns).toFixed(2)) : 1;
+
+    if (totalTurns > 0) {
+      if (gStrictAr / totalTurns > DIALECT_MAX_GLOBAL_STRICT_AR_TR) {
+        addError(
+          scope,
+          "global_length_skew",
+          scope,
+          `Global strict-longest AR rate ${globalStrictArRate}% exceeds ${DIALECT_MAX_GLOBAL_STRICT_AR_TR * 100}%`
+        );
+      }
+      if (gStrictTr / totalTurns > DIALECT_MAX_GLOBAL_STRICT_AR_TR) {
+        addError(
+          scope,
+          "global_length_skew",
+          scope,
+          `Global strict-longest TR rate ${globalStrictTrRate}% exceeds ${DIALECT_MAX_GLOBAL_STRICT_AR_TR * 100}%`
+        );
+      }
+      if (gStrictEn / totalTurns > DIALECT_MAX_GLOBAL_STRICT_EN) {
+        addError(
+          scope,
+          "global_length_skew",
+          scope,
+          `Global strict-longest EN rate ${globalStrictEnRate}% exceeds ${DIALECT_MAX_GLOBAL_STRICT_EN * 100}%`
+        );
+      }
+      if (
+        gSumRAr / totalTurns > DIALECT_MAX_GLOBAL_MEAN_RATIO ||
+        gSumRTr / totalTurns > DIALECT_MAX_GLOBAL_MEAN_RATIO ||
+        gSumREn / totalTurns > DIALECT_MAX_GLOBAL_MEAN_RATIO
+      ) {
+        addError(
+          scope,
+          "global_length_ratio",
+          scope,
+          `Global mean length ratio ar=${globalMeanRatioAr}x tr=${globalMeanRatioTr}x en=${globalMeanRatioEn}x exceeds ${DIALECT_MAX_GLOBAL_MEAN_RATIO}x`
+        );
+      }
+    }
+
+    const bestBangPct = bestTotal > 0 ? Number(((bestBangCount / bestTotal) * 100).toFixed(1)) : 0;
+    const distractorBangPct =
+      distractorTotal > 0 ? Number(((distractorBangCount / distractorTotal) * 100).toFixed(1)) : 0;
+    const bangDiffPp = Number((bestBangPct - distractorBangPct).toFixed(1));
+
+    if (Math.abs(bangDiffPp) > BANG_RATE_MAX_DIFF_PP) {
+      addError(
+        scope,
+        "bang_punctuation_tell",
+        scope,
+        `Exclamation '!' giveaway: best=${bestBangCount}/${bestTotal} (${bestBangPct}%) vs distractors=${distractorBangCount}/${distractorTotal} (${distractorBangPct}%), diff=${bangDiffPp > 0 ? "+" : ""}${bangDiffPp}pp (max ±${BANG_RATE_MAX_DIFF_PP}pp)`
+      );
+    }
+
+    results.push({
+      dialectId: scope,
+      turns: totalTurns,
+      globalStrictArRate,
+      globalStrictTrRate,
+      globalStrictEnRate,
+      globalMeanRatioAr,
+      globalMeanRatioTr,
+      globalMeanRatioEn,
+      bestBangCount,
+      bestTotal,
+      bestBangPct,
+      distractorBangCount,
+      distractorTotal,
+      distractorBangPct,
+      bangDiffPp,
+      scenarios: scenarioStats,
+    });
+  }
+
+  return results;
+}
 
 function tokenizeNormalizedArabic(text: string): string[] {
   return normalizeArabicForComparison(text)
@@ -1015,7 +1431,13 @@ function validateDialect(bundle: DialectBundle): VerbCompletenessStat {
       if (!isNonEmpty(turn.en)) {
         addError(scope, "empty_translation", sc.id, `${label}.en is empty`);
       }
-      checkFushaLeaks({ scope, itemId: sc.id, fieldLabel: `${label}.ar`, text: turn.ar });
+      checkFushaLeaks({
+        scope,
+        itemId: sc.id,
+        fieldLabel: `${label}.ar`,
+        text: turn.ar,
+        metaQuotePrefix: `${sc.id}:${turn.id}`,
+      });
       checkCrossDialectLeaks({
         dialectId,
         scope,
@@ -1483,6 +1905,9 @@ async function main(): Promise<void> {
   const allSkillIds = new Set(bundles.flatMap((b) => b.skills.map((s) => s.id)));
   validateMorphologyAndPassages(allUnitIds, allSkillIds);
   const passageCoverage = auditPassageCoverage(arabicBundles);
+  const scenarioCoverage = auditScenarioCoverage(arabicBundles);
+  const clozeCoverage = auditClozeCoverage(arabicBundles);
+  const scenarioBalance = auditScenarioPedagogyBalance(arabicBundles);
   const morphTips = collectMorphTipTelemetry();
   const nateqStats = validateNateqCorpus();
 
@@ -1540,6 +1965,9 @@ async function main(): Promise<void> {
       morphologyTips: morphTips,
       verbCompleteness: verbStats,
       passageCoverage,
+      scenarioCoverage,
+      clozeCoverage,
+      scenarioBalance,
       warnings,
       errors,
     };
@@ -1564,6 +1992,43 @@ async function main(): Promise<void> {
   console.log(
     `MORPH TIP | total=${morphTips.total} memoryTip=${morphTips.withMemoryTip} germanTipOnly=${morphTips.withGermanTipOnly} both=${morphTips.withBoth} neither=${morphTips.withNeither}`
   );
+  console.log("\nSCENARIO PEDAGOGY BALANCE (strict-longest <=50%, mean-ratio <=1.25x, '!' diff <=±12pp):");
+  for (const dBal of scenarioBalance) {
+    console.log(
+      `  ${dBal.dialectId.toUpperCase()} | turns=${dBal.turns} | global strict ar=${dBal.globalStrictArRate}% tr=${dBal.globalStrictTrRate}% en=${dBal.globalStrictEnRate}% | meanRatio ar=${dBal.globalMeanRatioAr}x tr=${dBal.globalMeanRatioTr}x en=${dBal.globalMeanRatioEn}x | '!' best=${dBal.bestBangPct}% dist=${dBal.distractorBangPct}% (${dBal.bangDiffPp > 0 ? "+" : ""}${dBal.bangDiffPp}pp)`
+    );
+    for (const s of dBal.scenarios) {
+      const flag = s.flagged ? "FAIL" : "OK  ";
+      console.log(
+        `    [${flag}] ${s.id.padEnd(14)} ${String(s.unitId ?? "").padEnd(13)} | n=${s.turns} | strict ar=${s.strictAr}/${s.turns}(${s.strictArRate.toFixed(0)}%) tr=${s.strictTr}/${s.turns}(${s.strictTrRate.toFixed(0)}%) en=${s.strictEn}/${s.turns}(${s.strictEnRate.toFixed(0)}%) | ratio ar=${s.meanRatioAr.toFixed(2)} tr=${s.meanRatioTr.toFixed(2)} en=${s.meanRatioEn.toFixed(2)}`
+      );
+    }
+  }
+
+  console.log("\nSCENARIO i+1 CUMULATIVE VOCAB AUDIT:");
+  for (const b of arabicBundles) {
+    const rows = scenarioCoverage.filter((s) => s.dialectId === b.dialectId);
+    for (const r of rows) {
+      console.log(
+        `  ${r.id.padEnd(14)} u${String(r.unitNumber ?? "?").padStart(2, "0")} | unseen=${String(r.unseenTokens).padStart(3)}/${String(r.totalTokens).padStart(3)} (${r.unseenPct.toFixed(1)}%) | sample: ${r.sampleUnseen.slice(0, 5).join(", ")}`
+      );
+    }
+  }
+
+  console.log("\nCLOZE (single-word exampleAr) i+1 CUMULATIVE VOCAB AUDIT (U00..U06):");
+  for (const b of arabicBundles) {
+    const rows = clozeCoverage.filter((c) => c.dialectId === b.dialectId && c.unitNumber <= 6);
+    console.log(
+      `  ${b.dialectId.toUpperCase().padEnd(8)} | ` +
+        rows
+          .map(
+            (r) =>
+              `u${String(r.unitNumber).padStart(2, "0")}=${r.unseenCtxPct.toFixed(1)}%(${r.unseenCtxTokens}/${r.totalCtxTokens})`
+          )
+          .join("  ")
+    );
+  }
+
   console.log("\nPASSAGE i+1 CUMULATIVE VOCAB AUDIT:");
   for (const d of bundles) {
     const rows = passageCoverage

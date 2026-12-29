@@ -533,15 +533,15 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
       ),
       userTurn(
         "t2",
-        "اللَّه يِنَوِّر عَلِيكِي يَا خَالْتِي! يَسْلَمُو إِيدِيكِي، لَا تْكَلِّفِي حَالِك.",
-        "alla ynawwir 3aleeki ya khaalti! yislamu eedeeki, la tkallifi 7aalik.",
-        "Thank you (auntie)! Bless your hands, please don't go to so much trouble.",
+        "اللَّه يِنَوِّر عَلِيكِي يَا خَالْتِي. يَسْلَمُو إِيدِيكِي.",
+        "alla ynawwir 3aleeki ya khaalti. yislamu eedeeki.",
+        "Thank you auntie. Bless your hands.",
         [
           choice(
             "t2a",
-            "اللَّه يِنَوِّر عَلِيكِي يَا خَالْتِي! يَسْلَمُو إِيدِيكِي، لَا تْكَلِّفِي حَالِك.",
-            "alla ynawwir 3aleeki ya khaalti! yislamu eedeeki, la tkallifi 7aalik.",
-            "Thank you (auntie)! Bless your hands, please don't go to so much trouble.",
+            "اللَّه يِنَوِّر عَلِيكِي يَا خَالْتِي. يَسْلَمُو إِيدِيكِي.",
+            "alla ynawwir 3aleeki ya khaalti. yislamu eedeeki.",
+            "Thank you auntie. Bless your hands.",
             true,
             "Pure Levantine gold! Echoing نَوَّرْت with اللَّه يِنَوِّر عَلِيكِي will win over any host."
           ),
@@ -572,15 +572,15 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
       ),
       userTurn(
         "t4",
-        "عَلَى قَلْبِك! وَاللَّه كْتِير زَاكِي، بِشَهِّي!",
-        "3ala 2albik! walla kteer zaaki, bishahhi!",
-        "To your heart! Honestly it's SO delicious, mouth-watering!",
+        "عَلَى قَلْبِك. وَاللَّه كْتِير زَاكِي، بِشَهِّي.",
+        "3ala 2albik. walla kteer zaaki, bishahhi.",
+        "To your heart. Honestly it's really delicious.",
         [
           choice(
             "t4a",
-            "عَلَى قَلْبِك! وَاللَّه كْتِير زَاكِي، بِشَهِّي!",
-            "3ala 2albik! walla kteer zaaki, bishahhi!",
-            "To your heart! Honestly it's SO delicious, mouth-watering!",
+            "عَلَى قَلْبِك. وَاللَّه كْتِير زَاكِي، بِشَهِّي.",
+            "3ala 2albik. walla kteer zaaki, bishahhi.",
+            "To your heart. Honestly it's really delicious.",
             true,
             "You nailed the mandatory echo عَلَى قَلْبِك (feminine!) plus زَاكِي and بِشَهِّي."
           ),
@@ -594,9 +594,9 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
           ),
           choice(
             "t4c",
-            "زَاكِي بَسّ أَنَا مَالِح كْتِير.",
-            "zaaki bas ana maali7 kteer.",
-            "Tasty but I am very salty.",
+            "زَاكِي بَسّ أَنَا مَالِح كْتِير الْيُوم.",
+            "zaaki bas ana maali7 kteer il-yoom.",
+            "Tasty but I am very salty today.",
             false,
             "Mixing up subject agreement — أَنَا مَالِح means 'I am salty' instead of complimenting the dish."
           ),
@@ -611,15 +611,15 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
       ),
       userTurn(
         "t6",
-        "وَاللَّه شَبْعَان عَ الْآخِر! الْأَكِل كَان طَيِّب كْتِير، اللَّه يِزِيد خِيرْكُن.",
-        "walla shab3aan 3al-aakhir! il-akil kaan Tayyib kteer, alla yzeed kheerkon.",
-        "Honestly I'm totally full! The food was delicious, may God increase your bounty.",
+        "وَاللَّه شَبْعَان. الْأَكِل طَيِّب، اللَّه يِزِيد خِيرْكُن.",
+        "walla shab3aan. il-akil Tayyib, alla yzeed kheerkon.",
+        "Honestly I'm full. Great food, God bless you all.",
         [
           choice(
             "t6a",
-            "وَاللَّه شَبْعَان عَ الْآخِر! الْأَكِل كَان طَيِّب كْتِير، اللَّه يِزِيد خِيرْكُن.",
-            "walla shab3aan 3al-aakhir! il-akil kaan Tayyib kteer, alla yzeed kheerkon.",
-            "Honestly I'm totally full! The food was delicious, may God increase your bounty.",
+            "وَاللَّه شَبْعَان. الْأَكِل طَيِّب، اللَّه يِزِيد خِيرْكُن.",
+            "walla shab3aan. il-akil Tayyib, alla yzeed kheerkon.",
+            "Honestly I'm full. Great food, God bless you all.",
             true,
             "Warm, firm, and deeply respectful — the host might still insist once more, which is part of the charm!"
           ),
@@ -711,17 +711,17 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
       ),
       userTurn(
         "t4",
-        "آه، السَّيَّارَة تَبَعِي! بَسّ صَارْلِي زَمَان عَايِش هُون وَقَرِيب مِن شُغْلِي.",
-        "aah, is-sayyaara taba3i! bas Saarli zamaan 3aayish hoon w 2areeb min shughli.",
-        "Yeah, the car is mine! I've actually been living here a while, close to my work.",
+        "آه، السَّيَّارَة تَبَعِي. عَايِش هُون قَرِيب مِن شُغْلِي.",
+        "aah, is-sayyaara taba3i. 3aayish hoon 2areeb min shughli.",
+        "Yeah, my car. I live here near work.",
         [
           choice(
             "t4a",
-            "آه، السَّيَّارَة تَبَعِي! بَسّ صَارْلِي زَمَان عَايِش هُون وَقَرِيب مِن شُغْلِي.",
-            "aah, is-sayyaara taba3i! bas Saarli zamaan 3aayish hoon w 2areeb min shughli.",
-            "Yeah, the car is mine! I've actually been living here a while, close to my work.",
+            "آه، السَّيَّارَة تَبَعِي. عَايِش هُون قَرِيب مِن شُغْلِي.",
+            "aah, is-sayyaara taba3i. 3aayish hoon 2areeb min shughli.",
+            "Yeah, my car. I live here near work.",
             true,
-            "Super smooth! Notice definite السَّيَّارَة before تَبَعِي, plus idiomatic صَارْلِي زَمَان."
+            "Super smooth! Notice definite السَّيَّارَة before تَبَعِي."
           ),
           choice(
             "t4b",
@@ -750,17 +750,17 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
       ),
       userTurn(
         "t6",
-        "لَأ، لِسَّا أَعْزَب! بَسّ هُوَّ شَبّ كْتِير لَطِيف وَذَكِي.",
-        "la2, lissa a3zab! bas huwwe shabb kteer laTeef w zaki.",
-        "No, still single! But he's a really kind and smart guy.",
+        "لَأ، لِسَّا أَعْزَب. بَسّ هُوَّ شَبّ لَطِيف.",
+        "la2, lissa a3zab. bas huwwe shabb laTeef.",
+        "No, still single. He's a kind guy.",
         [
           choice(
             "t6a",
-            "لَأ، لِسَّا أَعْزَب! بَسّ هُوَّ شَبّ كْتِير لَطِيف وَذَكِي.",
-            "la2, lissa a3zab! bas huwwe shabb kteer laTeef w zaki.",
-            "No, still single! But he's a really kind and smart guy.",
+            "لَأ، لِسَّا أَعْزَب. بَسّ هُوَّ شَبّ لَطِيف.",
+            "la2, lissa a3zab. bas huwwe shabb laTeef.",
+            "No, still single. He's a kind guy.",
             true,
-            "Natural spoken flow combining لِسَّا with core adjectives لَطِيف and ذَكِي."
+            "Natural spoken flow combining لِسَّا with core adjective لَطِيف."
           ),
           choice(
             "t6b",
@@ -772,9 +772,9 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
           ),
           choice(
             "t6c",
-            "إِي، هِيَّ مْتْزَوِّجِة.",
-            "ee, hiyye mtzawwije.",
-            "Yes, she is married.",
+            "إِي، هِيَّ مْتْزَوِّجِة مِن صَاحْبِي الْقَدِيم.",
+            "ee, hiyye mtzawwije min Saa7bi il-2adeem.",
+            "Yes, she is married to my old friend.",
             false,
             "Flipped gender! Rami asked about your male friend (صَاحِبْك / مُتْزَوِّج)."
           ),
@@ -811,17 +811,17 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
       ),
       userTurn(
         "t2",
-        "سَامِحْنِي يَا طَارِق! كِنْت مَشْغُول بِالشُّغِل وَمَا لَحَّقْت إِجِي.",
-        "saami7ni ya Taari2! kint mashghool bish-shughil w ma la77a2t iji.",
-        "Forgive me, Tarek! I was busy at work and didn't make it in time to come.",
+        "سَامِحْنِي طَارِق، كِنْت مَشْغُول وَمَا لَحَّقْت.",
+        "saami7ni Taari2, kint mashghool w ma la77a2t.",
+        "Sorry Tarek, I was busy and late.",
         [
           choice(
             "t2a",
-            "سَامِحْنِي يَا طَارِق! كِنْت مَشْغُول بِالشُّغِل وَمَا لَحَّقْت إِجِي.",
-            "saami7ni ya Taari2! kint mashghool bish-shughil w ma la77a2t iji.",
-            "Forgive me, Tarek! I was busy at work and didn't make it in time to come.",
+            "سَامِحْنِي طَارِق، كِنْت مَشْغُول وَمَا لَحَّقْت.",
+            "saami7ni Taari2, kint mashghool w ma la77a2t.",
+            "Sorry Tarek, I was busy and late.",
             true,
-            "Completely natural! مَا لَحَّقْت ('I couldn't catch/make it in time') is a staple Shami excuse."
+            "Completely natural! مَا لَحَّقْت ('I couldn't make it in time') is a staple Shami excuse."
           ),
           choice(
             "t2b",
@@ -850,15 +850,15 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
       ),
       userTurn(
         "t4",
-        "بِالْأَوَّل رِحْت عَ الْمَكْتَب، بَعْدِين فَجْأَة نْسِيت الْمِفْتَاح وَتْأَخَّرْت!",
-        "bil-awwal ri7t 3al-maktab, ba3deen faj2a nseet il-miftaa7 w t2akhkhart!",
-        "At first I went to the office, then suddenly I forgot my key and got delayed!",
+        "رِحْت عَ الْمَكْتَب، بَعْدِين نْسِيت الْمِفْتَاح وَتْأَخَّرْت.",
+        "ri7t 3al-maktab, ba3deen nseet il-miftaa7 w t2akhkhart.",
+        "I went to the office, then forgot my key.",
         [
           choice(
             "t4a",
-            "بِالْأَوَّل رِحْت عَ الْمَكْتَب، بَعْدِين فَجْأَة نْسِيت الْمِفْتَاح وَتْأَخَّرْت!",
-            "bil-awwal ri7t 3al-maktab, ba3deen faj2a nseet il-miftaa7 w t2akhkhart!",
-            "At first I went to the office, then suddenly I forgot my key and got delayed!",
+            "رِحْت عَ الْمَكْتَب، بَعْدِين نْسِيت الْمِفْتَاح وَتْأَخَّرْت.",
+            "ri7t 3al-maktab, ba3deen nseet il-miftaa7 w t2akhkhart.",
+            "I went to the office, then forgot my key.",
             true,
             "Great storytelling cadence — shortened hollow رِحْت plus defective نْسِيت!"
           ),
@@ -872,9 +872,9 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
           ),
           choice(
             "t4c",
-            "بُكْرَا رَح رُوح عَ الْمَكْتَب.",
-            "bukra ra7 roo7 3al-maktab.",
-            "Tomorrow I will go to the office.",
+            "بُكْرَا الصُّبْح رَح رُوح عَ الْمَكْتَب بَكِّير.",
+            "bukra iS-Sub7 ra7 roo7 3al-maktab bakkeer.",
+            "Tomorrow morning I will go to the office early.",
             false,
             "Wrong tense — Tarek asked what happened yesterday (شُو صَار؟)."
           ),
@@ -889,15 +889,15 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
       ),
       userTurn(
         "t6",
-        "بِالْآخِر شِفْت صَاحْبِي وَأَكَلْنَا فَلَافِل، انْبَسَطْت كْتِير!",
-        "bil-aakhir shift Saa7bi w akalna falaafil, inbasaTt kteer!",
-        "In the end I saw my friend and we ate falafel, I had a great time!",
+        "بِالْآخِر شِفْت صَاحْبِي وَأَكَلْنَا فَلَافِل، انْبَسَطْت كْتِير.",
+        "bil-aakhir shift Saa7bi w akalna falaafil, inbasaTt kteer.",
+        "In the end I saw my friend and we ate falafel, had a great time.",
         [
           choice(
             "t6a",
-            "بِالْآخِر شِفْت صَاحْبِي وَأَكَلْنَا فَلَافِل، انْبَسَطْت كْتِير!",
-            "bil-aakhir shift Saa7bi w akalna falaafil, inbasaTt kteer!",
-            "In the end I saw my friend and we ate falafel, I had a great time!",
+            "بِالْآخِر شِفْت صَاحْبِي وَأَكَلْنَا فَلَافِل، انْبَسَطْت كْتِير.",
+            "bil-aakhir shift Saa7bi w akalna falaafil, inbasaTt kteer.",
+            "In the end I saw my friend and we ate falafel, had a great time.",
             true,
             "Fluent past-tense wrap-up with شِفْت, أَكَلْنَا, and انْبَسَطْت!"
           ),
@@ -950,15 +950,15 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
       ),
       userTurn(
         "t2",
-        "شَبِك يَا نُور؟ سَلَامْتِك! شَايْفِك مِش مَبْسُوطَة الْيُوم.",
-        "shabik ya Noor? salaamtik! shaayfik mish mabsooTa il-yoom.",
-        "What's wrong, Nour? Hope you're okay! I can see you're not happy today.",
+        "شَبِك نُور؟ سَلَامْتِك، شَايْفِك مِش مَبْسُوطَة.",
+        "shabik Noor? salaamtik, shaayfik mish mabsooTa.",
+        "What's wrong Nour? You look unhappy today.",
         [
           choice(
             "t2a",
-            "شَبِك يَا نُور؟ سَلَامْتِك! شَايْفِك مِش مَبْسُوطَة الْيُوم.",
-            "shabik ya Noor? salaamtik! shaayfik mish mabsooTa il-yoom.",
-            "What's wrong, Nour? Hope you're okay! I can see you're not happy today.",
+            "شَبِك نُور؟ سَلَامْتِك، شَايْفِك مِش مَبْسُوطَة.",
+            "shabik Noor? salaamtik, shaayfik mish mabsooTa.",
+            "What's wrong Nour? You look unhappy today.",
             true,
             "Heartfelt, natural Shami! Active participle شَايْفِك + feminine مَبْسُوطَة + سَلَامْتِك."
           ),
@@ -989,17 +989,17 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
       ),
       userTurn(
         "t4",
-        "رَوِّقِي، لَا تِقْلَقِي! بَسِيطَة. أَنَا فَاهِم الدَّرْس وَعَارِف شُو لَازِم تِعْمْلِي.",
-        "rawwe2i, la ti2la2i! baseeTa. ana faahim id-dars w 3aarif shu laazim ti3mli.",
-        "Chill, don't worry! It's easy. I understand the lesson and know what you should do.",
+        "رَوِّقِي، لَا تِقْلَقِي. أَنَا فَاهِم الدَّرْس.",
+        "rawwe2i, la ti2la2i. ana faahim id-dars.",
+        "Relax, don't worry. I know the lesson.",
         [
           choice(
             "t4a",
-            "رَوِّقِي، لَا تِقْلَقِي! بَسِيطَة. أَنَا فَاهِم الدَّرْس وَعَارِف شُو لَازِم تِعْمْلِي.",
-            "rawwe2i, la ti2la2i! baseeTa. ana faahim id-dars w 3aarif shu laazim ti3mli.",
-            "Chill, don't worry! It's easy. I understand the lesson and know what you should do.",
+            "رَوِّقِي، لَا تِقْلَقِي. أَنَا فَاهِم الدَّرْس.",
+            "rawwe2i, la ti2la2i. ana faahim id-dars.",
+            "Relax, don't worry. I know the lesson.",
             true,
-            "Spot-on participle mastery (فَاهِم / عَارِف) plus comforting Shami tone."
+            "Spot-on participle mastery (فَاهِم) plus comforting Shami tone."
           ),
           choice(
             "t4b",
@@ -1028,15 +1028,15 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
       ),
       userTurn(
         "t6",
-        "أَكِيد! يَلَّا، أَنَا جَاي مَعِك، وَقَلْبِي مَعِك، كُلّ إِشِي تَمَام!",
-        "akeed! yalla, ana jaay ma3ik, w 2albi ma3ik, kull ishi tamaam!",
-        "Sure! Come on, I'm coming with you, I've got your back, everything's fine!",
+        "أَكِيد، يَلَّا، أَنَا جَاي مَعِك، وَقَلْبِي مَعِك، كُلّ إِشِي تَمَام.",
+        "akeed, yalla, ana jaay ma3ik, w 2albi ma3ik, kull ishi tamaam.",
+        "Sure, I'm coming with you, I've got your back, all good.",
         [
           choice(
             "t6a",
-            "أَكِيد! يَلَّا، أَنَا جَاي مَعِك، وَقَلْبِي مَعِك، كُلّ إِشِي تَمَام!",
-            "akeed! yalla, ana jaay ma3ik, w 2albi ma3ik, kull ishi tamaam!",
-            "Sure! Come on, I'm coming with you, I've got your back, everything's fine!",
+            "أَكِيد، يَلَّا، أَنَا جَاي مَعِك، وَقَلْبِي مَعِك، كُلّ إِشِي تَمَام.",
+            "akeed, yalla, ana jaay ma3ik, w 2albi ma3ik, kull ishi tamaam.",
+            "Sure, I'm coming with you, I've got your back, all good.",
             true,
             "Textbook Shami warmth — participle جَاي + supportive idiom قَلْبِي مَعِك."
           ),
@@ -1089,15 +1089,15 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
       ),
       userTurn(
         "t2",
-        "يَارَيْت! بَسّ بِيظْبُط نِخَلِّيهَا بَعْد بُكْرَا؟ الْجُمْعَة أَنَا مُرْتَبِط مَع الْأَهِل.",
-        "ya rayt! bas byuZbuT nkhalleeha ba3d bukra? il-jum3a ana murtabiT ma3 il-ahil.",
-        "I wish! Does moving it to the day after tomorrow work? Friday I have plans with family.",
+        "يَارَيْت، بَسّ بِيظْبُط بَعْد بُكْرَا؟ الْجُمْعَة مُرْتَبِط.",
+        "ya rayt, bas byuZbuT ba3d bukra? il-jum3a murtabiT.",
+        "I wish — does Sunday work? Friday I'm booked.",
         [
           choice(
             "t2a",
-            "يَارَيْت! بَسّ بِيظْبُط نِخَلِّيهَا بَعْد بُكْرَا؟ الْجُمْعَة أَنَا مُرْتَبِط مَع الْأَهِل.",
-            "ya rayt! bas byuZbuT nkhalleeha ba3d bukra? il-jum3a ana murtabiT ma3 il-ahil.",
-            "I wish! Does moving it to the day after tomorrow work? Friday I have plans with family.",
+            "يَارَيْت، بَسّ بِيظْبُط بَعْد بُكْرَا؟ الْجُمْعَة مُرْتَبِط.",
+            "ya rayt, bas byuZbuT ba3d bukra? il-jum3a murtabiT.",
+            "I wish — does Sunday work? Friday I'm booked.",
             true,
             "Textbook Levantine politeness — يَارَيْت + soft reschedule instead of a blunt 'no'."
           ),
@@ -1128,17 +1128,17 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
       ),
       userTurn(
         "t4",
-        "الْجَوّ حِلُو كْتِير! لَا فِيه مَطَر وَلَا شُوب، فِيه شَمْس وَهَوَا لطِيف.",
-        "il-jaww 7ilu kteer! la fee maTar wala shoob, fee shams w hawa laTeef.",
-        "The weather is really nice! Neither rain nor heat, just sun and a nice breeze.",
+        "الْجَوّ حِلُو، شَمْس وَهَوَا لطِيف.",
+        "il-jaww 7ilu, shams w hawa laTeef.",
+        "Nice weather, sun and a gentle breeze.",
         [
           choice(
             "t4a",
-            "الْجَوّ حِلُو كْتِير! لَا فِيه مَطَر وَلَا شُوب، فِيه شَمْس وَهَوَا لطِيف.",
-            "il-jaww 7ilu kteer! la fee maTar wala shoob, fee shams w hawa laTeef.",
-            "The weather is really nice! Neither rain nor heat, just sun and a nice breeze.",
+            "الْجَوّ حِلُو، شَمْس وَهَوَا لطِيف.",
+            "il-jaww 7ilu, shams w hawa laTeef.",
+            "Nice weather, sun and a gentle breeze.",
             true,
-            "Clean weather nouns with فِيه and natural لَا ... وَلَا phrasing."
+            "Clean weather nouns with فِيه and natural phrasing."
           ),
           choice(
             "t4b",
@@ -1167,15 +1167,15 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
       ),
       userTurn(
         "t6",
-        "بَلَا إِحْرَاج، مَرَّة عْلَيّ وَمَرَّة عَلِيك! بْشُوفَك عَلَى خِير إِن شَاءَ اللَّه.",
-        "bla i7raaj, marra 3layy w marra 3aleek! bshoofak 3ala kheer in shaa alla.",
-        "No need for awkwardness, once on me and once on you! See you soon, God willing.",
+        "بَلَا إِحْرَاج، مَرَّة عْلَيّ وَمَرَّة عَلِيك. بْشُوفَك عَلَى خِير.",
+        "bla i7raaj, marra 3layy w marra 3aleek. bshoofak 3ala kheer.",
+        "No worries, my turn next. See you then.",
         [
           choice(
             "t6a",
-            "بَلَا إِحْرَاج، مَرَّة عْلَيّ وَمَرَّة عَلِيك! بْشُوفَك عَلَى خِير إِن شَاءَ اللَّه.",
-            "bla i7raaj, marra 3layy w marra 3aleek! bshoofak 3ala kheer in shaa alla.",
-            "No need for awkwardness, once on me and once on you! See you soon, God willing.",
+            "بَلَا إِحْرَاج، مَرَّة عْلَيّ وَمَرَّة عَلِيك. بْشُوفَك عَلَى خِير.",
+            "bla i7raaj, marra 3layy w marra 3aleek. bshoofak 3ala kheer.",
+            "No worries, my turn next. See you then.",
             true,
             "Authentic Levantine reciprocity — polite pushback + warm farewell عَلَى خِير!"
           ),
@@ -1189,9 +1189,9 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
           ),
           choice(
             "t6c",
-            "مَا رَح إِجِي هَلَّق، لَأ.",
-            "ma ra7 iji halla2, la2.",
-            "I won't come now, no.",
+            "مَا رَح إِجِي هَلَّق يَا صَاحْبِي، آسِف كْتِير.",
+            "ma ra7 iji halla2 ya Saa7bi, aasif kteer.",
+            "I won't come now my friend, very sorry.",
             false,
             "Sami already locked in the weekend plan, not right this second!"
           ),
@@ -1228,15 +1228,15 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
       ),
       userTurn(
         "t2",
-        "سَامِحِينِي! مَا انْتَبَهْت لَأَنّو التِّلِيفُون كَان صَامِت، وَصَلْت عَ الْبَيْت هَلَّق.",
-        "saami7eeni! ma intabaht la2inno it-tileefoon kaan Saamit, waSalt 3al-bayt halla2.",
-        "Sorry (f)! I didn't notice because the phone was on silent, just got home now.",
+        "سَامِحِينِي، مَا انْتَبَهْت لَأَنّو التِّلِيفُون صَامِت.",
+        "saami7eeni, ma intabaht la2inno it-tileefoon Saamit.",
+        "Sorry (f), didn't see — phone was silent.",
         [
           choice(
             "t2a",
-            "سَامِحِينِي! مَا انْتَبَهْت لَأَنّو التِّلِيفُون كَان صَامِت، وَصَلْت عَ الْبَيْت هَلَّق.",
-            "saami7eeni! ma intabaht la2inno it-tileefoon kaan Saamit, waSalt 3al-bayt halla2.",
-            "Sorry (f)! I didn't notice because the phone was on silent, just got home now.",
+            "سَامِحِينِي، مَا انْتَبَهْت لَأَنّو التِّلِيفُون صَامِت.",
+            "saami7eeni, ma intabaht la2inno it-tileefoon Saamit.",
+            "Sorry (f), didn't see — phone was silent.",
             true,
             "Spot-on reading of unvoweled text + natural لَأَنّو connector + feminine سَامِحِينِي!"
           ),
@@ -1267,17 +1267,17 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
       ),
       userTurn(
         "t4",
-        "مَعْقُول؟! لَأ، بْرَأْيِي أَحْلَى مَكَان! بَعْدِين بَحْكِيك عَشَان نْعْرِف شُو صَار.",
-        "ma32ool?! la2, bra2yi a7la makaan! ba3deen ba7keek 3ashaan ni3rif shu Saar.",
-        "No way?! No, in my opinion it's the best spot! Later I'll call you so we know what happened.",
+        "مَعْقُول؟ بْرَأْيِي أَحْلَى مَكَان. بَحْكِيك عَشَان نْعْرِف.",
+        "ma32ool? bra2yi a7la makaan. ba7keek 3ashaan ni3rif.",
+        "Really? Best spot. I'll call to find out.",
         [
           choice(
             "t4a",
-            "مَعْقُول؟! لَأ، بْرَأْيِي أَحْلَى مَكَان! بَعْدِين بَحْكِيك عَشَان نْعْرِف شُو صَار.",
-            "ma32ool?! la2, bra2yi a7la makaan! ba3deen ba7keek 3ashaan ni3rif shu Saar.",
-            "No way?! No, in my opinion it's the best spot! Later I'll call you so we know what happened.",
+            "مَعْقُول؟ بْرَأْيِي أَحْلَى مَكَان. بَحْكِيك عَشَان نْعْرِف.",
+            "ma32ool? bra2yi a7la makaan. ba7keek 3ashaan ni3rif.",
+            "Really? Best spot. I'll call to find out.",
             true,
-            "Native-grade group-chat energy: مَعْقُول؟! + بْرَأْيِي + عَشَان + bare subjunctive نْعْرِف!"
+            "Native-grade group-chat energy: مَعْقُول؟ + بْرَأْيِي + عَشَان + bare subjunctive نْعْرِف!"
           ),
           choice(
             "t4b",
@@ -1289,9 +1289,9 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
           ),
           choice(
             "t4c",
-            "مَا بِحِبّ أَبَداً بَعْد بُكْرَا.",
-            "ma b7ibb abadan ba3d bukra.",
-            "I never like the day after tomorrow.",
+            "مَا بِحِبّ أَبَداً بَعْد بُكْرَا الصُّبْح.",
+            "ma b7ibb abadan ba3d bukra iS-Sub7.",
+            "I never like the day after tomorrow morning.",
             false,
             "Nonsensical reply — react to the café news with مَعْقُول؟ or عَنْجَدّ؟!"
           ),
@@ -1306,23 +1306,23 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
       ),
       userTurn(
         "t6",
-        "مَعَ إِنّو بْزَعِّل، مِش مُهِمّ، بْنْلَاقِي مَكَان تَانِي أَحْلَى! بِكَلِّمَك لَمَّا أَفْضَى.",
-        "ma3 inno bizza3il, mish muhimm, bnlaa2i makaan taani a7la! bakallimak lamma afDa.",
-        "Even though it's sad, no big deal, we'll find another nicer spot! I'll call when I'm free.",
+        "بْنْلَاقِي مَكَان تَانِي، بِكَلِّمَك لَمَّا أَفْضَى.",
+        "bnlaa2i makaan taani, bakallimak lamma afDa.",
+        "We'll find another spot, I'll call when free.",
         [
           choice(
             "t6a",
-            "مَعَ إِنّو بْزَعِّل، مِش مُهِمّ، بْنْلَاقِي مَكَان تَانِي أَحْلَى! بِكَلِّمَك لَمَّا أَفْضَى.",
-            "ma3 inno bizza3il, mish muhimm, bnlaa2i makaan taani a7la! bakallimak lamma afDa.",
-            "Even though it's sad, no big deal, we'll find another nicer spot! I'll call when I'm free.",
+            "بْنْلَاقِي مَكَان تَانِي، بِكَلِّمَك لَمَّا أَفْضَى.",
+            "bnlaa2i makaan taani, bakallimak lamma afDa.",
+            "We'll find another spot, I'll call when free.",
             true,
-            "Clean A2-bridge fluency chaining مَعَ إِنّو, مِش مُهِمّ, and لَمَّا + bare verb!"
+            "Clean A2-bridge fluency chaining لَمَّا + bare verb!"
           ),
           choice(
             "t6b",
-            "صَحّ، إِنْتِي مِش طَابْعِة.",
-            "sa77, enti mish Taab3a.",
-            "Right, you're not printed.",
+            "صَحّ، إِنْتِي مِش طَابْعِة الْيُوم.",
+            "sa77, enti mish Taab3a il-yoom.",
+            "Right, you're not printed today.",
             false,
             "Doesn't make sense in context — respond warmly to Maya's message."
           ),
@@ -1406,17 +1406,17 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
       ),
       userTurn(
         "t4",
-        "اللَّه يْسَلِّمَك! لَأ، مَا عِنْدِي حَسَاسِيِّة. أَدِّيش سِعْر هَاد الدَّوَا؟",
-        "alla ysallimak! la2, ma 3andi 7asaasiyye. 2addeesh si3r haad id-dawa?",
-        "God keep you safe! No, no allergy. How much is this medicine?",
+        "اللَّه يْسَلِّمَك، مَا عِنْدِي. أَدِّيش الدَّوَا؟",
+        "alla ysallimak, ma 3andi. 2addeesh id-dawa?",
+        "God keep you, none. How much is it?",
         [
           choice(
             "t4a",
-            "اللَّه يْسَلِّمَك! لَأ، مَا عِنْدِي حَسَاسِيِّة. أَدِّيش سِعْر هَاد الدَّوَا؟",
-            "alla ysallimak! la2, ma 3andi 7asaasiyye. 2addeesh si3r haad id-dawa?",
-            "God keep you safe! No, no allergy. How much is this medicine?",
+            "اللَّه يْسَلِّمَك، مَا عِنْدِي. أَدِّيش الدَّوَا؟",
+            "alla ysallimak, ma 3andi. 2addeesh id-dawa?",
+            "God keep you, none. How much is it?",
             true,
-            "Nailed the echo سَلَامْتَك → اللَّه يْسَلِّمَك, plus هَاد الدَّوَا with definite article!"
+            "Nailed the echo سَلَامْتَك → اللَّه يْسَلِّمَك!"
           ),
           choice(
             "t4b",
@@ -1445,15 +1445,15 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
       ),
       userTurn(
         "t6",
-        "بِطَاقَة لَوْ سَمَحْت. شُكْراً كْتِير يَا دُكْتُور، خَاطْرَك!",
-        "biTaa2a law sama7t. shukran kteer ya duktoor, khaaTrak!",
-        "By card please. Thank you very much doctor, excuse me / goodbye!",
+        "بِطَاقَة لَوْ سَمَحْت. شُكْراً كْتِير يَا دُكْتُور، خَاطْرَك.",
+        "biTaa2a law sama7t. shukran kteer ya duktoor, khaaTrak.",
+        "By card please. Thank you very much doctor, goodbye.",
         [
           choice(
             "t6a",
-            "بِطَاقَة لَوْ سَمَحْت. شُكْراً كْتِير يَا دُكْتُور، خَاطْرَك!",
-            "biTaa2a law sama7t. shukran kteer ya duktoor, khaaTrak!",
-            "By card please. Thank you very much doctor, excuse me / goodbye!",
+            "بِطَاقَة لَوْ سَمَحْت. شُكْراً كْتِير يَا دُكْتُور، خَاطْرَك.",
+            "biTaa2a law sama7t. shukran kteer ya duktoor, khaaTrak.",
+            "By card please. Thank you very much doctor, goodbye.",
             true,
             "Classy Levantine departure — خَاطْرَك gets answered by مَعَ السَّلَامِة / اللَّه مَعَك!"
           ),
@@ -1558,13 +1558,13 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
         "t4",
         "إِي، دَايْماً بَشْرَب قَهْوَة الصُّبْح، وَبَفِيق بَكِّير.",
         "ee, daayman bashrab 2ahwe iS-Sub7, w bafee2 bakkeer.",
-        "Yes, I always drink coffee in the morning, and I wake up early.",
+        "Yes, I always have coffee early in the morning.",
         [
           choice(
             "t4a",
             "إِي، دَايْماً بَشْرَب قَهْوَة الصُّبْح، وَبَفِيق بَكِّير.",
             "ee, daayman bashrab 2ahwe iS-Sub7, w bafee2 bakkeer.",
-            "Yes, I always drink coffee in the morning, and I wake up early.",
+            "Yes, I always have coffee early in the morning.",
             true,
             "Flawless habitual ب- verbs paired with دَايْماً and بَكِّير!",
             "t5"
@@ -1605,24 +1605,24 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
       ),
       userTurn(
         "t6",
-        "لِسَّا مَا بَعْرِف، بَسّ الْمَسَا بْشُوفَك!",
-        "lissa ma ba3rif, bas il-masa bshoofak!",
-        "I don't know yet, but I'll see you in the evening!",
+        "لِسَّا مَا بَعْرِف، الْمَسَا بْشُوفَك.",
+        "lissa ma ba3rif, il-masa bshoofak.",
+        "Not sure yet, see you tonight.",
         [
           choice(
             "t6a",
-            "لِسَّا مَا بَعْرِف، بَسّ الْمَسَا بْشُوفَك!",
-            "lissa ma ba3rif, bas il-masa bshoofak!",
-            "I don't know yet, but I'll see you in the evening!",
+            "لِسَّا مَا بَعْرِف، الْمَسَا بْشُوفَك.",
+            "lissa ma ba3rif, il-masa bshoofak.",
+            "Not sure yet, see you tonight.",
             true,
             "Natural rhythm combining لِسَّا, مَا بَعْرِف, and بْشُوفَك!",
             "t7"
           ),
           choice(
             "t6b",
-            "مِش بَعْرِف، مَعَ السَّلَامِة.",
-            "mish ba3rif, ma3 is-salaame.",
-            "Not I-know, bye.",
+            "مِش بَعْرِف، مَعَ السَّلَامِة يَا عُمَر.",
+            "mish ba3rif, ma3 is-salaame ya Omar.",
+            "Not I-know, goodbye Omar.",
             false,
             "Negate ب- verbs strictly with مَا (مَا بَعْرِف), never مِش.",
             "t7"
@@ -1660,15 +1660,15 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
       ),
       userTurn(
         "t2",
-        "اللَّه يْبَارِك فِيكِي! إِي، فِيه بَلْكُون جَنْب الصَّالُون، وَالْمَطْبَخ هُون.",
-        "alla ybaarik feeki! ee, fee balkoon janb iS-Saaloon, wil-maTbakh hoon.",
-        "Thanks (echo)! Yes, there's a balcony next to the living room, and the kitchen is here.",
+        "اللَّه يْبَارِك فِيكِي. إِي، فِيه بَلْكُون جَنْب الصَّالُون.",
+        "alla ybaarik feeki. ee, fee balkoon janb iS-Saaloon.",
+        "Thanks. Yes, a balcony by the living room.",
         [
           choice(
             "t2a",
-            "اللَّه يْبَارِك فِيكِي! إِي، فِيه بَلْكُون جَنْب الصَّالُون، وَالْمَطْبَخ هُون.",
-            "alla ybaarik feeki! ee, fee balkoon janb iS-Saaloon, wil-maTbakh hoon.",
-            "Thanks (echo)! Yes, there's a balcony next to the living room, and the kitchen is here.",
+            "اللَّه يْبَارِك فِيكِي. إِي، فِيه بَلْكُون جَنْب الصَّالُون.",
+            "alla ybaarik feeki. ee, fee balkoon janb iS-Saaloon.",
+            "Thanks. Yes, a balcony by the living room.",
             true,
             "Smooth! You echoed مَبْرُوك with feminine اللَّه يْبَارِك فِيكِي and used crisp home vocab.",
             "t3"
@@ -1684,9 +1684,9 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
           ),
           choice(
             "t2c",
-            "لَأ، التَّخْت فِي الْحَمَّام.",
-            "la2, it-takht fil-7ammaam.",
-            "No, the bed is in the bathroom.",
+            "لَأ، التَّخْت فِي الْحَمَّام هُون.",
+            "la2, it-takht fil-7ammaam hoon.",
+            "No, the bed is in the bathroom here.",
             false,
             "Whoa, a bed in the bathroom? Stick to الصَّالُون and الْمَطْبَخ!",
             "t2_rec"
@@ -1742,15 +1742,15 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
       ),
       userTurn(
         "t6",
-        "أَكِيد، خَلِّينَا بَعْد الشُّغِل! بُكْرَا مِش مَشْغُول.",
-        "akeed, khalleena ba3d ish-shughil! bukra mish mashghool.",
-        "Sure, let's make it after work! Tomorrow I'm not busy.",
+        "أَكِيد، خَلِّينَا بَعْد الشُّغِل. بُكْرَا مِش مَشْغُول.",
+        "akeed, khalleena ba3d ish-shughil. bukra mish mashghool.",
+        "Sure, let's make it after work. Tomorrow I'm free.",
         [
           choice(
             "t6a",
-            "أَكِيد، خَلِّينَا بَعْد الشُّغِل! بُكْرَا مِش مَشْغُول.",
-            "akeed, khalleena ba3d ish-shughil! bukra mish mashghool.",
-            "Sure, let's make it after work! Tomorrow I'm not busy.",
+            "أَكِيد، خَلِّينَا بَعْد الشُّغِل. بُكْرَا مِش مَشْغُول.",
+            "akeed, khalleena ba3d ish-shughil. bukra mish mashghool.",
+            "Sure, let's make it after work. Tomorrow I'm free.",
             true,
             "Nailed the schedule phrase خَلِّينَا بَعْد الشُّغِل plus clean مِش before adjective مَشْغُول!",
             "t7"
@@ -1797,15 +1797,15 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
       ),
       userTurn(
         "t2",
-        "أَهْلَا فِيك! تْفَضَّل، هَاد جَوَاز سَفَرِي، وَعِنْدِي حَجْز بِاسْم كُولِين.",
-        "ahla feek! tfaDDal, haad jawaaz safari, w 3andi 7ajz b-ism Colin.",
-        "Hello! Here you go, this is my passport, and I have a reservation under Colin.",
+        "أَهْلَا فِيك، هَاد جَوَاز سَفَرِي وَحَجْزِي.",
+        "ahla feek, haad jawaaz safari w 7ajzi.",
+        "Hello, here's my passport and booking.",
         [
           choice(
             "t2a",
-            "أَهْلَا فِيك! تْفَضَّل، هَاد جَوَاز سَفَرِي، وَعِنْدِي حَجْز بِاسْم كُولِين.",
-            "ahla feek! tfaDDal, haad jawaaz safari, w 3andi 7ajz b-ism Colin.",
-            "Hello! Here you go, this is my passport, and I have a reservation under Colin.",
+            "أَهْلَا فِيك، هَاد جَوَاز سَفَرِي وَحَجْزِي.",
+            "ahla feek, haad jawaaz safari w 7ajzi.",
+            "Hello, here's my passport and booking.",
             true,
             "Textbook check-in! Echoed أَهْلَا وَسَهْلَا with أَهْلَا فِيك + crisp جَوَاز سَفَرِي & حَجْز.",
             "t3"
@@ -1846,15 +1846,15 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
       ),
       userTurn(
         "t4",
-        "آسِف، ضَيَّعْت الشَّنْتَايَة بِالْمَطَار! فِينَك تْسَاعِدْنِي أَحْكِي مَع الْمُدِير؟",
-        "aasif, Dayya3t ish-shantaaye bil-maTaar! feenak tsaa3idni a7ki ma3 il-mudeer?",
-        "Sorry, I lost my suitcase at the airport! Can you help me talk to the manager?",
+        "آسِف، ضَيَّعْت الشَّنْتَايَة، فِينَك تْسَاعِدْنِي؟",
+        "aasif, Dayya3t ish-shantaaye, feenak tsaa3idni?",
+        "Sorry, I lost my bag, can you help?",
         [
           choice(
             "t4a",
-            "آسِف، ضَيَّعْت الشَّنْتَايَة بِالْمَطَار! فِينَك تْسَاعِدْنِي أَحْكِي مَع الْمُدِير؟",
-            "aasif, Dayya3t ish-shantaaye bil-maTaar! feenak tsaa3idni a7ki ma3 il-mudeer?",
-            "Sorry, I lost my suitcase at the airport! Can you help me talk to the manager?",
+            "آسِف، ضَيَّعْت الشَّنْتَايَة، فِينَك تْسَاعِدْنِي؟",
+            "aasif, Dayya3t ish-shantaaye, feenak tsaa3idni?",
+            "Sorry, I lost my bag, can you help?",
             true,
             "Calm, crystal-clear, and completely natural urban Levantine!",
             "t5"
@@ -1886,15 +1886,15 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
       ),
       userTurn(
         "t6",
-        "سُودَا وَكْبِيرِة! يَسْلَمُو كْتِير عَ الْمُسَاعَدِة، وَإِذَا لَزَمْ بْرِنّ عَ الشُّرْطَة كَمَان.",
-        "sooda w kbeere! yislamu kteer 3al-musaa3ade, w iza lazam brinn 3ash-shurTa kamaan.",
-        "Black and big! Thank you so much for the help, and if needed I'll call the police too.",
+        "سُودَا وَكْبِيرِة. يَسْلَمُو كْتِير عَ الْمُسَاعَدِة.",
+        "sooda w kbeere. yislamu kteer 3al-musaa3ade.",
+        "Black and big. Thanks so much for the help.",
         [
           choice(
             "t6a",
-            "سُودَا وَكْبِيرِة! يَسْلَمُو كْتِير عَ الْمُسَاعَدِة، وَإِذَا لَزَمْ بْرِنّ عَ الشُّرْطَة كَمَان.",
-            "sooda w kbeere! yislamu kteer 3al-musaa3ade, w iza lazam brinn 3ash-shurTa kamaan.",
-            "Black and big! Thank you so much for the help, and if needed I'll call the police too.",
+            "سُودَا وَكْبِيرِة. يَسْلَمُو كْتِير عَ الْمُسَاعَدِة.",
+            "sooda w kbeere. yislamu kteer 3al-musaa3ade.",
+            "Black and big. Thanks so much for the help.",
             true,
             "Bonus color-pattern mastery! Feminine شَنْتَايَة takes سُودَا (not أَسْوَدِة!) and كْبِيرِة!",
             "t7"
