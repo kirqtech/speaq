@@ -34,9 +34,15 @@ const ORPHAN_CONTROL_CLOSE_RE = new RegExp(
 );
 
 const GENERIC_TAG_RE = /<\/?[A-Za-z][A-Za-z0-9_:-]*(?:\s+[^<>]*)?\/?>/g;
-const STREAMING_PARTIAL_TAG_RE = /<\/?[A-Za-z][A-Za-z0-9_:-]*$|<$/;
+const STREAMING_PARTIAL_TAG_RE = /<\/?[A-Za-z][A-Za-z0-9_:-]*(?:\s+[^<>]*)?$|<$/;
 const BIDI_CONTROL_RE = /[\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
 const EMOJI_RE = /(?:\p{Extended_Pictographic}|\uFE0F|\u200D)+/gu;
+const UNCLOSED_OPEN_TAG_TAIL_RE = /<\/?[A-Za-z][A-Za-z0-9_:-]*(?:\s+[^<>]*)?$/;
+const WORD_ENDING_PUNCT_RE = /[.,?!؟؛،:;…]$/;
+const LETTER_START_RE = /^[\p{L}]/u;
+const WORD_START_RE = /^[\p{L}\p{N}]/u;
+const CLOSING_DELIM_TAIL_RE = /[)\]}»”]$/;
+const JAMMED_LETTER_PUNCT_GLOBAL_RE = /([\p{L}])([,?!؟؛،;])([\p{L}])/gu;
 
 const NON_LATIN_CHAR_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF\u0400-\u04FF]/;
 const ARABIC_CHAR_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
@@ -160,8 +166,51 @@ function stripTrailingTranslitEcho(text: string, trackId?: TrackId): string {
   return text;
 }
 
+/**
+ * Joins two consecutive streaming transcript chunks while inserting a space at
+ * obvious word boundaries (after sentence/clause punctuation, closing tags, or
+ * closing brackets) without splitting subword tokens, contractions, hyphens,
+ * numbers (`1,500`, `10:30`), or partial XML tags (`<LM` + `DX>`).
+ */
+export function joinTranscriptChunk(existing: string, incoming: string): string {
+  if (!existing) return incoming;
+  if (!incoming) return existing;
+
+  // Already separated by whitespace
+  if (/\s$/.test(existing) || /^\s/.test(incoming)) {
+    return existing + incoming;
+  }
+
+  // Keep split XML/control tags intact (e.g. "<LM" + "DX>", "</LM" + "DX>")
+  if (existing.endsWith("<") || existing.endsWith("</") || UNCLOSED_OPEN_TAG_TAIL_RE.test(existing)) {
+    return existing + incoming;
+  }
+
+  // Keep closing punctuation, contractions, and hyphen continuations attached
+  if (/^[.,?!؟؛،:;)\]}>'’\-…]/u.test(incoming)) {
+    return existing + incoming;
+  }
+
+  // Space after closing XML tag when followed by a word token
+  if (existing.endsWith(">") && WORD_START_RE.test(incoming)) {
+    return `${existing} ${incoming}`;
+  }
+
+  // Space after closing delimiter when followed by a word token
+  if (CLOSING_DELIM_TAIL_RE.test(existing) && WORD_START_RE.test(incoming)) {
+    return `${existing} ${incoming}`;
+  }
+
+  // Space after clause/sentence punctuation followed by a letter (preserves 1,500 / 10:30 / 3.14)
+  if (WORD_ENDING_PUNCT_RE.test(existing) && LETTER_START_RE.test(incoming)) {
+    return `${existing} ${incoming}`;
+  }
+
+  return existing + incoming;
+}
+
 function stripBareMarkdownCoachingBlocks(text: string, trackId?: TrackId): string {
-  if (!/#{2,6}\s*/.test(text)) return text;
+  if (!/#{1,6}\s*/.test(text)) return text;
 
   const nonLatin = Boolean(trackId && isNonLatinTrack(trackId) && hasNonLatinText(text, trackId));
   if (!nonLatin) {
@@ -169,19 +218,19 @@ function stripBareMarkdownCoachingBlocks(text: string, trackId?: TrackId): strin
     return text.replace(/#{1,6}\s*/g, " ");
   }
 
-  // Split on bare markdown heading markers (e.g. "### Grammar Note ...")
-  const chunks = text.split(/(?=#{2,6}\s*)/);
+  // Split on bare markdown heading markers (e.g. "### Grammar Note ..." or "# Tip ...")
+  const chunks = text.split(/(?=#{1,6}\s*)/);
   const kept: string[] = [];
 
   for (const chunk of chunks) {
-    if (!/^#{2,6}\s*/.test(chunk)) {
+    if (!/^#{1,6}\s*/.test(chunk)) {
       kept.push(chunk);
       continue;
     }
 
     // If a bare heading block precedes a non-Latin sentence (no </LMDX> boundary),
     // discard the heading + English coaching prose and keep the non-Latin sentence.
-    const body = chunk.replace(/^#{2,6}\s*/, "");
+    const body = chunk.replace(/^#{1,6}\s*/, "");
     const firstNonLatin = body.search(NON_LATIN_CHAR_RE);
     if (firstNonLatin < 0) {
       continue;
@@ -402,6 +451,8 @@ export function sanitizeLiveTranscriptText(
 
   text = stripTrailingTranslitEcho(text, trackId);
   text = deduplicateRepeatedText(text, trackId, hadControlBlock);
+  // Restore spaces after punctuation jammed between two letters (e.g. "أهلا،واش" -> "أهلا، واش")
+  text = text.replace(JAMMED_LETTER_PUNCT_GLOBAL_RE, "$1$2 $3");
 
   return text
     .replace(/\s+/g, " ")

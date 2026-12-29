@@ -222,7 +222,7 @@ export function buildLiveBossSystemPrompt(params: LiveBossPromptParams): string 
   const sections = [
     livePersona,
     liveRoleRule,
-    "SPOKEN OUTPUT ONLY: Reply like a real person on a phone call — speak each sentence ONCE with natural spoken wording only. NEVER emit <LMDX> or any XML/HTML/control tags, markdown headings (# or ###), bold/italic markers (** or __), bullet lists, emojis, coaching cards, grammar notes, transliteration, Latin phonetic echoes, JSON, or meta-commentary.",
+    "SPOKEN OUTPUT ONLY: Reply like a real person on a phone call — speak each sentence ONCE with natural spoken wording only. NEVER emit <LMDX> or </LMDX> or any XML/HTML/control tags, markdown headings (#, ##, or ###), bold/italic markers (** or __), bullet lists, emojis, coaching cards, grammar notes, transliteration, Latin phonetic echoes, JSON, or meta-commentary in either your audio or transcription output. Never repeat the same sentence twice or append an English/Latin gloss unless the learner explicitly asks for rescue.",
     registerGuide,
     paceGuide,
     `SCENARIO: ${params.scenarioContext}`,

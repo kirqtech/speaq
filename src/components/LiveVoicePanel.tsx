@@ -34,7 +34,11 @@ import { aiFetch, getStoredByokKey } from "@/lib/ai/client";
 import { friendlyErrorTag } from "@/lib/copy";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
-import { hasRtlScript, sanitizeLiveTranscriptText } from "@/lib/ai/live-voice-transcript";
+import {
+  hasRtlScript,
+  joinTranscriptChunk,
+  sanitizeLiveTranscriptText,
+} from "@/lib/ai/live-voice-transcript";
 import { splitScriptSegments } from "@/lib/bidi";
 import { isNonLatinTrack, transliterateLiveText } from "@/lib/transliteration/live";
 import { BidiText } from "./BidiText";
@@ -1564,7 +1568,7 @@ export function LiveVoicePanel({
       const last = prev[prev.length - 1];
       let next: TranscriptLine[];
       if (last && last.speaker === speaker && last.active) {
-        const rawText = (last.rawText ?? last.text) + chunk;
+        const rawText = joinTranscriptChunk(last.rawText ?? last.text, chunk);
         const text = sanitizeLiveTranscriptText(rawText, {
           trackId,
           streaming: !finished,
@@ -1809,11 +1813,16 @@ export function LiveVoicePanel({
   );
 
   const finishAndDebrief = useCallback(() => {
+    const trackId = prevDialectRef.current;
     const turns = transcriptRef.current
       .filter((l): l is TranscriptLine & { speaker: "you" | "partner" } => l.speaker !== "system")
       .map((l) => ({
         speaker: l.speaker,
-        text: l.text.trim(),
+        text: sanitizeLiveTranscriptText(l.rawText ?? l.text, {
+          trackId,
+          streaming: false,
+          isUser: l.speaker === "you",
+        }).trim(),
         tsMs: l.tsMs,
       }))
       .filter((l) => l.text.length > 0);
@@ -2876,9 +2885,13 @@ export function LiveVoicePanel({
                       </div>
                     );
                   }
-                  const cleanText = line.text.trim();
-                  if (!cleanText) return null;
                   const isYou = line.speaker === "you";
+                  const cleanText = sanitizeLiveTranscriptText(line.rawText ?? line.text, {
+                    trackId: dialectId,
+                    streaming: line.active,
+                    isUser: isYou,
+                  }).trim();
+                  if (!cleanText) return null;
                   const showClickable = Boolean(onInspectWord);
                   const isRtlTrack = activePack.dir === "rtl";
                   const lineHasRtl = isRtlTrack && hasRtlScript(cleanText);
