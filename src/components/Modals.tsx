@@ -15,17 +15,17 @@ import {
   Trash2,
   Upload,
   User,
-  X,
 } from "lucide-react";
 import {
   Button,
   DialogShell,
+  Eyebrow,
   GroupedList,
   ListRow,
   SectionTitle,
+  SegmentedControl,
+  TonalCell,
 } from "@/components/ui";
-import { useSheetDragDismiss } from "@/hooks/useSheetDragDismiss";
-import { useFocusTrap } from "@/hooks/useFocusTrap";
 import {
   aiFetch,
   clearStoredByokKey,
@@ -102,23 +102,10 @@ export function DialectModal({
   onSelect: (d: TrackId) => void;
   onClose: () => void;
 }) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
   const languages = listLanguages();
   const hasMultipleLanguages = languages.length > 1;
   const activePack = getPackForTrack(activeDialect);
   const [focusedLangId, setFocusedLangId] = useState<LanguageId>(activePack.id);
-  const scrollRef = useRef<HTMLDivElement | null>(null);
-  const dialogRef = useRef<HTMLDivElement | null>(null);
-  useFocusTrap(dialogRef, open);
-  const drag = useSheetDragDismiss({ open, onClose, scrollRef });
 
   useEffect(() => {
     if (open) {
@@ -126,312 +113,270 @@ export function DialectModal({
     }
   }, [open, activeDialect]);
 
-  if (!open) return null;
-
   const focusedLang = languages.find((l) => l.id === focusedLangId) ?? activePack;
   const focusedHasDialects = focusedLang.tracks.length > 1;
   const showSplit = hasMultipleLanguages;
 
   return (
-    <div
-      className="overlay-backdrop fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
-      style={drag.backdropStyle}
-      onClick={onClose}
+    <DialogShell
+      open={open}
+      onClose={onClose}
+      title={hasMultipleLanguages ? "Select language" : "Select dialect"}
+      size={showSplit ? "lg" : "md"}
+      closeLabel="Close"
     >
       <div
-        ref={dialogRef}
-        tabIndex={-1}
-        className={`overlay-surface animate-sheet-up sm:animate-fade-up flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-[24px] p-5 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] sm:max-h-[min(88dvh,36rem)] sm:rounded-[18px] sm:p-6 ${
-          showSplit ? "max-w-[42rem]" : "max-w-[32rem]"
-        }`}
-        style={drag.sheetStyle}
-        {...drag.sheetProps}
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-label={hasMultipleLanguages ? "Select language or dialect" : "Select dialect"}
+        className={
+          showSplit
+            ? "flex flex-col gap-4 sm:grid sm:grid-cols-[12.5rem_minmax(0,1fr)] sm:items-start sm:gap-5"
+            : "flex flex-col gap-3"
+        }
       >
-        <div
-          {...drag.handleProps}
-          className="-mt-2 mb-2 flex cursor-grab items-center justify-center py-2 active:cursor-grabbing sm:hidden"
-          aria-hidden="true"
-        >
-          <div className="h-1 w-10 rounded-full bg-[var(--border-strong)]" />
-        </div>
-
-        <div
-          {...drag.handleProps}
-          className="mb-4 flex shrink-0 items-start justify-between gap-4"
-        >
-          <div>
-            <h2 className="font-display-serif m-0 text-[1.45rem] font-normal text-[var(--text)]">
-              {hasMultipleLanguages ? "Select language" : "Select dialect"}
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="icon-button min-h-[44px] min-w-[44px]"
-            aria-label="Close"
+        {showSplit && (
+          <nav
+            aria-label="Languages"
+            className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-col sm:gap-1"
           >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+            <div className="col-span-2 mb-0.5 px-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--muted)] sm:mb-1">
+              Language
+            </div>
+            {languages.map((lang) => {
+              const isFocused = lang.id === focusedLang.id;
+              const isActiveLang = lang.id === activePack.id;
+              const dotMeta =
+                lang.tracks.find((t) => t.id === activeDialect) ?? lang.tracks[0]!;
+              const isRtl = lang.dir === "rtl";
+              return (
+                <button
+                  key={lang.id}
+                  type="button"
+                  aria-pressed={isFocused}
+                  onClick={() => setFocusedLangId(lang.id)}
+                  className={`flex min-h-[44px] items-center justify-between gap-2 rounded-[11px] px-3 py-2 text-left transition-all active:scale-[0.985] ${
+                    isFocused
+                      ? "bg-[var(--panel-raised)] text-[var(--text)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_var(--border-strong)]"
+                      : "bg-transparent text-[var(--text-soft)] hover:bg-[var(--panel-soft)]"
+                  }`}
+                >
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{
+                        background: dotMeta.accent,
+                      }}
+                    />
+                    <span className="min-w-0">
+                      <span className="block truncate text-[0.86rem] font-medium leading-tight">
+                        {lang.name}
+                      </span>
+                      <span
+                        dir={lang.dir}
+                        lang={dotMeta.tts.htmlLang}
+                        className={`${isRtl ? "arabic-inline" : ""} block truncate text-[0.72rem] leading-tight text-[var(--muted)]`}
+                      >
+                        {lang.nativeName}
+                      </span>
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1 text-[var(--muted)]">
+                    {lang.tracks.length > 1 && (
+                      <ChevronRight className="h-3.5 w-3.5 opacity-70" />
+                    )}
+                    {lang.tracks.length === 1 && isActiveLang && (
+                      <Check className="h-3.5 w-3.5" style={{ color: dotMeta.accent }} />
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+        )}
 
-        <div
-          ref={scrollRef}
-          className={`min-h-0 flex-1 overflow-y-auto pr-0.5 ${
-            showSplit
-              ? "flex flex-col gap-4 sm:grid sm:grid-cols-[12.5rem_minmax(0,1fr)] sm:items-start sm:gap-5"
-              : "flex flex-col gap-3"
-          }`}
-        >
+        <div className="flex min-w-0 flex-col gap-2.5 sm:border-l sm:border-[var(--border)] sm:pl-5">
           {showSplit && (
-            <nav
-              aria-label="Languages"
-              className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-col sm:gap-1"
-            >
-              <div className="col-span-2 mb-0.5 px-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--muted)] sm:mb-1">
-                Language
-              </div>
-              {languages.map((lang) => {
-                const isFocused = lang.id === focusedLang.id;
-                const isActiveLang = lang.id === activePack.id;
-                const dotMeta =
-                  lang.tracks.find((t) => t.id === activeDialect) ?? lang.tracks[0]!;
-                const isRtl = lang.dir === "rtl";
-                return (
-                  <button
-                    key={lang.id}
-                    type="button"
-                    aria-pressed={isFocused}
-                    onClick={() => setFocusedLangId(lang.id)}
-                    className={`flex min-h-[44px] items-center justify-between gap-2 rounded-[11px] px-3 py-2 text-left transition-all active:scale-[0.985] ${
-                      isFocused
-                        ? "bg-[var(--panel-raised)] text-[var(--text)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_var(--border-strong)]"
-                        : "bg-transparent text-[var(--text-soft)] hover:bg-[var(--panel-soft)]"
-                    }`}
-                  >
-                    <span className="flex min-w-0 items-center gap-2.5">
+            <div className="px-0.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--muted)]">
+              {focusedHasDialects
+                ? `${focusedLang.name} · ${focusedLang.tracks.length} dialects`
+                : focusedLang.name}
+            </div>
+          )}
+
+          {focusedHasDialects ? (
+            focusedLang.tracks.map((track) => {
+              const m = getTrackMeta(track.id);
+              const markers = TRACK_MARKERS[track.id] ?? [];
+              const active = track.id === activeDialect;
+              const isRtl = focusedLang.dir === "rtl";
+              return (
+                <button
+                  key={track.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    onSelect(track.id);
+                    onClose();
+                  }}
+                  className={`flex flex-col gap-1.5 rounded-[var(--radius-md)] border p-3.5 text-left transition-all active:scale-[0.99] ${
+                    active
+                      ? ""
+                      : "border-[var(--border)] bg-[var(--panel-soft)] hover:border-[var(--border-strong)] hover:bg-[var(--panel-raised)]"
+                  }`}
+                  style={
+                    active
+                      ? {
+                          borderColor: `color-mix(in srgb, ${m.accent} 48%, transparent)`,
+                          background: `color-mix(in srgb, ${m.accent} 10%, var(--panel))`,
+                        }
+                      : undefined
+                  }
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
                       <span
                         className="h-2.5 w-2.5 shrink-0 rounded-full"
                         style={{
-                          background: dotMeta.accent,
+                          background: m.accent,
                         }}
                       />
-                      <span className="min-w-0">
-                        <span className="block truncate text-[0.86rem] font-medium leading-tight">
-                          {lang.name}
-                        </span>
-                        <span
-                          dir={lang.dir}
-                          lang={dotMeta.tts.htmlLang}
-                          className={`${isRtl ? "arabic-inline" : ""} block truncate text-[0.72rem] leading-tight text-[var(--muted)]`}
-                        >
-                          {lang.nativeName}
-                        </span>
+                      <span className="truncate text-[0.92rem] font-semibold text-[var(--text)]">
+                        {m.name}
                       </span>
-                    </span>
-                    <span className="flex shrink-0 items-center gap-1 text-[var(--muted)]">
-                      {lang.tracks.length > 1 && (
-                        <ChevronRight className="h-3.5 w-3.5 opacity-70" />
-                      )}
-                      {lang.tracks.length === 1 && isActiveLang && (
-                        <Check className="h-3.5 w-3.5" style={{ color: dotMeta.accent }} />
-                      )}
-                    </span>
-                  </button>
-                );
-              })}
-            </nav>
-          )}
+                      <span
+                        className={`${isRtl ? "arabic-inline" : ""} shrink-0 text-[0.96rem] text-[var(--muted)]`}
+                        lang={m.tts.htmlLang}
+                        dir={focusedLang.dir}
+                      >
+                        {m.nativeName}
+                      </span>
+                    </div>
+                    {active && (
+                      <span
+                        className="shrink-0 rounded-full px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-[var(--ink-on-accent)]"
+                        style={{ background: m.accent }}
+                      >
+                        Active
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-[var(--muted)]">{m.region}</div>
+                  <p className="m-0 text-[0.78rem] leading-snug text-[var(--text-soft)]/85">
+                    {m.description}
+                  </p>
+                  {markers.length > 0 && (
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      {markers.map((mk) => (
+                        <span
+                          key={mk}
+                          dir={focusedLang.dir}
+                          lang={m.tts.htmlLang}
+                          className={`${isRtl ? "arabic-inline" : ""} rounded-full border border-[var(--border)] bg-[var(--panel-soft)] px-2.5 py-0.5 text-[0.78rem] font-medium text-[var(--text-soft)]`}
+                        >
+                          {mk}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </button>
+              );
+            })
+          ) : (
+            (() => {
+              const track = focusedLang.tracks[0]!;
+              const m = getTrackMeta(track.id);
+              const markers = TRACK_MARKERS[track.id] ?? [];
+              const active = track.id === activeDialect;
+              const isRtl = focusedLang.dir === "rtl";
+              return (
+                <div
+                  className="flex flex-col gap-2.5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)] p-4"
+                  style={
+                    active
+                      ? {
+                          borderColor: `color-mix(in srgb, ${m.accent} 45%, transparent)`,
+                          background: `color-mix(in srgb, ${m.accent} 9%, var(--panel))`,
+                        }
+                      : undefined
+                  }
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span
+                        className="h-3 w-3 shrink-0 rounded-full"
+                        style={{
+                          background: m.accent,
+                        }}
+                      />
+                      <span className="truncate text-[1.02rem] font-semibold text-[var(--text)]">
+                        {m.name}
+                      </span>
+                      <span
+                        className={`${isRtl ? "arabic-inline" : ""} shrink-0 text-[0.95rem] text-[var(--muted)]`}
+                        lang={m.tts.htmlLang}
+                        dir={focusedLang.dir}
+                      >
+                        {m.nativeName}
+                      </span>
+                    </div>
+                    {active && (
+                      <span
+                        className="shrink-0 rounded-full px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-[var(--ink-on-accent)]"
+                        style={{ background: m.accent }}
+                      >
+                        Active
+                      </span>
+                    )}
+                  </div>
 
-          <div className="flex min-w-0 flex-col gap-2.5 sm:border-l sm:border-[var(--border)] sm:pl-5">
-            {showSplit && (
-              <div className="px-0.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--muted)]">
-                {focusedHasDialects
-                  ? `${focusedLang.name} · ${focusedLang.tracks.length} dialects`
-                  : focusedLang.name}
-              </div>
-            )}
+                  <div className="text-[11.5px] text-[var(--muted)]">{m.region}</div>
+                  <p className="m-0 text-[0.82rem] leading-relaxed text-[var(--text-soft)]/85">
+                    {m.description}
+                  </p>
 
-            {focusedHasDialects ? (
-              focusedLang.tracks.map((track) => {
-                const m = getTrackMeta(track.id);
-                const markers = TRACK_MARKERS[track.id] ?? [];
-                const active = track.id === activeDialect;
-                const isRtl = focusedLang.dir === "rtl";
-                return (
+                  {markers.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {markers.map((mk) => (
+                        <span
+                          key={mk}
+                          dir={focusedLang.dir}
+                          lang={m.tts.htmlLang}
+                          className={`${isRtl ? "arabic-inline" : ""} rounded-full border border-[var(--border)] bg-[var(--panel-soft)] px-2.5 py-0.5 text-[0.8rem] font-medium text-[var(--text-soft)]`}
+                        >
+                          {mk}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
                   <button
-                    key={track.id}
                     type="button"
-                    aria-pressed={active}
                     onClick={() => {
-                      onSelect(track.id);
+                      if (!active) onSelect(track.id);
                       onClose();
                     }}
-                    className={`flex flex-col gap-1.5 rounded-[var(--radius-md)] border p-3.5 text-left transition-all active:scale-[0.99] ${
-                      active
-                        ? ""
-                        : "border-[var(--border)] bg-[var(--panel-soft)] hover:border-[var(--border-strong)] hover:bg-[var(--panel-raised)]"
-                    }`}
-                    style={
-                      active
-                        ? {
-                            borderColor: `color-mix(in srgb, ${m.accent} 48%, transparent)`,
-                            background: `color-mix(in srgb, ${m.accent} 10%, var(--panel))`,
-                          }
-                        : undefined
-                    }
+                    className="mt-1 inline-flex min-h-[44px] w-full items-center justify-center rounded-[var(--radius-sm)] px-4 text-[0.84rem] font-semibold transition-opacity hover:opacity-90"
+                    style={{
+                      background: m.accent,
+                      color: m.theme.inkOnAccent,
+                    }}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <span
-                          className="h-2.5 w-2.5 shrink-0 rounded-full"
-                          style={{
-                            background: m.accent,
-                          }}
-                        />
-                        <span className="truncate text-[0.92rem] font-semibold text-[var(--text)]">
-                          {m.name}
-                        </span>
-                        <span
-                          className={`${isRtl ? "arabic-inline" : ""} shrink-0 text-[0.96rem] text-[var(--muted)]`}
-                          lang={m.tts.htmlLang}
-                          dir={focusedLang.dir}
-                        >
-                          {m.nativeName}
-                        </span>
-                      </div>
-                      {active && (
-                        <span
-                          className="shrink-0 rounded-full px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-[var(--ink-on-accent)]"
-                          style={{ background: m.accent }}
-                        >
-                          Active
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-[11px] text-[var(--muted)]">{m.region}</div>
-                    <p className="m-0 text-[0.78rem] leading-snug text-[var(--text-soft)]/85">
-                      {m.description}
-                    </p>
-                    {markers.length > 0 && (
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                        {markers.map((mk) => (
-                          <span
-                            key={mk}
-                            dir={focusedLang.dir}
-                            lang={m.tts.htmlLang}
-                            className={`${isRtl ? "arabic-inline" : ""} rounded-full border border-[var(--border)] bg-[var(--panel-soft)] px-2.5 py-0.5 text-[0.78rem] font-medium text-[var(--text-soft)]`}
-                          >
-                            {mk}
-                          </span>
-                        ))}
-                      </div>
-                    )}
+                    {active ? `Continue ${m.name}` : `Switch to ${m.name}`}
                   </button>
-                );
-              })
-            ) : (
-              (() => {
-                const track = focusedLang.tracks[0]!;
-                const m = getTrackMeta(track.id);
-                const markers = TRACK_MARKERS[track.id] ?? [];
-                const active = track.id === activeDialect;
-                const isRtl = focusedLang.dir === "rtl";
-                return (
-                  <div
-                    className="flex flex-col gap-2.5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)] p-4"
-                    style={
-                      active
-                        ? {
-                            borderColor: `color-mix(in srgb, ${m.accent} 45%, transparent)`,
-                            background: `color-mix(in srgb, ${m.accent} 9%, var(--panel))`,
-                          }
-                        : undefined
-                    }
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <span
-                          className="h-3 w-3 shrink-0 rounded-full"
-                          style={{
-                            background: m.accent,
-                          }}
-                        />
-                        <span className="truncate text-[1.02rem] font-semibold text-[var(--text)]">
-                          {m.name}
-                        </span>
-                        <span
-                          className={`${isRtl ? "arabic-inline" : ""} shrink-0 text-[0.95rem] text-[var(--muted)]`}
-                          lang={m.tts.htmlLang}
-                          dir={focusedLang.dir}
-                        >
-                          {m.nativeName}
-                        </span>
-                      </div>
-                      {active && (
-                        <span
-                          className="shrink-0 rounded-full px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-[var(--ink-on-accent)]"
-                          style={{ background: m.accent }}
-                        >
-                          Active
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="text-[11.5px] text-[var(--muted)]">{m.region}</div>
-                    <p className="m-0 text-[0.82rem] leading-relaxed text-[var(--text-soft)]/85">
-                      {m.description}
-                    </p>
-
-                    {markers.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {markers.map((mk) => (
-                          <span
-                            key={mk}
-                            dir={focusedLang.dir}
-                            lang={m.tts.htmlLang}
-                            className={`${isRtl ? "arabic-inline" : ""} rounded-full border border-[var(--border)] bg-[var(--panel-soft)] px-2.5 py-0.5 text-[0.8rem] font-medium text-[var(--text-soft)]`}
-                          >
-                            {mk}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!active) onSelect(track.id);
-                        onClose();
-                      }}
-                      className="mt-1 inline-flex min-h-[44px] w-full items-center justify-center rounded-[var(--radius-sm)] px-4 text-[0.84rem] font-semibold transition-opacity hover:opacity-90"
-                      style={{
-                        background: m.accent,
-                        color: m.theme.inkOnAccent,
-                      }}
-                    >
-                      {active ? `Continue ${m.name}` : `Switch to ${m.name}`}
-                    </button>
-                  </div>
-                );
-              })()
-            )}
-          </div>
-        </div>
-
-        <div className="mt-4 hidden shrink-0 justify-end gap-3 border-t border-[var(--border)] pt-3 text-[11px] text-[var(--muted)] sm:flex">
-          <span>
-            <kbd>Alt+D</kbd> switch anytime
-          </span>
-          <span>
-            <kbd>Esc</kbd> close
-          </span>
+                </div>
+              );
+            })()
+          )}
         </div>
       </div>
-    </div>
+
+      <div className="mt-4 hidden justify-end gap-3 border-t border-[var(--border)] pt-3 text-[11px] text-[var(--muted)] sm:flex">
+        <span>
+          <kbd>Alt+D</kbd> switch anytime
+        </span>
+        <span>
+          <kbd>Esc</kbd> close
+        </span>
+      </div>
+    </DialogShell>
   );
 }
 
@@ -479,110 +424,55 @@ export function FontModal({
   onSelect: (f: ArabicFont) => void;
   onClose: () => void;
 }) {
-  const dialogRef = useRef<HTMLDivElement | null>(null);
-  useFocusTrap(dialogRef, open);
-  const drag = useSheetDragDismiss({ open, onClose });
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
-
   return (
-    <div
-      className="overlay-backdrop fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
-      style={drag.backdropStyle}
-      onClick={onClose}
+    <DialogShell
+      open={open}
+      onClose={onClose}
+      title="Arabic typeface"
+      subtitle="Applies immediately and saves to your profile."
+      size="md"
+      closeLabel="Close"
     >
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        className="overlay-surface animate-sheet-up sm:animate-fade-up w-full max-w-[33rem] rounded-t-[24px] p-5 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] sm:rounded-[18px] sm:p-6"
-        style={drag.sheetStyle}
-        {...drag.sheetProps}
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Choose Arabic typeface"
-      >
-        <div
-          {...drag.handleProps}
-          className="-mt-2 mb-2 flex cursor-grab items-center justify-center py-2 active:cursor-grabbing sm:hidden"
-          aria-hidden="true"
-        >
-          <div className="h-1 w-10 rounded-full bg-[var(--border-strong)]" />
-        </div>
-
-        <div
-          {...drag.handleProps}
-          className="mb-3 flex items-start justify-between gap-4"
-        >
-          <div>
-            <h2 className="font-display-serif m-0 text-[1.45rem] font-normal text-[var(--text)]">
-              Arabic typeface
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="icon-button min-h-[44px] min-w-[44px]"
-            aria-label="Close"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <p className="mb-4 text-[0.82rem] leading-relaxed text-[var(--muted)]">
-          Applies immediately and saves to your profile.
-        </p>
-
-        <div className="flex flex-col gap-2">
-          {FONT_OPTIONS.map((opt) => {
-            const selected = opt.id === currentFont;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => onSelect(opt.id)}
-                className={`grid min-h-[68px] grid-cols-[auto_1fr_auto] items-center gap-3.5 rounded-[var(--radius-md)] border p-3 text-left transition-all active:scale-[0.99] ${
+      <div className="flex flex-col gap-2">
+        {FONT_OPTIONS.map((opt) => {
+          const selected = opt.id === currentFont;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => onSelect(opt.id)}
+              className={`grid min-h-[68px] grid-cols-[auto_1fr_auto] items-center gap-3.5 rounded-[var(--radius-md)] border p-3 text-left transition-all active:scale-[0.99] ${
+                selected
+                  ? "border-[var(--accent-line)] bg-[var(--accent-soft)]"
+                  : "border-[var(--border)] bg-[var(--panel-soft)] hover:border-[var(--border-strong)] hover:bg-[var(--panel-raised)]"
+              }`}
+            >
+              <div
+                className="grid h-[3.2rem] w-[4.6rem] place-items-center rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--panel-soft)] font-normal text-[var(--text)]"
+                style={{ fontFamily: opt.fontFamily, fontSize: `calc(1.7rem * ${opt.scale})` }}
+                lang="ar"
+                dir="rtl"
+              >
+                أَهْلًا
+              </div>
+              <div>
+                <div className="text-[0.9rem] font-semibold text-[var(--text)]">{opt.name}</div>
+                <div className="text-[0.74rem] text-[var(--muted)]">{opt.desc}</div>
+              </div>
+              <span
+                className={`grid h-5 w-5 place-items-center rounded-full border ${
                   selected
-                    ? "border-[var(--accent-line)] bg-[var(--accent-soft)]"
-                    : "border-[var(--border)] bg-[var(--panel-soft)] hover:border-[var(--border-strong)] hover:bg-[var(--panel-raised)]"
+                    ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--ink-on-accent)]"
+                    : "border-[var(--border)] bg-[var(--bg)]/50 text-transparent"
                 }`}
               >
-                <div
-                  className="grid h-[3.2rem] w-[4.6rem] place-items-center rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--panel-soft)] font-normal text-[var(--text)]"
-                  style={{ fontFamily: opt.fontFamily, fontSize: `calc(1.7rem * ${opt.scale})` }}
-                  lang="ar"
-                  dir="rtl"
-                >
-                  أَهْلًا
-                </div>
-                <div>
-                  <div className="text-[0.9rem] font-semibold text-[var(--text)]">{opt.name}</div>
-                  <div className="text-[0.74rem] text-[var(--muted)]">{opt.desc}</div>
-                </div>
-                <span
-                  className={`grid h-5 w-5 place-items-center rounded-full border ${
-                    selected
-                      ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--ink-on-accent)]"
-                      : "border-[var(--border)] bg-[var(--bg)]/50 text-transparent"
-                  }`}
-                >
-                  <Check className="h-3 w-3 stroke-[2.5]" />
-                </span>
-              </button>
-            );
-          })}
-        </div>
+                <Check className="h-3 w-3 stroke-[2.5]" />
+              </span>
+            </button>
+          );
+        })}
       </div>
-    </div>
+    </DialogShell>
   );
 }
 
@@ -605,7 +495,7 @@ function SettingSwitchRow({
   return (
     <div
       onClick={onToggle}
-      className="flex min-h-[60px] w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--panel-raised)]"
+      className="flex min-h-[60px] w-full cursor-pointer items-center justify-between gap-3 px-1 py-3 text-left transition-colors hover:bg-white/[0.025] lg:px-2"
     >
       <div id={id} className="min-w-0">
         <div className="text-[0.86rem] font-medium text-[var(--text)]">{title}</div>
@@ -688,11 +578,7 @@ export function ReferenceSheet({
   } | null>(null);
   const [keyBusy, setKeyBusy] = useState<"save" | "test" | "remove" | null>(null);
 
-  const scrollRef = useRef<HTMLDivElement | null>(null);
-  const dialogRef = useRef<HTMLDivElement | null>(null);
   const byokDetailsRef = useRef<HTMLDetailsElement | null>(null);
-  useFocusTrap(dialogRef, open);
-  const drag = useSheetDragDismiss({ open, onClose, scrollRef });
 
   useEffect(() => {
     if (open) {
@@ -713,15 +599,6 @@ export function ReferenceSheet({
     }, 60);
     return () => window.clearTimeout(timer);
   }, [open, initialSection, tab]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -1035,65 +912,37 @@ export function ReferenceSheet({
   };
 
   return (
-    <div
-      className="overlay-backdrop fixed inset-0 z-50 flex items-end justify-center sm:items-stretch sm:justify-end"
-      style={drag.backdropStyle}
-      onClick={onClose}
-    >
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        className="overlay-surface animate-sheet-up sm:animate-drawer-in flex max-h-[90dvh] w-full flex-col rounded-t-[24px] border-t border-[var(--top-border)] sm:h-full sm:max-h-none sm:max-w-[29rem] sm:rounded-none sm:border-t-0 sm:border-l"
-        style={drag.sheetStyle}
-        {...drag.sheetProps}
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Cheat sheet and settings"
+    <>
+      <DialogShell
+        open={open}
+        onClose={onClose}
+        layout="drawer"
+        size="md"
+        trapActive={!deleteDialogOpen}
+        ariaLabel="Cheat sheet and settings"
+        closeLabel="Close panel"
+        headerContent={
+          <SegmentedControl<"legend" | "settings">
+            ariaLabel="Panel sections"
+            value={tab}
+            onChange={setTab}
+            items={[
+              { id: "legend", label: "Cheat sheet" },
+              { id: "settings", label: "Settings" },
+            ]}
+          />
+        }
+        bodyClassName="pb-[calc(max(2.75rem,env(safe-area-inset-bottom,0px))+var(--kb-offset,0px))]"
+        bodyOverlay={
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-8"
+            style={{
+              background: "linear-gradient(180deg, transparent 0%, var(--panel) 100%)",
+            }}
+          />
+        }
       >
-        <div
-          {...drag.handleProps}
-          className="flex cursor-grab items-center justify-center pb-1 pt-2.5 active:cursor-grabbing sm:hidden"
-          aria-hidden="true"
-        >
-          <div className="h-1 w-10 rounded-full bg-[var(--border-strong)]" />
-        </div>
-
-        <div
-          {...drag.handleProps}
-          className="flex items-center justify-between border-b border-[var(--border)] px-5 py-3 sm:py-4"
-        >
-          <div className="mode-tabs">
-            <button
-              type="button"
-              onClick={() => setTab("legend")}
-              className={`mode-tab min-h-[44px] ${tab === "legend" ? "is-active" : ""}`}
-            >
-              Cheat sheet
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab("settings")}
-              className={`mode-tab min-h-[44px] ${tab === "settings" ? "is-active" : ""}`}
-            >
-              Settings
-            </button>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="icon-button min-h-[44px] min-w-[44px]"
-            aria-label="Close panel"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="relative flex min-h-0 flex-1 flex-col">
-        <div
-          ref={scrollRef}
-          className="flex-1 overflow-y-auto overscroll-contain px-5 py-5 pb-[calc(max(2.75rem,env(safe-area-inset-bottom,0px))+var(--kb-offset,0px))]"
-        >
           {tab === "legend" ? (
             hasArabizi ? (
             <div className="flex flex-col gap-5 text-[0.82rem]">
@@ -1289,9 +1138,9 @@ export function ReferenceSheet({
             </div>
             )
           ) : (
-            <div className="flex flex-col gap-5 text-[0.82rem]">
-              {/* Compact Account Card */}
-              <section className="flex items-center gap-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)] p-3.5">
+            <div className="flex flex-col gap-6 text-[0.82rem]">
+              {/* Compact Account Header */}
+              <TonalCell className="flex items-center gap-3">
                 <div
                   className="grid h-10 w-10 shrink-0 place-items-center rounded-[var(--radius-sm)] border border-[var(--accent-line)] bg-[var(--accent-soft)] text-[0.95rem] font-semibold uppercase text-[var(--accent-strong)]"
                   aria-hidden="true"
@@ -1309,225 +1158,142 @@ export function ReferenceSheet({
                     />
                     <span className="truncate">{activeMeta.name}</span>
                     <span aria-hidden="true">·</span>
-                    <span>{(prefs.targetCefr ?? "A2")} track</span>
+                    <span>{prefs.targetCefr ?? "A2"} track</span>
                   </div>
                 </div>
-              </section>
+              </TonalCell>
 
-              {/* Target CEFR */}
-              <section>
-                <div className="mb-1.5 flex items-center gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--muted)]">
-                    Goal &amp; Pace
-                  </span>
-                  <span className="h-px flex-1 bg-[var(--border)]" aria-hidden="true" />
+              {/* Target CEFR & Daily Goal */}
+              <section className="flex flex-col gap-3">
+                <SectionTitle size="sm">Goal &amp; Pace</SectionTitle>
+                <div className="flex flex-col gap-1.5">
+                  <Eyebrow variant="sentence">Target level</Eyebrow>
+                  <SegmentedControl<"A1" | "A2">
+                    ariaLabel="Target CEFR level"
+                    fullWidth
+                    value={prefs.targetCefr ?? "A2"}
+                    onChange={(level) => void onUpdatePrefs({ targetCefr: level })}
+                    items={[
+                      { id: "A1", label: "A1 Survival" },
+                      { id: "A2", label: "A2 Independent" },
+                    ]}
+                  />
+                  <p className="m-0 text-[11.5px] text-[var(--muted)]">
+                    {(prefs.targetCefr ?? "A2") === "A1"
+                      ? "Core phrases & errands"
+                      : "Natural daily conversation"}
+                  </p>
                 </div>
-                <div className="mt-2.5 grid grid-cols-2 gap-2">
-                  {(
-                    [
-                      ["A1", "A1 Survival", "Core phrases & errands"],
-                      ["A2", "A2 Independent", "Natural daily conversation"],
-                    ] as Array<["A1" | "A2", string, string]>
-                  ).map(([level, label, sub]) => {
-                    const active = (prefs.targetCefr ?? "A2") === level;
-                    return (
-                      <button
-                        key={level}
-                        type="button"
-                        onClick={() => void onUpdatePrefs({ targetCefr: level })}
-                        className={`flex min-h-[60px] flex-col items-start justify-center gap-0.5 rounded-[var(--radius-md)] border px-3.5 py-2.5 text-left transition-all active:scale-[0.985] ${
-                          active
-                            ? "border-[var(--accent-line)] bg-[var(--accent-soft)]"
-                            : "border-[var(--border)] bg-[var(--panel-soft)] hover:border-[var(--border-strong)] hover:bg-[var(--panel-raised)]"
-                        }`}
-                      >
-                        <span className="text-[0.86rem] font-semibold text-[var(--text)]">
-                          {label}
-                        </span>
-                        <span className="text-[0.7rem] text-[var(--muted)]">{sub}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="mt-3">
-                  <div className="mb-1.5 text-[11px] font-medium text-[var(--muted)]">
-                    Daily Goal (Cards)
-                  </div>
-                  <div className="grid grid-cols-4 gap-1 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)] p-1">
-                    {[25, 40, 60, 100].map((g) => {
-                      const active = prefs.dailyGoalCards === g;
-                      return (
-                        <button
-                          key={g}
-                          type="button"
-                          onClick={() => void onUpdatePrefs({ dailyGoalCards: g })}
-                          className={`min-h-[44px] rounded-[var(--radius-sm)] text-[0.86rem] font-medium tabular-nums transition-all ${
-                            active
-                              ? "bg-[var(--panel-raised)] text-[var(--accent-strong)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_var(--border-strong)]"
-                              : "bg-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
-                          }`}
-                        >
-                          {g}
-                        </button>
-                      );
-                    })}
-                  </div>
+                <div className="flex flex-col gap-1.5">
+                  <Eyebrow variant="sentence">Daily goal (cards)</Eyebrow>
+                  <SegmentedControl<string>
+                    ariaLabel="Daily goal in cards"
+                    fullWidth
+                    value={String(prefs.dailyGoalCards)}
+                    onChange={(val) => void onUpdatePrefs({ dailyGoalCards: Number(val) })}
+                    items={[25, 40, 60, 100].map((g) => ({
+                      id: String(g),
+                      label: <span className="tabular-nums">{g}</span>,
+                    }))}
+                  />
                 </div>
               </section>
 
               {/* Arabic Reading Display — Live Mini-Preview + Font + Size + Vowel Fading */}
               {hasDisplayFading && (
-              <section>
-                <div className="mb-2.5 flex items-center gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--muted)]">
-                    Arabic Reading
-                  </span>
-                  <span className="h-px flex-1 bg-[var(--border)]" aria-hidden="true" />
-                </div>
+                <section className="flex flex-col gap-3 border-t border-[var(--border)] pt-5">
+                  <SectionTitle size="sm">Arabic Reading</SectionTitle>
 
-                {/* Live Mini-Preview */}
-                <div className="mb-3 overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[radial-gradient(ellipse_75%_60%_at_50%_0%,rgba(var(--accent-rgb),0.08)_0%,transparent_72%),var(--bg-elevated)] px-4 py-3.5 text-center">
-                  <div className="mb-1 flex items-center justify-between text-[11px] font-medium text-[var(--muted)]">
-                    <span className="uppercase tracking-[0.1em]">Preview</span>
-                    <span className="text-[var(--accent-strong)]">
-                      {FONT_OPTIONS.find((f) => f.id === prefs.arabicFont)?.name ?? "Modern"} ·{" "}
-                      {prefs.arabicSize} · {prefs.harakatMode}
-                    </span>
-                  </div>
-                  <div
-                    dir="rtl"
-                    lang="ar"
-                    className="flex min-h-[3.3rem] items-center justify-center leading-[1.55] text-[var(--text)] transition-all duration-200"
-                    style={{
-                      fontFamily:
-                        FONT_OPTIONS.find((f) => f.id === prefs.arabicFont)?.fontFamily ??
-                        FONT_OPTIONS[0]!.fontFamily,
-                      fontSize:
-                        prefs.arabicSize === "S"
-                          ? "1.35rem"
-                          : prefs.arabicSize === "L"
-                            ? "1.95rem"
-                            : prefs.arabicSize === "XL"
-                              ? "2.25rem"
-                              : "1.65rem",
-                    }}
-                  >
-                    {prefs.harakatMode === "plain"
-                      ? isAlgerian
-                        ? "راني مليح، الحمد لله"
-                        : "كيفك اليوم؟ تمام"
-                      : isAlgerian
-                        ? "رَانِي مْلِيح، الْحَمْدُ لِلّٰه"
-                        : "كِيفَك الْيَوْم؟ تَمَام"}
-                  </div>
-                  <div className="mt-1 text-[11px] text-[var(--muted)]">
-                    {prefs.harakatMode === "adaptive"
-                      ? "Vowels fade out as words grow familiar."
-                      : prefs.harakatMode === "full"
-                        ? "All vowel marks stay visible."
-                        : "Everyday unvoweled script."}
-                  </div>
-                </div>
-
-                {/* Font selector */}
-                <div className="grid grid-cols-3 gap-2">
-                  {FONT_OPTIONS.map((f) => {
-                    const active = prefs.arabicFont === f.id;
-                    return (
-                      <button
-                        key={f.id}
-                        type="button"
-                        onClick={() => void onUpdatePrefs({ arabicFont: f.id })}
-                        className={`flex min-h-[68px] flex-col items-center justify-center gap-0.5 rounded-[var(--radius-md)] border py-2 text-center transition-all active:scale-[0.98] ${
-                          active
-                            ? "border-[var(--accent-line)] bg-[var(--accent-soft)]"
-                            : "border-[var(--border)] bg-[var(--panel-soft)] hover:border-[var(--border-strong)] hover:bg-[var(--panel-raised)]"
-                        }`}
-                      >
-                        <span
-                          className="font-normal"
-                          style={{ fontFamily: f.fontFamily, fontSize: `calc(1.25rem * ${f.scale})` }}
-                          lang="ar"
-                          dir="rtl"
-                        >
-                          أَهْلًا
-                        </span>
-                        <span className="text-[11px] font-medium text-[var(--text-soft)]">
-                          {f.name}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Size & Vowel Marks */}
-                <div className="mt-3 grid grid-cols-1 gap-3">
-                  <div>
-                    <div className="mb-1.5 text-[11px] font-medium text-[var(--muted)]">Size</div>
-                    <div className="grid grid-cols-4 gap-1 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)] p-1">
-                      {(["S", "M", "L", "XL"] as const).map((sz) => {
-                        const active = prefs.arabicSize === sz;
-                        return (
-                          <button
-                            key={sz}
-                            type="button"
-                            onClick={() => void onUpdatePrefs({ arabicSize: sz })}
-                            className={`min-h-[44px] rounded-[var(--radius-sm)] text-[0.84rem] font-medium transition-all ${
-                              active
-                                ? "bg-[var(--panel-raised)] text-[var(--accent-strong)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_var(--border-strong)]"
-                                : "bg-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
-                            }`}
-                          >
-                            {sz}
-                          </button>
-                        );
-                      })}
+                  {/* Live Mini-Preview */}
+                  <TonalCell className="bg-[radial-gradient(ellipse_75%_60%_at_50%_0%,rgba(var(--accent-rgb),0.08)_0%,transparent_72%),var(--bg-elevated)] px-4 py-3.5 text-center">
+                    <div className="mb-1 flex items-center justify-between text-[11px] font-medium text-[var(--muted)]">
+                      <span className="uppercase tracking-[0.1em]">Preview</span>
+                      <span className="text-[var(--accent-strong)]">
+                        {FONT_OPTIONS.find((f) => f.id === prefs.arabicFont)?.name ?? "Modern"} ·{" "}
+                        {prefs.arabicSize} · {prefs.harakatMode}
+                      </span>
                     </div>
+                    <div
+                      dir="rtl"
+                      lang="ar"
+                      className="flex min-h-[3.3rem] items-center justify-center leading-[1.55] text-[var(--text)] transition-all duration-200"
+                      style={{
+                        fontFamily:
+                          FONT_OPTIONS.find((f) => f.id === prefs.arabicFont)?.fontFamily ??
+                          FONT_OPTIONS[0]!.fontFamily,
+                        fontSize:
+                          prefs.arabicSize === "S"
+                            ? "1.35rem"
+                            : prefs.arabicSize === "L"
+                              ? "1.95rem"
+                              : prefs.arabicSize === "XL"
+                                ? "2.25rem"
+                                : "1.65rem",
+                      }}
+                    >
+                      {prefs.harakatMode === "plain"
+                        ? isAlgerian
+                          ? "راني مليح، الحمد لله"
+                          : "كيفك اليوم؟ تمام"
+                        : isAlgerian
+                          ? "رَانِي مْلِيح، الْحَمْدُ لِلّٰه"
+                          : "كِيفَك الْيَوْم؟ تَمَام"}
+                    </div>
+                    <div className="mt-1 text-[11px] text-[var(--muted)]">
+                      {prefs.harakatMode === "adaptive"
+                        ? "Vowels fade out as words grow familiar."
+                        : prefs.harakatMode === "full"
+                          ? "All vowel marks stay visible."
+                          : "Everyday unvoweled script."}
+                    </div>
+                  </TonalCell>
+
+                  <div className="flex flex-col gap-1.5">
+                    <Eyebrow variant="sentence">Typeface</Eyebrow>
+                    <SegmentedControl<ArabicFont>
+                      ariaLabel="Arabic typeface"
+                      fullWidth
+                      value={prefs.arabicFont}
+                      onChange={(f) => void onUpdatePrefs({ arabicFont: f })}
+                      items={FONT_OPTIONS.map((f) => ({ id: f.id, label: f.name }))}
+                    />
                   </div>
 
-                  <div>
-                    <div className="mb-1.5 text-[11px] font-medium text-[var(--muted)]">
-                      Vowel Marks
-                    </div>
-                    <div className="grid grid-cols-3 gap-1 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)] p-1">
-                      {(
-                        [
-                          ["adaptive", "Adaptive"],
-                          ["full", "Full"],
-                          ["plain", "Plain"],
-                        ] as Array<[HarakatMode, string]>
-                      ).map(([val, label]) => {
-                        const active = prefs.harakatMode === val;
-                        return (
-                          <button
-                            key={val}
-                            type="button"
-                            onClick={() => void onUpdatePrefs({ harakatMode: val })}
-                            className={`min-h-[44px] rounded-[var(--radius-sm)] text-[0.84rem] font-medium transition-all ${
-                              active
-                                ? "bg-[var(--panel-raised)] text-[var(--accent-strong)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_var(--border-strong)]"
-                                : "bg-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
-                            }`}
-                          >
-                            {label}
-                          </button>
-                        );
-                      })}
-                    </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Eyebrow variant="sentence">Size</Eyebrow>
+                    <SegmentedControl<string>
+                      ariaLabel="Arabic text size"
+                      fullWidth
+                      value={prefs.arabicSize}
+                      onChange={(sz) => void onUpdatePrefs({ arabicSize: sz })}
+                      items={(["S", "M", "L", "XL"] as const).map((sz) => ({
+                        id: sz,
+                        label: sz,
+                      }))}
+                    />
                   </div>
-                </div>
-              </section>
+
+                  <div className="flex flex-col gap-1.5">
+                    <Eyebrow variant="sentence">Vowel Marks</Eyebrow>
+                    <SegmentedControl<HarakatMode>
+                      ariaLabel="Vowel marks"
+                      fullWidth
+                      value={prefs.harakatMode}
+                      onChange={(val) => void onUpdatePrefs({ harakatMode: val })}
+                      items={[
+                        { id: "adaptive", label: "Adaptive" },
+                        { id: "full", label: "Full" },
+                        { id: "plain", label: "Plain" },
+                      ]}
+                    />
+                  </div>
+                </section>
               )}
 
-              {/* Single Grouped Hairline Switch List (iOS / Things 3 style) */}
-              <section>
-                <div className="mb-2 flex items-center gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--muted)]">
-                    Experience
-                  </span>
-                  <span className="h-px flex-1 bg-[var(--border)]" aria-hidden="true" />
-                </div>
-                <div className="divide-y divide-[var(--border)] overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)]">
+              {/* Grouped Hairline Switch List */}
+              <section className="flex flex-col gap-2 border-t border-[var(--border)] pt-5">
+                <SectionTitle size="sm">Experience</SectionTitle>
+                <GroupedList>
                   <SettingSwitchRow
                     id="pref-sound-effects"
                     title="Sound effects"
@@ -1553,269 +1319,275 @@ export function ReferenceSheet({
                       void onUpdatePrefs({ invisibleInkDefault: !prefs.invisibleInkDefault })
                     }
                   />
-                </div>
+                </GroupedList>
               </section>
 
-              {/* Optional BYOK Gemini API Key */}
-              <details
-                ref={byokDetailsRef}
-                className="group overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)]"
-                onToggle={(e) => {
-                  if (e.currentTarget.open) fetchKeyStatus();
-                }}
-              >
-                <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 text-[0.86rem] font-medium text-[var(--text)] [&::-webkit-details-marker]:hidden">
-                  <span className="flex items-center gap-2">
-                    <KeyRound className="h-3.5 w-3.5 text-[var(--accent)]" />
-                    <span>Gemini API Key</span>
-                  </span>
-                  <span className="flex items-center gap-2">
-                    <span className="text-[11px] tabular-nums text-[var(--muted)]">
-                      {localByokLast4
-                        ? `Browser ••••${localByokLast4}`
-                        : keyStatus?.hasSavedKey
-                          ? `Saved ••••${keyStatus.keyLast4 ?? ""}`
-                          : "Optional"}
-                    </span>
-                    <ChevronDown className="h-4 w-4 text-[var(--muted)] transition-transform duration-200 group-open:rotate-180" />
-                  </span>
-                </summary>
-                <div className="space-y-3 border-t border-[var(--border)] px-3.5 py-3.5">
-                  <p className="m-0 text-[0.75rem] leading-relaxed text-[var(--muted)]">
-                    Core lessons work <strong className="font-medium text-[var(--text-soft)]">without a key</strong>. Add a free Google AI Studio key for HD audio, roleplay chat, and Live Voice.
-                  </p>
-                  <div className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] bg-[var(--panel-soft)] px-3 py-2 text-[0.74rem]">
-                    <span className="text-[var(--text-soft)]">Create a free key, paste, and tap Test</span>
-                    <a
-                      href="https://aistudio.google.com/apikey"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex shrink-0 items-center gap-1 font-medium text-[var(--accent-strong)] underline-offset-2 hover:underline"
-                    >
-                      AI Studio
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  </div>
-
-                  {keyLoading ? (
-                    <div className="flex items-center gap-2 py-1 text-[0.76rem] text-[var(--muted)]">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent)]" />
-                      <span>Checking key status…</span>
-                    </div>
-                  ) : (
-                    <>
-                      <div className="relative">
-                        <input
-                          type={showByokInput ? "text" : "password"}
-                          value={byokInput}
-                          onChange={(e) => setByokInput(e.target.value)}
-                          placeholder="AIza…"
-                          autoComplete="off"
-                          autoCapitalize="none"
-                          autoCorrect="off"
-                          inputMode="text"
-                          enterKeyHint="done"
-                          spellCheck={false}
-                          aria-label="Gemini API key"
-                          className="min-h-[46px] w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--panel-soft)] py-2 pl-3 pr-12 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)]/65 focus:border-[var(--accent)] sm:text-[13px]"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowByokInput((v) => !v)}
-                          aria-label={showByokInput ? "Hide API key" : "Show API key"}
-                          className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--muted)] hover:text-[var(--text)]"
-                        >
-                          {showByokInput ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        </button>
-                      </div>
-
-                      <p className="m-0 text-[11px] text-[var(--faint)]">
-                        {keyStatus?.canPersistEncrypted
-                          ? "Stored envelope-encrypted (AES-256-GCM) in your account. Never returned in plaintext."
-                          : "This server doesn't have SPEAQ_KEY_ENCRYPTION_SECRET set — your key stays in this browser only and clears on sign-out."}
+              {/* AI & Sync — open-canvas collapsible rows */}
+              <section className="flex flex-col gap-2 border-t border-[var(--border)] pt-5">
+                <SectionTitle size="sm">AI &amp; Sync</SectionTitle>
+                <GroupedList>
+                  <details
+                    ref={byokDetailsRef}
+                    className="group"
+                    onToggle={(e) => {
+                      if (e.currentTarget.open) fetchKeyStatus();
+                    }}
+                  >
+                    <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-3 px-1 py-3 text-[0.86rem] font-medium text-[var(--text)] transition-colors hover:bg-white/[0.025] lg:px-2 [&::-webkit-details-marker]:hidden">
+                      <span className="flex items-center gap-2">
+                        <KeyRound className="h-3.5 w-3.5 text-[var(--accent)]" />
+                        <span>Gemini API Key</span>
+                      </span>
+                      <span className="flex items-center gap-2">
+                        <span className="text-[11px] tabular-nums text-[var(--muted)]">
+                          {localByokLast4
+                            ? `Browser ••••${localByokLast4}`
+                            : keyStatus?.hasSavedKey
+                              ? `Saved ••••${keyStatus.keyLast4 ?? ""}`
+                              : "Optional"}
+                        </span>
+                        <ChevronDown className="h-4 w-4 text-[var(--muted)] transition-transform duration-200 group-open:rotate-180" />
+                      </span>
+                    </summary>
+                    <div className="space-y-3 px-1 pt-1 pb-4 lg:px-2">
+                      <p className="m-0 text-[0.75rem] leading-relaxed text-[var(--muted)]">
+                        Core lessons work <strong className="font-medium text-[var(--text-soft)]">without a key</strong>. Add a free Google AI Studio key for HD audio, roleplay chat, and Live Voice.
                       </p>
-
-                      <div className="flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          disabled={keyBusy !== null || byokInput.trim().length === 0}
-                          onClick={() => void handleSaveByokKey()}
-                          className="button button--accent min-h-[44px] flex-1 disabled:opacity-50"
+                      <div className="flex items-center justify-between gap-2 text-[0.74rem]">
+                        <span className="text-[var(--text-soft)]">Create a free key, paste, and tap Test</span>
+                        <a
+                          href="https://aistudio.google.com/apikey"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex shrink-0 items-center gap-1 font-medium text-[var(--accent-strong)] underline-offset-2 hover:underline"
                         >
-                          {keyBusy === "save" ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : null}
-                          <span>Save key</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={
-                            keyBusy !== null ||
-                            (!byokInput.trim() && !localByokLast4 && !keyStatus?.hasSavedKey)
-                          }
-                          onClick={() => void handleTestByokKey()}
-                          className="button min-h-[44px] flex-1 disabled:opacity-50"
-                        >
-                          {keyBusy === "test" ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : null}
-                          <span>Test key</span>
-                        </button>
-                        {(localByokLast4 || keyStatus?.hasSavedKey) && (
-                          <button
-                            type="button"
-                            disabled={keyBusy !== null}
-                            onClick={() => void handleRemoveByokKey()}
-                            aria-label="Remove saved Gemini API key"
-                            className="button min-h-[44px] px-3 text-[var(--error-strong)] hover:border-[var(--error-line)]"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        )}
+                          AI Studio
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
                       </div>
 
-                      {keyFeedback && (
-                        <p
-                          className={`m-0 text-[0.74rem] leading-snug ${
-                            keyFeedback.kind === "ok"
-                              ? "text-[var(--correct-strong)]"
-                              : keyFeedback.kind === "warn"
-                                ? "text-[var(--note)]"
-                                : "text-[var(--error-strong)]"
-                          }`}
-                        >
-                          {keyFeedback.text}
+                      {keyLoading ? (
+                        <div className="flex items-center gap-2 py-1 text-[0.76rem] text-[var(--muted)]">
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent)]" />
+                          <span>Checking key status…</span>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="relative">
+                            <input
+                              type={showByokInput ? "text" : "password"}
+                              value={byokInput}
+                              onChange={(e) => setByokInput(e.target.value)}
+                              placeholder="AIza…"
+                              autoComplete="off"
+                              autoCapitalize="none"
+                              autoCorrect="off"
+                              inputMode="text"
+                              enterKeyHint="done"
+                              spellCheck={false}
+                              aria-label="Gemini API key"
+                              className="min-h-[46px] w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--panel-soft)] py-2 pl-3 pr-12 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)]/65 focus:border-[var(--accent)]"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowByokInput((v) => !v)}
+                              aria-label={showByokInput ? "Hide API key" : "Show API key"}
+                              className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--muted)] hover:text-[var(--text)]"
+                            >
+                              {showByokInput ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                            </button>
+                          </div>
+
+                          <p className="m-0 text-[11px] text-[var(--faint)]">
+                            {keyStatus?.canPersistEncrypted
+                              ? "Stored envelope-encrypted (AES-256-GCM) in your account. Never returned in plaintext."
+                              : "This server doesn't have SPEAQ_KEY_ENCRYPTION_SECRET set — your key stays in this browser only and clears on sign-out."}
+                          </p>
+
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              variant="accent"
+                              size="md"
+                              disabled={keyBusy !== null || byokInput.trim().length === 0}
+                              loading={keyBusy === "save"}
+                              onClick={() => void handleSaveByokKey()}
+                              className="flex-1"
+                            >
+                              Save key
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="md"
+                              disabled={
+                                keyBusy !== null ||
+                                (!byokInput.trim() && !localByokLast4 && !keyStatus?.hasSavedKey)
+                              }
+                              loading={keyBusy === "test"}
+                              onClick={() => void handleTestByokKey()}
+                              className="flex-1"
+                            >
+                              Test key
+                            </Button>
+                            {(localByokLast4 || keyStatus?.hasSavedKey) && (
+                              <Button
+                                variant="danger"
+                                size="md"
+                                disabled={keyBusy !== null}
+                                onClick={() => void handleRemoveByokKey()}
+                                aria-label="Remove saved Gemini API key"
+                                className="px-3"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            )}
+                          </div>
+
+                          {keyFeedback && (
+                            <p
+                              className={`m-0 text-[0.74rem] leading-snug ${
+                                keyFeedback.kind === "ok"
+                                  ? "text-[var(--correct-strong)]"
+                                  : keyFeedback.kind === "warn"
+                                    ? "text-[var(--note)]"
+                                    : "text-[var(--error-strong)]"
+                              }`}
+                            >
+                              {keyFeedback.text}
+                            </p>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </details>
+
+                  {/* Calm Collapsed AI Usage Disclosure */}
+                  <details
+                    className="group"
+                    onToggle={(e) => {
+                      if (e.currentTarget.open) fetchQuota();
+                    }}
+                  >
+                    <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-3 px-1 py-3 text-[0.86rem] font-medium text-[var(--text)] transition-colors hover:bg-white/[0.025] lg:px-2 [&::-webkit-details-marker]:hidden">
+                      <span>AI Usage</span>
+                      <ChevronDown className="h-4 w-4 text-[var(--muted)] transition-transform duration-200 group-open:rotate-180" />
+                    </summary>
+                    <div className="px-1 pt-1 pb-4 lg:px-2">
+                      {quotaLoading ? (
+                        <div className="flex items-center gap-2 py-2 text-[0.78rem] text-[var(--muted)]">
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent)]" />
+                          <span>Checking today&apos;s usage…</span>
+                        </div>
+                      ) : quotaError ? (
+                        <p className="m-0 text-[0.76rem] text-[var(--muted)]">{quotaError}</p>
+                      ) : !quota ? (
+                        <p className="m-0 text-[0.76rem] text-[var(--muted)]">
+                          Daily tutor and voice allowance resets every day.
+                        </p>
+                      ) : !quota.configured ? (
+                        <p className="m-0 text-[0.76rem] text-[var(--muted)]">
+                          No Gemini key active yet — add your own free key above for AI tutor and HD voice audio. Core A0–A2 works without one.
+                        </p>
+                      ) : quota.keySource === "byok" ? (
+                        <div className="space-y-2.5 text-[0.78rem]">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[var(--text-soft)]">Active source</span>
+                            <span className="text-[11.5px] font-medium tabular-nums text-[var(--correct-strong)]">
+                              Your Gemini key{quota.byokLast4 ? ` ••••${quota.byokLast4}` : ""}
+                            </span>
+                          </div>
+                          <p className="m-0 text-[0.72rem] leading-relaxed text-[var(--muted)]">
+                            Requests run against your own Google AI Studio quota.
+                          </p>
+                          <GroupedList topBorder={true} bottomBorder={false}>
+                            <div className="flex items-center justify-between py-2">
+                              <span className="text-[var(--muted)]">AI tutor turns today</span>
+                              <span className="font-medium tabular-nums text-[var(--text)]">
+                                {quota.byokUsage?.flashCalls ?? 0}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between py-2">
+                              <span className="text-[var(--muted)]">Answer grading today</span>
+                              <span className="font-medium tabular-nums text-[var(--text)]">
+                                {quota.byokUsage?.decisionCalls ?? 0}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between py-2">
+                              <span className="text-[var(--muted)]">New voice clips today</span>
+                              <span className="font-medium tabular-nums text-[var(--text)]">
+                                {(quota.byokUsage?.ttsLiteCalls ?? 0) +
+                                  (quota.byokUsage?.ttsFlashCalls ?? 0)}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between py-2">
+                              <span className="text-[var(--muted)]">Live calls today</span>
+                              <span className="font-medium tabular-nums text-[var(--text)]">
+                                {quota.byokUsage?.liveSessions ?? 0}
+                              </span>
+                            </div>
+                          </GroupedList>
+                        </div>
+                      ) : (
+                        <p className="m-0 text-[0.76rem] text-[var(--muted)]">
+                          No Gemini key active yet — add your own free key above for AI tutor, live voice, and HD audio. Core A0–A2 works without one.
                         </p>
                       )}
-                    </>
-                  )}
-                </div>
-              </details>
-
-              {/* Calm Collapsed AI Usage Disclosure */}
-              <details
-                className="group overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)]"
-                onToggle={(e) => {
-                  if (e.currentTarget.open) fetchQuota();
-                }}
-              >
-                <summary className="flex min-h-[50px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 text-[0.84rem] font-medium text-[var(--text)] [&::-webkit-details-marker]:hidden">
-                  <span>AI Usage</span>
-                  <ChevronDown className="h-4 w-4 text-[var(--muted)] transition-transform duration-200 group-open:rotate-180" />
-                </summary>
-                <div className="border-t border-[var(--border)] px-3.5 py-3.5">
-                  {quotaLoading ? (
-                    <div className="flex items-center gap-2 py-2 text-[0.78rem] text-[var(--muted)]">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent)]" />
-                      <span>Checking today&apos;s usage…</span>
                     </div>
-                  ) : quotaError ? (
-                    <p className="m-0 text-[0.76rem] text-[var(--muted)]">{quotaError}</p>
-                  ) : !quota ? (
-                    <p className="m-0 text-[0.76rem] text-[var(--muted)]">
-                      Daily tutor and voice allowance resets every day.
-                    </p>
-                  ) : !quota.configured ? (
-                    <p className="m-0 text-[0.76rem] text-[var(--muted)]">
-                      No Gemini key active yet — add your own free key above for AI tutor and HD voice audio. Core A0–A2 works without one.
-                    </p>
-                  ) : quota.keySource === "byok" ? (
-                    <div className="space-y-2.5 text-[0.78rem]">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[var(--text-soft)]">Active source</span>
-                        <span className="text-[11.5px] font-medium tabular-nums text-[var(--correct-strong)]">
-                          Your Gemini key{quota.byokLast4 ? ` ••••${quota.byokLast4}` : ""}
-                        </span>
-                      </div>
-                      <p className="m-0 text-[0.72rem] leading-relaxed text-[var(--muted)]">
-                        Requests run against your own Google AI Studio quota.
-                      </p>
-                      <div className="divide-y divide-[var(--border)] rounded-[var(--radius-sm)] bg-[var(--panel-soft)] px-3">
-                        <div className="flex items-center justify-between py-2">
-                          <span className="text-[var(--muted)]">AI tutor turns today</span>
-                          <span className="font-medium tabular-nums text-[var(--text)]">
-                            {quota.byokUsage?.flashCalls ?? 0}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between py-2">
-                          <span className="text-[var(--muted)]">Answer grading today</span>
-                          <span className="font-medium tabular-nums text-[var(--text)]">
-                            {quota.byokUsage?.decisionCalls ?? 0}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between py-2">
-                          <span className="text-[var(--muted)]">New voice clips today</span>
-                          <span className="font-medium tabular-nums text-[var(--text)]">
-                            {(quota.byokUsage?.ttsLiteCalls ?? 0) +
-                              (quota.byokUsage?.ttsFlashCalls ?? 0)}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between py-2">
-                          <span className="text-[var(--muted)]">Live calls today</span>
-                          <span className="font-medium tabular-nums text-[var(--text)]">
-                            {quota.byokUsage?.liveSessions ?? 0}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="m-0 text-[0.76rem] text-[var(--muted)]">
-                      No Gemini key active yet — add your own free key above for AI tutor, live voice, and HD audio. Core A0–A2 works without one.
-                    </p>
-                  )}
-                </div>
-              </details>
+                  </details>
 
-              {/* Calm Collapsed Advanced Nateq Import Bridge */}
-              {hasNateqSync && (
-              <details className="group overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)]">
-                <summary className="flex min-h-[50px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 text-[0.84rem] font-medium text-[var(--text)] [&::-webkit-details-marker]:hidden">
-                  <span>Import from Nateq</span>
-                  <ChevronDown className="h-4 w-4 text-[var(--muted)] transition-transform duration-200 group-open:rotate-180" />
-                </summary>
-                <div className="border-t border-[var(--border)] px-3.5 py-3.5">
-                  <p className="m-0 mb-2.5 text-[0.74rem] leading-relaxed text-[var(--muted)]">
-                    Paste Nateq JSON to import Shami progress, or export yours back.
-                  </p>
-                  <textarea
-                    rows={3}
-                    value={syncText}
-                    onChange={(e) => setSyncText(e.target.value)}
-                    placeholder='{"levantine:بدي": 3, "levantine:هلق": 2}'
-                    dir="ltr"
-                    lang="en"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    className="mb-2.5 min-h-[92px] w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--panel-soft)] p-3 text-[16px] leading-snug text-[var(--text)] placeholder:text-[var(--faint)]/65 focus:border-[var(--accent)] sm:text-[13px]"
-                  />
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => void handleImportNateq()}
-                      className="button button--accent min-h-[46px] flex-1"
-                    >
-                      <Upload className="h-3.5 w-3.5" /> Import
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleExportNateq()}
-                      className="button button--ghost min-h-[46px] flex-1"
-                    >
-                      <Download className="h-3.5 w-3.5" /> Export
-                    </button>
-                  </div>
-                  {syncStatus && (
-                    <p className="m-0 mt-2.5 text-[0.75rem] text-[var(--accent-strong)]">
-                      {syncStatus}
-                    </p>
+                  {/* Calm Collapsed Advanced Nateq Import Bridge */}
+                  {hasNateqSync && (
+                    <details className="group">
+                      <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-3 px-1 py-3 text-[0.86rem] font-medium text-[var(--text)] transition-colors hover:bg-white/[0.025] lg:px-2 [&::-webkit-details-marker]:hidden">
+                        <span>Import from Nateq</span>
+                        <ChevronDown className="h-4 w-4 text-[var(--muted)] transition-transform duration-200 group-open:rotate-180" />
+                      </summary>
+                      <div className="px-1 pt-1 pb-4 lg:px-2">
+                        <p className="m-0 mb-2.5 text-[0.74rem] leading-relaxed text-[var(--muted)]">
+                          Paste Nateq JSON to import Shami progress, or export yours back.
+                        </p>
+                        <textarea
+                          rows={3}
+                          value={syncText}
+                          onChange={(e) => setSyncText(e.target.value)}
+                          placeholder='{"levantine:بدي": 3, "levantine:هلق": 2}'
+                          dir="ltr"
+                          lang="en"
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          spellCheck={false}
+                          className="mb-2.5 min-h-[92px] w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--panel-soft)] p-3 text-[16px] leading-snug text-[var(--text)] placeholder:text-[var(--faint)]/65 focus:border-[var(--accent)]"
+                        />
+                        <div className="flex gap-2">
+                          <Button
+                            variant="accent"
+                            size="md"
+                            onClick={() => void handleImportNateq()}
+                            className="flex-1"
+                          >
+                            <Upload className="h-3.5 w-3.5" aria-hidden="true" /> Import
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="md"
+                            onClick={() => void handleExportNateq()}
+                            className="flex-1"
+                          >
+                            <Download className="h-3.5 w-3.5" aria-hidden="true" /> Export
+                          </Button>
+                        </div>
+                        {syncStatus && (
+                          <p className="m-0 mt-2.5 text-[0.75rem] text-[var(--accent-strong)]">
+                            {syncStatus}
+                          </p>
+                        )}
+                      </div>
+                    </details>
                   )}
-                </div>
-              </details>
-              )}
+                </GroupedList>
+              </section>
 
               {/* Data & Privacy */}
-              <div className="flex flex-col gap-2 border-t border-[var(--border)] pt-4">
+              <div className="flex flex-col gap-2 border-t border-[var(--border)] pt-5">
                 <div className="flex items-center justify-between gap-2">
                   <SectionTitle size="sm">Data &amp; Privacy</SectionTitle>
                   {dataFeedback && (
@@ -1863,34 +1635,24 @@ export function ReferenceSheet({
               </div>
 
               {/* Account */}
-              <div className="flex flex-col gap-3 border-t border-[var(--border)] pt-4">
+              <div className="flex flex-col gap-3 border-t border-[var(--border)] pt-5">
+                <SectionTitle size="sm">Account</SectionTitle>
                 {onOpenProfile && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onOpenProfile();
-                    }}
-                    className="group flex min-h-[52px] w-full items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--panel-soft)] px-3.5 py-2.5 text-left transition-colors hover:border-[var(--border-hover)] hover:bg-[var(--panel-raised)]"
-                  >
-                    <span className="flex min-w-0 items-center gap-3">
-                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-strong)]">
-                        <User className="h-4 w-4" aria-hidden="true" />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block truncate text-[13px] font-medium text-[var(--text)]">
-                          Profile &amp; Following
+                  <GroupedList>
+                    <ListRow
+                      title="Profile & Following"
+                      subtitle="Private by default · manage handle, bio & follows"
+                      leading={
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-strong)]">
+                          <User className="h-4 w-4" aria-hidden="true" />
                         </span>
-                        <span className="block truncate text-[11.5px] text-[var(--muted)]">
-                          Private by default · manage handle, bio &amp; follows
-                        </span>
-                      </span>
-                    </span>
-                    <ChevronRight
-                      className="h-4 w-4 shrink-0 text-[var(--faint)] transition-transform group-hover:translate-x-0.5"
-                      aria-hidden="true"
+                      }
+                      onClick={() => {
+                        onClose();
+                        onOpenProfile();
+                      }}
                     />
-                  </button>
+                  </GroupedList>
                 )}
                 {onUpdateDisplayName && (
                   <div className="flex flex-col gap-1.5">
@@ -1935,50 +1697,43 @@ export function ReferenceSheet({
                         autoComplete="nickname"
                         inputMode="text"
                         enterKeyHint="done"
-                        className="min-h-[44px] min-w-0 flex-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--panel-soft)] px-3 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)]/65 focus:border-[var(--accent)] sm:text-[13px]"
+                        className="min-h-[44px] min-w-0 flex-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--panel-soft)] px-3 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)]/65 focus:border-[var(--accent)]"
                       />
-                      <button
+                      <Button
                         type="submit"
+                        variant="ghost"
+                        size="md"
+                        loading={displayNameSaving}
                         disabled={
                           displayNameSaving ||
                           displayNameDraft.trim() === (displayName ?? "").trim()
                         }
-                        className="button min-h-[44px] shrink-0 px-3.5 text-[12.5px] disabled:opacity-45"
+                        className="shrink-0 px-3.5 text-[12.5px]"
                       >
-                        {displayNameSaving ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          "Save"
-                        )}
-                      </button>
+                        Save
+                      </Button>
                     </form>
                   </div>
                 )}
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between pt-1">
                   <span className="text-[12.5px] text-[var(--muted)]">@{username}</span>
-                  <button
-                    type="button"
+                  <Button
+                    variant="danger"
+                    size="md"
                     onClick={() => void onLogout()}
-                    className="button button--danger min-h-[46px] px-4"
+                    className="px-4"
                   >
-                    <LogOut className="h-3.5 w-3.5" /> Sign out
-                  </button>
+                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" /> Sign out
+                  </Button>
                 </div>
               </div>
             </div>
           )}
-        </div>
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-8"
-          style={{
-            background: "linear-gradient(180deg, transparent 0%, var(--panel) 100%)",
-          }}
-        />
-        </div>
-      </div>
+      </DialogShell>
+
       <DialogShell
         open={deleteDialogOpen}
+        zIndexClass="z-[70]"
         onClose={() => {
           if (deletingAccount) return;
           setDeleteDialogOpen(false);
@@ -2068,6 +1823,6 @@ export function ReferenceSheet({
           </div>
         </div>
       </DialogShell>
-    </div>
+    </>
   );
 }
