@@ -433,14 +433,14 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     id: "alg-l540", skill: "algerian-u14-s1", kind: "word", ar: "لْحَدّ", tr: ["l7add", "l7ad", "el7ad"],
     en: "Sunday", de: "Sonntag", pos: "noun", gender: "m",
     literalGloss: "the first (day)",
-    exAr: "نَبْدَاو الْخْدْمَة نْهَار لْحَدّ.", exTr: "nebdaw lkhedma nhar l7add.", exEn: "We start work on Sunday.",
+    exAr: "نَخْدُم نْهَار لْحَدّ.", exTr: "nakhdem nhar l7add.", exEn: "I work on Sunday.",
     notes: "First workday of the Algerian week! The article `l-` fuses directly onto the day."
   },
   {
     id: "alg-l541", skill: "algerian-u14-s1", kind: "word", ar: "لْتْنِين", tr: ["ltnin", "letnin", "lthnin"],
     en: "Monday", de: "Montag", pos: "noun", gender: "m",
     literalGloss: "the second (day)",
-    exAr: "عَنْدِي رَانْدِيفُو نْهَار لْتْنِين.", exTr: "3andi randivou nhar ltnin.", exEn: "I have an appointment on Monday."
+    exAr: "عَنْدِي صَاحْبِي نْهَار لْتْنِين.", exTr: "3andi sa7bi nhar ltnin.", exEn: "I'm meeting my friend on Monday."
   },
   {
     id: "alg-l542", skill: "algerian-u14-s1", kind: "word", ar: "لْتْلَات", tr: ["ltlat", "letlat", "ltlata"],
@@ -452,13 +452,13 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     id: "alg-l543", skill: "algerian-u14-s1", kind: "word", ar: "لَرْبْعَا", tr: ["larb3a", "lerb3a", "lreb3a"],
     en: "Wednesday", de: "Mittwoch", pos: "noun", gender: "m",
     literalGloss: "the fourth (day)",
-    exAr: "لَرْبْعَا نْكُون مَشْغُول شْوِيَّة.", exTr: "larb3a nkoun machghoul chwiya.", exEn: "On Wednesday I'll be a bit busy."
+    exAr: "لَرْبْعَا رَانِي عَيَّان شْوِيَّة.", exTr: "larb3a rani 3ayyan chwiya.", exEn: "On Wednesday I'm a bit tired."
   },
   {
     id: "alg-l544", skill: "algerian-u14-s1", kind: "word", ar: "لْخْمِيس", tr: ["lkhmis", "l5mis", "lekhmis"],
     en: "Thursday", de: "Donnerstag", pos: "noun", gender: "m",
     literalGloss: "the fifth (day)",
-    exAr: "لْخْمِيس فِي اللِّيل يَبْدَا الْوِيكَاند.", exTr: "lkhmis f llil yebda lwikand.", exEn: "Thursday night the weekend begins!"
+    exAr: "لْخْمِيس فِي اللِّيل نَخْرْجُو.", exTr: "lkhmis f llil nokhrjou.", exEn: "Thursday night we go out."
   },
   {
     id: "alg-l545", skill: "algerian-u14-s1", kind: "word", ar: "أُسْبُوع", tr: ["ousbou3", "osbou3", "ousbo3"],
@@ -473,14 +473,14 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     id: "alg-l546", skill: "algerian-u14-s2", kind: "word", ar: "لْجُمْعَة", tr: ["ljem3a", "ljoum3a", "eljem3a"],
     en: "Friday", de: "Freitag", pos: "noun", root: "ج-م-ع", gender: "f",
     literalGloss: "the gathering (day)",
-    exAr: "نْهَار لْجُمْعَة نَاكْلُو كُسْكْسِي فِي الدَّار.", exTr: "nhar ljem3a naklou kousksi f ddar.", exEn: "On Friday we eat couscous at home.",
+    exAr: "نْهَار لْجُمْعَة نَاكْلُو كُسْكْسِي فِي دَارْنَا.", exTr: "nhar ljem3a naklou kousksi f darna.", exEn: "On Friday we eat couscous at our home.",
     notes: "Traditional Algiers Friday lunch = family couscous!"
   },
   {
     id: "alg-l547", skill: "algerian-u14-s2", kind: "word", ar: "السَّبْت", tr: ["ssebt", "essabt", "sebt"],
     en: "Saturday", de: "Samstag", pos: "noun", gender: "m",
     literalGloss: "Saturday",
-    exAr: "السَّبْت نَرُوحُو لَلْبْحَر إِنْ شَاءَ اللَّه.", exTr: "ssebt nrou7ou l lb7ar nchallah.", exEn: "Saturday we'll go to the beach, God willing."
+    exAr: "السَّبْت نَرُوحُو مَعَ فَامِيلِيَا.", exTr: "ssebt nrou7ou m3a familiya.", exEn: "Saturday we go visit family."
   },
   {
     id: "alg-l548", skill: "algerian-u14-s2", kind: "word", ar: "شْهَر", tr: ["chhar", "chher", "shhar"],
@@ -493,7 +493,7 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     id: "alg-l549", skill: "algerian-u14-s2", kind: "word", ar: "عَام", tr: ["3am", "am", "3aam"],
     en: "year", de: "Jahr", pos: "noun", root: "ع-و-م", gender: "m",
     literalGloss: "year",
-    exAr: "كُلّ عَام وَنْتُم بْخِير!", exTr: "koul 3am w ntoum bkhir!", exEn: "May you be well every year! (holiday/birthday greeting)",
+    exAr: "كُلّ عَام وَنْتُومَا بْخِير!", exTr: "koul 3am w ntouma bkhir!", exEn: "May you all be well every year! (holiday/birthday greeting)",
     notes: "Plural: عْوَام (`3wam`)."
   },
   {
@@ -522,7 +522,7 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     id: "alg-l553", skill: "algerian-u14-s3", kind: "word", ar: "كْحَل", tr: ["k7al", "khal", "k7el"],
     en: "black", de: "schwarz", pos: "adj", root: "ك-ح-ل", gender: "m",
     literalGloss: "kohl-black",
-    exAr: "نَحَبّ صْبَابَط كُحْل لَلْخْدْمَة.", exTr: "n7ebb SbabaT kou7l l lkhedma.", exEn: "I like black shoes for work.",
+    exAr: "نَحَبّ صْبَابَط كْحَل الْيُوم.", exTr: "n7ebb SbabaT k7al lyoum.", exEn: "I like black shoes today.",
     notes: "Algiers default for black (f. `ka7la` as in `9ahwa ka7la`, pl. `kou7l`)."
   },
   {
@@ -543,7 +543,7 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     id: "alg-l556", skill: "algerian-u14-s3", kind: "word", ar: "زْرَق", tr: ["zra9", "zraq", "zreg"],
     en: "blue", de: "blau", pos: "adj", root: "ز-ر-ق", gender: "m",
     literalGloss: "blue",
-    exAr: "الْبْحَر زْرَق الْيُوم فِي تِيبَازَا.", exTr: "lb7ar zra9 lyoum f tipaza.", exEn: "The sea is blue today in Tipaza.",
+    exAr: "هَذَا سْرْوَال زْرَق، شَابّ بَزَّاف.", exTr: "hada ssarwal zra9, chabb bezzaf.", exEn: "These pants are blue, super nice.",
     notes: "Feminine: `zar9a` (زَرْقَا)."
   },
   {
@@ -565,7 +565,7 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     id: "alg-l559", skill: "algerian-u14-s4", kind: "word", ar: "طَاي", tr: ["Tay", "taille", "tay"],
     en: "clothing size (Fr. taille)", de: "Kleidergröße", pos: "noun", gender: "f",
     literalGloss: "size (waist/cut)",
-    exAr: "كَايْنَة طَاي أَكْبَر مْن هَذِي؟", exTr: "kayna Tay akbar men hadi?", exEn: "Is there a bigger size than this?"
+    exAr: "كَايْن طَاي كْبِير مِنْ هَذَا؟", exTr: "kayn Tay kbir men hada?", exEn: "Is there a bigger size than this?"
   },
   {
     id: "alg-l560", skill: "algerian-u14-s4", kind: "word", ar: "صْبَابَط", tr: ["SbabaT", "sbabat", "sbabaT"],
@@ -577,7 +577,7 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     id: "alg-l561", skill: "algerian-u14-s4", kind: "word", ar: "صَنْدَالَة", tr: ["Sandala", "sandala", "sandale"],
     en: "sandal(s)", de: "Sandale", pos: "noun", gender: "f",
     literalGloss: "sandal",
-    exAr: "فِي الصِّيف نَلْبَس صَنْدَالَة خْفِيفَة.", exTr: "f SSif nelbes Sandala khfifa.", exEn: "In summer I wear light sandals."
+    exAr: "هَذِي صَنْدَالَة خْفِيف بَزَّاف.", exTr: "hadi Sandala khfif bezzaf.", exEn: "This sandal is very light."
   },
   {
     id: "alg-l562", skill: "algerian-u14-s4", kind: "word", ar: "جَبَّة", tr: ["jebba", "djebba", "jeba"],
@@ -589,7 +589,7 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     id: "alg-l563", skill: "algerian-u14-s4", kind: "word", ar: "خِمَار", tr: ["khimar", "5imar", "khmar"],
     en: "headscarf / hijab", de: "Kopftuch", pos: "noun", root: "خ-م-ر", gender: "m",
     literalGloss: "head covering",
-    exAr: "خْتِي شْرَات خِمَار زْرَق.", exTr: "khti chrat khimar zra9.", exEn: "My sister bought a blue headscarf."
+    exAr: "خْتِي عَنْدْهَا خِمَار زْرَق.", exTr: "khti 3and'ha khimar zra9.", exEn: "My sister has a blue headscarf."
   },
 
   // s5: Describing Everyday Things (6)
@@ -597,19 +597,19 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     id: "alg-l564", skill: "algerian-u14-s5", kind: "word", ar: "مُوسَّخ", tr: ["moussekh", "moussakh", "mwasakh"],
     en: "dirty / messy", de: "schmutzig / dreckig", pos: "adj", root: "و-س-خ", gender: "m",
     literalGloss: "dirtied / soiled",
-    exAr: "السَّرْوَال تَاعَك مُوسَّخ، لَازَم تْغَسْلُو.", exTr: "ssarwal ta3ek moussekh, lazem tghaslou.", exEn: "Your pants are dirty, you need to wash them."
+    exAr: "تْرِيكُو تَاعَك مُوسَّخ، لَازَم نْغَسْلُو.", exTr: "trikou ta3ek moussekh, lazem nghaslou.", exEn: "Your shirt is dirty, I need to wash it."
   },
   {
     id: "alg-l565", skill: "algerian-u14-s5", kind: "word", ar: "خْفِيف", tr: ["khfif", "5fif", "khafif"],
     en: "light (weight / meal)", de: "leicht (Gewicht / Essen)", pos: "adj", root: "خ-ف-ف", gender: "m",
     literalGloss: "light",
-    exAr: "دُرْنَا عْشَا خْفِيف الْيُوم.", exTr: "derna 3cha khfif lyoum.", exEn: "We made a light dinner today."
+    exAr: "كْلِينَا كُسْكْسِي خْفِيف الْيُوم.", exTr: "klina kousksi khfif lyoum.", exEn: "We had light couscous today."
   },
   {
     id: "alg-l566", skill: "algerian-u14-s5", kind: "word", ar: "تْقِيل", tr: ["t9il", "tqil", "th9il"],
     en: "heavy / slow", de: "schwer / langsam", pos: "adj", root: "ث-ق-ل", gender: "m",
     literalGloss: "heavy",
-    exAr: "الْبَاقَاج هَذَا تْقِيل بَزَّاف.", exTr: "lbagaj hada t9il bezzaf.", exEn: "This luggage is really heavy.",
+    exAr: "هَذَا سْرْوَال تْقِيل بَزَّاف.", exTr: "hada ssarwal t9il bezzaf.", exEn: "These pants are really heavy.",
     notes: "Algiers pronounces classical ث as plain `t` (`t9il`)."
   },
   {
@@ -622,13 +622,13 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     id: "alg-l568", skill: "algerian-u14-s5", kind: "word", ar: "ضَيِّق", tr: ["Dayye9", "Daye9", "diyaq"],
     en: "tight / narrow", de: "eng / schmal", pos: "adj", root: "ض-ي-ق", gender: "m",
     literalGloss: "narrow / tight",
-    exAr: "هَذَا التْرِيكُو ضَيِّق عْلِيَّا.", exTr: "hada ttrikou Dayye9 3liya.", exEn: "This shirt is tight on me."
+    exAr: "هَذَا تْرِيكُو ضَيِّق عْلِيَّا.", exTr: "hada trikou Dayye9 3liya.", exEn: "This shirt is tight on me."
   },
   {
     id: "alg-l569", skill: "algerian-u14-s5", kind: "word", ar: "طْوِيل", tr: ["Twil", "twil", "Tawil"],
     en: "tall / long", de: "groß / lang", pos: "adj", root: "ط-و-ل", gender: "m",
     literalGloss: "long / tall",
-    exAr: "خُويَا طْوِيل وَطْرِيق الْجَامْعَة طْوِيلَة.", exTr: "khouya Twil w Tri9 ljam3a Twila.", exEn: "My brother is tall and the road to uni is long."
+    exAr: "خُويَا طْوِيل وَدَارْنَا قْرِيب.", exTr: "khouya Twil w darna 9rib.", exEn: "My brother is tall and our place is close."
   },
 
   // =========================================================================
