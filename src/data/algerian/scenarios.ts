@@ -172,7 +172,7 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
           c("c3", "أَنَا رَاح وْسْط الْبْلَاد، مُمْكِن تْقُولِّي كَم السِّعْر؟", "ana ra7 wast lblad, moumkin t9oulli kam ssi3r?", "I'll downtown, can you tell me the price?", false, "Missing the verb/preposition — use رَانِي رَايَح لْـ and بْشْحَال."),
         ]
       ),
-      npc("t3", "Chauffeur", "مَرْحْبَا بْك، بَصَّح كَايْن سِيرْكُولَاسْيُون بَزَّاف الْيُوم!", "mar7ba bik, bassa7 kayen sirkoulasyoun bezzaf lyoum!", "Welcome, though there's heavy traffic today!"),
+      npc("t3", "Chauffeur", "مَرْحْبَا بْك، كَايْن السِّيرْكُولَاسْيُون بَزَّاف الْيُوم!", "mar7ba bik, kayen ssirkoulasyoun bezzaf lyoum!", "Welcome, there's heavy traffic today!"),
       user(
         "t4",
         "مَاكَايْنْش مُشْكِل، رَانِي مَاشِي مْزَرُّوب.",
@@ -187,16 +187,16 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
       npc("t5", "Chauffeur", "هْنَا وْسْط الْبْلَاد، وِين نَحْبَس؟", "hna wast lblad, win na7bes?", "Here's downtown, where should I stop?"),
       user(
         "t6",
-        "رُوح نِيشَان شْوِيَّة وَحْبَس هْنَا عْلَى لِيمِين.",
-        "rou7 nichan chwiya w 7bes hna 3la limin.",
-        "Go straight a bit and stop here on the right.",
+        "رُوح نِيشَان شْوِيَّة، حْبَس هْنَا عْلَى لِيمِين.",
+        "rou7 nichan chwiya, 7bes hna 3la limin.",
+        "Go straight a bit, stop here on the right.",
         [
-          c("c1", "رُوح نِيشَان شْوِيَّة وَحْبَس هْنَا عْلَى لِيمِين.", "rou7 nichan chwiya w 7bes hna 3la limin.", "Go straight a bit and stop here on the right.", true, "Flawless Algiers street directions! نِيشَان + حْبَس هْنَا.", "t7"),
+          c("c1", "رُوح نِيشَان شْوِيَّة، حْبَس هْنَا عْلَى لِيمِين.", "rou7 nichan chwiya, 7bes hna 3la limin.", "Go straight a bit, stop here on the right.", true, "Flawless Algiers street directions! نِيشَان + حْبَس هْنَا.", "t7"),
           c("c2", "دُور عْلَى لِيسَار هْنَا وَحْبَسْ قُدَّام لَابُوسْت.", "dour 3la lisar hna w 7bes 9oudam lapost.", "Turn left here and stop in front of the post office.", false, "Valid Darja for turning left — clarify to stop on the right next.", "t6_rec"),
           c("c3", "خْلَاص هْنَا!", "khlas hna!", "Enough here!", false, "Understandable, though حْبَس هْنَا sounds much clearer and more natural.", "t7"),
         ]
       ),
-      npc("t6_rec", "Chauffeur", "عْلَى لِيسَار؟ كَايْن سِيرْكُولَاسْيُون تَمَّا!", "3la lisar? kayen sirkoulasyoun temma!", "On the left? There's traffic over there!"),
+      npc("t6_rec", "Chauffeur", "عْلَى لِيسَار؟ كَايْن السِّيرْكُولَاسْيُون تَمَّا!", "3la lisar? kayen ssirkoulasyoun temma!", "On the left? There's traffic over there!"),
       user(
         "t6b",
         "لَالَا سْمَحْلِي، عْلَى لِيمِين هْنَا!",
@@ -579,7 +579,7 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
           c("c3", "سْمَحْلِي، رَانِي ضَايَع بَزَّاف الْيُوم هْنَا.", "sma7li, rani Daye3 bezzaf lyoum hna.", "Sorry, I am really lost here today.", false, "Good context, just add your actual question right after!"),
         ]
       ),
-      npc("t2", "Passant", "مَاشِي بْعِيد! رُوح نِيشَان وَمِنْ بَعْد دُور عْلَى لِيمِين.", "machi b3id! rou7 nichan w men ba3d dour 3la limin.", "It's not far! Go straight and then turn right."),
+      npc("t2", "Passant", "مَاشِي بْعِيد! رُوح نِيشَان، مِنْ بَعْد دُور عْلَى لِيمِين.", "machi b3id! rou7 nichan, men ba3d dour 3la limin.", "It's not far! Go straight, then turn right."),
       user(
         "t3",
         "سْمَحْلِي، مَا فْهَمْتْش. عَاوَدْلِي بْشْوِيَّة تْعَيِّش.",
@@ -594,11 +594,11 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
       npc("t4", "Passant", "عْلَى رَاسِي: رُوح نِيشَان، دُور عْلَى لِيمِين.", "3la rasi: rou7 nichan, dour 3la limin.", "Gladly: go straight, turn right."),
       user(
         "t5",
-        "صَافِي، قْرِيب مْن هْنَا؟",
-        "safi, 9rib men hna?",
+        "خْلَاص، قْرِيب مْن هْنَا؟",
+        "khlas, 9rib men hna?",
         "Got it, is it close from here?",
         [
-          c("c1", "صَافِي، قْرِيب مْن هْنَا؟", "safi, 9rib men hna?", "Got it, is it close from here?", true, "Super crisp! قْرِيب = close/near."),
+          c("c1", "خْلَاص، قْرِيب مْن هْنَا؟", "khlas, 9rib men hna?", "Got it, is it close from here?", true, "Super crisp! قْرِيب = close/near."),
           c("c2", "وَاش الْمِيتْرُو بْعِيد بَزَّاف مْن هْنَا؟", "wach lmitrou b3id bezzaf men hna?", "Is the metro very far from here?", false, "Super natural question too!"),
           c("c3", "كِيفَاش نَاكُل؟", "kifach nakoul?", "How do I eat?", false, "Off-topic — keep asking about distance/route."),
         ]
@@ -855,19 +855,19 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
           c("c3", "أَنَا أَشْرَبُ قَهْوَة كُلّ يُوم وَأَذْهَب إِلَى الْجَامِعَة.", "ana achrabou 9ahwa koul youm w adhhab ila ljami3a.", "I drink coffee every day and go to the university.", false, "Too formal/Fusha — switch أَشْرَبُ to نَشْرَب."),
         ]
       ),
-      npc("t3", "Lina", "مْرِيقَل! وَفِي اللِّيل وَاش دِير نْتَا مَعَ النَّاس؟", "mrigel! w f llil wach dir nta m3a nnas?", "Sorted! And at night what do you do with the people?"),
+      npc("t3", "Lina", "مْرِيقَل! فِي اللِّيل وَاش دِير نْتَا مَعَ النَّاس؟", "mrigel! f llil wach dir nta m3a nnas?", "Sorted! At night what do you do with the people?"),
       user(
         "t4",
-        "نَخَرْجُو شْوِيَّة وَمِنْ بَعْد نْشْرْبُو هْنَا.",
-        "nakherjou chwiya w men ba3d ncherbou hna.",
-        "We go out a bit and then we drink here.",
+        "نَخَرْجُو شْوِيَّة، مِنْ بَعْد نْشْرْبُو هْنَا.",
+        "nakherjou chwiya, men ba3d ncherbou hna.",
+        "We go out a bit, then we drink here.",
         [
-          c("c1", "نَخَرْجُو شْوِيَّة وَمِنْ بَعْد نْشْرْبُو هْنَا.", "nakherjou chwiya w men ba3d ncherbou hna.", "We go out a bit and then we drink here.", true, "Effortless ن-...-و plural rhythm: نَخَرْجُو + نْشْرْبُو!"),
+          c("c1", "نَخَرْجُو شْوِيَّة، مِنْ بَعْد نْشْرْبُو هْنَا.", "nakherjou chwiya, men ba3d ncherbou hna.", "We go out a bit, then we drink here.", true, "Effortless ن-...-و plural rhythm: نَخَرْجُو + نْشْرْبُو!"),
           c("c2", "نَخْدَم هْنَا وَحْدِي، وَمِنْ بَعْد نَرُوح نَقْرَا شْوِيَّة.", "nakhdem hna wa7di, w men ba3d nrou7 ne9ra chwiya.", "I work here alone, and then I go study a bit.", false, "She asked about the group — add -و for 'we': نَخَرْجُو."),
           c("c3", "هَلَّق عَم نَشْتِغِل بِالْمَكْتَب وَبَعْدِين بْنِشْرَب شَاي.", "halla9 3am nechteghel bilmaktab w ba3den bnechreb chay.", "Right now we're working at the office and later we drink tea.", false, "Shami عَم leak! Just use plain نَخَرْجُو / نْشْرْبُو in Darja."),
         ]
       ),
-      npc("t5", "Lina", "وَغُدْوَا نَتْلَاقَاو هْنَا فِي الصَّبَاح؟", "w ghoudwa netla9aw hna f sba7?", "And tomorrow shall we meet here in the morning?"),
+      npc("t5", "Lina", "غُدْوَا نَتْلَاقَاو هْنَا فِي الصَّبَاح؟", "ghoudwa netla9aw hna f sba7?", "Tomorrow shall we meet here in the morning?"),
       user(
         "t6",
         "إِيه، غُدْوَا نَتْلَاقَاو بْكَرِي هْنَا.",
