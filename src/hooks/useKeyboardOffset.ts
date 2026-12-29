@@ -116,6 +116,7 @@ export function useKeyboardOffset(): { offset: number; isOpen: boolean } {
     const vv = window.visualViewport;
     let rafId: number | null = null;
     let followUpTimer: number | null = null;
+    let lateSettleTimer: number | null = null;
     let prevOffset = -1;
     let prevOpen = false;
     let prevVvHeight = -1;
@@ -180,10 +181,15 @@ export function useKeyboardOffset(): { offset: number; isOpen: boolean } {
     const scheduleWithSettle = () => {
       schedule();
       if (followUpTimer !== null) window.clearTimeout(followUpTimer);
+      if (lateSettleTimer !== null) window.clearTimeout(lateSettleTimer);
       followUpTimer = window.setTimeout(() => {
         followUpTimer = null;
         schedule();
       }, 280);
+      lateSettleTimer = window.setTimeout(() => {
+        lateSettleTimer = null;
+        schedule();
+      }, 480);
     };
 
     apply();
@@ -196,6 +202,7 @@ export function useKeyboardOffset(): { offset: number; isOpen: boolean } {
     return () => {
       if (rafId !== null) window.cancelAnimationFrame(rafId);
       if (followUpTimer !== null) window.clearTimeout(followUpTimer);
+      if (lateSettleTimer !== null) window.clearTimeout(lateSettleTimer);
       vv?.removeEventListener("resize", schedule);
       vv?.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);

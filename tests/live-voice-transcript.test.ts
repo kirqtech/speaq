@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildLiveBossSystemPrompt } from "@/lib/ai/gemini";
 import {
   hasRtlScript,
+  joinTranscriptChunk,
   sanitizeLiveTranscriptText,
 } from "@/lib/ai/live-voice-transcript";
 import { transliterateLiveText } from "@/lib/transliteration/live";
@@ -98,6 +99,52 @@ describe("sanitizeLiveTranscriptText — real-world leaked LMDX screenshots", ()
         streaming: true,
       })
     ).toBe("");
+    expect(
+      sanitizeLiveTranscriptText('أَهْلًا <LMDX mode="coach', {
+        trackId: "algerian",
+        streaming: true,
+      })
+    ).toBe("أَهْلًا");
+  });
+});
+
+describe("joinTranscriptChunk — streaming boundary spacing", () => {
+  it("inserts spaces after sentence/clause punctuation and closing tags", () => {
+    expect(joinTranscriptChunk("Ma3lich,", "bech-chouya")).toBe("Ma3lich, bech-chouya");
+    expect(joinTranscriptChunk("Ahlan?", "wachrak")).toBe("Ahlan? wachrak");
+    expect(joinTranscriptChunk("أَهْلًا،", "وَاشْرَاك")).toBe("أَهْلًا، وَاشْرَاك");
+    expect(joinTranscriptChunk("</LMDX>", "أَهْلًا")).toBe("</LMDX> أَهْلًا");
+    expect(joinTranscriptChunk("(warm)", "welcome")).toBe("(warm) welcome");
+  });
+
+  it("preserves subword splits, contractions, hyphens, numbers, and split XML tags", () => {
+    expect(joinTranscriptChunk("hel", "lo")).toBe("hello");
+    expect(joinTranscriptChunk("don'", "t")).toBe("don't");
+    expect(joinTranscriptChunk("bech-", "chouya")).toBe("bech-chouya");
+    expect(joinTranscriptChunk("1,", "500")).toBe("1,500");
+    expect(joinTranscriptChunk("10:", "30")).toBe("10:30");
+    expect(joinTranscriptChunk("3.", "14")).toBe("3.14");
+    expect(joinTranscriptChunk("<LM", "DX>")).toBe("<LMDX>");
+    expect(joinTranscriptChunk("</LM", "DX>")).toBe("</LMDX>");
+    expect(joinTranscriptChunk("أَهْلًا ", "وَسَهْلًا")).toBe("أَهْلًا وَسَهْلًا");
+  });
+
+  it("restores spaces after jammed punctuation in non-echo Arabic and Latin replies", () => {
+    expect(
+      sanitizeLiveTranscriptText("أَهْلًا،وَاشْرَاك الْيَوْم؟", { trackId: "algerian" })
+    ).toBe("أَهْلًا، وَاشْرَاك الْيَوْم؟");
+    expect(
+      sanitizeLiveTranscriptText("Hallo,wie geht's?", { trackId: "german" })
+    ).toBe("Hallo, wie geht's?");
+  });
+
+  it("strips single-# markdown coaching headings on non-Latin tracks", () => {
+    expect(
+      sanitizeLiveTranscriptText(
+        "# Greeting Note **Ahlan** means hello. أَهْلًا وَسَهْلًا!",
+        { trackId: "algerian" }
+      )
+    ).toBe("أَهْلًا وَسَهْلًا!");
   });
 });
 

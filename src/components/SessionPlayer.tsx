@@ -102,9 +102,6 @@ export function SessionPlayer({
   const [pickedTileIds, setPickedTileIds] = useState<string[]>([]);
   const [cliticAssignments, setCliticAssignments] = useState<Record<number, string>>({});
   const [dialogueAudioText, setDialogueAudioText] = useState<string | undefined>(undefined);
-  const [mobileViewportStyle, setMobileViewportStyle] = useState<React.CSSProperties | undefined>(
-    undefined
-  );
   const [submitting, setSubmitting] = useState(false);
   const [aiChecking, setAiChecking] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -183,35 +180,14 @@ export function SessionPlayer({
     return () => window.clearInterval(id);
   }, [sessionStartMs, finished]);
 
-  // Keep typing input centered AND Check button fully visible above soft keyboard on mobile
+  // Keep typing input centered inside the scrollable stage while useKeyboardOffset
+  // drives --vv-height / --vv-offset-top / data-kb-open as the single layout source.
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const isMobile = () => window.innerWidth < 640;
 
-    const syncViewportAndScroll = () => {
+    const scrollInputIntoView = () => {
       const el = inputRef.current;
       const scroller = scrollContainerRef.current;
-      const vv = window.visualViewport;
-      const focusedEditable = Boolean(
-        el && document.activeElement === el && isMobile()
-      );
-
-      if (focusedEditable && vv) {
-        const safeHeight = Math.max(240, Math.min(vv.height, window.innerHeight));
-        const kbDelta = window.innerHeight - safeHeight - vv.offsetTop;
-        if (kbDelta > 60) {
-          setMobileViewportStyle({
-            height: `${Math.round(safeHeight)}px`,
-            maxHeight: `${Math.round(safeHeight)}px`,
-            top: `${Math.max(0, Math.round(vv.offsetTop))}px`,
-          });
-        } else {
-          setMobileViewportStyle(undefined);
-        }
-      } else {
-        setMobileViewportStyle(undefined);
-      }
-
       if (!el || !scroller || document.activeElement !== el) return;
       const cRect = scroller.getBoundingClientRect();
       const eRect = el.getBoundingClientRect();
@@ -231,8 +207,8 @@ export function SessionPlayer({
     const schedule = () => {
       if (timer1 !== null) window.clearTimeout(timer1);
       if (timer2 !== null) window.clearTimeout(timer2);
-      timer1 = window.setTimeout(syncViewportAndScroll, 80);
-      timer2 = window.setTimeout(syncViewportAndScroll, 300);
+      timer1 = window.setTimeout(scrollInputIntoView, 80);
+      timer2 = window.setTimeout(scrollInputIntoView, 320);
     };
 
     document.addEventListener("focusin", schedule);
@@ -246,7 +222,6 @@ export function SessionPlayer({
       document.removeEventListener("focusout", schedule);
       vv?.removeEventListener("resize", schedule);
       vv?.removeEventListener("scroll", schedule);
-      setMobileViewportStyle(undefined);
     };
   }, [reducedMotion]);
 
@@ -1158,10 +1133,7 @@ export function SessionPlayer({
   const showChoiceOrListen = isChoiceViewKind(current.kind);
 
   return (
-    <div
-      style={mobileViewportStyle}
-      className="session-player-shell mx-auto flex w-full max-w-[54rem] flex-col gap-3 overflow-x-hidden pb-44 sm:pb-6"
-    >
+    <div className="session-player-shell mx-auto flex w-full max-w-[54rem] flex-col gap-3 overflow-x-hidden pb-44 sm:pb-6">
       {/* Top bar */}
       <div className="flex shrink-0 items-center justify-between gap-2">
         <button
