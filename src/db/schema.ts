@@ -376,9 +376,12 @@ export const userFsrsCards = pgTable(
     dialectId: text("dialect_id")
       .notNull()
       .references(() => dialects.id, { onDelete: "cascade" }),
-    lexemeId: text("lexeme_id")
-      .notNull()
-      .references(() => lexemes.id, { onDelete: "cascade" }),
+    /** Nullable for non-lexeme drill/pattern/scenario cards; existing lexeme rows keep full FK integrity. */
+    lexemeId: text("lexeme_id").references(() => lexemes.id, { onDelete: "cascade" }),
+    /** Polymorphic card discriminator: lexeme | drill | pattern | scenario. Defaults to "lexeme" for legacy rows. */
+    cardKind: text("card_kind").notNull().default("lexeme"),
+    /** Canonical polymorphic key (bare lexemeId for legacy/lexeme rows, or <drill|pattern|scenario>:<subtype>:<refId>). */
+    cardKey: text("card_key"),
     skill: text("skill").notNull(), // recognition | production | reading_plain | listening
     state: integer("state").notNull().default(0), // FSRS state 0=New,1=Learning,2=Review,3=Relearning
     dueAt: timestamp("due_at", { withTimezone: true }).defaultNow().notNull(),
@@ -399,8 +402,15 @@ export const userFsrsCards = pgTable(
   },
   (t) => [
     uniqueIndex("fsrs_user_lexeme_skill_uidx").on(t.userId, t.lexemeId, t.skill),
+    uniqueIndex("fsrs_user_dialect_card_key_skill_uidx").on(
+      t.userId,
+      t.dialectId,
+      t.cardKey,
+      t.skill
+    ),
     index("fsrs_user_due_idx").on(t.userId, t.dialectId, t.dueAt),
     index("fsrs_user_state_idx").on(t.userId, t.dialectId, t.state),
+    index("fsrs_user_dialect_kind_due_idx").on(t.userId, t.dialectId, t.cardKind, t.dueAt),
   ]
 );
 
@@ -465,9 +475,12 @@ export const reviewLogs = pgTable(
       .notNull()
       .references(() => dialects.id, { onDelete: "cascade" }),
     cardId: uuid("card_id").references(() => userFsrsCards.id, { onDelete: "set null" }),
-    lexemeId: text("lexeme_id")
-      .notNull()
-      .references(() => lexemes.id, { onDelete: "cascade" }),
+    /** Nullable for non-lexeme drill/pattern/scenario review logs; existing lexeme rows keep FK integrity. */
+    lexemeId: text("lexeme_id").references(() => lexemes.id, { onDelete: "cascade" }),
+    /** Polymorphic card discriminator: lexeme | drill | pattern | scenario. */
+    cardKind: text("card_kind").notNull().default("lexeme"),
+    /** Canonical polymorphic key matching `user_fsrs_cards.card_key`. */
+    cardKey: text("card_key"),
     skill: text("skill").notNull(),
     exerciseType: text("exercise_type").notNull(),
     rating: integer("rating").notNull(),
@@ -482,6 +495,12 @@ export const reviewLogs = pgTable(
   (t) => [
     index("revlogs_user_dialect_time_idx").on(t.userId, t.dialectId, t.createdAt),
     index("revlogs_user_error_idx").on(t.userId, t.dialectId, t.errorTag),
+    index("revlogs_user_dialect_card_key_idx").on(
+      t.userId,
+      t.dialectId,
+      t.cardKey,
+      t.createdAt
+    ),
   ]
 );
 

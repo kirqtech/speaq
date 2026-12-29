@@ -249,7 +249,8 @@ export async function POST(req: Request) {
         .where(
           and(
             eq(schema.userFsrsCards.userId, user.id),
-            eq(schema.userFsrsCards.dialectId, dialectId)
+            eq(schema.userFsrsCards.dialectId, dialectId),
+            eq(schema.userFsrsCards.cardKind, "lexeme")
           )
         ),
       db
@@ -298,6 +299,7 @@ export async function POST(req: Request) {
     const logsByLex = new Map<string, ReviewLogSnapshot[]>();
     const latencyAccum = new Map<string, { sum: number; count: number }>();
     for (const r of recentLogRows) {
+      if (!r.lexemeId) continue;
       const bucket = logsByLex.get(r.lexemeId) ?? [];
       bucket.push({
         lexemeId: r.lexemeId,
@@ -329,10 +331,11 @@ export async function POST(req: Request) {
     const seenLexIds = new Set<string>();
     const reviewedLexIds = new Set<string>();
     for (const r of fsrsRows) {
+      if (!r.lexemeId) continue;
       seenLexIds.add(r.lexemeId);
       if (r.reps >= 1) reviewedLexIds.add(r.lexemeId);
       const list = cardsByLex.get(r.lexemeId) ?? [];
-      list.push(r);
+      list.push({ ...r, lexemeId: r.lexemeId });
       cardsByLex.set(r.lexemeId, list);
       harakatMap.set(r.lexemeId, Math.max(harakatMap.get(r.lexemeId) ?? 0, r.harakatStage));
     }
@@ -357,7 +360,7 @@ export async function POST(req: Request) {
     const todayNewIds = new Set<string>();
     for (const r of fsrsRows) {
       if (r.reps === 1 && r.lastReviewAt && r.lastReviewAt >= startOfToday) {
-        todayNewIds.add(r.lexemeId);
+        if (r.lexemeId) todayNewIds.add(r.lexemeId);
       }
     }
     const nowTs = new Date();
@@ -373,6 +376,7 @@ export async function POST(req: Request) {
     const minDueOrOldestByLex = new Map<string, number>();
     const minStabilityByLex = new Map<string, number>();
     for (const r of fsrsRows) {
+      if (!r.lexemeId) continue;
       if (r.skill === "listening" && r.reps >= 1) listenedLexIds.add(r.lexemeId);
       const t = r.lastReviewAt ? r.lastReviewAt.getTime() : 0;
       const prevT = minDueOrOldestByLex.get(r.lexemeId);
@@ -1529,10 +1533,10 @@ export async function POST(req: Request) {
         .orderBy(asc(schema.userFsrsCards.dueAt))
         .limit(Math.max(targetCount * 4, 80));
 
-      const dueCards = prioritizeReviewCards(rawDueCards, reinforcementByLex).slice(
-        0,
-        targetCount
-      );
+      const dueCards = prioritizeReviewCards(
+        rawDueCards.filter((c): c is typeof c & { lexemeId: string } => typeof c.lexemeId === "string"),
+        reinforcementByLex
+      ).slice(0, targetCount);
 
       const dueIds = Array.from(new Set(dueCards.map((c) => c.lexemeId)));
       const lexRows = dueIds.length

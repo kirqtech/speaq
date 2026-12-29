@@ -1,7 +1,51 @@
 import { DefaultScheduler, Rating, type Grade } from "ts-fsrs";
+import type { FsrsCardKind, FsrsCardRef } from "./card-key";
 
 export { Rating };
+export {
+  FSRS_CARD_KINDS,
+  FSRS_DRILL_SUBTYPES,
+  FSRS_SCENARIO_SUBTYPES,
+  MAX_CARD_KEY_LENGTH,
+  assertValidCardKey,
+  cardKeyFromRow,
+  formatCardKey,
+  formatDrillCardKey,
+  formatLexemeCardKey,
+  formatPatternCardKey,
+  formatScenarioCardKey,
+  fsrsCardKeySchema,
+  fsrsCardKindSchema,
+  inferNonLexemeDescriptor,
+  isNonLexemeCardKey,
+  isValidCardKey,
+  parseCardKey,
+  resolveCardRef,
+  type FsrsCardKind,
+  type FsrsCardRef,
+  type FsrsDrillSubtype,
+  type FsrsScenarioSubtype,
+  type ParsedFsrsCardKey,
+  type ResolveCardRefResult,
+} from "./card-key";
 export type FSRSCardSkill = "recognition" | "production" | "reading_plain" | "listening";
+
+/**
+ * Pure helper returning canonical polymorphic card fields for `user_fsrs_cards`
+ * and `review_logs` inserts/upserts. Keeps `lexemeId` strictly null for non-lexeme
+ * cards so FK integrity is preserved across all tracks.
+ */
+export function toPolymorphicCardColumns(cardRef: FsrsCardRef): {
+  cardKind: FsrsCardKind;
+  cardKey: string;
+  lexemeId: string | null;
+} {
+  return {
+    cardKind: cardRef.cardKind,
+    cardKey: cardRef.cardKey,
+    lexemeId: cardRef.cardKind === "lexeme" ? cardRef.lexemeId : null,
+  };
+}
 
 let schedulerPromise: ReturnType<typeof DefaultScheduler<"FSRS-6">> | null = null;
 
