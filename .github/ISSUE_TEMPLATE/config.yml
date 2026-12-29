@@ -1,8 +1,14 @@
 blank_issues_enabled: true
 contact_links:
-  - name: Native Dialect QA Checklist
+  - name: Native Dialect QA Checklist (Darja & Shami)
     url: https://github.com/kirqtech/speaq/blob/main/docs/native-qa.md
-    about: Help review Algiers Darja Units 00–05 and Levantine Shami Units 00–03.
+    about: Help review Algiers Darja and Levantine Shami phrases, scenarios, and harakat.
+  - name: Native Review Checklist (DE / BG / LT Starter Packs)
+    url: https://github.com/kirqtech/speaq/blob/main/docs/native-review-checklist.md
+    about: Help verify German, Bulgarian, and Lithuanian Unit 00 everyday phrasing and notes.
+  - name: AI Quota Guard & Allowlisted Models
+    url: https://github.com/kirqtech/speaq/blob/main/docs/ai-quota.md
+    about: Reference for free-tier Gemini limits, BYOK model allowlist, and quota isolation.
   - name: Self-Hosting & BYOK Setup Guide
     url: https://github.com/kirqtech/speaq/blob/main/docs/hosting.md
     about: Deploy your own Speaq instance on Vercel, Docker, and Neon Postgres.

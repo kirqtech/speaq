@@ -1,21 +1,24 @@
-name: Spot a dialect slip?
-description: Report a Fusha leak, cross-dialect slip, awkward wording, wrong harakat, or regional note for Algiers Darja or Levantine Shami.
-title: "[Dialect Slip]: "
+name: Spot a language or dialect slip?
+description: Report an unnatural phrase, formal/Fusha leak, cross-dialect slip, script/stress issue, or gloss error across any Speaq track.
+title: "[Language Slip]: "
 labels: ["dialect-qa", "curriculum"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for helping keep Speaq **authentic spoken Arabic** (Algiers Darja & Levantine Shami — not Fusha!).
+        Thanks for helping keep Speaq **authentic everyday speech** across all tracks (Algiers Darja, Levantine Shami, German, Bulgarian, and Lithuanian).
         Fill in whatever you know; even a one-line native correction is super valuable.
 
   - type: dropdown
     id: dialect
     attributes:
-      label: Dialect
+      label: Language / Dialect
       options:
         - Algerian Darja (Algiers / Central)
         - Levantine Shami (Damascus / Beirut / Amman)
+        - German (everyday Umgangssprache)
+        - Bulgarian
+        - Lithuanian
         - Contrast pair (Darja ↔ Shami)
     validations:
       required: true
@@ -28,9 +31,12 @@ body:
         - Fusha / formal leak (sounds like textbook MSA)
         - Cross-dialect bleed (e.g., Moroccan/Tunisian/Egyptian/Shami slip)
         - Wrong harakat / pronunciation
+        - Cyrillic / stress / vowel reduction
+        - Lithuanian diacritic / case
+        - German register / modal particles
         - Awkward or unnatural phrasing
         - Wrong gender / number / conjugation
-        - Arabizi spelling / digit mismatch
+        - Arabizi / transliteration / spelling mismatch
         - English translation / gloss issue
         - Regional note missing or unclear
     validations:
@@ -40,13 +46,13 @@ body:
     id: location
     attributes:
       label: Unit, scenario, or word ID (if known)
-      placeholder: "e.g., alg-l023, Unit 01, or Café scenario turn 3"
+      placeholder: "e.g., alg-l023, de-l005, Unit 01, or Café scenario turn 3"
 
   - type: textarea
     id: current
     attributes:
       label: Current text in Speaq
-      placeholder: "Paste the Arabic, Arabizi, or English text you saw."
+      placeholder: "Paste the target-language text, transliteration, or English gloss you saw."
     validations:
       required: true
 
@@ -54,7 +60,7 @@ body:
     id: suggested
     attributes:
       label: More natural spoken form
-      placeholder: "How would you actually say this in Algiers or Damascus/Beirut/Amman? (Arabic script, Arabizi, or both)"
+      placeholder: "How would you actually say this in everyday speech? (Native script, transliteration, or both)"
     validations:
       required: true
 
@@ -62,7 +68,7 @@ body:
     id: region
     attributes:
       label: Your city / region (optional)
-      placeholder: "e.g., Algiers, Oran, Constantine, Beirut, Damascus, Amman"
+      placeholder: "e.g., Algiers, Beirut, Damascus, Amman, Berlin, Munich, Sofia, Vilnius"
 
   - type: checkboxes
     id: pr

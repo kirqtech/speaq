@@ -1,8 +1,22 @@
 name: Bug report
-description: Report a bug in Speaq (audio/TTS, BYOK key setup, exercises, PWA layout, or self-hosting).
+description: Report a bug in Speaq (audio/TTS, BYOK key setup, exercises, scripts, PWA layout, or self-hosting).
 title: "[Bug]: "
 labels: ["bug"]
 body:
+  - type: dropdown
+    id: track
+    attributes:
+      label: Language / Track
+      options:
+        - Algerian Darja
+        - Levantine Shami
+        - German
+        - Bulgarian
+        - Lithuanian
+        - All / General
+    validations:
+      required: true
+
   - type: dropdown
     id: area
     attributes:
@@ -11,6 +25,11 @@ body:
         - Audio / TTS / Web Speech fallback
         - BYOK Gemini API key / AI Tutor / Live Voice
         - Core lessons / FSRS / typing
+        - Script Bootcamp / non-Latin scripts
+        - 3D Globe / AuthGate / Unit 00 Preview
+        - Lab / Typing Trainer / Scenarios / Passage Reader
+        - Stats / Progress Cockpit
+        - Language packs (DE/BG/LT)
         - Mobile PWA / layout / Bidi
         - Self-hosting / database / seed script
         - Other
@@ -34,7 +53,13 @@ body:
         3. See error...
 
   - type: input
-    id: env
+    id: browser-pwa
     attributes:
-      label: Browser / device / hosting setup
-      placeholder: "e.g., Android Chrome PWA, self-hosted Docker + Neon"
+      label: Browser / device / PWA version
+      placeholder: "e.g., iOS 18.2 Safari PWA, Android Chrome 131, Desktop Firefox"
+
+  - type: input
+    id: app-env
+    attributes:
+      label: App commit / deployment URL
+      placeholder: "e.g., main @ abc1234, https://your-instance.example.com, or local dev"

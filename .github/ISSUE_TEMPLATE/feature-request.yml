@@ -1,0 +1,65 @@
+name: Feature request
+description: Propose a new feature, language-pack improvement, or learning workflow enhancement for Speaq.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: track
+    attributes:
+      label: Language / Track
+      options:
+        - All / General
+        - Algerian Darja
+        - Levantine Shami
+        - German
+        - Bulgarian
+        - Lithuanian
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Core lessons / FSRS / spaced repetition
+        - Script Bootcamp / Script Trainer / non-Latin scripts
+        - Lab / Typing Trainer / Scenarios / Passage Reader
+        - Audio / TTS / Live Voice / AI Tutor
+        - Stats / Progress Cockpit
+        - Language packs (DE/BG/LT)
+        - 3D Globe / AuthGate / Onboarding
+        - Accessibility / Mobile PWA
+        - Self-hosting / DX / CI
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or learning gap
+      description: What are you trying to do, and what's currently missing or frustrating?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the ideal behavior, user flow, or scope.
+    validations:
+      required: true
+
+  - type: textarea
+    id: non-goals
+    attributes:
+      label: Non-goals / alternatives considered (optional)
+      placeholder: "e.g., What should stay out of scope for v1?"
+
+  - type: checkboxes
+    id: pr
+    attributes:
+      label: Contribution
+      options:
+        - label: I'd be interested in helping implement or test this in a PR
