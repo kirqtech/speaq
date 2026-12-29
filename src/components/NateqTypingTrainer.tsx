@@ -1121,9 +1121,9 @@ export function NateqTypingTrainer({
                 hideHint();
                 focusInput();
               }}
-              className={`min-h-[40px] rounded-full px-3 py-1 text-[11px] font-medium transition sm:min-h-0 ${
+              className={`min-h-[44px] rounded-full px-3 py-1 text-[11px] font-medium transition sm:min-h-[34px] ${
                 scriptMode === "latin"
-                  ? "bg-white/10 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]"
+                  ? "bg-[var(--panel-raised)] text-[var(--text)] shadow-[0_1px_3px_rgba(0,0,0,0.45),inset_0_1px_0_var(--border-strong)]"
                   : "text-[var(--faint)] hover:text-[var(--text-soft)]"
               }`}
             >
@@ -1138,9 +1138,9 @@ export function NateqTypingTrainer({
                 hideHint();
                 focusInput();
               }}
-              className={`arabic-inline min-h-[40px] rounded-full px-3 py-1 text-xs font-medium transition sm:min-h-0 ${
+              className={`arabic-inline min-h-[44px] rounded-full px-3 py-1 text-xs font-medium transition sm:min-h-[34px] ${
                 scriptMode === "arabic"
-                  ? "bg-white/10 text-[var(--accent-strong)] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]"
+                  ? "bg-[var(--panel-raised)] text-[var(--accent-strong)] shadow-[0_1px_3px_rgba(0,0,0,0.45),inset_0_1px_0_var(--border-strong)]"
                   : "text-[var(--faint)] hover:text-[var(--text-soft)]"
               }`}
             >
@@ -1178,7 +1178,7 @@ export function NateqTypingTrainer({
                     setOptionsOpen(false);
                     focusInput();
                   }}
-                  className="flex min-h-[42px] items-center justify-between rounded-[10px] px-3 py-2 text-left text-[0.8rem] text-[var(--text-soft)] hover:bg-white/[0.05]"
+                  className="flex min-h-[44px] items-center justify-between rounded-[var(--radius-sm)] px-3 py-2 text-left text-[0.8rem] text-[var(--text-soft)] hover:bg-[var(--panel-raised)]"
                 >
                   <span>Vowel marks</span>
                   <span className="text-[11px] font-medium text-[var(--accent-strong)]">
@@ -1194,7 +1194,7 @@ export function NateqTypingTrainer({
                     setOptionsOpen(false);
                     focusInput();
                   }}
-                  className="flex min-h-[42px] items-center justify-between rounded-[10px] px-3 py-2 text-left text-[0.8rem] text-[var(--text-soft)] hover:bg-white/[0.05]"
+                  className="flex min-h-[44px] items-center justify-between rounded-[var(--radius-sm)] px-3 py-2 text-left text-[0.8rem] text-[var(--text-soft)] hover:bg-[var(--panel-raised)]"
                 >
                   <span className="inline-flex items-center gap-1.5">
                     {inkEnabled ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
@@ -1213,7 +1213,7 @@ export function NateqTypingTrainer({
                     setOptionsOpen(false);
                     focusInput();
                   }}
-                  className="flex min-h-[42px] items-center justify-between rounded-[10px] px-3 py-2 text-left text-[0.8rem] text-[var(--text-soft)] hover:bg-white/[0.05]"
+                  className="flex min-h-[44px] items-center justify-between rounded-[var(--radius-sm)] px-3 py-2 text-left text-[0.8rem] text-[var(--text-soft)] hover:bg-[var(--panel-raised)]"
                 >
                   <span className="inline-flex items-center gap-1.5">
                     <Zap className="h-3.5 w-3.5" />
@@ -1254,14 +1254,14 @@ export function NateqTypingTrainer({
               aria-pressed={inkEnabled}
               className={`glass-pill min-h-[2.3rem] text-[11px] ${
                 inkEnabled
-                  ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)] shadow-[0_0_18px_-4px_var(--accent-glow)]"
+                  ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
                   : ""
               }`}
               title="Flash / Invisible Ink (Alt+F)"
             >
               {inkEnabled ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
               <span>Flash</span>
-              <span className="border-l border-white/10 pl-1.5 text-[9px] opacity-75">
+              <span className="border-l border-[var(--border)] pl-1.5 text-[10px] opacity-75">
                 Alt+F
               </span>
             </button>
@@ -1286,13 +1286,13 @@ export function NateqTypingTrainer({
         </div>
       </div>
 
-      {/* Live Stats Pill Bar + 1.5px Glowing Hairline Progress Bar */}
+      {/* Live Stats Pill Bar + Calm Hairline Progress Bar */}
       <div className="stats-pill-bar overflow-hidden">
         <div className="grid grid-cols-4 items-center gap-3 px-4 py-2.5 sm:grid-cols-[repeat(4,minmax(3.5rem,auto))_minmax(8rem,1fr)] sm:gap-6 sm:px-5">
           <div className={`flex flex-col transition-opacity duration-200 ${hasStartedTyping ? "" : "opacity-55"}`}>
             <span
               className={`text-lg font-medium tabular-nums leading-tight ${
-                liveWpm != null ? "text-[var(--accent)] drop-shadow-[0_0_14px_var(--accent-glow)]" : "text-[var(--text-soft)]"
+                liveWpm != null ? "text-[var(--accent-strong)]" : "text-[var(--text-soft)]"
               }`}
             >
               {liveWpm == null ? "-" : liveWpm}
@@ -1308,7 +1308,7 @@ export function NateqTypingTrainer({
                 liveAccuracy == null
                   ? "text-[var(--text-soft)]"
                   : liveAccuracy < 90
-                    ? "text-[var(--error-strong)] drop-shadow-[0_0_14px_var(--error-glow)]"
+                    ? "text-[var(--error-strong)]"
                     : "text-[var(--text)]"
               }`}
             >
@@ -1356,9 +1356,9 @@ export function NateqTypingTrainer({
           </div>
         </div>
 
-        {/* 1.5px glowing hairline progress bar */}
+        {/* 2px calm hairline progress bar */}
         <div
-          className="relative h-[1.5px] w-full bg-white/[0.06]"
+          className="relative h-[2px] w-full bg-[var(--border)]"
           role="progressbar"
           aria-valuenow={progressPct}
           aria-valuemin={0}
@@ -1369,7 +1369,6 @@ export function NateqTypingTrainer({
             style={{
               width: `${progressPct}%`,
               background: "linear-gradient(90deg, var(--accent) 0%, var(--accent-strong) 100%)",
-              boxShadow: "0 0 10px var(--accent-glow), 0 0 4px var(--accent)",
             }}
           />
         </div>
@@ -1377,7 +1376,7 @@ export function NateqTypingTrainer({
 
       {/* Main Typing Stage */}
       <div
-        className="nateq-stage relative flex min-h-[22rem] cursor-text flex-col items-center justify-center px-5 py-8 sm:min-h-[25rem] sm:px-10"
+        className="nateq-stage relative flex min-h-[22rem] cursor-text flex-col items-center justify-center px-5 py-8 transition-colors focus-within:border-[var(--accent-line)] sm:min-h-[25rem] sm:px-10"
         onClick={focusInput}
       >
         {/* Top-left/right subtle stage metadata */}
@@ -1400,7 +1399,7 @@ export function NateqTypingTrainer({
                 focusInput();
               }}
               aria-label="Show hint"
-              className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 rounded-full border border-[var(--border-glass)] bg-white/[0.03] px-2.5 text-[11px] text-[var(--muted)] transition hover:border-[var(--border-hover)] hover:text-white sm:h-7 sm:min-h-[28px] sm:min-w-0"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-full border border-[var(--border)] bg-[var(--panel-soft)] px-3 text-[12px] text-[var(--muted)] transition hover:border-[var(--border-hover)] hover:bg-[var(--panel-raised)] hover:text-[var(--text)] sm:min-h-[36px] sm:min-w-[36px]"
               title="Show hint (or type ?)"
             >
               <HelpCircle className="h-3.5 w-3.5" />
@@ -1410,20 +1409,20 @@ export function NateqTypingTrainer({
               onClick={clearCurrentInput}
               disabled={!typedInput.length}
               aria-label="Clear current word"
-              className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 rounded-full border border-[var(--border-glass)] bg-white/[0.03] px-2.5 text-[11px] text-[var(--muted)] transition hover:border-[var(--border-hover)] hover:text-white disabled:opacity-35 sm:h-7 sm:min-h-[28px] sm:min-w-0"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--panel-soft)] px-3 text-[12px] text-[var(--muted)] transition hover:border-[var(--border-hover)] hover:bg-[var(--panel-raised)] hover:text-[var(--text)] disabled:opacity-35 sm:min-h-[36px] sm:min-w-[36px]"
               title="Clear current word"
             >
-              <Eraser className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
+              <Eraser className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Clear</span>
             </button>
             <button
               type="button"
               onClick={handleSkipWord}
               aria-label="Skip word"
-              className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1 rounded-full border border-[var(--border-glass)] bg-white/[0.03] px-2.5 text-[11px] text-[var(--muted)] transition hover:border-[var(--border-hover)] hover:text-white sm:h-7 sm:min-h-[28px] sm:min-w-0"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-full border border-[var(--border)] bg-[var(--panel-soft)] px-3 text-[12px] text-[var(--muted)] transition hover:border-[var(--border-hover)] hover:bg-[var(--panel-raised)] hover:text-[var(--text)] sm:min-h-[36px] sm:min-w-[36px]"
               title="Skip word"
             >
-              <SkipForward className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
+              <SkipForward className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
@@ -1720,10 +1719,9 @@ export function NateqTypingTrainer({
             {/* Hero WPM Figure */}
             <div className="mb-4 flex items-baseline justify-center gap-2.5">
               <span
-                className="font-normal tabular-nums leading-[0.95] tracking-[-0.05em] text-[var(--accent)]"
+                className="font-normal tabular-nums leading-[0.95] tracking-[-0.05em] text-[var(--accent-strong)]"
                 style={{
                   fontSize: "clamp(4rem, 9vw, 6.2rem)",
-                  textShadow: "0 0 50px var(--accent-glow)",
                 }}
               >
                 {finalMetrics.wpm}
@@ -1740,7 +1738,7 @@ export function NateqTypingTrainer({
                     Passed · {finalMetrics.correctWords} / {finalMetrics.totalWords} clean
                   </span>
                 ) : (
-                  <span className="rounded-full border border-[var(--border-glass)] bg-white/[0.04] px-3 py-1 text-[var(--text-soft)]">
+                  <span className="rounded-full border border-[var(--border)] bg-[var(--panel-soft)] px-3 py-1 text-[var(--text-soft)]">
                     {finalMetrics.correctWords} / {finalMetrics.totalWords} clean · target {gateResult.required}%
                   </span>
                 )}
@@ -1788,16 +1786,16 @@ export function NateqTypingTrainer({
             </div>
 
             {/* Mistakes vs All Words Review Tabs */}
-            <div className="mx-auto mb-6 w-full max-w-[38rem] rounded-[var(--radius-md)] border border-[var(--border-glass)] bg-white/[0.02] p-4 text-left">
+            <div className="mx-auto mb-6 w-full max-w-[38rem] rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)] p-4 text-left">
               <div className="mb-3 flex items-center justify-between gap-2 border-b border-[var(--border)] pb-2.5">
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => setReviewTab("mistakes")}
-                    className={`rounded-full px-3 py-1 text-[11px] font-medium transition ${
+                    className={`min-h-[36px] rounded-full border px-3.5 py-1 text-[12px] font-medium transition ${
                       reviewTab === "mistakes"
-                        ? "border border-white/10 bg-white/10 text-white"
-                        : "text-[var(--muted)] hover:bg-white/[0.04] hover:text-[var(--text-soft)]"
+                        ? "border-[var(--border-strong)] bg-[var(--panel-raised)] text-[var(--text)]"
+                        : "border-transparent text-[var(--muted)] hover:bg-[var(--panel-raised)]/60 hover:text-[var(--text-soft)]"
                     }`}
                   >
                     Mistakes{" "}
@@ -1808,10 +1806,10 @@ export function NateqTypingTrainer({
                   <button
                     type="button"
                     onClick={() => setReviewTab("all")}
-                    className={`rounded-full px-3 py-1 text-[11px] font-medium transition ${
+                    className={`min-h-[36px] rounded-full border px-3.5 py-1 text-[12px] font-medium transition ${
                       reviewTab === "all"
-                        ? "border border-white/10 bg-white/10 text-white"
-                        : "text-[var(--muted)] hover:bg-white/[0.04] hover:text-[var(--text-soft)]"
+                        ? "border-[var(--border-strong)] bg-[var(--panel-raised)] text-[var(--text)]"
+                        : "border-transparent text-[var(--muted)] hover:bg-[var(--panel-raised)]/60 hover:text-[var(--text-soft)]"
                     }`}
                   >
                     All Words{" "}
@@ -1838,9 +1836,9 @@ export function NateqTypingTrainer({
                     return (
                       <li
                         key={`${entry.exercise.id}-${idx}`}
-                        className={`flex flex-col gap-1 rounded-[var(--radius-sm)] border border-[var(--border-glass)] bg-white/[0.02] px-3 py-2 border-l-[3px] ${
+                        className={`flex flex-col gap-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--panel-soft)] px-3 py-2 border-l-[3px] ${
                           isMissed
-                            ? "border-l-[var(--error)] bg-gradient-to-r from-[rgba(244,63,94,0.08)] to-transparent"
+                            ? "border-l-[var(--error)] bg-gradient-to-r from-[var(--error-soft)] to-transparent"
                             : "border-l-[var(--correct)]"
                         }`}
                       >
@@ -1867,7 +1865,7 @@ export function NateqTypingTrainer({
                                 {entry.userAnswer}
                               </span>
                             )}
-                            <code className="rounded border border-[var(--border)] bg-white/[0.04] px-1.5 py-0.5 font-sans text-xs text-[var(--text-soft)]">
+                            <code className="rounded border border-[var(--border)] bg-[var(--panel-raised)] px-1.5 py-0.5 font-sans text-xs text-[var(--text-soft)]">
                               {entry.accepted[0] || entry.exercise.expectedTranslit[0] || entry.exercise.expectedPlain}
                             </code>
                           </div>
@@ -1894,7 +1892,7 @@ export function NateqTypingTrainer({
               >
                 <RotateCcw className="h-4 w-4" />
                 <span>New Round</span>
-                <kbd className="hidden !border-black/20 !bg-black/15 !text-black/80 sm:inline">enter</kbd>
+                <kbd className="hidden sm:inline">enter</kbd>
               </button>
 
               {missedEntries.length > 0 && (

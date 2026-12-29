@@ -66,7 +66,7 @@ function LabGroupedList({
       <h2 className="m-0 px-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
         {heading}
       </h2>
-      <div className="divide-y divide-[var(--border)] overflow-hidden rounded-[16px] bg-white/[0.022]">
+      <div className="divide-y divide-[var(--border)] overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)]">
         {items.map((item) => {
           const Icon = item.icon;
           const loading = startingMode === item.key;
@@ -76,7 +76,7 @@ function LabGroupedList({
               type="button"
               disabled={Boolean(startingMode)}
               onClick={item.action}
-              className="group flex min-h-[62px] w-full items-center gap-3.5 px-4 py-3 text-left transition-colors hover:bg-white/[0.035] active:bg-white/[0.05] disabled:opacity-60"
+              className="group flex min-h-[62px] w-full items-center gap-3.5 px-4 py-3 text-left transition-colors hover:bg-[var(--panel-raised)] active:bg-[var(--panel)] disabled:opacity-60"
             >
               <span
                 className="inline-flex shrink-0 items-center"
@@ -421,10 +421,10 @@ export function LabView({
             <button
               type="button"
               onClick={() => setScriptBootcampOpen(true)}
-              className="group flex w-full items-center justify-between gap-4 rounded-[16px] border border-[var(--border)] bg-white/[0.025] px-4 py-3.5 text-left transition-colors hover:border-[var(--accent-line)] hover:bg-white/[0.04] active:scale-[0.995]"
+              className="group flex w-full items-center justify-between gap-4 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)] px-4 py-3.5 text-left transition-colors hover:border-[var(--accent-line)] hover:bg-[var(--panel-raised)] active:scale-[0.995]"
             >
               <div className="flex min-w-0 items-center gap-3.5">
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-[rgba(var(--accent-rgb),0.12)] text-[var(--accent-strong)]">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--accent-soft)] text-[var(--accent-strong)]">
                   <BookOpen className="h-[18px] w-[18px]" strokeWidth={1.8} />
                 </span>
                 <div className="min-w-0">
@@ -432,7 +432,7 @@ export function LabView({
                     <span className="text-[0.94rem] font-semibold text-[var(--text)]">
                       {scriptBootcamp.title}
                     </span>
-                    <span className="rounded-full border border-[rgba(var(--accent-rgb),0.3)] bg-[rgba(var(--accent-rgb),0.08)] px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.06em] text-[var(--accent-strong)]">
+                    <span className="rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--accent-strong)]">
                       Optional · Script Basics
                     </span>
                   </div>
@@ -485,7 +485,7 @@ export function LabView({
               No scenarios seeded for {activeMeta.name} yet.
             </p>
           ) : (
-            <div className="divide-y divide-[var(--border)] overflow-hidden rounded-[16px] bg-white/[0.022]">
+            <div className="divide-y divide-[var(--border)] overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)]">
               {curriculum.scenarios.map((sc) => {
                 const isAhead =
                   Boolean(sc.unitId) &&
@@ -496,7 +496,7 @@ export function LabView({
                     key={sc.id}
                     type="button"
                     onClick={() => onStartScenario(sc.id)}
-                    className="group flex min-h-[72px] w-full items-center justify-between gap-4 px-4 py-3.5 text-left transition-colors hover:bg-white/[0.035] active:bg-white/[0.05] sm:px-5"
+                    className="group flex min-h-[72px] w-full items-center justify-between gap-4 px-4 py-3.5 text-left transition-colors hover:bg-[var(--panel-raised)] active:bg-[var(--panel)] sm:px-5"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -504,7 +504,7 @@ export function LabView({
                           {sc.turnCount} turns
                         </span>
                         {isAhead && (
-                          <span className="rounded-full border border-[var(--border-glass)] bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-[var(--muted)]">
+                          <span className="rounded-full border border-[var(--border)] bg-[var(--panel-raised)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted)]">
                             Ahead of your level
                           </span>
                         )}

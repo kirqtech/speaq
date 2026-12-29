@@ -147,7 +147,7 @@ export function DialectModal({
           className="-mt-2 mb-2 flex cursor-grab items-center justify-center py-2 active:cursor-grabbing sm:hidden"
           aria-hidden="true"
         >
-          <div className="h-1 w-10 rounded-full bg-white/20" />
+          <div className="h-1 w-10 rounded-full bg-[var(--border-strong)]" />
         </div>
 
         <div
@@ -162,7 +162,7 @@ export function DialectModal({
           <button
             type="button"
             onClick={onClose}
-            className="icon-button min-h-[40px] min-w-[40px]"
+            className="icon-button min-h-[44px] min-w-[44px]"
             aria-label="Close"
           >
             <X className="h-4 w-4" />
@@ -182,7 +182,7 @@ export function DialectModal({
               aria-label="Languages"
               className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-col sm:gap-1"
             >
-              <div className="col-span-2 mb-0.5 px-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)] sm:mb-1">
+              <div className="col-span-2 mb-0.5 px-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--muted)] sm:mb-1">
                 Language
               </div>
               {languages.map((lang) => {
@@ -199,8 +199,8 @@ export function DialectModal({
                     onClick={() => setFocusedLangId(lang.id)}
                     className={`flex min-h-[44px] items-center justify-between gap-2 rounded-[11px] px-3 py-2 text-left transition-all active:scale-[0.985] ${
                       isFocused
-                        ? "bg-[var(--panel-raised)] text-[var(--text)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)]"
-                        : "bg-transparent text-[var(--text-soft)] hover:bg-white/[0.045]"
+                        ? "bg-[var(--panel-raised)] text-[var(--text)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_var(--border-strong)]"
+                        : "bg-transparent text-[var(--text-soft)] hover:bg-[var(--panel-soft)]"
                     }`}
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
@@ -208,7 +208,6 @@ export function DialectModal({
                         className="h-2.5 w-2.5 shrink-0 rounded-full"
                         style={{
                           background: dotMeta.accent,
-                          boxShadow: isActiveLang ? `0 0 10px ${dotMeta.accent}` : "none",
                         }}
                       />
                       <span className="min-w-0">
@@ -240,7 +239,7 @@ export function DialectModal({
 
           <div className="flex min-w-0 flex-col gap-2.5 sm:border-l sm:border-[var(--border)] sm:pl-5">
             {showSplit && (
-              <div className="px-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">
+              <div className="px-0.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--muted)]">
                 {focusedHasDialects
                   ? `${focusedLang.name} · ${focusedLang.tracks.length} dialects`
                   : focusedLang.name}
@@ -262,16 +261,16 @@ export function DialectModal({
                       onSelect(track.id);
                       onClose();
                     }}
-                    className={`flex flex-col gap-1.5 rounded-[14px] border p-3.5 text-left transition-all active:scale-[0.99] ${
+                    className={`flex flex-col gap-1.5 rounded-[var(--radius-md)] border p-3.5 text-left transition-all active:scale-[0.99] ${
                       active
-                        ? "shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
-                        : "border-white/[0.07] bg-white/[0.03] hover:border-white/[0.12] hover:bg-white/[0.055]"
+                        ? ""
+                        : "border-[var(--border)] bg-[var(--panel-soft)] hover:border-[var(--border-strong)] hover:bg-[var(--panel-raised)]"
                     }`}
                     style={
                       active
                         ? {
                             borderColor: `color-mix(in srgb, ${m.accent} 48%, transparent)`,
-                            background: `color-mix(in srgb, ${m.accent} 10%, rgba(255,255,255,0.02))`,
+                            background: `color-mix(in srgb, ${m.accent} 10%, var(--panel))`,
                           }
                         : undefined
                     }
@@ -282,7 +281,6 @@ export function DialectModal({
                           className="h-2.5 w-2.5 shrink-0 rounded-full"
                           style={{
                             background: m.accent,
-                            boxShadow: active ? `0 0 10px ${m.accent}` : "none",
                           }}
                         />
                         <span className="truncate text-[0.92rem] font-semibold text-[var(--text)]">
@@ -316,7 +314,7 @@ export function DialectModal({
                             key={mk}
                             dir={focusedLang.dir}
                             lang={m.tts.htmlLang}
-                            className={`${isRtl ? "arabic-inline" : ""} rounded-full border border-[var(--border)] bg-white/[0.03] px-2.5 py-0.5 text-[0.78rem] font-medium text-[var(--text-soft)]`}
+                            className={`${isRtl ? "arabic-inline" : ""} rounded-full border border-[var(--border)] bg-[var(--panel-soft)] px-2.5 py-0.5 text-[0.78rem] font-medium text-[var(--text-soft)]`}
                           >
                             {mk}
                           </span>
@@ -335,12 +333,12 @@ export function DialectModal({
                 const isRtl = focusedLang.dir === "rtl";
                 return (
                   <div
-                    className="flex flex-col gap-2.5 rounded-[14px] border border-white/[0.07] bg-white/[0.03] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
+                    className="flex flex-col gap-2.5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)] p-4"
                     style={
                       active
                         ? {
                             borderColor: `color-mix(in srgb, ${m.accent} 45%, transparent)`,
-                            background: `color-mix(in srgb, ${m.accent} 9%, rgba(255,255,255,0.02))`,
+                            background: `color-mix(in srgb, ${m.accent} 9%, var(--panel))`,
                           }
                         : undefined
                     }
@@ -351,7 +349,6 @@ export function DialectModal({
                           className="h-3 w-3 shrink-0 rounded-full"
                           style={{
                             background: m.accent,
-                            boxShadow: active ? `0 0 10px ${m.accent}` : "none",
                           }}
                         />
                         <span className="truncate text-[1.02rem] font-semibold text-[var(--text)]">
@@ -387,7 +384,7 @@ export function DialectModal({
                             key={mk}
                             dir={focusedLang.dir}
                             lang={m.tts.htmlLang}
-                            className={`${isRtl ? "arabic-inline" : ""} rounded-full border border-[var(--border)] bg-white/[0.03] px-2.5 py-0.5 text-[0.8rem] font-medium text-[var(--text-soft)]`}
+                            className={`${isRtl ? "arabic-inline" : ""} rounded-full border border-[var(--border)] bg-[var(--panel-soft)] px-2.5 py-0.5 text-[0.8rem] font-medium text-[var(--text-soft)]`}
                           >
                             {mk}
                           </span>
@@ -401,7 +398,7 @@ export function DialectModal({
                         if (!active) onSelect(track.id);
                         onClose();
                       }}
-                      className="mt-1 inline-flex min-h-[40px] w-full items-center justify-center rounded-[10px] px-4 text-[0.84rem] font-semibold transition-opacity hover:opacity-90"
+                      className="mt-1 inline-flex min-h-[44px] w-full items-center justify-center rounded-[var(--radius-sm)] px-4 text-[0.84rem] font-semibold transition-opacity hover:opacity-90"
                       style={{
                         background: m.accent,
                         color: m.theme.inkOnAccent,
@@ -510,7 +507,7 @@ export function FontModal({
           className="-mt-2 mb-2 flex cursor-grab items-center justify-center py-2 active:cursor-grabbing sm:hidden"
           aria-hidden="true"
         >
-          <div className="h-1 w-10 rounded-full bg-white/20" />
+          <div className="h-1 w-10 rounded-full bg-[var(--border-strong)]" />
         </div>
 
         <div
@@ -544,14 +541,14 @@ export function FontModal({
                 key={opt.id}
                 type="button"
                 onClick={() => onSelect(opt.id)}
-                className={`grid min-h-[68px] grid-cols-[auto_1fr_auto] items-center gap-3.5 rounded-[14px] border p-3 text-left transition-all active:scale-[0.99] ${
+                className={`grid min-h-[68px] grid-cols-[auto_1fr_auto] items-center gap-3.5 rounded-[var(--radius-md)] border p-3 text-left transition-all active:scale-[0.99] ${
                   selected
-                    ? "border-[var(--accent-line)] bg-[var(--accent-soft)] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
-                    : "border-white/[0.07] bg-white/[0.03] hover:border-white/[0.12] hover:bg-white/[0.055]"
+                    ? "border-[var(--accent-line)] bg-[var(--accent-soft)]"
+                    : "border-[var(--border)] bg-[var(--panel-soft)] hover:border-[var(--border-strong)] hover:bg-[var(--panel-raised)]"
                 }`}
               >
                 <div
-                  className="grid h-[3.2rem] w-[4.6rem] place-items-center rounded-[10px] border border-white/[0.07] bg-white/[0.03] font-normal text-[var(--text)]"
+                  className="grid h-[3.2rem] w-[4.6rem] place-items-center rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--panel-soft)] font-normal text-[var(--text)]"
                   style={{ fontFamily: opt.fontFamily, fontSize: `calc(1.7rem * ${opt.scale})` }}
                   lang="ar"
                   dir="rtl"
@@ -566,7 +563,7 @@ export function FontModal({
                   className={`grid h-5 w-5 place-items-center rounded-full border ${
                     selected
                       ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--ink-on-accent)]"
-                      : "border-white/[0.07] bg-[var(--bg)]/50 text-transparent"
+                      : "border-[var(--border)] bg-[var(--bg)]/50 text-transparent"
                   }`}
                 >
                   <Check className="h-3 w-3 stroke-[2.5]" />
@@ -599,7 +596,7 @@ function SettingSwitchRow({
   return (
     <div
       onClick={onToggle}
-      className="flex min-h-[60px] w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-white/[0.03]"
+      className="flex min-h-[60px] w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--panel-raised)]"
     >
       <div id={id} className="min-w-0">
         <div className="text-[0.86rem] font-medium text-[var(--text)]">{title}</div>
@@ -957,7 +954,7 @@ export function ReferenceSheet({
           className="flex cursor-grab items-center justify-center pb-1 pt-2.5 active:cursor-grabbing sm:hidden"
           aria-hidden="true"
         >
-          <div className="h-1 w-10 rounded-full bg-white/20" />
+          <div className="h-1 w-10 rounded-full bg-[var(--border-strong)]" />
         </div>
 
         <div
@@ -968,14 +965,14 @@ export function ReferenceSheet({
             <button
               type="button"
               onClick={() => setTab("legend")}
-              className={`mode-tab min-h-[40px] ${tab === "legend" ? "is-active" : ""}`}
+              className={`mode-tab min-h-[44px] ${tab === "legend" ? "is-active" : ""}`}
             >
               Cheat sheet
             </button>
             <button
               type="button"
               onClick={() => setTab("settings")}
-              className={`mode-tab min-h-[40px] ${tab === "settings" ? "is-active" : ""}`}
+              className={`mode-tab min-h-[44px] ${tab === "settings" ? "is-active" : ""}`}
             >
               Settings
             </button>
@@ -1002,8 +999,8 @@ export function ReferenceSheet({
                 Type Arabizi directly (or switch to Arabic keyboard).<span className="hidden sm:inline"> Press <kbd>?</kbd> in any drill for a hint, <kbd>Alt+F</kbd> for Invisible Ink, <kbd>Alt+D</kbd> to switch dialect.</span>
               </p>
 
-              <div className="rounded-[14px] border border-white/[0.07] bg-white/[0.03] p-3.5">
-                <h3 className="m-0 mb-2.5 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
+              <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)] p-3.5">
+                <h3 className="m-0 mb-2.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--accent)]">
                   Numbers &amp; Gutturals
                 </h3>
                 <div className="grid grid-cols-2 gap-1.5 text-[0.78rem]">
@@ -1017,7 +1014,7 @@ export function ReferenceSheet({
                   ].map(([ar, key]) => (
                     <div
                       key={ar}
-                      className="flex items-center justify-between rounded-[9px] bg-white/[0.035] px-2.5 py-1.5"
+                      className="flex items-center justify-between rounded-[var(--radius-sm)] bg-[var(--panel-soft)] px-2.5 py-1.5"
                     >
                       <span className="arabic-inline text-[1.05rem] text-[var(--text)]" lang="ar">
                         {ar}
@@ -1028,8 +1025,8 @@ export function ReferenceSheet({
                 </div>
               </div>
 
-              <div className="rounded-[14px] border border-white/[0.07] bg-white/[0.03] p-3.5">
-                <h3 className="m-0 mb-2.5 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
+              <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)] p-3.5">
+                <h3 className="m-0 mb-2.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--accent)]">
                   Emphatics (Case Matters)
                 </h3>
                 <div className="flex flex-col gap-1.5 text-[0.78rem]">
@@ -1042,7 +1039,7 @@ export function ReferenceSheet({
                   ].map(([ar, key]) => (
                     <div
                       key={ar}
-                      className="flex items-center justify-between rounded-[9px] bg-white/[0.035] px-2.5 py-1.5"
+                      className="flex items-center justify-between rounded-[var(--radius-sm)] bg-[var(--panel-soft)] px-2.5 py-1.5"
                     >
                       <span className="arabic-inline text-[1.05rem] text-[var(--text)]" lang="ar">
                         {ar}
@@ -1053,8 +1050,8 @@ export function ReferenceSheet({
                 </div>
               </div>
 
-              <div className="rounded-[14px] border border-[var(--accent-line)] bg-[var(--accent-soft)] p-3.5">
-                <h3 className="m-0 mb-1.5 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
+              <div className="rounded-[var(--radius-md)] border border-[var(--accent-line)] bg-[var(--accent-soft)] p-3.5">
+                <h3 className="m-0 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--accent)]">
                   {isAlgerian ? "Algerian Darja Fast Rules" : "Shami Fast Rules"}
                 </h3>
                 {isAlgerian ? (
@@ -1101,8 +1098,8 @@ export function ReferenceSheet({
                 Shortcuts for {activeMeta.name}. Type answers directly with your keyboard and listen out loud as you go.
               </p>
               {activePack.id === "bulgarian" && (
-                <div className="rounded-[14px] border border-white/[0.07] bg-white/[0.03] p-3.5">
-                  <h3 className="m-0 mb-2.5 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
+                <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)] p-3.5">
+                  <h3 className="m-0 mb-2.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--accent)]">
                     2009 Latin Transliteration
                   </h3>
                   <div className="grid grid-cols-2 gap-1.5 text-[0.78rem]">
@@ -1115,7 +1112,7 @@ export function ReferenceSheet({
                     ].map(([bg, lat]) => (
                       <div
                         key={bg}
-                        className="flex items-center justify-between rounded-[9px] bg-white/[0.035] px-2.5 py-1.5"
+                        className="flex items-center justify-between rounded-[var(--radius-sm)] bg-[var(--panel-soft)] px-2.5 py-1.5"
                       >
                         <span className="text-[0.95rem] font-medium text-[var(--text)]" lang="bg-BG">
                           {bg}
@@ -1127,8 +1124,8 @@ export function ReferenceSheet({
                 </div>
               )}
               {activePack.id === "german" && (
-                <div className="rounded-[14px] border border-white/[0.07] bg-white/[0.03] p-3.5">
-                  <h3 className="m-0 mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
+                <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)] p-3.5">
+                  <h3 className="m-0 mb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--accent)]">
                     Spoken German Quick Notes
                   </h3>
                   <ul className="m-0 list-disc space-y-1.5 pl-4 text-[0.78rem] text-[var(--text-soft)]">
@@ -1147,8 +1144,8 @@ export function ReferenceSheet({
                 </div>
               )}
               {activePack.id === "lithuanian" && (
-                <div className="rounded-[14px] border border-white/[0.07] bg-white/[0.03] p-3.5">
-                  <h3 className="m-0 mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
+                <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)] p-3.5">
+                  <h3 className="m-0 mb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--accent)]">
                     Lithuanian Diacritics &amp; Cases
                   </h3>
                   <ul className="m-0 list-disc space-y-1.5 pl-4 text-[0.78rem] text-[var(--text-soft)]">
@@ -1165,8 +1162,8 @@ export function ReferenceSheet({
                   </ul>
                 </div>
               )}
-              <div className="rounded-[14px] border border-white/[0.07] bg-white/[0.03] p-3.5">
-                <h3 className="m-0 mb-2.5 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
+              <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)] p-3.5">
+                <h3 className="m-0 mb-2.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--accent)]">
                   Keyboard Shortcuts
                 </h3>
                 <div className="flex flex-col gap-1.5 text-[0.78rem]">
@@ -1179,7 +1176,7 @@ export function ReferenceSheet({
                   ].map(([label, key]) => (
                     <div
                       key={label}
-                      className="flex items-center justify-between rounded-[9px] bg-white/[0.035] px-2.5 py-1.5"
+                      className="flex items-center justify-between rounded-[var(--radius-sm)] bg-[var(--panel-soft)] px-2.5 py-1.5"
                     >
                       <span className="text-[var(--text-soft)]">{label}</span>
                       <kbd>{key}</kbd>
@@ -1192,9 +1189,9 @@ export function ReferenceSheet({
           ) : (
             <div className="flex flex-col gap-5 text-[0.82rem]">
               {/* Compact Account Card */}
-              <section className="flex items-center gap-3 rounded-[14px] border border-white/[0.07] bg-white/[0.035] p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+              <section className="flex items-center gap-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)] p-3.5">
                 <div
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border border-[var(--accent-line)] bg-[var(--accent-soft)] text-[0.95rem] font-semibold uppercase text-[var(--accent-strong)]"
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-[var(--radius-sm)] border border-[var(--accent-line)] bg-[var(--accent-soft)] text-[0.95rem] font-semibold uppercase text-[var(--accent-strong)]"
                   aria-hidden="true"
                 >
                   {username.slice(0, 1) || "S"}
@@ -1218,7 +1215,7 @@ export function ReferenceSheet({
               {/* Target CEFR */}
               <section>
                 <div className="mb-1.5 flex items-center gap-2">
-                  <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--muted)]">
                     Goal &amp; Pace
                   </span>
                   <span className="h-px flex-1 bg-[var(--border)]" aria-hidden="true" />
@@ -1236,10 +1233,10 @@ export function ReferenceSheet({
                         key={level}
                         type="button"
                         onClick={() => void onUpdatePrefs({ targetCefr: level })}
-                        className={`flex min-h-[60px] flex-col items-start justify-center gap-0.5 rounded-[14px] border px-3.5 py-2.5 text-left transition-all active:scale-[0.985] ${
+                        className={`flex min-h-[60px] flex-col items-start justify-center gap-0.5 rounded-[var(--radius-md)] border px-3.5 py-2.5 text-left transition-all active:scale-[0.985] ${
                           active
                             ? "border-[var(--accent-line)] bg-[var(--accent-soft)]"
-                            : "border-white/[0.07] bg-white/[0.03] hover:bg-white/[0.055]"
+                            : "border-[var(--border)] bg-[var(--panel-soft)] hover:border-[var(--border-strong)] hover:bg-[var(--panel-raised)]"
                         }`}
                       >
                         <span className="text-[0.86rem] font-semibold text-[var(--text)]">
@@ -1254,7 +1251,7 @@ export function ReferenceSheet({
                   <div className="mb-1.5 text-[11px] font-medium text-[var(--muted)]">
                     Daily Goal (Cards)
                   </div>
-                  <div className="grid grid-cols-4 gap-1 rounded-[12px] border border-white/[0.07] bg-white/[0.035] p-1">
+                  <div className="grid grid-cols-4 gap-1 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)] p-1">
                     {[25, 40, 60, 100].map((g) => {
                       const active = prefs.dailyGoalCards === g;
                       return (
@@ -1262,9 +1259,9 @@ export function ReferenceSheet({
                           key={g}
                           type="button"
                           onClick={() => void onUpdatePrefs({ dailyGoalCards: g })}
-                          className={`min-h-[44px] rounded-[9px] text-[0.86rem] font-medium tabular-nums transition-all ${
+                          className={`min-h-[44px] rounded-[var(--radius-sm)] text-[0.86rem] font-medium tabular-nums transition-all ${
                             active
-                              ? "bg-[var(--panel-raised)] text-[var(--accent-strong)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)]"
+                              ? "bg-[var(--panel-raised)] text-[var(--accent-strong)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_var(--border-strong)]"
                               : "bg-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
                           }`}
                         >
@@ -1280,16 +1277,16 @@ export function ReferenceSheet({
               {hasDisplayFading && (
               <section>
                 <div className="mb-2.5 flex items-center gap-2">
-                  <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--muted)]">
                     Arabic Reading
                   </span>
                   <span className="h-px flex-1 bg-[var(--border)]" aria-hidden="true" />
                 </div>
 
                 {/* Live Mini-Preview */}
-                <div className="mb-3 overflow-hidden rounded-[14px] border border-white/[0.07] bg-[radial-gradient(ellipse_75%_60%_at_50%_0%,rgba(var(--accent-rgb),0.09)_0%,transparent_72%),rgba(0,0,0,0.28)] px-4 py-3.5 text-center">
-                  <div className="mb-1 flex items-center justify-between text-[10.5px] font-medium text-[var(--muted)]">
-                    <span className="uppercase tracking-[0.12em]">Preview</span>
+                <div className="mb-3 overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[radial-gradient(ellipse_75%_60%_at_50%_0%,rgba(var(--accent-rgb),0.08)_0%,transparent_72%),var(--bg-elevated)] px-4 py-3.5 text-center">
+                  <div className="mb-1 flex items-center justify-between text-[11px] font-medium text-[var(--muted)]">
+                    <span className="uppercase tracking-[0.1em]">Preview</span>
                     <span className="text-[var(--accent-strong)]">
                       {FONT_OPTIONS.find((f) => f.id === prefs.arabicFont)?.name ?? "Modern"} ·{" "}
                       {prefs.arabicSize} · {prefs.harakatMode}
@@ -1339,10 +1336,10 @@ export function ReferenceSheet({
                         key={f.id}
                         type="button"
                         onClick={() => void onUpdatePrefs({ arabicFont: f.id })}
-                        className={`flex min-h-[68px] flex-col items-center justify-center gap-0.5 rounded-[14px] border py-2 text-center transition-all active:scale-[0.98] ${
+                        className={`flex min-h-[68px] flex-col items-center justify-center gap-0.5 rounded-[var(--radius-md)] border py-2 text-center transition-all active:scale-[0.98] ${
                           active
                             ? "border-[var(--accent-line)] bg-[var(--accent-soft)]"
-                            : "border-white/[0.07] bg-white/[0.03] hover:bg-white/[0.055]"
+                            : "border-[var(--border)] bg-[var(--panel-soft)] hover:border-[var(--border-strong)] hover:bg-[var(--panel-raised)]"
                         }`}
                       >
                         <span
@@ -1365,7 +1362,7 @@ export function ReferenceSheet({
                 <div className="mt-3 grid grid-cols-1 gap-3">
                   <div>
                     <div className="mb-1.5 text-[11px] font-medium text-[var(--muted)]">Size</div>
-                    <div className="grid grid-cols-4 gap-1 rounded-[12px] border border-white/[0.07] bg-white/[0.035] p-1">
+                    <div className="grid grid-cols-4 gap-1 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)] p-1">
                       {(["S", "M", "L", "XL"] as const).map((sz) => {
                         const active = prefs.arabicSize === sz;
                         return (
@@ -1373,9 +1370,9 @@ export function ReferenceSheet({
                             key={sz}
                             type="button"
                             onClick={() => void onUpdatePrefs({ arabicSize: sz })}
-                            className={`min-h-[44px] rounded-[9px] text-[0.84rem] font-medium transition-all ${
+                            className={`min-h-[44px] rounded-[var(--radius-sm)] text-[0.84rem] font-medium transition-all ${
                               active
-                                ? "bg-[var(--panel-raised)] text-[var(--accent-strong)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)]"
+                                ? "bg-[var(--panel-raised)] text-[var(--accent-strong)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_var(--border-strong)]"
                                 : "bg-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
                             }`}
                           >
@@ -1390,7 +1387,7 @@ export function ReferenceSheet({
                     <div className="mb-1.5 text-[11px] font-medium text-[var(--muted)]">
                       Vowel Marks
                     </div>
-                    <div className="grid grid-cols-3 gap-1 rounded-[12px] border border-white/[0.07] bg-white/[0.035] p-1">
+                    <div className="grid grid-cols-3 gap-1 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)] p-1">
                       {(
                         [
                           ["adaptive", "Adaptive"],
@@ -1404,9 +1401,9 @@ export function ReferenceSheet({
                             key={val}
                             type="button"
                             onClick={() => void onUpdatePrefs({ harakatMode: val })}
-                            className={`min-h-[44px] rounded-[9px] text-[0.84rem] font-medium transition-all ${
+                            className={`min-h-[44px] rounded-[var(--radius-sm)] text-[0.84rem] font-medium transition-all ${
                               active
-                                ? "bg-[var(--panel-raised)] text-[var(--accent-strong)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)]"
+                                ? "bg-[var(--panel-raised)] text-[var(--accent-strong)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_var(--border-strong)]"
                                 : "bg-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
                             }`}
                           >
@@ -1423,12 +1420,12 @@ export function ReferenceSheet({
               {/* Single Grouped Hairline Switch List (iOS / Things 3 style) */}
               <section>
                 <div className="mb-2 flex items-center gap-2">
-                  <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--muted)]">
                     Experience
                   </span>
                   <span className="h-px flex-1 bg-[var(--border)]" aria-hidden="true" />
                 </div>
-                <div className="divide-y divide-white/[0.06] overflow-hidden rounded-[14px] border border-white/[0.07] bg-white/[0.03]">
+                <div className="divide-y divide-[var(--border)] overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)]">
                   <SettingSwitchRow
                     id="pref-sound-effects"
                     title="Sound effects"
@@ -1460,7 +1457,7 @@ export function ReferenceSheet({
               {/* Optional BYOK Gemini API Key */}
               <details
                 ref={byokDetailsRef}
-                className="group overflow-hidden rounded-[14px] border border-white/[0.07] bg-white/[0.03]"
+                className="group overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)]"
                 onToggle={(e) => {
                   if (e.currentTarget.open) fetchKeyStatus();
                 }}
@@ -1481,11 +1478,11 @@ export function ReferenceSheet({
                     <ChevronDown className="h-4 w-4 text-[var(--muted)] transition-transform duration-200 group-open:rotate-180" />
                   </span>
                 </summary>
-                <div className="space-y-3 border-t border-white/[0.07] px-3.5 py-3.5">
+                <div className="space-y-3 border-t border-[var(--border)] px-3.5 py-3.5">
                   <p className="m-0 text-[0.75rem] leading-relaxed text-[var(--muted)]">
                     Core lessons work <strong className="font-medium text-[var(--text-soft)]">without a key</strong>. Add a free Google AI Studio key for HD audio, roleplay chat, and Live Voice.
                   </p>
-                  <div className="flex items-center justify-between gap-2 rounded-[10px] bg-white/[0.035] px-3 py-2 text-[0.74rem]">
+                  <div className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] bg-[var(--panel-soft)] px-3 py-2 text-[0.74rem]">
                     <span className="text-[var(--text-soft)]">Create a free key, paste, and tap Test</span>
                     <a
                       href="https://aistudio.google.com/apikey"
@@ -1518,7 +1515,7 @@ export function ReferenceSheet({
                           enterKeyHint="done"
                           spellCheck={false}
                           aria-label="Gemini API key"
-                          className="min-h-[46px] w-full rounded-[10px] border border-white/[0.07] bg-white/[0.03] py-2 pl-3 pr-12 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)]/65 focus:border-[var(--accent)] focus:outline-none sm:text-[13px]"
+                          className="min-h-[46px] w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--panel-soft)] py-2 pl-3 pr-12 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)]/65 focus:border-[var(--accent)] sm:text-[13px]"
                         />
                         <button
                           type="button"
@@ -1595,7 +1592,7 @@ export function ReferenceSheet({
 
               {/* Calm Collapsed AI Usage Disclosure */}
               <details
-                className="group overflow-hidden rounded-[14px] border border-white/[0.07] bg-white/[0.03]"
+                className="group overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)]"
                 onToggle={(e) => {
                   if (e.currentTarget.open) fetchQuota();
                 }}
@@ -1604,7 +1601,7 @@ export function ReferenceSheet({
                   <span>AI Usage</span>
                   <ChevronDown className="h-4 w-4 text-[var(--muted)] transition-transform duration-200 group-open:rotate-180" />
                 </summary>
-                <div className="border-t border-white/[0.07] px-3.5 py-3.5">
+                <div className="border-t border-[var(--border)] px-3.5 py-3.5">
                   {quotaLoading ? (
                     <div className="flex items-center gap-2 py-2 text-[0.78rem] text-[var(--muted)]">
                       <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent)]" />
@@ -1631,7 +1628,7 @@ export function ReferenceSheet({
                       <p className="m-0 text-[0.72rem] leading-relaxed text-[var(--muted)]">
                         Requests run against your own Google AI Studio quota.
                       </p>
-                      <div className="divide-y divide-white/[0.06] rounded-[10px] bg-white/[0.035] px-3">
+                      <div className="divide-y divide-[var(--border)] rounded-[var(--radius-sm)] bg-[var(--panel-soft)] px-3">
                         <div className="flex items-center justify-between py-2">
                           <span className="text-[var(--muted)]">AI tutor turns today</span>
                           <span className="font-medium tabular-nums text-[var(--text)]">
@@ -1669,12 +1666,12 @@ export function ReferenceSheet({
 
               {/* Calm Collapsed Advanced Nateq Import Bridge */}
               {hasNateqSync && (
-              <details className="group overflow-hidden rounded-[14px] border border-white/[0.07] bg-white/[0.03]">
+              <details className="group overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)]">
                 <summary className="flex min-h-[50px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 text-[0.84rem] font-medium text-[var(--text)] [&::-webkit-details-marker]:hidden">
                   <span>Import from Nateq</span>
                   <ChevronDown className="h-4 w-4 text-[var(--muted)] transition-transform duration-200 group-open:rotate-180" />
                 </summary>
-                <div className="border-t border-white/[0.07] px-3.5 py-3.5">
+                <div className="border-t border-[var(--border)] px-3.5 py-3.5">
                   <p className="m-0 mb-2.5 text-[0.74rem] leading-relaxed text-[var(--muted)]">
                     Paste Nateq JSON to import Shami progress, or export yours back.
                   </p>
@@ -1688,7 +1685,7 @@ export function ReferenceSheet({
                     autoCapitalize="none"
                     autoCorrect="off"
                     spellCheck={false}
-                    className="mb-2.5 min-h-[92px] w-full rounded-[10px] border border-white/[0.07] bg-white/[0.03] p-3 text-[16px] leading-snug text-[var(--text)] placeholder:text-[var(--faint)]/65 focus:border-[var(--accent)] focus:outline-none sm:text-[13px]"
+                    className="mb-2.5 min-h-[92px] w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--panel-soft)] p-3 text-[16px] leading-snug text-[var(--text)] placeholder:text-[var(--faint)]/65 focus:border-[var(--accent)] sm:text-[13px]"
                   />
                   <div className="flex gap-2">
                     <button
@@ -1760,7 +1757,7 @@ export function ReferenceSheet({
                         autoComplete="nickname"
                         inputMode="text"
                         enterKeyHint="done"
-                        className="min-h-[44px] min-w-0 flex-1 rounded-[10px] border border-white/[0.07] bg-white/[0.03] px-3 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)]/65 focus:border-[var(--accent)] focus:outline-none sm:text-[13px]"
+                        className="min-h-[44px] min-w-0 flex-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--panel-soft)] px-3 text-[16px] text-[var(--text)] placeholder:text-[var(--faint)]/65 focus:border-[var(--accent)] sm:text-[13px]"
                       />
                       <button
                         type="submit"
