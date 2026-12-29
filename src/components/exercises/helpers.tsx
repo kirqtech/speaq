@@ -113,8 +113,9 @@ export const CLITIC_ROLE_LABELS: Record<CliticSlotRole, string> = {
 
 export function cleanTileDisplay(raw: string, isMorph: boolean): string {
   if (!isMorph) return raw;
-  // Strip leading/trailing hyphen spoilers so morpheme chips don't give away slot order
-  return raw.replace(/^-+|-+$/g, "").trim() || raw;
+  // Strip leading/trailing hyphen spoilers and Arabic kashida/tatweel joiners
+  // so morpheme chips don't give away slot order.
+  return raw.replace(/\u0640+/g, "").replace(/^-+|-+$/g, "").trim() || raw;
 }
 
 export function isTypingKind(item: ExerciseItem): boolean {
@@ -174,24 +175,41 @@ export function resolveCliticExpectedTexts(item: ExerciseItem): string[] {
 export function maskClozeVoweled(item: ExerciseItem): string | null {
   if (!item.promptArabicFull) return null;
   if (!item.sentenceParts?.blank) return null;
-  const blankPlain = item.sentenceParts.blank.replace(/[\u064B-\u065F\u0670\u0640]/g, "").trim();
-  if (!blankPlain) return null;
+  const stripForMatch = (s: string) =>
+    s.replace(/[\u064B-\u065F\u0670\u0640،؛؟,.!?()«»"':—–]/g, "").trim();
+  const blankWords = item.sentenceParts.blank
+    .trim()
+    .split(/\s+/)
+    .map(stripForMatch)
+    .filter(Boolean);
+  if (blankWords.length === 0) return null;
   if (item.promptArabicFull.includes(item.sentenceParts.blank)) {
     return item.promptArabicFull.replace(item.sentenceParts.blank, "___");
   }
-  // Strip diacritics per token to locate and mask the blank without leaking the answer
-  const tokens = item.promptArabicFull.split(/(\s+)/);
-  let masked = false;
-  const out = tokens.map((tok) => {
-    if (masked || !tok.trim()) return tok;
-    const tokPlain = tok.replace(/[\u064B-\u065F\u0670\u0640،؛؟,.!?()«»"':—–]/g, "");
-    if (tokPlain === blankPlain) {
-      masked = true;
-      return "___";
+  // Strip diacritics per token to locate and mask single- or multi-word blanks without leaking the answer
+  const parts = item.promptArabicFull.split(/(\s+)/);
+  const wordPartIndices: number[] = [];
+  const wordPartPlains: string[] = [];
+  for (let i = 0; i < parts.length; i += 1) {
+    if (!parts[i]!.trim()) continue;
+    wordPartIndices.push(i);
+    wordPartPlains.push(stripForMatch(parts[i]!));
+  }
+  for (let i = 0; i <= wordPartPlains.length - blankWords.length; i += 1) {
+    let matches = true;
+    for (let j = 0; j < blankWords.length; j += 1) {
+      if (wordPartPlains[i + j] !== blankWords[j]) {
+        matches = false;
+        break;
+      }
     }
-    return tok;
-  });
-  return masked ? out.join("") : null;
+    if (matches) {
+      const startPart = wordPartIndices[i]!;
+      const endPart = wordPartIndices[i + blankWords.length - 1]!;
+      return [...parts.slice(0, startPart), "___", ...parts.slice(endPart + 1)].join("");
+    }
+  }
+  return null;
 }
 
 import {
