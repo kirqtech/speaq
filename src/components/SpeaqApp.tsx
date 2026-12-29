@@ -154,6 +154,9 @@ const NAV_ITEMS: Array<{
 
 export function SpeaqApp() {
   const [authChecked, setAuthChecked] = useState(false);
+  const [authProbeOffline, setAuthProbeOffline] = useState(false);
+  const [retryingAuth, setRetryingAuth] = useState(false);
+  const [swUpdateAvailable, setSwUpdateAvailable] = useState(false);
   const [user, setUser] = useState<AuthUserDTO | null>(null);
   const [prefs, setPrefs] = useState<UserPrefsDTO>(DEFAULT_PREFS);
   const [prefsSynced, setPrefsSynced] = useState(false);
@@ -357,6 +360,13 @@ export function SpeaqApp() {
     return () => window.removeEventListener(TTS_FALLBACK_EVENT, onFallback);
   }, [showToast]);
 
+  // Surface a calm reload affordance when a newer service worker takes control
+  useEffect(() => {
+    const onSwUpdated = () => setSwUpdateAvailable(true);
+    window.addEventListener("speaq:sw-updated", onSwUpdated);
+    return () => window.removeEventListener("speaq:sw-updated", onSwUpdated);
+  }, []);
+
   // Global keyboard shortcuts (Alt+D, Ctrl+K, F1, ?)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -447,10 +457,17 @@ export function SpeaqApp() {
     }
   }, [showToast]);
 
-  useEffect(() => {
-    fetch("/api/auth/me")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
+  const probeSession = useCallback(async () => {
+    setRetryingAuth(true);
+    try {
+      const res = await fetch("/api/auth/me");
+      if (res.status === 503) {
+        setAuthProbeOffline(true);
+        return;
+      }
+      setAuthProbeOffline(false);
+      if (res.ok) {
+        const d = await res.json();
         if (d?.user) {
           setUser(d.user);
           if (d.prefs) {
@@ -459,12 +476,27 @@ export function SpeaqApp() {
           }
           void loadCurriculum(d.prefs?.activeDialect);
         }
-      })
-      .catch(() => {
-        // Leave user signed out when session probe fails
-      })
-      .finally(() => setAuthChecked(true));
+      }
+    } catch {
+      setAuthProbeOffline(true);
+    } finally {
+      setRetryingAuth(false);
+      setAuthChecked(true);
+    }
   }, [loadCurriculum]);
+
+  useEffect(() => {
+    void probeSession();
+  }, [probeSession]);
+
+  useEffect(() => {
+    if (!authProbeOffline) return;
+    const onOnline = () => {
+      void probeSession();
+    };
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [authProbeOffline, probeSession]);
 
   const updatePrefs = async (patch: Partial<UserPrefsDTO>) => {
     const previousPatch: Partial<UserPrefsDTO> = {};
@@ -621,6 +653,45 @@ export function SpeaqApp() {
     );
   }
 
+  if (!user && authProbeOffline) {
+    return (
+      <div className="app-shell flex min-h-[100dvh] items-center justify-center py-8">
+        <div className="surface-card mx-auto flex w-full max-w-[24rem] flex-col items-center gap-3 p-6 text-center">
+          <img
+            src="/icons/favicon.svg"
+            alt=""
+            width={36}
+            height={36}
+            className="h-9 w-9 rounded-[10px]"
+          />
+          <h1 className="font-display-serif m-0 text-[1.35rem] font-medium text-[var(--text)]">
+            You&apos;re offline
+          </h1>
+          <p className="m-0 text-[0.86rem] leading-relaxed text-[var(--muted)]">
+            Reconnect to sync your progress and load your next session.
+          </p>
+          <div className="mt-1 flex w-full flex-col gap-2">
+            <button
+              type="button"
+              disabled={retryingAuth}
+              onClick={() => void probeSession()}
+              className="button button--primary min-h-[44px] w-full"
+            >
+              {retryingAuth ? <Loader2 className="h-4 w-4 animate-spin" /> : "Retry connection"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAuthProbeOffline(false)}
+              className="button button--ghost min-h-[44px] w-full"
+            >
+              Go to sign in
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!user) {
     return (
       <AuthGate
@@ -663,7 +734,7 @@ export function SpeaqApp() {
             setActiveScenarioId(null);
             navigateTab("today");
           }}
-          className="brand min-h-[40px] min-w-0 shrink-0 border-0 bg-transparent p-0 text-left"
+          className="brand min-h-[44px] min-w-0 shrink-0 border-0 bg-transparent p-0 text-left"
           aria-label="Speaq home"
         >
           <img
@@ -718,7 +789,7 @@ export function SpeaqApp() {
           <button
             type="button"
             onClick={() => setDialectModalOpen(true)}
-            className="glass-pill min-h-[38px] gap-1.5 px-2.5 min-[375px]:min-h-[40px] min-[375px]:gap-[0.46rem] min-[375px]:px-3"
+            className="glass-pill min-h-[44px] gap-1.5 px-2.5 sm:min-h-[40px] min-[375px]:gap-[0.46rem] min-[375px]:px-3"
             title={hasMultipleLanguages ? "Switch language (Alt+D)" : "Switch dialect (Alt+D)"}
           >
             <span
@@ -735,7 +806,7 @@ export function SpeaqApp() {
               count={summary?.todayCards ?? 0}
               goal={summary?.todayGoal ?? prefs.dailyGoalCards}
               size={20}
-              className="h-9 w-9 min-[375px]:h-10 min-[375px]:w-10"
+              className="h-11 w-11 sm:h-10 sm:w-10"
               onClick={() => navigateTab("progress")}
             />
           </span>
@@ -783,7 +854,7 @@ export function SpeaqApp() {
               setSheetSection(undefined);
               setSheetOpen(true);
             }}
-            className="icon-button h-9 w-9 shrink-0 min-[375px]:h-10 min-[375px]:w-10"
+            className="icon-button h-11 w-11 shrink-0 sm:h-10 sm:w-10"
             title="Settings"
             aria-label="Settings"
           >
@@ -1002,19 +1073,45 @@ export function SpeaqApp() {
         onClose={() => setInspectWord(null)}
       />
 
+      {/* Service Worker update toast (calm, non-disruptive) */}
+      {swUpdateAvailable && !toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="animate-fade-up fixed bottom-[calc(5.2rem+env(safe-area-inset-bottom,0px))] left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-2xl border border-[var(--accent-line)] bg-[var(--panel-raised)] py-1.5 pl-4 pr-1.5 text-[12.5px] font-medium text-[var(--text)] shadow-2xl md:bottom-6"
+        >
+          <span className="leading-snug">Update ready</span>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="inline-flex min-h-[44px] shrink-0 touch-manipulation items-center rounded-xl bg-[var(--accent-soft)] px-3 text-[12px] font-semibold text-[var(--accent-strong)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--ink-on-accent)]"
+          >
+            Reload
+          </button>
+          <button
+            type="button"
+            onClick={() => setSwUpdateAvailable(false)}
+            aria-label="Dismiss update notice"
+            className="inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-full text-[var(--muted)] transition-colors hover:bg-[var(--panel-soft)] hover:text-[var(--text)]"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Toast */}
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className="animate-fade-up fixed bottom-[calc(5.2rem+env(safe-area-inset-bottom,0px))] left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2.5 rounded-2xl border border-[var(--accent-line)] bg-[var(--panel-raised)] py-2 pl-4 pr-2 text-[12.5px] font-medium text-[var(--text)] shadow-2xl md:bottom-6"
+          className="animate-fade-up fixed bottom-[calc(5.2rem+env(safe-area-inset-bottom,0px))] left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-2xl border border-[var(--accent-line)] bg-[var(--panel-raised)] py-1.5 pl-4 pr-1.5 text-[12.5px] font-medium text-[var(--text)] shadow-2xl md:bottom-6"
         >
           <span className="leading-snug">{toast}</span>
           <button
             type="button"
             onClick={dismissToast}
             aria-label="Dismiss notification"
-            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--muted)] transition-colors hover:bg-[var(--panel-soft)] hover:text-[var(--text)]"
+            className="inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-full text-[var(--muted)] transition-colors hover:bg-[var(--panel-soft)] hover:text-[var(--text)]"
           >
             <X className="h-3.5 w-3.5" />
           </button>

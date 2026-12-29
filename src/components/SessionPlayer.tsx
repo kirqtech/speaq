@@ -1517,7 +1517,7 @@ export function SessionPlayer({
       </div>
 
       {/* Sleek mobile-docked bottom answer sheet / thumb-zone action dock */}
-      <div className="thumb-dock pb-[max(0.65rem,env(safe-area-inset-bottom,0px))] sm:pb-0">
+      <div className="thumb-dock">
         <div className="mx-auto flex w-full max-w-[44rem] items-center justify-end gap-2.5">
           {current.kind === "teach_card" ? (
             <div className="flex w-full flex-col-reverse items-center gap-1.5 sm:flex-row sm:justify-center sm:gap-5">

@@ -68,8 +68,10 @@ describe("public/sw.js", () => {
     const { sandbox } = loadSwSandbox();
     const run = (expr: string) => vm.runInContext(expr, sandbox);
 
-    expect(run("SHELL_CACHE")).toBe("speaq-shell-v4");
+    expect(run("SHELL_CACHE")).toBe("speaq-shell-v5");
     expect(run("TTS_CACHE")).toBe("speaq-tts-v1");
+    expect(run("PRECACHE_URLS")).toContain("/icons/apple-touch-icon-180.png");
+    expect(run("PRECACHE_URLS")).toContain("/icons/maskable-512.png");
     expect(run("buildTtsCacheUrl({ dialectId: 'shami', textArabic: 'مرحبا' })")).toContain("shami%7CKore%7C");
     expect(run("buildTtsCacheUrl({ dialectId: 'algerian', textArabic: 'سلام' })")).toContain("algerian%7CPuck%7C");
     expect(run("buildTtsCacheUrl({ dialectId: 'german', textArabic: 'Hallo' })")).toContain("german%7CCharon%7C");
@@ -150,5 +152,17 @@ describe("public/sw.js", () => {
     });
     await respondedWith!;
     expect(putUrls).toEqual([]);
+  });
+
+  it("handles SKIP_WAITING message cleanly", () => {
+    const { sandbox, listeners } = loadSwSandbox();
+    let skipped = false;
+    sandbox.self.skipWaiting = () => {
+      skipped = true;
+    };
+    const msgHandler = listeners.get("message");
+    expect(msgHandler).toBeDefined();
+    msgHandler!({ data: { type: "SKIP_WAITING" } });
+    expect(skipped).toBe(true);
   });
 });

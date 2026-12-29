@@ -1,4 +1,4 @@
-const SHELL_CACHE = "speaq-shell-v4";
+const SHELL_CACHE = "speaq-shell-v5";
 const TTS_CACHE = "speaq-tts-v1";
 const MAX_TTS_ENTRIES = 250;
 const MAX_SHELL_ENTRIES = 120;
@@ -8,8 +8,10 @@ const PRECACHE_URLS = [
   "/",
   "/manifest.webmanifest",
   "/icons/favicon.svg",
+  "/icons/apple-touch-icon-180.png",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
+  "/icons/maskable-512.png",
 ];
 
 const DEFAULT_TTS_VOICE = {
@@ -171,8 +173,11 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("message", (event) => {
-  if (event.data && event.data.type === "CLEAR_TTS_CACHE") {
+  if (!event.data || typeof event.data !== "object") return;
+  if (event.data.type === "CLEAR_TTS_CACHE") {
     event.waitUntil(caches.delete(TTS_CACHE));
+  } else if (event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
   }
 });
 

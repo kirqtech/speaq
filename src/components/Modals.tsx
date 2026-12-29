@@ -1089,7 +1089,7 @@ export function ReferenceSheet({
         <div className="relative flex min-h-0 flex-1 flex-col">
         <div
           ref={scrollRef}
-          className="flex-1 overflow-y-auto px-5 py-5 pb-[max(2.75rem,env(safe-area-inset-bottom,0px))]"
+          className="flex-1 overflow-y-auto overscroll-contain px-5 py-5 pb-[calc(max(2.75rem,env(safe-area-inset-bottom,0px))+var(--kb-offset,0px))]"
         >
           {tab === "legend" ? (
             hasArabizi ? (

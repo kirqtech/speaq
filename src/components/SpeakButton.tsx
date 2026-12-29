@@ -449,7 +449,7 @@ export function SpeakButton({
         {status === "playing" && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 rounded-full border border-[var(--voice)] opacity-45 animate-ping"
+            className="pointer-events-none absolute inset-0 rounded-full border border-[var(--voice)] opacity-45 motion-safe:animate-ping"
           />
         )}
         <Icon className={`h-4 w-4 ${status === "loading" ? "animate-spin" : ""}`} />
@@ -475,7 +475,7 @@ export function SpeakButton({
         {status === "playing" && (
           <span
             aria-hidden="true"
-            className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-[var(--voice)] animate-pulse"
+            className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-[var(--voice)] motion-safe:animate-pulse"
           />
         )}
       </span>
