@@ -1,15 +1,18 @@
 import {
   boolean,
+  check,
   index,
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   real,
   text,
   timestamp,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 export type { LanguageId, TextDirection, TrackId } from "@/lib/languages/types";
 export type DialectId = "shami" | "algerian";
@@ -808,6 +811,50 @@ export const voiceSessions = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("voice_sessions_user_dialect_completed_idx").on(t.userId, t.dialectId, t.completedAt)]
+);
+
+// ---------------------------------------------------------------------------
+// Privacy-First Learner Profiles & Social Following (#60)
+// ---------------------------------------------------------------------------
+
+export const userProfiles = pgTable(
+  "user_profiles",
+  {
+    userId: uuid("user_id")
+      .primaryKey()
+      .references(() => users.id, { onDelete: "cascade" }),
+    handle: text("handle").unique(),
+    bio: text("bio"),
+    isPublic: boolean("is_public").notNull().default(false),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("user_profiles_public_handle_idx").on(t.isPublic, t.handle),
+    check(
+      "user_profiles_handle_format_chk",
+      sql`${t.handle} IS NULL OR ${t.handle} ~ '^[a-z0-9_]{3,24}$'`
+    ),
+    check("user_profiles_bio_length_chk", sql`${t.bio} IS NULL OR char_length(${t.bio}) <= 160`),
+  ]
+);
+
+export const userFollows = pgTable(
+  "user_follows",
+  {
+    followerId: uuid("follower_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    followingId: uuid("following_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.followerId, t.followingId] }),
+    index("user_follows_following_idx").on(t.followingId),
+    index("user_follows_follower_idx").on(t.followerId),
+    check("user_follows_no_self_follow_chk", sql`${t.followerId} <> ${t.followingId}`),
+  ]
 );
 
 // ---------------------------------------------------------------------------
