@@ -335,22 +335,27 @@ export function ChoiceAndListenViews({
               )}
             </div>
           )}
-          {/* Replayable sentence audio available before and after answering */}
-          {current.exampleAr && (
+          {/* Full sentence audio is gated post-answer so cloze never spoils the missing word */}
+          {((current.exampleAr && feedback) ||
+            (showTranslit && fadeClozeTr && !clozeTrPeeked && !feedback)) && (
             <div className="flex flex-wrap items-center justify-center gap-2">
-              <SpeakButton
-                text={current.exampleAr}
-                dialectId={dialectId}
-                label="Hear sentence"
-                className="min-h-[2.75rem] px-4 sm:min-h-[2.2rem]"
-              />
-              <SpeakButton
-                text={current.exampleAr}
-                dialectId={dialectId}
-                slow
-                variant="icon"
-                className="h-11 w-11 sm:h-8 sm:w-8"
-              />
+              {current.exampleAr && feedback && (
+                <>
+                  <SpeakButton
+                    text={current.exampleAr}
+                    dialectId={dialectId}
+                    label="Hear sentence"
+                    className="min-h-[2.75rem] px-4 sm:min-h-[2.2rem]"
+                  />
+                  <SpeakButton
+                    text={current.exampleAr}
+                    dialectId={dialectId}
+                    slow
+                    variant="icon"
+                    className="h-11 w-11 sm:h-8 sm:w-8"
+                  />
+                </>
+              )}
               {showTranslit && fadeClozeTr && !clozeTrPeeked && !feedback && (
                 <button
                   type="button"

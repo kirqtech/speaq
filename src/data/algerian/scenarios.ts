@@ -102,7 +102,7 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
         "Sorry, I wanted a nouss-nouss please.",
         [
           c("c1", "سْمَحْلِي، حَبِّيت نُصْ نُصْ تْعَيِّش.", "sma7li, 7abbit nouss nouss t3ayyech.", "Sorry, I wanted a nouss-nouss please.", true, "Smooth recovery with سْمَحْلِي + حَبِّيت نُصْ نُصْ!", "t3"),
-          c("c2", "صَافِي، خَلِّيهَا كَحْلَة بْلَا سُكَّر مَعَ كَاس مَا تْعَيِّش.", "safi, khalliha ka7la bla soukker ma3a kas ma t3ayyech.", "Okay, keep it black without sugar with a glass of water please.", false, "Totally natural too — both work cleanly in Algiers cafés!", "t3"),
+          c("c2", "صَافِي، خَلِّيهَا كَحْلَة تْعَيِّش.", "safi, khalliha ka7la t3ayyech.", "Okay, keep it black please.", false, "Totally natural too — both work cleanly in Algiers cafés!", "t3"),
         ],
         "Branch follow-up: confirm your coffee order."
       ),
@@ -731,7 +731,7 @@ export const ALGERIAN_SCENARIOS: ScenarioInsert[] = [
         "We'll go, the weather's warm.",
         [
           c("c1", "رَاح نَرُوحُو، الْحَال سْخُون.", "ra7 nrou7ou, l7al skhoun.", "We'll go, the weather's warm.", true, "Much better! Natural Algiers رَاح نَرُوحُو + الْحَال سْخُون.", "t3"),
-          c("c2", "الْحَال سْخُون فِي تِيبَازَا هَاد الْوِيكَاند؟", "l7al skhoun f tipaza had lwikand?", "Is it hot in Tipaza this weekend?", false, "Also clean Algiers Darja!", "t3"),
+          c("c2", "الْحَال سْخُون فِي تِيبَازَا؟", "l7al skhoun f tipaza?", "Is it hot in Tipaza?", false, "Also clean Algiers Darja!", "t3"),
         ],
         "Branch follow-up: rephrase in spoken Algiers Darja."
       ),

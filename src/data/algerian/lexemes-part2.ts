@@ -80,12 +80,12 @@ export const ALGERIAN_LEXEMES_PART2: RawLexeme[] = [
   {
     skill: "algerian-u07-s2", kind: "word", ar: "دِيرِيكْت", tr: ["direkt", "direct", "direkte"],
     en: "straight away / directly (Fr. direct)", de: "direkt / sofort", pos: "adv", tier: 2,
-    exAr: "كِي نَكْمَل نَرُوح دِيرِيكْت لَلدَّار.", exTr: "ki nkemmel nrou7 direkt l ddar.", exEn: "When I finish I go straight home."
+    exAr: "نَرُوح دِيرِيكْت لَلدَّار مْن الْخْدْمَة.", exTr: "nrou7 direkt l ddar men lkhedma.", exEn: "I go straight home from work."
   },
   {
     skill: "algerian-u07-s2", kind: "word", ar: "نُورْمَال", tr: ["normal", "nourmal", "nrml"],
     en: "normal / no big deal (Fr. normal)", de: "normal / passt schon", pos: "adj",
-    exAr: "مَا تْقَلَّقْش، كُلّ شِي نُورْمَال.", exTr: "ma t9elle9ch, koul chi normal.", exEn: "Don't worry, everything's totally fine."
+    exAr: "مَاكَايْنْش مُشْكِل، كُلّ شِي نُورْمَال.", exTr: "makaynch mouchkil, koul chi normal.", exEn: "No problem, everything's totally fine."
   },
   {
     skill: "algerian-u07-s2", kind: "word", ar: "بْرُوبْلَام", tr: ["problam", "problem", "broblam"],
@@ -100,7 +100,7 @@ export const ALGERIAN_LEXEMES_PART2: RawLexeme[] = [
   {
     skill: "algerian-u07-s2", kind: "word", ar: "كَلَاسْ", tr: ["klas", "classe", "classe!"],
     en: "classy / stylish (Fr. classe)", de: "schick / stilvoll", pos: "adj", tier: 2,
-    exAr: "الْحَفْلَة كَانَت كَلَاسْ بَزَّاف!", exTr: "l7afla kanet klas bezzaf!", exEn: "The party was super classy!"
+    exAr: "هَذِي الْقَهْوَة كَلَاسْ بَزَّاف!", exTr: "hadi l9ahwa klas bezzaf!", exEn: "This café is super classy!"
   },
   {
     skill: "algerian-u07-s2", kind: "word", ar: "السُّوبَارْمَارْشِي", tr: ["ssoupermarchi", "soupermarchi", "supermarchi"],
@@ -260,12 +260,12 @@ export const ALGERIAN_LEXEMES_PART2: RawLexeme[] = [
   {
     skill: "algerian-u08-s1", kind: "word", ar: "عْرَفْت", tr: ["3raft", "3reft", "araft"],
     en: "I found out / knew", de: "ich wusste / habe erfahren", pos: "verb", root: "ع-ر-ف", grammarTag: "past_core",
-    exAr: "عْرَفْت بِالِّي رَاك جَاي لَلدَّار!", exTr: "3raft belli rak jay l ddar!", exEn: "I found out that you're coming to the house!"
+    exAr: "عْرَفْت رَاك جَاي لَلدَّار الْيُوم!", exTr: "3raft rak jay l ddar lyoum!", exEn: "I found out you're coming home today!"
   },
   {
     skill: "algerian-u08-s1", kind: "word", ar: "خَلَّصْت", tr: ["khallest", "5allest", "khallast"],
     en: "I paid", de: "ich habe bezahlt", pos: "verb", root: "خ-ل-ص", grammarTag: "past_core",
-    exAr: "خَلَّصْت لَادِيسْيُون كَامَل.", exTr: "khallest ladisyoun kamel.", exEn: "I paid the whole bill."
+    exAr: "خَلَّصْت لَادِيسْيُون فِي الْقَهْوَة.", exTr: "khallest ladisyoun f l9ahwa.", exEn: "I paid the bill at the café."
   },
 
   // s2: Hollow & Defective Past (holds alg-v-kan!)
@@ -278,12 +278,12 @@ export const ALGERIAN_LEXEMES_PART2: RawLexeme[] = [
   {
     skill: "algerian-u08-s2", kind: "word", ar: "رُحْت", tr: ["rou7t", "ro7t", "rouht"],
     en: "I went", de: "ich bin gegangen", pos: "verb", root: "ر-و-ح", grammarTag: "past_hollow",
-    exAr: "رُحْت لَتِيبَازَا الْوِيكَاند الِّي فَات.", exTr: "rou7t l tipaza lweekend lli fat.", exEn: "I went to Tipaza last weekend."
+    exAr: "رُحْت لَلْبْحَر الْبَارَح الصَّبَاح.", exTr: "rou7t l lb7ar lbare7 sba7.", exEn: "I went to the beach yesterday morning."
   },
   {
     skill: "algerian-u08-s2", kind: "word", ar: "جِيت", tr: ["jit", "djit", "jiit"],
     en: "I came", de: "ich bin gekommen", pos: "verb", root: "ج-ي-أ", grammarTag: "past_hollow",
-    exAr: "جِيت بِالتْرَام خَاطَر السِّيرْكُولَاسْيُون.", exTr: "jit b ttram khater ssirkoulasyoun.", exEn: "I came by tram because of traffic."
+    exAr: "جِيت بِالتْرَام الصَّبَاح لَلْبِيرُو.", exTr: "jit b ttram sba7 l lbirou.", exEn: "I came by tram to the office this morning."
   },
   {
     skill: "algerian-u08-s2", kind: "word", ar: "قُلْت", tr: ["9oult", "goult", "qoult"],
@@ -313,7 +313,7 @@ export const ALGERIAN_LEXEMES_PART2: RawLexeme[] = [
   {
     skill: "algerian-u08-s2", kind: "word", ar: "قْرِيت", tr: ["9rit", "qrit", "grit"],
     en: "I studied / read", de: "ich habe studiert / gelesen", pos: "verb", root: "ق-ر-أ", grammarTag: "past_hollow",
-    exAr: "قْرِيت الْمِيسَاج تَاعَك الصَّبَاح.", exTr: "9rit lmisaj ta3ek sba7.", exEn: "I read your message this morning."
+    exAr: "قْرِيت دَرْسِي الصَّبَاح فِي الدَّار.", exTr: "9rit dersi sba7 f ddar.", exEn: "I studied my lesson this morning at home."
   },
   {
     skill: "algerian-u08-s2", kind: "word", ar: "شْرِيت", tr: ["chrit", "shrit", "chriit"],
@@ -397,7 +397,7 @@ export const ALGERIAN_LEXEMES_PART2: RawLexeme[] = [
   {
     skill: "algerian-u08-s4", kind: "word", ar: "تْعَشِّينَا", tr: ["t3achina", "ta3achina", "t3ashina"],
     en: "we had dinner", de: "wir haben zu Abend gegessen", pos: "verb", root: "ع-ش-ي",
-    exAr: "تْعَشِّينَا بَرَّا حْدَا الْبْحَر.", exTr: "t3achina barra 7da lb7ar.", exEn: "We had dinner out by the sea."
+    exAr: "تْعَشِّينَا فِي الدَّار حْدَا الْبْحَر.", exTr: "t3achina f ddar 7da lb7ar.", exEn: "We had dinner at home by the sea."
   },
   {
     skill: "algerian-u08-s4", kind: "word", ar: "سْهَرْنَا", tr: ["s-herna", "saherna", "s'herna"],
@@ -407,7 +407,7 @@ export const ALGERIAN_LEXEMES_PART2: RawLexeme[] = [
   {
     skill: "algerian-u08-s4", kind: "word", ar: "حْكِينَا", tr: ["7kina", "hkina", "7kinaa"],
     en: "we told stories / chatted", de: "wir haben erzählt / gequatscht", pos: "verb", root: "ح-ك-ي",
-    exAr: "حْكِينَا عْلَى السَّفَر تَاعْنَا كَامَل.", exTr: "7kina 3la ssafar ta3na kamel.", exEn: "We talked about our whole trip."
+    exAr: "حْكِينَا عْلَى السَّفَر تَاعْنَا الْبَارَح.", exTr: "7kina 3la ssafar ta3na lbare7.", exEn: "We talked about our trip yesterday."
   },
   {
     skill: "algerian-u08-s4", kind: "word", ar: "ضْحَكْنَا", tr: ["D7akna", "d7akna", "dahakna"],
@@ -499,7 +499,7 @@ export const ALGERIAN_LEXEMES_PART2: RawLexeme[] = [
   {
     skill: "algerian-u09-s2", kind: "word", ar: "شَايَف", tr: ["chayef", "shayef", "chayf"],
     en: "seeing / thinking (m.)", de: "sehend / meinend (ich find...)", pos: "adj", root: "ش-و-ف", grammarTag: "participle",
-    exAr: "أَنَا شَايَف بِالِّي هَذِي فِكْرَة مْلِيحَة.", exTr: "ana chayef belli hadi fikra mli7a.", exEn: "I think this is a good idea."
+    exAr: "أَنَا شَايَف هَذِي فِكْرَة مْلِيحَة.", exTr: "ana chayef hadi fikra mli7a.", exEn: "I think this is a good idea."
   },
   {
     skill: "algerian-u09-s2", kind: "word", ar: "حَابّ", tr: ["7abb", "habb", "7ab"],
@@ -537,7 +537,7 @@ export const ALGERIAN_LEXEMES_PART2: RawLexeme[] = [
   {
     skill: "algerian-u09-s3", kind: "word", ar: "فَرْحَان", tr: ["fer7an", "far7an", "ferhan"],
     en: "happy / glad (m.)", de: "froh / glücklich", pos: "adj", root: "ف-ر-ح", grammarTag: "state_an",
-    exAr: "رَانِي فَرْحَان بَزَّاف كِي شُفْتَك!", exTr: "rani fer7an bezzaf ki chouftek!", exEn: "I'm so happy to see you!"
+    exAr: "رَانِي فَرْحَان بَزَّاف الْيُوم فِي الدَّار!", exTr: "rani fer7an bezzaf lyoum f ddar!", exEn: "I'm so happy at home today!"
   },
   {
     skill: "algerian-u09-s3", kind: "word", ar: "زَعْفَان", tr: ["za3fan", "z3fan", "zaafan"],
@@ -722,7 +722,7 @@ export const ALGERIAN_LEXEMES_PART2: RawLexeme[] = [
   {
     skill: "algerian-u10-s2", kind: "word", ar: "غْيَام", tr: ["ghyam", "8yam", "ghiyam"],
     en: "clouds / cloudy", de: "Wolken / bewölkt", pos: "noun",
-    exAr: "الصَّبَاح كَان غْيَام بَصَّح دُرْك الشَّمْس.", exTr: "sba7 kan ghyam bassa7 dourk chchems.", exEn: "This morning it was cloudy, now it's sunny."
+    exAr: "الصَّبَاح كَان غْيَام وَدُرْك الشَّمْس.", exTr: "sba7 kan ghyam w dourk chchems.", exEn: "This morning it was cloudy and now it's sunny."
   },
   {
     skill: "algerian-u10-s2", kind: "word", ar: "الرَّطُوبَة", tr: ["rrTouba", "rtouba", "rratouba"],
@@ -737,7 +737,7 @@ export const ALGERIAN_LEXEMES_PART2: RawLexeme[] = [
   {
     skill: "algerian-u10-s2", kind: "word", ar: "الصِّيف", tr: ["SSif", "sif", "essif"],
     en: "summer", de: "Sommer", pos: "noun",
-    exAr: "نَحَبّ الصِّيف بَزَّاف خَاطَر الْبْحَر.", exTr: "n7ebb SSif bezzaf khater lb7ar.", exEn: "I love summer so much because of the beach."
+    exAr: "نَحَبّ الصِّيف بَزَّاف، كَايْن الْبْحَر!", exTr: "n7ebb SSif bezzaf, kayen lb7ar!", exEn: "I love summer so much, there's the beach!"
   },
   {
     skill: "algerian-u10-s2", kind: "word", ar: "بَرَّا", tr: ["barra", "bara", "berra"],
@@ -779,7 +779,7 @@ export const ALGERIAN_LEXEMES_PART2: RawLexeme[] = [
   {
     skill: "algerian-u10-s3", kind: "word", ar: "نْتَفَقُّو", tr: ["nettef9ou", "ntef9ou", "ntefqou"],
     en: "we agree / let's lock it in", de: "wir einigen uns / machen wir fest", pos: "verb", root: "و-ف-ق", grammarTag: "present_n_ou",
-    exAr: "نْتَفَقُّو عْلَى الْبْلَاصَة فِي وَاتْسَاب.", exTr: "nettef9ou 3la lblaSa f watsab.", exEn: "Let's agree on the spot on WhatsApp."
+    exAr: "نْتَفَقُّو عْلَى الْبْلَاصَة غُدْوَا الصَّبَاح.", exTr: "nettef9ou 3la lblaSa ghoudwa sba7.", exEn: "Let's agree on the spot tomorrow morning."
   },
   {
     skill: "algerian-u10-s3", kind: "word", ar: "تْوَاتِيك", tr: ["twatik", "twateek", "twatikk"],
@@ -876,7 +876,7 @@ export const ALGERIAN_LEXEMES_PART2: RawLexeme[] = [
   {
     skill: "algerian-u11-s1", kind: "word", ar: "كِي", tr: ["ki", "kii", "ky"],
     en: "when / as soon as / like", de: "wenn / sobald / als / wie", pos: "conj", grammarTag: "connector",
-    exAr: "كِي تَوَصَّل، عَيَّطْلِي بِالْخَف.", exTr: "ki twassel, 3ayyeTli belkhaf.", exEn: "When you arrive, call me quickly."
+    exAr: "كِي تْجِي لَلدَّار، خَبَّرْنِي بِالْخَف.", exTr: "ki tji l ddar, khabberni belkhaf.", exEn: "When you get home, let me know right away."
   },
   {
     skill: "algerian-u11-s1", kind: "word", ar: "بَاش", tr: ["bach", "bash", "bech"],
@@ -1008,7 +1008,7 @@ export const ALGERIAN_LEXEMES_PART2: RawLexeme[] = [
   {
     skill: "algerian-u11-s3", kind: "word", ar: "تَقْرِيبًا", tr: ["ta9riban", "taqriban", "tagriban"],
     en: "almost / approximately", de: "ungefähr / fast", pos: "adv",
-    exAr: "الْبْرُوقْرَام كَمَّل تَقْرِيبًا.", exTr: "lprogram kemmel ta9riban.", exEn: "The plan is almost finished."
+    exAr: "الْبْرُوقْرَام تَاعْنَا وَاجَد تَقْرِيبًا.", exTr: "lprogram ta3na wajed ta9riban.", exEn: "Our plan is almost ready."
   },
 
   // s4: Opinions & Comparisons

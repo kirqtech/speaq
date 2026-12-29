@@ -51,6 +51,41 @@ interface ContrastDTO {
   trapNote: string;
 }
 
+function hashStringToSeed(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i += 1) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/**
+ * Deterministically shuffles comprehension options per question ID so option
+ * positions are balanced without causing SSR/client hydration mismatches.
+ * Preserves each option's `originalIndex` for exact `correctIndex` grading.
+ */
+export function shufflePassageOptions(
+  question: Pick<PassageQuestion, "id" | "options">
+): Array<{ text: string; originalIndex: number }> {
+  const items = question.options.map((text, originalIndex) => ({ text, originalIndex }));
+  if (items.length <= 1) return items;
+  let state = hashStringToSeed(question.id);
+  const nextRand = () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  for (let i = items.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(nextRand() * (i + 1));
+    const tmp = items[i]!;
+    items[i] = items[j]!;
+    items[j] = tmp;
+  }
+  return items;
+}
+
 const HARAKAT_LABELS: Record<0 | 1 | 2, string> = {
   0: "Full",
   1: "Half",
@@ -467,9 +502,9 @@ export function LibraryView({
                     {qi + 1}. <BidiText text={q.promptEn} dir={textDir} />
                   </div>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {q.options.map((opt, oi) => {
-                      const picked = answers[q.id] === oi;
-                      const right = oi === q.correctIndex;
+                    {shufflePassageOptions(q).map(({ text: opt, originalIndex }) => {
+                      const picked = answers[q.id] === originalIndex;
+                      const right = originalIndex === q.correctIndex;
                       let cls =
                         "border-[var(--border)] bg-[var(--panel)] text-[var(--text-soft)] hover:border-[var(--border-hover)] hover:text-[var(--text)]";
                       if (submittedQuiz) {
@@ -485,10 +520,10 @@ export function LibraryView({
                       }
                       return (
                         <button
-                          key={oi}
+                          key={`${q.id}:${originalIndex}`}
                           type="button"
                           disabled={submittedQuiz}
-                          onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: oi }))}
+                          onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: originalIndex }))}
                           className={`min-h-[44px] rounded-[12px] border px-3.5 py-2.5 text-left text-[0.86rem] leading-snug transition-colors ${cls}`}
                         >
                           <BidiText text={opt} dir={textDir} />

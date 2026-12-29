@@ -16,17 +16,20 @@ import {
 } from "@/components/ui";
 import type { TrackId } from "@/lib/languages/types";
 import {
+  clearPendingScriptReset,
   createEmptyScriptProgress,
   createEmptyStorage,
   generateScriptDrills,
   getDecodeWordsForTrack,
   getEntriesByFamily,
   getFormExplorerEntries,
+  getPendingScriptResets,
   getScriptMasterySummary,
   getScriptProgress,
   getScriptTrainerPack,
   hasMeaningfulScriptProgress,
   loadScriptTrainerStorage,
+  markPendingScriptReset,
   markWordDecoded,
   mergeScriptTrainerStorage,
   parseScriptTrainerStorage,
@@ -330,15 +333,17 @@ function CaseItalicFormsExplorer({
 function DrillStage({
   pack,
   dialectId,
+  initialSeed,
   missedEntryIds,
   onRecordResult,
 }: {
   pack: ScriptTrainerPack;
   dialectId: TrackId;
+  initialSeed: number;
   missedEntryIds: string[];
   onRecordResult: (entryId: string, correct: boolean) => void;
 }) {
-  const [seed, setSeed] = useState(1);
+  const [seed, setSeed] = useState(() => Math.max(1, initialSeed));
   const [retryMode, setRetryMode] = useState(false);
   const [index, setIndex] = useState(0);
   const [chosen, setChosen] = useState<number | null>(null);
@@ -736,6 +741,8 @@ export function ScriptBootcampModal({
   const userChangedStageRef = useRef(false);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingPutRef = useRef<{ scriptKey: string; progress: ReturnType<typeof getScriptProgress> } | null>(null);
+  const mutationSeqRef = useRef(0);
+  const putAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     storageRef.current = storage;
@@ -750,19 +757,33 @@ export function ScriptBootcampModal({
     pendingPutRef.current = null;
     if (!pending || syncModeRef.current !== "synced") return;
 
+    const seq = mutationSeqRef.current;
+    const controller = keepalive ? null : new AbortController();
+    if (controller) {
+      putAbortRef.current?.abort();
+      putAbortRef.current = controller;
+    }
+
     void fetch(SYNC_ENDPOINT, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(pending),
       keepalive,
+      ...(controller ? { signal: controller.signal } : {}),
     })
       .then(async (res) => {
+        if (controller && putAbortRef.current === controller) {
+          putAbortRef.current = null;
+        }
+        // Drop stale responses that completed after a reset or newer mutation.
+        if (seq !== mutationSeqRef.current) return;
         if (res.status === 401) {
           syncModeRef.current = "guest";
           return;
         }
         if (!res.ok) return;
         const data: unknown = await res.json().catch(() => null);
+        if (seq !== mutationSeqRef.current) return;
         if (!data || typeof data !== "object") return;
         const remote = parseScriptTrainerStorage(JSON.stringify(data));
         const merged = mergeScriptTrainerStorage(storageRef.current, remote);
@@ -771,7 +792,10 @@ export function ScriptBootcampModal({
         setStorage(merged);
       })
       .catch(() => {
-        // Offline or transient network error: localStorage remains the source of truth.
+        if (controller && putAbortRef.current === controller) {
+          putAbortRef.current = null;
+        }
+        // Offline or aborted reset: localStorage remains the source of truth.
       });
   }, []);
 
@@ -822,8 +846,40 @@ export function ScriptBootcampModal({
         const remote = parseScriptTrainerStorage(rawText);
         syncModeRef.current = "synced";
 
+        // Replay any offline resets before merging so deleted server rows cannot resurrect.
+        const pendingResets = getPendingScriptResets();
+        const resetKeys = Object.keys(pendingResets);
+        const filteredRemote: ScriptTrainerStorage = {
+          version: 1,
+          scripts: { ...remote.scripts },
+        };
+        for (const rk of resetKeys) {
+          const resetAt = pendingResets[rk] ?? 0;
+          const remoteRec = filteredRemote.scripts[rk];
+          const remoteMs = remoteRec ? Date.parse(remoteRec.updatedAt) : 0;
+          if (!Number.isFinite(remoteMs) || remoteMs <= resetAt) {
+            delete filteredRemote.scripts[rk];
+          }
+          try {
+            const delRes = await fetch(`${SYNC_ENDPOINT}?scriptKey=${encodeURIComponent(rk)}`, {
+              method: "DELETE",
+            });
+            if (delRes.ok) {
+              clearPendingScriptReset(rk);
+              delete filteredRemote.scripts[rk];
+            } else if (delRes.status === 401) {
+              syncModeRef.current = "guest";
+              return;
+            }
+          } catch {
+            // Still offline: keep pending reset marker and suppress stale remote row.
+            delete filteredRemote.scripts[rk];
+          }
+        }
+        if (cancelled) return;
+
         const latestLocal = loadScriptTrainerStorage();
-        const merged = mergeScriptTrainerStorage(latestLocal, remote);
+        const merged = mergeScriptTrainerStorage(latestLocal, filteredRemote);
         storageRef.current = merged;
         saveScriptTrainerStorage(merged);
         setStorage(merged);
@@ -835,20 +891,24 @@ export function ScriptBootcampModal({
         // Seamless migration: push any local progress missing from the server.
         const toPush: ScriptTrainerStorage["scripts"] = {};
         for (const [k, localRec] of Object.entries(latestLocal.scripts)) {
+          if (k in pendingResets) continue;
           if (!hasMeaningfulScriptProgress(localRec)) continue;
-          const remoteRec = remote.scripts[k] ?? createEmptyScriptProgress();
+          const remoteRec = filteredRemote.scripts[k] ?? createEmptyScriptProgress();
           const mergedRec = merged.scripts[k] ?? localRec;
           if (!scriptProgressEquals(mergedRec, remoteRec)) {
             toPush[k] = mergedRec;
           }
         }
         if (Object.keys(toPush).length > 0) {
+          const pushSeq = mutationSeqRef.current;
           void fetch(SYNC_ENDPOINT, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ scripts: toPush }),
           }).catch(() => {
-            // Will retry on next open or edit.
+            if (pushSeq === mutationSeqRef.current) {
+              // Will retry on next open or edit.
+            }
           });
         }
       } catch {
@@ -913,26 +973,40 @@ export function ScriptBootcampModal({
 
   const handleReset = useCallback(() => {
     if (!pack) return;
+    mutationSeqRef.current += 1;
+    const resetSeq = mutationSeqRef.current;
+
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = null;
     }
     pendingPutRef.current = null;
+    if (putAbortRef.current) {
+      putAbortRef.current.abort();
+      putAbortRef.current = null;
+    }
 
     const next = resetScriptProgress(storageRef.current, pack.key);
     storageRef.current = next;
     setStorage(next);
     saveScriptTrainerStorage(next);
+    markPendingScriptReset(pack.key);
 
     if (syncModeRef.current === "synced") {
       void fetch(`${SYNC_ENDPOINT}?scriptKey=${encodeURIComponent(pack.key)}`, {
         method: "DELETE",
       })
         .then((res) => {
-          if (res.status === 401) syncModeRef.current = "guest";
+          if (res.status === 401) {
+            syncModeRef.current = "guest";
+            return;
+          }
+          if (res.ok && resetSeq === mutationSeqRef.current) {
+            clearPendingScriptReset(pack.key);
+          }
         })
         .catch(() => {
-          // Offline fallback: local progress is already cleared.
+          // Offline fallback: pending-reset marker ensures DELETE retries on next open.
         });
     }
   }, [pack]);
@@ -1189,8 +1263,10 @@ export function ScriptBootcampModal({
         {/* Stage 3: Drill */}
         {stage === "drill" ? (
           <DrillStage
+            key={`${pack.key}:${dialectId}`}
             pack={pack}
             dialectId={dialectId}
+            initialSeed={progress.drillAttempts + 1}
             missedEntryIds={progress.missedEntryIds}
             onRecordResult={handleRecordResult}
           />

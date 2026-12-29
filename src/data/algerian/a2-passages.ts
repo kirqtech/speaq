@@ -100,7 +100,7 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         "What did the narrator and his friends usually do every Saturday morning?",
         [
           "Work at the office together",
-          "Meet up in the morning to go to the sea",
+          "Head out to the sea",
           "Fix his brother's car",
           "Stay home baking bread",
         ],
@@ -113,7 +113,7 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         [
           "The café was closed for a holiday",
           "He lost his house keys on the taxi",
-          "Heavy rain suddenly started falling",
+          "Heavy rain started falling",
           "His sister refused to lend the car",
         ],
         2,
@@ -123,10 +123,10 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         "algerian-rp15-q3",
         "How did the story end in the end (فِي اللَّخَّر)?",
         [
-          "They laughed a lot at home over mint tea and warm bread",
-          "They argued and cancelled the friendship",
-          "They drove to the beach at midnight",
-          "They waited outside in the rain until sunset",
+          "They laughed over tea and bread at home",
+          "They argued and called off the friendship",
+          "They drove out to the beach at midnight",
+          "They waited outside in the rain till sunset",
         ],
         0,
         "When they reached home, the sister had made أَتَاي بْالنَّعْنَاع وَخُبْز سْخُون, and في اللَّخَّر they laughed so hard the day stayed on his mind."
@@ -241,10 +241,10 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         "algerian-rp16-q3",
         "Why did Meriem ask for the apartment number in line 8?",
         [
-          "Because she lost her phone earlier",
-          "Because Karim didn't pay the shop",
-          "Because she hadn't given the new number to the brother (مَا عْطِيتْلُوش)",
-          "Because she wanted to leave the bread in the street",
+          "Because she had lost her phone earlier",
+          "Because Karim didn't pay the shopkeeper",
+          "She hadn't given his brother the number",
+          "Because she left the bread in the street",
         ],
         2,
         "She says مَا عْطِيتْلُوش رَقْم الدَّار الْجْدِيد ('I didn't give him the new apartment number') and asks for it with أَعْطِيهَالِي."
@@ -329,10 +329,10 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         "algerian-rp17-q1",
         "Why can't Riad make dinner tonight?",
         [
-          "He is sick with the flu",
-          "He has to finish work and must not leave it for next week",
-          "He forgot Yasmine's address",
-          "His car is out of fuel",
+          "He is sick with the flu today",
+          "He has urgent work to finish",
+          "He forgot Yasmine's new address",
+          "His car is completely out of fuel",
         ],
         1,
         "Riad explains خَصْنِي نْكَمَّل الْخَدْمَة، وَمَا لَازَمْش نْخَلِّيهَا ('I need to finish work, and I must not leave it')."
@@ -355,7 +355,7 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         [
           "A strict command",
           "A question about the clock",
-          "A wish or regret ('if only!')",
+          "A wish or regret",
           "A refusal to bring bread",
         ],
         2,
@@ -433,7 +433,7 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         "According to the voice note, how do housing size and cost compare?",
         [
           "Bab El Oued is more expensive and bigger",
-          "Hydra is more expensive and has bigger apartments",
+          "Hydra is pricier with bigger flats",
           "Both neighborhoods have identical rent and size",
           "Hydra is cheaper with smaller old buildings",
         ],
@@ -446,7 +446,7 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         [
           "He agrees completely and moves to Hydra",
           "He says Bab El Oued has no cafés at night",
-          "He disagrees (مَا عَنْدَكْش الْحَقّ) and says the noise at night is equal (قَدّ قَدّ)",
+          "He says both are equally noisy at night",
           "He claims nobody lives in Bab El Oued anymore",
         ],
         2,
@@ -456,7 +456,7 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         "algerian-rp18-q3",
         "Who does the speaker say should pick Bab El Oued?",
         [
-          "Whoever loves the sea (اللِّي يْحَبّ الْبْحَر)",
+          "Whoever loves the sea",
           "Whoever wants the biggest office",
           "Whoever hates neighborhood cafés",
           "Whoever enjoys morning traffic jams",
@@ -551,9 +551,9 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         "Why couldn't Nadia send the digital file (الفِيشْيِي) right away?",
         [
           "She deleted the whole folder by mistake",
-          "Her phone died (طَفَا) and she is charging it (نْشَارْجِي)",
+          "Her phone died and is charging now",
           "The boss cancelled the project yesterday",
-          "She forgot her laptop at home in Bab El Oued",
+          "She forgot her laptop back in Bab El Oued",
         ],
         1,
         "Line 2: التِّلِيفُون طَفَا، رَانِي نْشَارْجِي دُرْك بَاش نْبَعْثْلَك الفِيشْيِي ('my phone died, I'm charging it now to send you the file')."
@@ -562,10 +562,10 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         "algerian-rp19-q2",
         "What does Tarek offer to do if Nadia can't sort things out (إِلَى مَا رِيقْلِيتِيش)?",
         [
-          "Buy a new laptop downtown",
-          "Send the secretary home early",
-          "Cancel the appointment (نْأَنُولِي) and sort the file tomorrow",
-          "Switch companies (لَابْوَاط)",
+          "Buy a new laptop downtown today",
+          "Send the secretary back home early",
+          "Cancel the meetup and finish tomorrow",
+          "Switch companies as soon as possible",
         ],
         2,
         "Line 5 shows both loan verbs in action: نْأَنُولِي الرُّونْدِيفُو وْنْرِيقْلِي الدُّوسْيِي غُدْوَا."
@@ -574,10 +574,10 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         "algerian-rp19-q3",
         "How does line 9 shift register when quoting the older boss (الشِّيخ الْحَاجّ)?",
         [
-          "Uses respectful titles (الشِّيخ الْحَاجّ) and classic Arabic وَسْط لَبْلَاد alongside الصُّونْتَر",
-          "Switches completely to formal MSA",
-          "Uses heavy youth street teasing like بْرَبَّك and خَرْط",
-          "Stops using Arabic entirely",
+          "Pairs respectful titles with classic Arabic phrasing",
+          "Switches completely into formal written MSA",
+          "Uses heavy youth street teasing like بْرَبَّك",
+          "Stops using Arabic words altogether",
         ],
         0,
         "Notice the natural Algiers register switch: Tarek says فِي الصُّونْتَر to his peer Nadia, then quotes the elder with الشِّيخ الْحَاجّ and وَسْط لَبْلَاد."
@@ -668,8 +668,8 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         "algerian-rp20-q1",
         "Why did Hicham stand in line (وَقَفْت فِي لَاشَان) at the baladiya?",
         [
-          "To pay his pharmacy prescription",
-          "To get his birth certificate (شَهَادَة الْمِيلَاد)",
+          "To pay his pharmacy prescription bill",
+          "To get his birth certificate",
           "To open a postal bank account",
           "To complain about his noisy neighbor",
         ],
@@ -682,7 +682,7 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         [
           "Missing keys and a broken front door",
           "A bad landlord and missing rent contract",
-          "A leaking kitchen faucet (الرُّوبِينِي) and electricity cut off in the bedroom",
+          "A leaking faucet and power outage",
           "No water bill and a broken elevator",
         ],
         2,
@@ -692,10 +692,10 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         "algerian-rp20-q3",
         "How does the landlord respond at the end?",
         [
-          "He says he will call the plumber and electrician right now to fix everything",
+          "He'll call the plumber and electrician now",
           "He tells Hicham to pay for repairs out of his own rent",
           "He asks Hicham to wait until next month",
-          "He refuses to answer the phone",
+          "He refuses to answer the phone again",
         ],
         0,
         "Line 10: أَنَا مُول الدَّار نْعَيَّطْلْهُم دُرْك بَاش يْصَلْحُو كُلّ شِي ('I'll call them right now to fix everything')."
@@ -772,7 +772,7 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         "Why does the narrator say حَشَاك in the very first line?",
         [
           "To apologize for arriving two hours late",
-          "To politely cushion mentioning his shoes (الصَّبَّاط)",
+          "To politely mention his shoes",
           "To ask Karim's mom for more mint tea",
           "To joke that Karim is exaggerating",
         ],
@@ -783,10 +783,10 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         "algerian-rp21-q2",
         "What blessing does the narrator give Karim's dad when he sees him working?",
         [
-          "اللَّه يْعَاوْنَك ('may God give you strength')",
+          "اللَّه يْعَاوْنَك",
           "بْرَبَّك ('seriously?')",
-          "هَذَا قَاع خَرْط ('that's all nonsense')",
-          "سَهْرَة مْلِيحَة ('lovely evening')",
+          "هَذَا قَاع خَرْط ('nonsense')",
+          "سَهْرَة مْلِيحَة ('nice evening')",
         ],
         0,
         "Line 3: كِي شُفْت بَابَاه يَخْدَم قُلْتْلُو: اللَّه يْعَاوْنَك! — the go-to Algerian greeting for anyone working."
@@ -797,8 +797,8 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         [
           "He gets angry and walks out of the house",
           "He insists he was telling the exact truth",
-          "He laughs it off saying رَانِي نَتْمَسْخَر بَرْك ('I'm just joking') and مَا تَزْعَفْش مَنِّي ('don't be upset with me')",
-          "He pours out the mint tea",
+          "He laughs it off as just joking",
+          "He pours out the fresh mint tea",
         ],
         2,
         "Line 8 shows classic banter repair: رَانِي نَتْمَسْخَر بَرْك، مَا تَزْعَفْش مَنِّي!"
@@ -889,8 +889,8 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         "algerian-rp22-q1",
         "What does Karim say he'll send right after checking in with لَابَاس الْحَمْدُ لِلَّه?",
         [
-          "A photocopy of his lease",
-          "A voice note (فُوكَال) because he's stuck in traffic",
+          "A photocopy of his new lease",
+          "A voice note from traffic",
           "A cancellation message for next week",
           "An invoice for the café",
         ],
@@ -901,7 +901,7 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         "algerian-rp22-q2",
         "How does Sara politely push back against Anis's café idea in line 5?",
         [
-          "She says كْلَامَك مَعْقُول بْصَحّ فِيهَا نَظَر and weighs both sides (مِن نَاحِيَة ... وَمِن جِيهَة أُخْرَى)",
+          "She politely weighs both sides",
           "She calls him wrong aggressively",
           "She leaves the group chat immediately",
           "She tells him never to drink mint tea again",
@@ -915,7 +915,7 @@ export const ALGERIAN_A2_PASSAGES: PassageInsert[] = [
         [
           "They postpone the meetup until Saturday",
           "They decide to meet downtown instead of Bab El Oued",
-          "They wrap up cleanly (بَاش نْكَمَّلُو / وَفَاتَت الْحْكَايَة / هَذَا كُلّ مَا كَايْن), Karim arrives in ten minutes, and he signs off with تْهَلَّا فِي رُوحَك",
+          "They wrap up and Karim arrives in 10 min",
           "They cancel because nobody brought money",
         ],
         2,

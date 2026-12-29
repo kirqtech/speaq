@@ -185,4 +185,52 @@ describe("morphology-aware i+1 matcher", () => {
     expect(matchKnownToken("رحتوش", lexicon, { dialect: "shami" }).matched).toBe(false);
     expect(matchKnownToken("دارو", lexicon, { dialect: "shami" }).matched).toBe(false);
   });
+
+  it("matches closed-class 2-letter stems with enclitics, aliases, duals, and verb stems", () => {
+    const extLex = buildKnownLexicon([
+      { arabicPlain: "حق" },
+      { arabicPlain: "خو" },
+      { arabicPlain: "يد" },
+      { arabicPlain: "قل" },
+      { arabicPlain: "مع" },
+      { arabicPlain: "اللي" },
+      { arabicPlain: "هاد" },
+      { arabicPlain: "مرة" },
+      { arabicPlain: "عطي" },
+      { arabicPlain: "عوض" },
+      { arabicPlain: "فرح" },
+    ]);
+
+    // Closed-class 2-letter stems with 1-letter enclitics
+    expect(matchKnownToken("حقك", extLex).matched).toBe(true);
+    expect(matchKnownToken("وخوك", extLex).matched).toBe(true);
+    expect(matchKnownToken("لخوك", extLex).matched).toBe(true);
+    expect(matchKnownToken("بيدي", extLex).matched).toBe(true);
+    expect(matchKnownToken("بيدك", extLex).matched).toBe(true);
+    expect(matchKnownToken("قلو", extLex).matched).toBe(true);
+
+    // Preposition clitics & aliases
+    expect(matchKnownToken("بيك", extLex).matched).toBe(true);
+    expect(matchKnownToken("لي", extLex).matched).toBe(true);
+    expect(matchKnownToken("الي", extLex).matched).toBe(true);
+    expect(matchKnownToken("بهاذ", extLex).matched).toBe(true);
+    expect(matchKnownToken("معا", extLex).matched).toBe(true);
+    expect(matchKnownToken("معايا", extLex).matched).toBe(true);
+
+    // Feminine dual -تين -> -ة
+    expect(matchKnownToken("مرتين", extLex).matched).toBe(true);
+
+    // Conj + dative chains and conservative verb prefixes/suffixes
+    expect(matchKnownToken("وعطيهاله", extLex).matched).toBe(true);
+    expect(matchKnownToken("ونعوضهالك", extLex).matched).toBe(true);
+    expect(matchKnownToken("يفرحو", extLex).matched).toBe(true);
+
+    // Must still reject unknown stems
+    const bareLex = buildKnownLexicon([{ arabicPlain: "قهوة" }]);
+    expect(matchKnownToken("حقك", bareLex).matched).toBe(false);
+    expect(matchKnownToken("مرتين", bareLex).matched).toBe(false);
+    expect(matchKnownToken("يفرحو", bareLex).matched).toBe(false);
+    expect(matchKnownToken("بهاذ", bareLex).matched).toBe(false);
+    expect(matchKnownToken("الي", bareLex).matched).toBe(false);
+  });
 });

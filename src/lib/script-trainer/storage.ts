@@ -5,6 +5,7 @@ import type {
 } from "./types";
 
 export const SCRIPT_TRAINER_STORAGE_KEY = "speaq:script-trainer:v1";
+export const SCRIPT_TRAINER_PENDING_RESET_KEY = "speaq:script-trainer:pending-reset:v1";
 
 const VALID_STAGES = new Set<ScriptStageId>(["learn", "forms", "drill", "decode"]);
 
@@ -110,6 +111,70 @@ export function saveScriptTrainerStorage(storage: ScriptTrainerStorage): boolean
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Clears all local Script Trainer progress and pending-reset markers.
+ * Call on sign-out or account switch to prevent cross-account localStorage leaks.
+ */
+export function clearScriptTrainerStorage(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(SCRIPT_TRAINER_STORAGE_KEY);
+    window.localStorage.removeItem(SCRIPT_TRAINER_PENDING_RESET_KEY);
+  } catch {
+    // Ignore storage access errors (private browsing / quota).
+  }
+}
+
+/**
+ * Returns script keys whose server DELETE reset has not yet succeeded, mapped
+ * to the epoch-ms timestamp when the local reset happened.
+ */
+export function getPendingScriptResets(): Record<string, number> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(SCRIPT_TRAINER_PENDING_RESET_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const out: Record<string, number> = {};
+    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+      if (k.trim().length > 0 && typeof v === "number" && Number.isFinite(v) && v > 0) {
+        out[k] = v;
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function markPendingScriptReset(scriptKey: string, atMs = Date.now()): void {
+  if (typeof window === "undefined") return;
+  try {
+    const current = getPendingScriptResets();
+    current[scriptKey] = atMs;
+    window.localStorage.setItem(SCRIPT_TRAINER_PENDING_RESET_KEY, JSON.stringify(current));
+  } catch {
+    // Ignore storage access errors.
+  }
+}
+
+export function clearPendingScriptReset(scriptKey: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    const current = getPendingScriptResets();
+    if (!(scriptKey in current)) return;
+    delete current[scriptKey];
+    if (Object.keys(current).length === 0) {
+      window.localStorage.removeItem(SCRIPT_TRAINER_PENDING_RESET_KEY);
+    } else {
+      window.localStorage.setItem(SCRIPT_TRAINER_PENDING_RESET_KEY, JSON.stringify(current));
+    }
+  } catch {
+    // Ignore storage access errors.
   }
 }
 
