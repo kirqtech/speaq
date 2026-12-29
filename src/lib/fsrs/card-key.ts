@@ -429,3 +429,69 @@ export function resolveCardRef(params: {
     message: `Item "${trimmedId}" is not backed by a lexeme or known non-lexeme drill kind.`,
   };
 }
+
+export interface DrillResultPayloadItem {
+  cardKind: "drill" | "pattern" | "scenario";
+  cardSubtype: string;
+  cardKey: string;
+  refId: string;
+  exerciseKind: string;
+  fsrsSkill: "recognition" | "production" | "reading_plain" | "listening";
+  hintLevelUsed?: number;
+  responseMs?: number;
+  wasCorrect: boolean;
+}
+
+/**
+ * Builds a canonical `drillResults[]` payload item for `POST /api/session/complete`
+ * from a non-lexeme exercise or standalone scenario. Returns `null` for lexeme-only
+ * exercise kinds or unsafe ref IDs.
+ */
+export function buildDrillResultPayload(params: {
+  exerciseKind: string;
+  refId: string | null | undefined;
+  fsrsSkill?: "recognition" | "production" | "reading_plain" | "listening";
+  hintLevelUsed?: number;
+  responseMs?: number;
+  wasCorrect: boolean;
+  cardKind?: "drill" | "pattern" | "scenario";
+  cardSubtype?: string;
+}): DrillResultPayloadItem | null {
+  const inferred = params.cardKind
+    ? {
+        cardKind: params.cardKind,
+        subtype: (params.cardSubtype ?? params.exerciseKind).trim().toLowerCase(),
+      }
+    : inferNonLexemeDescriptor(params.exerciseKind);
+  if (!inferred) return null;
+
+  const trimmedRef = typeof params.refId === "string" ? params.refId.trim() : "";
+  if (!isSafeRefId(trimmedRef) || !isSafeSubtype(inferred.subtype)) return null;
+
+  const cardKey = formatCardKey({
+    cardKind: inferred.cardKind,
+    subtype: inferred.subtype,
+    refId: trimmedRef,
+  });
+
+  const clampedHint =
+    typeof params.hintLevelUsed === "number" && Number.isFinite(params.hintLevelUsed)
+      ? Math.max(0, Math.min(3, Math.round(params.hintLevelUsed)))
+      : undefined;
+  const clampedMs =
+    typeof params.responseMs === "number" && Number.isFinite(params.responseMs)
+      ? Math.max(0, Math.min(300000, Math.round(params.responseMs)))
+      : undefined;
+
+  return {
+    cardKind: inferred.cardKind,
+    cardSubtype: inferred.subtype,
+    cardKey,
+    refId: trimmedRef,
+    exerciseKind: params.exerciseKind,
+    fsrsSkill: params.fsrsSkill ?? "production",
+    ...(clampedHint !== undefined ? { hintLevelUsed: clampedHint } : {}),
+    ...(clampedMs !== undefined ? { responseMs: clampedMs } : {}),
+    wasCorrect: params.wasCorrect,
+  };
+}
