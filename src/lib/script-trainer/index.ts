@@ -40,4 +40,5 @@ export function getScriptTrainerPackForTrack(
 export * from "./types";
 export * from "./engine";
 export * from "./storage";
+export * from "./sync";
 export { ARABIC_SCRIPT_PACK, CYRILLIC_SCRIPT_PACK };

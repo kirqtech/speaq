@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Eye, RotateCcw, Sparkles } from "lucide-react";
 import { BidiText } from "@/components/BidiText";
 import { SpeakButton } from "@/components/SpeakButton";
@@ -16,6 +16,7 @@ import {
 } from "@/components/ui";
 import type { TrackId } from "@/lib/languages/types";
 import {
+  createEmptyScriptProgress,
   createEmptyStorage,
   generateScriptDrills,
   getDecodeWordsForTrack,
@@ -24,11 +25,15 @@ import {
   getScriptMasterySummary,
   getScriptProgress,
   getScriptTrainerPack,
+  hasMeaningfulScriptProgress,
   loadScriptTrainerStorage,
   markWordDecoded,
+  mergeScriptTrainerStorage,
+  parseScriptTrainerStorage,
   recordDrillResult,
   resetScriptProgress,
   saveScriptTrainerStorage,
+  scriptProgressEquals,
   setLastStage,
   toggleEntrySeen,
   type ScriptDecodeWord,
@@ -711,6 +716,9 @@ function DecodeStage({
   );
 }
 
+const SYNC_ENDPOINT = "/api/script-trainer/progress";
+const SYNC_DEBOUNCE_MS = 600;
+
 export function ScriptBootcampModal({
   open,
   onClose,
@@ -722,58 +730,212 @@ export function ScriptBootcampModal({
   const [stage, setStage] = useState<ScriptStageId>("learn");
   const [familyId, setFamilyId] = useState<string>("");
 
+  // "unknown" until initial GET resolves; "synced" for signed-in users; "guest" offline or 401.
+  const syncModeRef = useRef<"unknown" | "synced" | "guest">("unknown");
+  const storageRef = useRef<ScriptTrainerStorage>(storage);
+  const userChangedStageRef = useRef(false);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingPutRef = useRef<{ scriptKey: string; progress: ReturnType<typeof getScriptProgress> } | null>(null);
+
+  useEffect(() => {
+    storageRef.current = storage;
+  }, [storage]);
+
+  const flushPendingPut = useCallback((keepalive = false) => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    const pending = pendingPutRef.current;
+    pendingPutRef.current = null;
+    if (!pending || syncModeRef.current !== "synced") return;
+
+    void fetch(SYNC_ENDPOINT, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(pending),
+      keepalive,
+    })
+      .then(async (res) => {
+        if (res.status === 401) {
+          syncModeRef.current = "guest";
+          return;
+        }
+        if (!res.ok) return;
+        const data: unknown = await res.json().catch(() => null);
+        if (!data || typeof data !== "object") return;
+        const remote = parseScriptTrainerStorage(JSON.stringify(data));
+        const merged = mergeScriptTrainerStorage(storageRef.current, remote);
+        storageRef.current = merged;
+        saveScriptTrainerStorage(merged);
+        setStorage(merged);
+      })
+      .catch(() => {
+        // Offline or transient network error: localStorage remains the source of truth.
+      });
+  }, []);
+
+  const schedulePut = useCallback(
+    (key: string, nextStorage: ScriptTrainerStorage) => {
+      if (syncModeRef.current !== "synced") return;
+      pendingPutRef.current = {
+        scriptKey: key,
+        progress: getScriptProgress(nextStorage, key),
+      };
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+      debounceTimerRef.current = setTimeout(() => {
+        flushPendingPut(false);
+      }, SYNC_DEBOUNCE_MS);
+    },
+    [flushPendingPut]
+  );
+
   useEffect(() => {
     if (!open || !pack) return;
+    userChangedStageRef.current = false;
+    syncModeRef.current = "unknown";
+
     const loaded = loadScriptTrainerStorage();
+    storageRef.current = loaded;
     setStorage(loaded);
     const prog = getScriptProgress(loaded, pack.key);
     setStage(prog.lastStage);
     setFamilyId(pack.families[0]?.id ?? "");
-  }, [open, pack]);
 
-  const persist = useCallback((next: ScriptTrainerStorage) => {
-    setStorage(next);
-    saveScriptTrainerStorage(next);
-  }, []);
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch(SYNC_ENDPOINT, { cache: "no-store" });
+        if (cancelled) return;
+        if (res.status === 401) {
+          syncModeRef.current = "guest";
+          return;
+        }
+        if (!res.ok) {
+          syncModeRef.current = "guest";
+          return;
+        }
+        const rawText = await res.text();
+        if (cancelled) return;
+        const remote = parseScriptTrainerStorage(rawText);
+        syncModeRef.current = "synced";
+
+        const latestLocal = loadScriptTrainerStorage();
+        const merged = mergeScriptTrainerStorage(latestLocal, remote);
+        storageRef.current = merged;
+        saveScriptTrainerStorage(merged);
+        setStorage(merged);
+
+        if (!userChangedStageRef.current) {
+          setStage(getScriptProgress(merged, pack.key).lastStage);
+        }
+
+        // Seamless migration: push any local progress missing from the server.
+        const toPush: ScriptTrainerStorage["scripts"] = {};
+        for (const [k, localRec] of Object.entries(latestLocal.scripts)) {
+          if (!hasMeaningfulScriptProgress(localRec)) continue;
+          const remoteRec = remote.scripts[k] ?? createEmptyScriptProgress();
+          const mergedRec = merged.scripts[k] ?? localRec;
+          if (!scriptProgressEquals(mergedRec, remoteRec)) {
+            toPush[k] = mergedRec;
+          }
+        }
+        if (Object.keys(toPush).length > 0) {
+          void fetch(SYNC_ENDPOINT, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ scripts: toPush }),
+          }).catch(() => {
+            // Will retry on next open or edit.
+          });
+        }
+      } catch {
+        if (!cancelled) {
+          syncModeRef.current = "guest";
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      flushPendingPut(true);
+    };
+  }, [open, pack, flushPendingPut]);
+
+  const persist = useCallback(
+    (next: ScriptTrainerStorage) => {
+      storageRef.current = next;
+      setStorage(next);
+      saveScriptTrainerStorage(next);
+      if (pack) {
+        schedulePut(pack.key, next);
+      }
+    },
+    [pack, schedulePut]
+  );
 
   const handleStageChange = useCallback(
     (nextStage: ScriptStageId) => {
+      userChangedStageRef.current = true;
       setStage(nextStage);
       if (pack) {
-        persist(setLastStage(storage, pack.key, nextStage));
+        persist(setLastStage(storageRef.current, pack.key, nextStage));
       }
     },
-    [pack, storage, persist]
+    [pack, persist]
   );
 
   const handleToggleSeen = useCallback(
     (entryId: string) => {
       if (!pack) return;
-      persist(toggleEntrySeen(storage, pack.key, entryId));
+      persist(toggleEntrySeen(storageRef.current, pack.key, entryId));
     },
-    [pack, storage, persist]
+    [pack, persist]
   );
 
   const handleRecordResult = useCallback(
     (entryId: string, correct: boolean) => {
       if (!pack) return;
-      persist(recordDrillResult(storage, pack.key, entryId, correct));
+      persist(recordDrillResult(storageRef.current, pack.key, entryId, correct));
     },
-    [pack, storage, persist]
+    [pack, persist]
   );
 
   const handleMarkDecoded = useCallback(
     (wordId: string) => {
       if (!pack) return;
-      persist(markWordDecoded(storage, pack.key, wordId));
+      persist(markWordDecoded(storageRef.current, pack.key, wordId));
     },
-    [pack, storage, persist]
+    [pack, persist]
   );
 
   const handleReset = useCallback(() => {
     if (!pack) return;
-    persist(resetScriptProgress(storage, pack.key));
-  }, [pack, storage, persist]);
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    pendingPutRef.current = null;
+
+    const next = resetScriptProgress(storageRef.current, pack.key);
+    storageRef.current = next;
+    setStorage(next);
+    saveScriptTrainerStorage(next);
+
+    if (syncModeRef.current === "synced") {
+      void fetch(`${SYNC_ENDPOINT}?scriptKey=${encodeURIComponent(pack.key)}`, {
+        method: "DELETE",
+      })
+        .then((res) => {
+          if (res.status === 401) syncModeRef.current = "guest";
+        })
+        .catch(() => {
+          // Offline fallback: local progress is already cleared.
+        });
+    }
+  }, [pack]);
 
   if (!pack) return null;
 
