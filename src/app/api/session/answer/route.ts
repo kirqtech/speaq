@@ -23,14 +23,15 @@ import {
 import { computeLexemeReinforcement } from "@/lib/engine/adaptive-policy";
 import { resolveGeminiKey } from "@/lib/ai/byok";
 import { evaluateFreeTranslation, judgeAnswerWithDecisionModel } from "@/lib/ai/gemini";
-import { todayIsoDate } from "@/lib/ai/models";
+import { resolveRequestIsoDate } from "@/lib/date";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { buildMorphologyExercise } from "@/lib/engine/exercise-generator";
 import { gradeDeterministicAnswer } from "@/lib/engine/grading";
 import type { MorphologyRow } from "@/lib/engine/types";
 
 const answerSchema = z.object({
   dialectId: trackIdSchema,
-  lexemeId: z.string(),
+  lexemeId: z.string().min(1).max(141),
   /** Optional polymorphic card metadata for non-lexeme drills, patterns, and scenarios. */
   cardKind: fsrsCardKindSchema.optional(),
   cardSubtype: z.string().min(1).max(40).optional(),
@@ -57,19 +58,19 @@ const answerSchema = z.object({
     "register_swap",
   ]),
   skill: z.enum(["recognition", "production", "reading_plain", "listening"]),
-  userInput: z.string(),
+  userInput: z.string().max(2000),
   selectedOptionCorrect: z.boolean().optional(),
-  selectedTrapReason: z.string().optional(),
-  expectedArabic: z.string(),
-  expectedPlain: z.string(),
-  expectedTranslit: z.array(z.string()),
-  expectedEn: z.string(),
-  expectedTileOrder: z.array(z.string()).optional(),
+  selectedTrapReason: z.string().max(1000).optional(),
+  expectedArabic: z.string().max(2000),
+  expectedPlain: z.string().max(2000),
+  expectedTranslit: z.array(z.string().max(500)).max(20),
+  expectedEn: z.string().max(1000),
+  expectedTileOrder: z.array(z.string().max(200)).max(40).optional(),
   usedHint: z.boolean().default(false),
   hintLevelUsed: z.number().int().min(0).max(3).optional(),
   responseMs: z.number().int().min(0).max(300000).default(4000),
   allowAiJudge: z.boolean().default(false),
-  errorTagTarget: z.string().nullable().optional(),
+  errorTagTarget: z.string().max(60).nullable().optional(),
   stageNumber: z.number().int().min(1).max(6).optional(),
   alreadyKnown: z.boolean().optional(),
   sessionId: z.string().uuid().nullable().optional(),
@@ -86,7 +87,20 @@ export async function POST(req: Request) {
     const user = await getSessionUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const body = await req.json();
+    const rl = checkRateLimit(`session:answer:${user.id}`, { max: 120, windowMs: 60_000 });
+    if (!rl.ok) {
+      return NextResponse.json(
+        { error: "Too many answers submitted. Please wait a moment." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+    }
     const parsed = answerSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "Invalid answer submission." }, { status: 400 });
@@ -511,17 +525,13 @@ export async function POST(req: Request) {
       } else if (!isTeachIntro) {
         const hintLevelUsed = effectiveHintLevel;
 
-        const priorLogsWhere = isLexemeCard
-          ? and(
-              eq(schema.reviewLogs.userId, user.id),
-              eq(schema.reviewLogs.dialectId, p.dialectId),
-              eq(schema.reviewLogs.lexemeId, cardRef.lexemeId!)
-            )
-          : and(
-              eq(schema.reviewLogs.userId, user.id),
-              eq(schema.reviewLogs.dialectId, p.dialectId),
-              eq(schema.reviewLogs.cardKey, cardCols.cardKey)
-            );
+        // Query by cardKey so both lexemes (backfilled in 0001_polymorphic_fsrs_cards.sql)
+        // and non-lexeme drills hit revlogs_user_dialect_card_key_idx directly.
+        const priorLogsWhere = and(
+          eq(schema.reviewLogs.userId, user.id),
+          eq(schema.reviewLogs.dialectId, p.dialectId),
+          eq(schema.reviewLogs.cardKey, cardCols.cardKey)
+        );
 
         const priorLogs = await db
           .select({
@@ -695,7 +705,7 @@ export async function POST(req: Request) {
         .values({
           userId: user.id,
           dialectId: p.dialectId,
-          date: todayIsoDate(),
+          date: resolveRequestIsoDate(req),
           cardsReviewed: isNewCard ? 0 : 1,
           newCardsLearned: isNewCard ? 1 : 0,
           minutesStudied: Math.min(2, p.responseMs / 60000),

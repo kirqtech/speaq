@@ -3,7 +3,7 @@ import { and, asc, desc, eq, lte, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
 import { getPackForTrack, resolveTrackId } from "@/lib/languages/registry";
-import { todayIsoDate } from "@/lib/ai/models";
+import { resolveRequestIsoDate } from "@/lib/date";
 import {
   computeUnitUnlockMap,
   getLexemeTrackStatus,
@@ -23,7 +23,7 @@ export async function GET(req: Request) {
 
     const db = getDb();
     const now = new Date();
-    const today = todayIsoDate();
+    const today = resolveRequestIsoDate(req, now);
 
     const [
       unitRows,
@@ -111,14 +111,19 @@ export async function GET(req: Request) {
         .select({ count: sql<number>`count(*)::int` })
         .from(schema.readingPassages)
         .where(eq(schema.readingPassages.dialectId, dialectId)),
+      // Include ALL due cards (lexeme + non-lexeme drill/pattern/scenario) to match
+      // stats/route.ts forecastRows semantics so Today's due badge never drops due drills.
       db
-        .select({ lexemeId: schema.userFsrsCards.lexemeId })
+        .select({
+          lexemeId: schema.userFsrsCards.lexemeId,
+          cardKind: schema.userFsrsCards.cardKind,
+          cardKey: schema.userFsrsCards.cardKey,
+        })
         .from(schema.userFsrsCards)
         .where(
           and(
             eq(schema.userFsrsCards.userId, user.id),
             eq(schema.userFsrsCards.dialectId, dialectId),
-            eq(schema.userFsrsCards.cardKind, "lexeme"),
             lte(schema.userFsrsCards.dueAt, now),
             sql`${schema.userFsrsCards.reps} >= 1`
           )
@@ -296,8 +301,18 @@ export async function GET(req: Request) {
     }));
 
     const dueLexemeCount = new Set(
-      dueRows.map((r) => r.lexemeId).filter((id): id is string => typeof id === "string")
+      dueRows
+        .filter((r) => r.cardKind === "lexeme")
+        .map((r) => r.lexemeId)
+        .filter((id): id is string => typeof id === "string")
     ).size;
+    const dueNonLexemeCount = new Set(
+      dueRows
+        .filter((r) => r.cardKind !== "lexeme")
+        .map((r) => r.cardKey ?? r.lexemeId)
+        .filter((id): id is string => typeof id === "string")
+    ).size;
+    const dueCount = dueLexemeCount + dueNonLexemeCount;
     const todayStats = dailyRows[0];
     const a1Tier1Total = a1Tier1Ids.size;
     const a1Readiness =
@@ -339,8 +354,9 @@ export async function GET(req: Request) {
         morphCount: morphCountRows[0]?.count ?? 0,
         passageCount: passageCountRows[0]?.count ?? 0,
         contrastCount: contrastCountRows[0]?.count ?? 0,
-        dueCount: dueLexemeCount,
+        dueCount,
         dueLexemeCount,
+        dueNonLexemeCount,
         dueCardCount: dueRows.length,
         recentMistakesCount: activeErrorRows.reduce((acc, e) => acc + e.totalMisses, 0),
         activeErrorTagsCount: activeErrorRows.length,

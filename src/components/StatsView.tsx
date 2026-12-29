@@ -10,6 +10,7 @@ import {
   Loader2,
   Mic,
 } from "lucide-react";
+import { withClientTzHeaders } from "@/lib/date";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 import { friendlyErrorTag, friendlyErrorTip } from "@/lib/copy";
@@ -903,7 +904,10 @@ export function StatsView({
     const controller = new AbortController();
     setLoading(true);
     setError(null);
-    fetch(`/api/stats?dialect=${dialectId}`, { signal: controller.signal })
+    fetch(`/api/stats?dialect=${dialectId}`, {
+      headers: withClientTzHeaders(),
+      signal: controller.signal,
+    })
       .then(async (r) => {
         const data = await r.json();
         if (!r.ok) {

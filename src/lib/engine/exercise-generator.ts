@@ -1,5 +1,6 @@
 import type { DialectId } from "@/db/schema";
 import { genericAllowedVerbTensesForUnit } from "@/lib/languages/defaults";
+import { formatDrillCardKey } from "@/lib/fsrs/card-key";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 import {
@@ -179,14 +180,46 @@ export function orderByTargetLengthProximity(
 }
 
 /**
+ * Authoritative slug-number -> pedagogical `unitNumber` map for flagship Arabic
+ * tracks (`algerian` and `shami`), where u13 (Numbers/Prices/Time) is placed at
+ * position 4 and u14 (Days/Months/Colors/Clothes) is placed at position 8.
+ */
+const ARABIC_SLUG_TO_UNIT_NUMBER: Record<number, number> = {
+  0: 0,
+  1: 1,
+  2: 2,
+  3: 3,
+  13: 4,
+  4: 5,
+  5: 6,
+  6: 7,
+  14: 8,
+  7: 9,
+  8: 10,
+  9: 11,
+  10: 12,
+  11: 13,
+  12: 14,
+  15: 15,
+};
+
+/**
  * Parses a numeric unit index from curriculum IDs such as `algerian-u01`,
- * `algerian-u01-s4`, or `shami-u09-s2`. Returns `null` if no unit token exists.
+ * `algerian-u01-s4`, `algerian-u13` (→ 4), or `shami-u09-s2` (→ 11).
+ * Returns `null` if no unit token exists. Prefer authoritative DB `unitNumber`
+ * whenever available.
  */
 export function resolveUnitNumberFromId(id?: string | null): number | null {
   if (!id) return null;
-  const match = /-u(\d{1,2})(?:-|$)/i.exec(id);
-  if (!match) return null;
-  const parsed = Number.parseInt(match[1]!, 10);
+  const match = /^(algerian|shami)-u(\d{1,2})(?:-|$)/i.exec(id);
+  if (match) {
+    const slugNum = Number.parseInt(match[2]!, 10);
+    if (!Number.isFinite(slugNum)) return null;
+    return ARABIC_SLUG_TO_UNIT_NUMBER[slugNum] ?? slugNum;
+  }
+  const generic = /-u(\d{1,2})(?:-|$)/i.exec(id);
+  if (!generic) return null;
+  const parsed = Number.parseInt(generic[1]!, 10);
   return Number.isFinite(parsed) ? parsed : null;
 }
 
@@ -1207,6 +1240,10 @@ export function buildVerbDrillExercise(params: {
       skill: "production",
       dialectId,
       lexemeId: verb.lexemeId ?? verb.id,
+      cardKind: "drill",
+      cardSubtype: "verb_drill",
+      cardKey: formatDrillCardKey("verb_drill", verb.id),
+      cardRefId: verb.id,
       promptBadge: `Type Verb · ${TENSE_LABELS[tense] ?? tense}`,
       promptQuestion: `Conjugate "${verb.meaningEn}" for ${pronounLabels[pronoun] ?? pronoun}`,
       promptArabic: verb.lemmaAr,
@@ -1270,6 +1307,10 @@ export function buildVerbDrillExercise(params: {
     skill: "production",
     dialectId,
     lexemeId: verb.lexemeId ?? verb.id,
+    cardKind: "drill",
+    cardSubtype: "verb_drill",
+    cardKey: formatDrillCardKey("verb_drill", verb.id),
+    cardRefId: verb.id,
     promptBadge: `Verb · ${TENSE_LABELS[tense] ?? tense}`,
     promptQuestion: `Pick "${verb.meaningEn}" for ${pronounLabels[pronoun] ?? pronoun}`,
     promptArabic: verb.lemmaAr,

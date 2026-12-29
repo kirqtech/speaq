@@ -2,6 +2,61 @@ const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MIN_TZ_OFFSET_MINUTES = -12 * 60;
 const MAX_TZ_OFFSET_MINUTES = 14 * 60;
 
+export const TZ_HEADER_NAME = "x-speaq-tz";
+
+/**
+ * Returns the browser's IANA timezone identifier (e.g. "Europe/Berlin"),
+ * or `null` during SSR / restricted environments.
+ */
+export function getClientTimeZone(): string | null {
+  if (typeof Intl === "undefined" || typeof Intl.DateTimeFormat !== "function") {
+    return null;
+  }
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return typeof tz === "string" && tz.trim().length > 0 ? tz.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Returns a `Headers` instance with `x-speaq-tz` attached when a client
+ * timezone is available, preserving any caller-supplied headers.
+ */
+export function withClientTzHeaders(init?: HeadersInit): Headers {
+  const headers = new Headers(init);
+  if (!headers.has(TZ_HEADER_NAME)) {
+    const tz = getClientTimeZone();
+    if (tz) headers.set(TZ_HEADER_NAME, tz);
+  }
+  return headers;
+}
+
+/**
+ * Reads timezone identifier/offset from `x-speaq-tz` header or `?tz=` / `?tzOffset=`
+ * query params. Returns `null` when absent.
+ */
+export function extractRequestTimeZone(req: Request): string | null {
+  const headerTz = req.headers.get(TZ_HEADER_NAME)?.trim();
+  if (headerTz) return headerTz;
+  try {
+    const { searchParams } = new URL(req.url);
+    const queryTz = (searchParams.get("tz") ?? searchParams.get("tzOffset"))?.trim();
+    return queryTz || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolves `YYYY-MM-DD` for an incoming Request using `x-speaq-tz` header or
+ * `?tz=`/`?tzOffset=` query params, defaulting safely to UTC.
+ */
+export function resolveRequestIsoDate(req: Request, date: Date = new Date()): string {
+  return resolveLocalIsoDate(date, extractRequestTimeZone(req));
+}
+
 /**
  * Formats `date` as `YYYY-MM-DD` in a caller-supplied timezone offset
  * (minutes east of UTC, matching ISO-8601 sign convention: e.g. `+120` for UTC+2,

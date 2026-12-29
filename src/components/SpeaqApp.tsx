@@ -13,6 +13,7 @@ import {
   User,
   X,
 } from "lucide-react";
+import { withClientTzHeaders } from "@/lib/date";
 import { getPackForTrack, getTrackMeta, listLanguages } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 import type { ExerciseItem } from "@/lib/engine/types";
@@ -99,6 +100,8 @@ interface ActiveSession {
   skillId?: string | null;
   unitId?: string | null;
   stageNumber?: number;
+  lessonUnitNumber?: number | null;
+  maxUnitNumber?: number;
   exercises: ExerciseItem[];
   grammarNote?: GrammarNoteDTO | null;
   waveInfo?: {
@@ -419,7 +422,10 @@ export function SpeaqApp() {
     setLoadingCurriculum(true);
     try {
       const qs = dialectOverride ? `?dialect=${dialectOverride}` : "";
-      const res = await fetch(`/api/curriculum${qs}`, { signal: controller.signal });
+      const res = await fetch(`/api/curriculum${qs}`, {
+        headers: withClientTzHeaders(),
+        signal: controller.signal,
+      });
       if (seq !== curriculumSeqRef.current) return;
       if (res.status === 401) {
         clearStoredByokKey();
@@ -590,7 +596,7 @@ export function SpeaqApp() {
     try {
       const res = await fetch("/api/session/start", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: withClientTzHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           ...params,
           dialectId: prefs.activeDialect,
@@ -888,6 +894,8 @@ export function SpeaqApp() {
               skillId={activeSession.skillId}
               unitId={activeSession.unitId}
               stageNumber={activeSession.stageNumber}
+              lessonUnitNumber={activeSession.lessonUnitNumber}
+              maxUnitNumber={activeSession.maxUnitNumber}
               exercises={activeSession.exercises}
               grammarNote={activeSession.grammarNote}
               waveInfo={activeSession.waveInfo}

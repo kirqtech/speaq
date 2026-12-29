@@ -221,6 +221,42 @@ export function isLeechCard(
 }
 
 /**
+ * Returns the set of lexeme IDs flagged as leeches from FSRS card snapshots and
+ * newest-first review logs. Used by `session/start` to prioritize repair drills.
+ */
+export function findLeechLexemeIds(
+  cards: Array<{ lexemeId: string | null; lapses: number }>,
+  logsByLex: Map<string, Array<{ wasCorrect: boolean }>>
+): Set<string> {
+  const leeches = new Set<string>();
+  for (const card of cards) {
+    if (!card.lexemeId || leeches.has(card.lexemeId)) continue;
+    if (isLeechCard(card, logsByLex.get(card.lexemeId))) {
+      leeches.add(card.lexemeId);
+    }
+  }
+  return leeches;
+}
+
+/**
+ * Moves leech cards to the front of an already-prioritized review queue while
+ * preserving relative ordering inside both partitions.
+ */
+export function prioritizeLeechCards<T extends { lexemeId: string }>(
+  cards: T[],
+  leechLexIds: Set<string>
+): T[] {
+  if (leechLexIds.size === 0) return cards;
+  const leeches: T[] = [];
+  const normal: T[] = [];
+  for (const card of cards) {
+    if (leechLexIds.has(card.lexemeId)) leeches.push(card);
+    else normal.push(card);
+  }
+  return [...leeches, ...normal];
+}
+
+/**
  * Orders due review cards by blending overdue age with fragility/hint-rate
  * so fragile words surface promptly while long-overdue solid words never
  * permanently starve behind recent fragile items.

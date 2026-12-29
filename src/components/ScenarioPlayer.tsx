@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import type { ScenarioTurn, ScenarioTurnChoice } from "@/db/schema";
 import { splitScriptSegments } from "@/lib/bidi";
+import { withClientTzHeaders } from "@/lib/date";
 import { shouldFadeTranslit } from "@/lib/engine/adaptive-policy";
 import { extractDialoguePreviewWords } from "@/lib/engine/exercise-generator";
 import { buildDrillResultPayload } from "@/lib/fsrs/card-key";
@@ -205,14 +206,14 @@ export function ScenarioPlayer({
       exerciseKind: "dialogue_sprint",
       refId: scenario.id,
       cardKind: "scenario",
-      cardSubtype: "scenario",
+      cardSubtype: "dialogue_sprint",
       fsrsSkill: "production",
       wasCorrect: passedScenario,
     });
 
     void fetch("/api/session/complete", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: withClientTzHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({
         dialectId,
         mode: "dialogue_sprint",

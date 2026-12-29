@@ -40,6 +40,11 @@ export interface ExerciseItem {
   skill: FSRSCardSkill;
   dialectId: TrackId;
   lexemeId: string;
+  /** Optional explicit polymorphic FSRS identity (used so verb_drill never splits from lexemeId). */
+  cardKind?: "lexeme" | "drill" | "pattern" | "scenario";
+  cardSubtype?: string;
+  cardKey?: string;
+  cardRefId?: string;
   promptBadge: string;
   promptQuestion: string;
   promptArabic?: string;
