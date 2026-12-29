@@ -422,15 +422,17 @@ export function TodayView({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-t border-[var(--border)] pt-3.5 text-[11.5px] tabular-nums text-[var(--muted)]">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-[var(--border)] pt-3.5 text-[11.5px] tabular-nums text-[var(--muted)]">
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                 {activeUnit && (
                   <button
                     type="button"
                     onClick={onOpenTabPath}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-white/[0.025] px-2.5 py-0.5 font-medium text-[var(--text-soft)] transition-colors hover:bg-white/[0.05]"
+                    className="group -my-2.5 inline-flex min-h-[44px] items-center bg-transparent p-0 focus-visible:outline-none"
                   >
-                    Unit {String(activeUnit.unitNumber).padStart(2, "0")} · {activeUnit.cefrBand}
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-white/[0.025] px-2.5 py-0.5 font-medium text-[var(--text-soft)] transition-colors group-hover:bg-white/[0.05] group-focus-visible:ring-2 group-focus-visible:ring-[var(--accent)]">
+                      Unit {String(activeUnit.unitNumber).padStart(2, "0")} · {activeUnit.cefrBand}
+                    </span>
                   </button>
                 )}
                 <span>
@@ -440,7 +442,7 @@ export function TodayView({
               <button
                 type="button"
                 onClick={onOpenTabProgress}
-                className="transition-colors hover:text-[var(--text-soft)]"
+                className="-my-3 inline-flex min-h-[44px] items-center bg-transparent p-0 transition-colors hover:text-[var(--text-soft)]"
               >
                 {summary.dueCount >= 5
                   ? `${milestone.level} readiness ${readinessPct}%`
