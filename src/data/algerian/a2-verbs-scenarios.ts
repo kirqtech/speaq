@@ -1406,7 +1406,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
       npc(
         "t1",
         "Sofiane",
-        "خُويَا رَانِي مَقْلَق! عَنْدَك الْمْفَاتَح تَاع الطُّومُوبِيل وَلَّا مَدِّيتْهُم لْخُوك؟",
+        "خُويَا رَانِي مَقْلَق! عَنْدَك الْمَفَاتِيح تَاع الطُّومُوبِيل وَلَّا مَدِّيتْهُم لْخُوك؟",
         "khouya rani me9le9! 3andek lmfate7 ta3 TToumoubil wella maddithoum l khouk?",
         "Bro I'm in a rush! Do you have the car keys or did you give them to your brother?"
       ),
@@ -1430,11 +1430,11 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
       ),
       user(
         "t4a",
-        "صَافِي، هَاك الْمْفَاتَح وَعْطِيهَالُه بْسُرْعَة قْبَل مَا يَخْرُج!",
+        "صَافِي، هَاك الْمَفَاتِيح وَعْطِيهَالُه بْسُرْعَة قْبَل مَا يَخْرُج!",
         "safi, hak lmfate7 w 3Tihalu b sour3a 9bel ma yakhrouj!",
         "Okay, here are the keys and give it to him quickly before he leaves!",
         [
-          c("c1", "صَافِي، هَاك الْمْفَاتَح وَعْطِيهَالُه بْسُرْعَة قْبَل مَا يَخْرُج!", "safi, hak lmfate7 w 3Tihalu b sour3a 9bel ma yakhrouj!", "Okay, here are the keys and give it to him quickly before he leaves!", true, "Gold-medal double clitic: عْطِي + هَا (bag, f.) + لُه (to him)!", "t5"),
+          c("c1", "صَافِي، هَاك الْمَفَاتِيح وَعْطِيهَالُه بْسُرْعَة قْبَل مَا يَخْرُج!", "safi, hak lmfate7 w 3Tihalu b sour3a 9bel ma yakhrouj!", "Okay, here are the keys and give it to him quickly before he leaves!", true, "Gold-medal double clitic: عْطِي + هَا (bag, f.) + لُه (to him)!", "t5"),
           c("c2", "عْطِي لُه الْكَابَا تَاعُو دُرْك، بَصَّح عْلَى بَالَك مَا تْعَطَّلْش عْلَى الدَّار.", "3Ti luh lkaba ta3ou dourk, bassa7 3la balek ma t3aTTelch 3la ddar.", "Give him his bag now, though watch out don't be late getting home.", false, "Works, though Algiers glues the pronouns together: عْطِيهَالُه.", "t5"),
         ]
       ),
@@ -1498,11 +1498,11 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
       ),
       user(
         "t8a",
-        "هَاهَا مْلِيح، وَكِي تْكَمَّل جِيبْهُمْلِي قْبَل الثَّمَانْيَة!",
+        "هَاهَا مْلِيح، وَكِي تْكَمَّل جِيبْهُمْلِي قْبَل التَّمْنْيَة!",
         "haha mli7, w ki tkemmel jibhoumli 9bel tthmenya!",
         "Haha good, and when you finish bring them to me before eight!",
         [
-          c("c1", "هَاهَا مْلِيح، وَكِي تْكَمَّل جِيبْهُمْلِي قْبَل الثَّمَانْيَة!", "haha mli7, w ki tkemmel jibhoumli 9bel tthmenya!", "Haha good, and when you finish bring them to me before eight!", true, "Double clitic nailed: جِيب + هُم + لِي!", "t9"),
+          c("c1", "هَاهَا مْلِيح، وَكِي تْكَمَّل جِيبْهُمْلِي قْبَل التَّمْنْيَة!", "haha mli7, w ki tkemmel jibhoumli 9bel tthmenya!", "Haha good, and when you finish bring them to me before eight!", true, "Double clitic nailed: جِيب + هُم + لِي!", "t9"),
           c("c2", "مَاكَايْنْش مُشْكِل، رَجَّعْهُمْلِي غُدْوَا الصَّبَاح بْكَرِي قْبَل الْخْدْمَة.", "makaynch mouchkil, rejja3houmli ghoudwa SSba7 bekri 9bel lkhedma.", "No problem, bring them back to me early tomorrow morning before work.", false, "Also killer double clitic: رَجَّعْهُمْلِي!", "t9"),
         ]
       ),
@@ -1838,7 +1838,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
       npc(
         "t9",
         "Mehdi",
-        "الْحَاصُول، نْزِيدُو نْخَمُّو وَالْجُمْعَة نْدُورُو ف الْقُبَّة وَنْشُوفُو دْيَار!",
+        "الْحَاصُول، نْزِيدُو نْخَمُّو وَالْجُمْعَة نْدُورُو فِي الْقُبَّة وَنْشُوفُو دْيَار!",
         "l7aSoul, nzidou nkhammou w ljem3a ndourou f l9oubba w nchoufou dyar!",
         "Anyway, let's think more and Friday we'll walk around Kouba and see flats!"
       ),
@@ -1874,7 +1874,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
       npc(
         "t1",
         "Technicien",
-        "السَّلَام خُويَا، مَرْحْبَا بِيك! وَاش الْمُشْكِل ف التِّلِيفُون تَاعَك؟",
+        "السَّلَام خُويَا، مَرْحْبَا بِيك! وَاش الْمُشْكِل فِي التِّلِيفُون تَاعَك؟",
         "ssalam khouya, mar7ba bik! wach lmouchkil f ttilifoun ta3ek?",
         "Peace brother, welcome! What's the issue with your phone?"
       ),
@@ -1977,7 +1977,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
       npc(
         "t7b",
         "Technicien",
-        "نْسَكْرُو عْلَى الثَّمَانْيَة — إِلَى صْرَا كَاش مُشْكِل أَرْوَاح الصَّبَاح!",
+        "نْسَكْرُو عْلَى التَّمْنْيَة — إِلَى صْرَا كَاش مُشْكِل أَرْوَاح الصَّبَاح!",
         "nsekrou 3la tthmenya — ila Sra kach mouchkil arwa7 SSba7!",
         "We close at eight — if any issue happens just swing by tomorrow morning!"
       ),
@@ -2116,7 +2116,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
       npc(
         "t7a",
         "Si Mourad",
-        "مَا تْخَمَّمْش وْلِيدِي، أَنَا نْخَلَّصُه دِيرِيكْت — الْحَاجَة لِّي ف الدَّار عَلِيَّا.",
+        "مَا تْخَمَّمْش وْلِيدِي، أَنَا نْخَلَّصُه دِيرِيكْت — الْحَاجَة اللِّي فِي الدَّار عَلِيَّا.",
         "ma tkhammemch wlidi, ana nkhallSou direkt — l7aja lli f ddar 3liya.",
         "Don't worry my son, I'll pay him directly — house repairs are on me."
       ),
@@ -2261,11 +2261,11 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
       ),
       user(
         "t6",
-        "رَبِّي يْخَلِّيك! نَسْمَع وَنْهْدَر مْعَا رِيَاض وَالْجْمَاعَة كُلّ يُوم.",
+        "رَبِّي يْخَلِّيك! نَسْمَع وَنْهْدَر مَعَ رِيَاض وَالْجْمَاعَة كُلّ يُوم.",
         "rabbi ykhallik! nesma3 w nehder m3a riyaD w ljma3a koul youm.",
         "God keep you! I listen and talk with Ryad and the crew every day.",
         [
-          c("c1", "رَبِّي يْخَلِّيك! نَسْمَع وَنْهْدَر مْعَا رِيَاض وَالْجْمَاعَة كُلّ يُوم.", "rabbi ykhallik! nesma3 w nehder m3a riyaD w ljma3a koul youm.", "God keep you! I listen and talk with Ryad and the crew every day.", true, "Humble, natural Algiers reply to مَا شَاءَ اللَّه!", "t7a"),
+          c("c1", "رَبِّي يْخَلِّيك! نَسْمَع وَنْهْدَر مَعَ رِيَاض وَالْجْمَاعَة كُلّ يُوم.", "rabbi ykhallik! nesma3 w nehder m3a riyaD w ljma3a koul youm.", "God keep you! I listen and talk with Ryad and the crew every day.", true, "Humble, natural Algiers reply to مَا شَاءَ اللَّه!", "t7a"),
           c("c2", "كُلّ يُوم نْرِيفِيزِي شْوِيَّة وَالْجَزَايْرِيِّين يْعَاوْنُونِي بَزَّاف!", "koul youm nrivizi chwiya w ljazayriyin y3awnouni bezzaf!", "Every day I revise a bit and Algerians help me a ton!", false, "Awesome combo: نْرِيفِيزِي + يْعَاوْنُونِي!", "t7b"),
         ]
       ),
@@ -2360,7 +2360,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
       npc(
         "t3a",
         "Nawel",
-        "بْرَافُو! وَوَاش هِيَّ أَكْبَر غَلْبَة صْرَاتْلَك هَاد الشَّهْر — مَثَلًا ف الدَّار وَلَّا مْعَا التِّلِيفُون؟",
+        "بْرَافُو! وَوَاش هِيَّ أَكْبَر غَلْبَة صْرَاتْلَك هَاد الشَّهْر — مَثَلًا فِي الدَّار وَلَّا مَعَ التِّلِيفُون؟",
         "bravou! w wach hiya akbar ghalba Sratlek had cchhar — mathalan f ddar wella m3a ttilifoun?",
         "Bravo! And what was the biggest headache you had this month — like with the flat or phone?"
       ),
@@ -2377,7 +2377,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
       npc(
         "t3b",
         "Nawel",
-        "وَكِي تْهْدَر بْالدَّارْجَة ف الْقَهْوَة وَلَّا مْعَا مُولْ الْحَانُوت، وَاش يْقُولُولَك؟",
+        "وَكِي تْهْدَر بْالدَّارْجَة فِي الْقَهْوَة وَلَّا مَعَ مُولْ الْحَانُوت، وَاش يْقُولُولَك؟",
         "w ki tehder b ddarja f l9ahwa wella m3a moul l7anout, wach y9ouloulek?",
         "And when you speak Darja at the café or with the corner-shop guy, what do they tell you?"
       ),
@@ -2428,7 +2428,7 @@ export const ALGERIAN_A2_SCENARIOS: ScenarioInsert[] = [
       npc(
         "t7a",
         "Nawel",
-        "وَلَّه كَلَامَك يْفَرَّح الْقَلْب! وَف الْوِيكَاند الْجَاي وَيْن رَاك نَاوِي تْسَافَر؟",
+        "وَلَّه كَلَامَك يْفَرَّح الْقَلْب! وَفِي الْوِيكَاند الْجَاي وَيْن رَاك نَاوِي تْسَافَر؟",
         "wellah klamak yferre7 l9alb! w f lweekend ljay win rak nawi tsafer?",
         "Honestly your words warm the heart! And next weekend where are you planning to travel?"
       ),
