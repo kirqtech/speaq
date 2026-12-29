@@ -858,6 +858,44 @@ export const userFollows = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Script Trainer Progress Sync
+// ---------------------------------------------------------------------------
+
+export const userScriptTrainerProgress = pgTable(
+  "user_script_trainer_progress",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    scriptKey: text("script_key").notNull(),
+    seenEntryIds: jsonb("seen_entry_ids").$type<string[]>().notNull().default([]),
+    masteredEntryIds: jsonb("mastered_entry_ids").$type<string[]>().notNull().default([]),
+    missedEntryIds: jsonb("missed_entry_ids").$type<string[]>().notNull().default([]),
+    decodedWordIds: jsonb("decoded_word_ids").$type<string[]>().notNull().default([]),
+    drillAttempts: integer("drill_attempts").notNull().default(0),
+    drillCorrect: integer("drill_correct").notNull().default(0),
+    lastStage: text("last_stage").notNull().default("learn"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.scriptKey] }),
+    index("user_script_trainer_progress_user_idx").on(t.userId),
+    check(
+      "user_script_trainer_progress_script_key_chk",
+      sql`${t.scriptKey} ~ '^[a-z0-9_-]{1,32}$'`
+    ),
+    check(
+      "user_script_trainer_progress_stage_chk",
+      sql`${t.lastStage} IN ('learn', 'forms', 'drill', 'decode')`
+    ),
+    check(
+      "user_script_trainer_progress_drill_counts_chk",
+      sql`${t.drillAttempts} >= 0 AND ${t.drillCorrect} >= 0 AND ${t.drillCorrect} <= ${t.drillAttempts}`
+    ),
+  ]
+);
+
+// ---------------------------------------------------------------------------
 // Nateq Sync Bridge Log
 // ---------------------------------------------------------------------------
 
