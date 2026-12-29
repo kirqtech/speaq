@@ -860,7 +860,9 @@ export function LibraryView({
                     <div className="flex items-center justify-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.1em] text-[var(--muted)]">
                       <span
                         className="h-2 w-2 rounded-full"
-                        style={{ background: dialectId === "shami" ? "var(--accent)" : "#1ea67a" }}
+                        style={{
+                          background: dialectId === "shami" ? "var(--accent)" : getTrackMeta("shami").accent,
+                        }}
                       />
                       Shami
                     </div>
@@ -873,7 +875,10 @@ export function LibraryView({
                     <div className="flex items-center justify-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.1em] text-[var(--muted)]">
                       <span
                         className="h-2 w-2 rounded-full"
-                        style={{ background: dialectId === "algerian" ? "var(--accent)" : "#df7d54" }}
+                        style={{
+                          background:
+                            dialectId === "algerian" ? "var(--accent)" : getTrackMeta("algerian").accent,
+                        }}
                       />
                       Darja
                     </div>
