@@ -1,10 +1,11 @@
 # Hosting, Self-Hosting & Multi-Tenant Setup
 
-Speaq runs cleanly in three modes:
+Speaq runs cleanly in two runtime modes (pure BYOK — the web server **never** reads `process.env.GEMINI_API_KEY`):
 
-1. **Hosted multi-tenant BYOK** — users bring their own free Google AI Studio key in **Settings → Gemini API Key** (encrypted at rest when `SPEAQ_KEY_ENCRYPTION_SECRET` is set, or browser-only otherwise). Their requests **never** consume or get blocked by another user's `ai_usage_log` counts.
-2. **Single-key self-host** — you set `GEMINI_API_KEY` on your own server for personal/family use. Quota caps keep your daily budget predictable.
-3. **Zero-key core learning** — omit both `GEMINI_API_KEY` and user keys. All A0–A2 lessons, FSRS v6 reviews, morphology drills, graded passages, verb paradigms, scenarios, stats, and automatic Web Speech pronunciation fallback work out of the box.
+1. **Hosted multi-tenant or self-hosted BYOK** — users bring their own free Google AI Studio key in **Settings → Gemini API Key** (AES-256-GCM encrypted in Postgres when `SPEAQ_KEY_ENCRYPTION_SECRET` is set, or browser-only `localStorage` + ephemeral header otherwise). Their requests **never** consume or get blocked by another user's `ai_usage_log` counts.
+2. **Zero-key core learning** — omit user keys entirely. All lessons, Unit 00 previews, FSRS v6 reviews, morphology drills, graded passages, verb paradigms, scenarios, stats, and automatic Web Speech pronunciation fallback work out of the box.
+
+*(CLI-only: `GEMINI_API_KEY` is read exclusively by `scripts/prewarm-tts.ts --run` for offline static audio pack generation.)*
 
 ## 1. Database Setup (Neon Postgres)
 
@@ -15,7 +16,9 @@ Speaq uses **Neon Serverless Postgres** (`@neondatabase/serverless` over `drizzl
    - `DATABASE_URL` — your Neon Postgres connection string (`?sslmode=require`)
    - `SESSION_SECRET` — generate with `openssl rand -hex 32`
    - `SPEAQ_KEY_ENCRYPTION_SECRET` *(recommended for hosted multi-tenant)* — generate a **separate** secret with `openssl rand -hex 32` so user BYOK keys are envelope-encrypted (AES-256-GCM) in Postgres and sync across devices
-   - `GEMINI_API_KEY` *(optional)* — shared server key or single-user self-host key
+   - `NEXT_PUBLIC_SITE_URL` *(recommended for production)* — canonical origin for OpenGraph / Twitter cards (`metadataBase`; defaults to `https://speaq.czett.tech`)
+   - `GEMINI_TTS_DAILY_CAP` *(optional)* — per-user daily cap for `TTS_LITE` / `TTS_FLASH` before auto-falling back to `gemini-4-live` (default `10`)
+   - `GEMINI_API_KEY` *(CLI-only)* — ignored by the web server; used only by `npx tsx scripts/prewarm-tts.ts --run`
 3. Push the schema and seed the full curriculum (idempotent upsert; preserves all user progress):
    ```bash
    npm install
@@ -37,8 +40,8 @@ Registration (`POST /api/auth/register`) is open by default (username + password
 1. Import your fork into [Vercel](https://vercel.com/new) (Next.js App Router auto-detected).
 2. Add environment variables from `.env.example`:
    - Required: `DATABASE_URL`, `SESSION_SECRET`
-   - Recommended: `SPEAQ_KEY_ENCRYPTION_SECRET`
-   - Optional: `GEMINI_API_KEY`, `TTS_STATIC_BASE_URL`, quota/signup vars
+   - Recommended: `SPEAQ_KEY_ENCRYPTION_SECRET`, `NEXT_PUBLIC_SITE_URL`
+   - Optional: `TTS_STATIC_BASE_URL`, `GEMINI_TTS_DAILY_CAP`, signup control vars (`SPEAQ_ALLOW_SIGNUP`, `SPEAQ_INVITE_CODE`)
 3. Deploy, then run once against your production `DATABASE_URL`:
    ```bash
    DATABASE_URL="postgresql://..." npx drizzle-kit push --force
@@ -63,23 +66,16 @@ npm run curriculum:seed
 
 > Put Speaq behind HTTPS (Caddy, Nginx, Traefik, or Fly.io/Railway) so `secure` session cookies and mobile PWA installation/mic access (`getUserMedia` for Live Voice) work properly on Android/iOS.
 
-## 5. Multi-Tenant vs Single-Key Quota Tracking
+## 5. Multi-Tenant Pure-BYOK Usage Tracking
 
-All AI usage logs carry `key_source` (`'server' | 'byok'`):
+All AI usage logs carry `key_source` (`'byok'` for live web traffic; legacy `'server'` rows remain isolated for historical queries):
 
-- **`key_source = 'byok'`** — user's own Gemini key (header or encrypted DB). **Never blocked** by global `ai_usage_log` counts, `GEMINI_API_KEY` absence, or server pool caps. Logged per user solely for observability in **Settings → AI Usage**.
-- **`key_source = 'server'`** — shared `GEMINI_API_KEY`. Enforces atomic Postgres advisory-lock caps over `key_source = 'server'` rows only (defaulting to Google AI Studio free-tier limits: `450` Flash-Lite calls / `250K` tokens, `9000` Decision-2 calls, `10` TTS-Lite + `10` TTS-Flash uncached clips/day; Gemini Live is unguarded).
-- For hosted instances that share a server key across multiple learners, optionally set fair-share per-user caps:
-  ```env
-  AI_PER_USER_FLASH_CALL_LIMIT=40
-  AI_PER_USER_DECISION_CALL_LIMIT=100
-  AI_PER_USER_TTS_LITE_LIMIT=5
-  AI_PER_USER_TTS_FLASH_LIMIT=5
-  ```
+- **`key_source = 'byok'`** — user's own Gemini key (header or encrypted DB). **Never blocked** by global `ai_usage_log` counts or server pool caps. Logged per user solely for observability in **Settings → AI Usage**.
+- `resolveGeminiKey()` in `src/lib/ai/byok.ts` never reads `process.env.GEMINI_API_KEY` (`serverConfigured` is hardcoded `false`), so there is no shared server key pool to configure or protect with `AI_PER_USER_*` caps.
 
 ## 6. Eliminating the 20 Clips/Day Free-Tier TTS Bottleneck
 
-Brand-new users on free-tier Gemini keys hit `10 + 10 = 20` uncached TTS clips/day fast during Units 00–01. Speaq layers **four** defenses:
+Brand-new users on free-tier Gemini keys hit `10 + 10 = 20` uncached standard TTS clips/day quickly during Units 00–01. Speaq layers **five** defenses:
 
 1. **Pre-warmed static audio pack (`public/audio/tts/` or R2/S3/CDN):**
    - Lookup runs **before** Postgres or Gemini (0 DB reads, 0 quota spent).
@@ -89,8 +85,9 @@ Brand-new users on free-tier Gemini keys hit `10 + 10 = 20` uncached TTS clips/d
      ```
    - Either keep `public/audio/tts/` on disk (local/self-host) or upload it (including `manifest.json`) to Cloudflare R2 / S3 / Bunny CDN and set `TTS_STATIC_BASE_URL=https://audio.example.com/tts`.
 2. **Shared Postgres `tts_audio_cache`:** Every synthesized clip is permanently cached and shared across **all** users on the instance — zero duplicate TTS calls ever.
-3. **Browser Service Worker FIFO cache (`speaq-tts-v1`):** Stores up to 250 WAV blobs locally for instant offline replay.
-4. **Automatic Web Speech fallback:** If an uncached clip hits `429`, `503` (no key), or network failure, `SpeakButton` and exercise audio cues automatically fall back to `window.speechSynthesis` (`ar-DZ` → `ar-TN`/`ar-MA`/`ar` for Darja; `ar-LB` → `ar-SY`/`ar-JO`/`ar-PS`/`ar` for Shami) with a calm one-time toast notification.
+3. **Automatic `gemini-4-live` one-shot TTS fallback (`src/lib/ai/live-tts.ts`):** Once a user hits `GEMINI_TTS_DAILY_CAP` (default `10` RPD each on `TTS_LITE` and `TTS_FLASH`) or encounters `429`/transient errors, Speaq automatically opens a tight one-shot `gemini-4-live` read-aloud session, encodes the 24 kHz PCM16 audio to WAV, and caches it permanently in `tts_audio_cache`.
+4. **Browser Service Worker FIFO cache (`speaq-tts-v1`):** Stores up to 250 audio blobs locally for instant offline replay.
+5. **Automatic Web Speech fallback:** When keyless, offline, or if synthesis fails, `SpeakButton` and exercise audio cues automatically fall back to `window.speechSynthesis` using each track's BCP-47 priority list (`ar-DZ`, `ar-LB`, `de-DE`, `bg-BG`, `lt-LT`) with a calm one-time toast notification.
 
 To gradually warm Units 00–05 into `tts_audio_cache` (respecting 3 RPM free-tier pacing):
 
