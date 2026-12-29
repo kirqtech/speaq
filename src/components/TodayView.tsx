@@ -23,6 +23,7 @@ import {
 import { DailyRing } from "./DailyRing";
 import { ScriptBootcampModal } from "./ScriptBootcampModal";
 import { getScriptBootcampForTrack } from "@/data/script-bootcamps";
+import { Badge } from "@/components/ui/Badge";
 import {
   BidiText,
   type CurriculumPayload,
@@ -267,7 +268,7 @@ export function TodayView({
     {
       key: "boss_call",
       title: "Live Boss Call",
-      subtitle: "Unlimited voice",
+      subtitle: "Guided voice session",
       icon: Mic,
       iconColor: "var(--voice)",
       washBg: undefined,
@@ -551,9 +552,9 @@ export function TodayView({
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 text-[11.5px] text-[var(--muted)]">
-                    <span className="rounded-full border border-[rgba(var(--accent-rgb),0.3)] bg-[rgba(var(--accent-rgb),0.1)] px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-[var(--accent-strong)]">
+                    <Badge tone="accent" size="xs">
                       Optional
-                    </span>
+                    </Badge>
                     <span>~{scriptBootcamp.estimatedMinutes} min primer</span>
                   </div>
                   <div className="mt-1 truncate text-[0.92rem] font-semibold text-[var(--text)]">

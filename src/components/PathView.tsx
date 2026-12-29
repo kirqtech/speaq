@@ -15,136 +15,35 @@ import {
 } from "lucide-react";
 import { BidiText } from "@/components/BidiText";
 import { ScriptBootcampModal } from "@/components/ScriptBootcampModal";
+import { Badge } from "@/components/ui/Badge";
 import { getScriptBootcampForTrack } from "@/data/script-bootcamps";
 import { friendlyErrorTag } from "@/lib/copy";
 import { getStageLabel } from "@/lib/engine/adaptive-policy";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
-import type { TextDirection, TrackId } from "@/lib/languages/types";
-import { resolveReadinessMilestone, type UserPrefsDTO } from "@/lib/types-client";
+import type { TextDirection } from "@/lib/languages/types";
+import { resolveReadinessMilestone } from "@/lib/types-client";
+import type {
+  CurriculumPayload,
+  GrammarNoteDTO,
+  LabToolId,
+  ScenarioSummaryDTO,
+  SkillDTO,
+  StartSessionParams,
+  TabId,
+  UnitDTO,
+} from "@/lib/types-curriculum";
+
 export { BidiText, resolveReadinessMilestone };
-
-export type TabId = "today" | "path" | "converse" | "lab" | "progress";
-export type LabToolId = "typing" | "scenarios" | "passages" | "verbs" | "roots" | "contrast";
-
-export interface GrammarNoteDTO {
-  id: string;
-  unitId: string | null;
-  title: string;
-  summary: string;
-  englishHook: string;
-  rules: Array<{
-    label: string;
-    pattern: string;
-    exampleAr: string;
-    examplePlain: string;
-    exampleTr: string;
-    exampleEn: string;
-    note?: string;
-  }>;
-  pitfalls: string[];
-}
-
-export interface SkillDTO {
-  id: string;
-  unitId: string;
-  title: string;
-  description: string;
-  skillType: string;
-  stageCount: number;
-  targetLexemeCount: number;
-  stageCompleted: number;
-  bestAccuracy: number;
-  crownLevel: number;
-  testedOut: boolean;
-  introducedCount?: number;
-  tier1Count?: number;
-  grammarNote: GrammarNoteDTO | null;
-}
-
-export interface UnitDTO {
-  id: string;
-  unitNumber: number;
-  title: string;
-  subtitle: string;
-  cefrBand: string;
-  goalSummary: string;
-  progressPct: number;
-  unlocked: boolean;
-  grammarNote: GrammarNoteDTO | null;
-  skills: SkillDTO[];
-}
-
-export interface ScenarioSummaryDTO {
-  id: string;
-  unitId?: string | null;
-  title: string;
-  setting: string;
-  difficulty: number;
-  objective: string;
-  turnCount: number;
-}
-
-export interface CurriculumPayload {
-  dialectId: TrackId;
-  prefs: UserPrefsDTO;
-  units: UnitDTO[];
-  grammarNotes: GrammarNoteDTO[];
-  scenarios: ScenarioSummaryDTO[];
-  summary: {
-    totalUnits: number;
-    totalSkills: number;
-    totalStages: number;
-    completedStages: number;
-    tier1Lexemes: number;
-    tier1Count?: number;
-    totalLexemes: number;
-    nateqPoolTotal: number;
-    verbCount: number;
-    morphCount?: number;
-    passageCount?: number;
-    contrastCount: number;
-    dueCount: number;
-    recentMistakesCount: number;
-    activeErrorTagsCount?: number;
-    seenCount: number;
-    masteredCount: number;
-    plainReadyCount: number;
-    trackMastery?: {
-      recognition: number;
-      production: number;
-      reading_plain: number;
-      listening: number;
-    };
-    a1ReadinessPct: number;
-    a1MasteredCount?: number;
-    a1Tier1Count?: number;
-    a2ReadinessPct?: number;
-    todayCards: number;
-    todayGoal: number;
-  };
-  activeErrors?: Array<{ errorTag: string; totalMisses: number; recoveryStreak: number }>;
-}
-
-export interface StartSessionParams {
-  mode:
-    | "lesson"
-    | "review"
-    | "practice"
-    | "verbs"
-    | "contrast"
-    | "nateq_drill"
-    | "reading_plain"
-    | "placement"
-    | "mistakes"
-    | "morphology"
-    | "listening"
-    | "ear_pairs"
-    | "dialogue_sprint";
-  skillId?: string;
-  unitId?: string;
-  stageNumber?: number;
-  count?: number;
-}
+export type {
+  CurriculumPayload,
+  GrammarNoteDTO,
+  LabToolId,
+  ScenarioSummaryDTO,
+  SkillDTO,
+  StartSessionParams,
+  TabId,
+  UnitDTO,
+};
 
 type CefrFilter = "ALL" | "A0" | "A1" | "A2";
 
@@ -396,9 +295,13 @@ export function PathView({
             >
               <BookOpen className="h-3.5 w-3.5" />
               <span>{scriptBootcamp.title}</span>
-              <span className="rounded-full bg-black/25 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-[var(--text-soft)]">
+              <Badge
+                tone="neutral"
+                size="xs"
+                className="border-transparent bg-black/25 px-1.5 text-[var(--text-soft)]"
+              >
                 Optional
-              </span>
+              </Badge>
             </button>
           )}
           <span className="hidden text-[12px] tabular-nums text-[var(--muted)] sm:inline">

@@ -14,6 +14,7 @@ import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 import { friendlyErrorTag, friendlyErrorTip } from "@/lib/copy";
 import { BidiText } from "./BidiText";
+import { TonalCell } from "@/components/ui/Surface";
 
 export interface SkillBreakdownItem {
   skill: "recognition" | "production" | "reading_plain" | "listening";
@@ -246,11 +247,11 @@ function ReadinessRadar({
     anchor: "middle" | "start" | "end";
     dy: number;
   }> = [
-    { key: "listening", label: "Listening", value: axes.listening, color: "#6ac7da", angleDeg: -90, anchor: "middle", dy: -8 },
+    { key: "listening", label: "Listening", value: axes.listening, color: "var(--accent-strong)", angleDeg: -90, anchor: "middle", dy: -8 },
     { key: "reading", label: "Reading", value: axes.reading, color: "var(--correct)", angleDeg: -18, anchor: "start", dy: 0 },
     { key: "recall", label: "Recall", value: axes.recall, color: "var(--accent)", angleDeg: 54, anchor: "start", dy: 8 },
     { key: "grammar", label: "Grammar", value: axes.grammar, color: "var(--note)", angleDeg: 126, anchor: "end", dy: 8 },
-    { key: "speaking", label: "Speaking", value: axes.speaking, color: "#a99ff2", angleDeg: 198, anchor: "end", dy: 0 },
+    { key: "speaking", label: "Speaking", value: axes.speaking, color: "var(--voice)", angleDeg: 198, anchor: "end", dy: 0 },
   ];
 
   const pointAt = (angleDeg: number, radius: number) => {
@@ -579,12 +580,10 @@ function UpcomingReviewsChart({
                 const fillShadow = !hasCount
                   ? undefined
                   : isToday
-                    ? isActive
-                      ? "0 0 18px -2px rgba(var(--accent-rgb), 0.62), inset 0 1px 0 rgba(255,255,255,0.34)"
-                      : "0 0 14px -3px rgba(var(--accent-rgb), 0.42), inset 0 1px 0 rgba(255,255,255,0.26)"
+                    ? "inset 0 1px 0 rgba(255,255,255,0.22)"
                     : isActive
-                      ? "0 0 12px -3px rgba(var(--accent-rgb), 0.36), inset 0 1px 0 rgba(255,255,255,0.2)"
-                      : "inset 0 1px 0 rgba(var(--accent-rgb), 0.28)";
+                      ? "inset 0 1px 0 rgba(255,255,255,0.16)"
+                      : "inset 0 1px 0 rgba(var(--accent-rgb), 0.2)";
 
                 const dayLabel =
                   idx === 0
@@ -744,15 +743,12 @@ function DailyPracticeTimeChart({
           { label: "14-day total", value: formatMinutesCompact(total14) },
           { label: "Daily avg", value: formatMinutesCompact(avgPerDay) },
         ].map((stat) => (
-          <div
-            key={stat.label}
-            className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5"
-          >
+          <TonalCell key={stat.label} className="px-3 py-2.5">
             <div className="text-[11px] text-[var(--muted)]">{stat.label}</div>
             <div className="mt-0.5 text-[1.05rem] font-semibold text-[var(--text)] tabular-nums sm:text-[1.15rem]">
               {stat.value}
             </div>
-          </div>
+          </TonalCell>
         ))}
       </div>
 
@@ -796,12 +792,10 @@ function DailyPracticeTimeChart({
                 const fillShadow = !hasTime
                   ? undefined
                   : isToday
-                    ? isActive
-                      ? "0 0 18px -2px rgba(var(--accent-rgb), 0.62), inset 0 1px 0 rgba(255,255,255,0.34)"
-                      : "0 0 14px -3px rgba(var(--accent-rgb), 0.42), inset 0 1px 0 rgba(255,255,255,0.26)"
+                    ? "inset 0 1px 0 rgba(255,255,255,0.22)"
                     : isActive
-                      ? "0 0 12px -3px rgba(var(--accent-rgb), 0.36), inset 0 1px 0 rgba(255,255,255,0.2)"
-                      : "inset 0 1px 0 rgba(var(--accent-rgb), 0.28)";
+                      ? "inset 0 1px 0 rgba(255,255,255,0.16)"
+                      : "inset 0 1px 0 rgba(var(--accent-rgb), 0.2)";
 
                 const dayLabel = isToday
                   ? "Today"
@@ -1002,7 +996,7 @@ export function StatsView({
     recognition: { label: "Recognition", color: "var(--accent)" },
     production: { label: "Recall", color: "var(--note)" },
     reading_plain: { label: "Plain reading", color: "var(--correct)" },
-    listening: { label: "Listening", color: "#6ac7da" },
+    listening: { label: "Listening", color: "var(--accent-strong)" },
   };
   const rawSkills = stats.skillBreakdown ?? [];
   const visibleSkills = rawSkills.filter(
@@ -1073,7 +1067,7 @@ export function StatsView({
     ...(hasHarakatFading
       ? [{ label: "Plain reading", count: trackMastery.reading_plain, color: "var(--correct)" }]
       : []),
-    { label: "Listening", count: trackMastery.listening, color: "#6ac7da" },
+    { label: "Listening", count: trackMastery.listening, color: "var(--accent-strong)" },
   ];
   const trackDenominator = Math.max(
     1,

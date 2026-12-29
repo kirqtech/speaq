@@ -170,7 +170,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
     <div
       className="auth-gate-shell relative flex min-h-[100dvh] flex-col items-center justify-start overflow-hidden lg:items-start lg:justify-center"
       style={{
-        backgroundColor: "#070606",
+        backgroundColor: "var(--bg)",
       }}
     >
       <SpeaqGlobe />
@@ -203,12 +203,12 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
               height={32}
               className="h-8 w-8 rounded-[9px]"
             />
-            <span className="text-[0.95rem] font-semibold tracking-[0.12em] text-[#f5f1ea]">
+            <span className="text-[0.95rem] font-semibold tracking-[0.12em] text-[var(--text)]">
               speaq
             </span>
           </div>
 
-          <h1 className="font-display-serif m-0 text-[2rem] font-normal leading-[1.15] text-[#f5f1ea]">
+          <h1 className="font-display-serif m-0 text-[2rem] font-normal leading-[1.15] text-[var(--text)]">
             {mode === "register" ? "Create your profile" : "Welcome back"}
           </h1>
           <p className="mt-2 text-[0.875rem] leading-relaxed text-[var(--muted)]">
@@ -255,7 +255,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                       borderColor: "rgba(245, 241, 234, 0.13)",
                       boxShadow:
                         "0 2px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(245, 241, 234, 0.12)",
-                      color: "#f5f1ea",
+                      color: "var(--text)",
                     }
                   : {
                       backgroundColor: "transparent",
@@ -283,7 +283,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                       borderColor: "rgba(245, 241, 234, 0.13)",
                       boxShadow:
                         "0 2px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(245, 241, 234, 0.12)",
-                      color: "#f5f1ea",
+                      color: "var(--text)",
                     }
                   : {
                       backgroundColor: "transparent",
@@ -313,7 +313,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                 autoCorrect="off"
                 spellCheck={false}
                 required
-                className="min-h-[46px] w-full rounded-[12px] border px-3.5 py-2.5 text-[16px] text-[#f5f1ea] placeholder:text-[rgba(245,241,234,0.28)] transition-colors focus:border-[var(--accent)] focus:outline-none"
+                className="min-h-[46px] w-full rounded-[12px] border px-3.5 py-2.5 text-[16px] text-[var(--text)] placeholder:text-[rgba(245,241,234,0.28)] transition-colors focus:border-[var(--accent)] focus:outline-none"
                 style={{
                   backgroundColor: "rgba(8, 7, 7, 0.78)",
                   borderColor: "rgba(245, 241, 234, 0.095)",
@@ -338,7 +338,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                   autoComplete="name"
                   inputMode="text"
                   enterKeyHint="next"
-                  className="min-h-[46px] w-full rounded-[12px] border px-3.5 py-2.5 text-[16px] text-[#f5f1ea] placeholder:text-[rgba(245,241,234,0.28)] transition-colors focus:border-[var(--accent)] focus:outline-none"
+                  className="min-h-[46px] w-full rounded-[12px] border px-3.5 py-2.5 text-[16px] text-[var(--text)] placeholder:text-[rgba(245,241,234,0.28)] transition-colors focus:border-[var(--accent)] focus:outline-none"
                   style={{
                     backgroundColor: "rgba(8, 7, 7, 0.78)",
                     borderColor: "rgba(245, 241, 234, 0.095)",
@@ -362,7 +362,7 @@ export function AuthGate({ onSuccess }: AuthGateProps) {
                 autoComplete={mode === "register" ? "new-password" : "current-password"}
                 enterKeyHint="done"
                 required
-                className="min-h-[46px] w-full rounded-[12px] border px-3.5 py-2.5 text-[16px] text-[#f5f1ea] placeholder:text-[rgba(245,241,234,0.28)] transition-colors focus:border-[var(--accent)] focus:outline-none"
+                className="min-h-[46px] w-full rounded-[12px] border px-3.5 py-2.5 text-[16px] text-[var(--text)] placeholder:text-[rgba(245,241,234,0.28)] transition-colors focus:border-[var(--accent)] focus:outline-none"
                 style={{
                   backgroundColor: "rgba(8, 7, 7, 0.78)",
                   borderColor: "rgba(245, 241, 234, 0.095)",

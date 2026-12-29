@@ -451,7 +451,7 @@ export function WordInspector({
                           <span className="inline-flex items-center gap-1.5">
                             <span
                               className="h-2 w-2 shrink-0 rounded-full"
-                              style={{ background: "#1ea67a" }}
+                              style={{ background: getTrackMeta("shami").accent }}
                             />
                             <span
                               className="arabic-inline text-[1.08rem] text-[var(--text)]"
@@ -472,7 +472,7 @@ export function WordInspector({
                             </span>
                             <span
                               className="h-2 w-2 shrink-0 rounded-full"
-                              style={{ background: "#df7d54" }}
+                              style={{ background: getTrackMeta("algerian").accent }}
                             />
                           </span>
                         </div>
