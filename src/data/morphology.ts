@@ -18,7 +18,6 @@ type RawDrill = Omit<MorphologyDrillSeed, "resultPlain" | "sortOrder" | "germanT
 function makeDrills(rows: RawDrill[], startOrder: number): MorphologyDrillSeed[] {
   return rows.map((row, idx) => ({
     ...row,
-    germanTip: null,
     resultPlain: stripArabicDiacritics(row.resultAr),
     sortOrder: startOrder + idx,
   }));

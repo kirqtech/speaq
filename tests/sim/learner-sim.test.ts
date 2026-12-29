@@ -120,7 +120,6 @@ function toMorphRow(seed: MorphSeed): MorphologyRow {
     drillKind: s.drillKind as MorphologyRow["drillKind"],
     root: s.root ?? null,
     promptEn: s.promptEn,
-    germanTip: s.germanTip ?? null,
     memoryTip: s.memoryTip ?? null,
     stemAr: s.stemAr,
     morphemes: s.morphemes,

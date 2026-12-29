@@ -10,8 +10,6 @@ export interface UserPrefsDTO {
   arabicFont: ArabicFont;
   arabicSize: string;
   harakatMode: HarakatMode;
-  /** @deprecated Kept optional during migration; UI no longer uses German hints. */
-  showGermanHints?: boolean;
   showArabiziHint: boolean;
   soundEffects: boolean;
   reducedMotion: boolean;

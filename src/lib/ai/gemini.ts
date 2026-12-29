@@ -69,7 +69,6 @@ const generatedStorySchema = z.object({
 const deepExplanationSchema = z.object({
   ruleTitle: z.string(),
   whyWrong: z.string(),
-  germanAnalogy: z.string().optional().default(""),
   memoryHook: z.string(),
   contrastPair: z.object({
     wrong: z.string(),
@@ -85,7 +84,6 @@ const adaptiveLessonSchema = z.object({
     .array(
       z.object({
         englishPrompt: z.string(),
-        germanHint: z.string().optional().default(""),
         expectedArabic: z.string(),
         expectedPlain: z.string(),
         expectedTranslit: z.string(),
@@ -343,8 +341,8 @@ export async function testGeminiApiKey(apiKey: string): Promise<{
   }
 }
 
-export function dialectPersonaPrompt(dialectId: TrackId, showGermanHints = false): string {
-  return getTrackMeta(dialectId).prompts.personaSystemPrompt(showGermanHints);
+export function dialectPersonaPrompt(dialectId: TrackId): string {
+  return getTrackMeta(dialectId).prompts.personaSystemPrompt();
 }
 
 export type RoleplayReply = {
@@ -368,7 +366,6 @@ export async function generateRoleplayTurn(params: {
   unitTitle?: string | null;
   knownWords?: string[];
   activeErrorTags?: string[];
-  showGermanHints?: boolean;
   apiKey?: string | null;
   keySource?: AiUsageKeySource;
 }): Promise<RoleplayReply> {
@@ -444,7 +441,7 @@ export async function generateRoleplayTurn(params: {
       model,
       contents: prompt,
       config: {
-        systemInstruction: dialectPersonaPrompt(params.dialectId, params.showGermanHints),
+        systemInstruction: dialectPersonaPrompt(params.dialectId),
         temperature: 0.55,
         maxOutputTokens: 700,
         responseMimeType: "application/json",
@@ -676,7 +673,6 @@ export async function generateMiniStory(params: {
   topic: string;
   unitTitle?: string | null;
   activeErrorTags?: string[];
-  showGermanHints?: boolean;
   apiKey?: string | null;
   keySource?: AiUsageKeySource;
 }): Promise<GeneratedStory> {
@@ -746,7 +742,7 @@ export async function generateMiniStory(params: {
       model,
       contents: prompt,
       config: {
-        systemInstruction: dialectPersonaPrompt(params.dialectId, params.showGermanHints),
+        systemInstruction: dialectPersonaPrompt(params.dialectId),
         temperature: 0.6,
         maxOutputTokens: 900,
         responseMimeType: "application/json",
@@ -822,7 +818,6 @@ export async function createLiveVoiceToken(params: {
   userId: string;
   dialectId: TrackId;
   scenarioContext: string;
-  showGermanHints?: boolean;
   unitTitle?: string | null;
   unitGoal?: string | null;
   targetWords?: string[];
@@ -1201,7 +1196,6 @@ export async function generateVoiceCallDebrief(params: {
 export type DeepExplanation = {
   ruleTitle: string;
   whyWrong: string;
-  germanAnalogy: string;
   memoryHook: string;
   contrastPair: { wrong: string; right: string; gloss: string };
   cached: boolean;
@@ -1220,7 +1214,6 @@ export async function generateDeepExplanation(params: {
   expectedTranslit: string;
   meaningEn: string;
   errorTag?: string | null;
-  showGermanHints?: boolean;
   apiKey?: string | null;
   keySource?: AiUsageKeySource;
 }): Promise<DeepExplanation> {
@@ -1243,7 +1236,6 @@ export async function generateDeepExplanation(params: {
     return {
       ruleTitle: slot.configError ? "No API key configured" : "Quota limit reached",
       whyWrong: slot.reason ?? "Daily Flash-Lite limit reached.",
-      germanAnalogy: "",
       memoryHook: "",
       contrastPair: { wrong: params.userAnswer, right: params.expectedArabic, gloss: params.meaningEn },
       cached: false,
@@ -1279,7 +1271,7 @@ export async function generateDeepExplanation(params: {
         .filter(Boolean)
         .join("\n"),
       config: {
-        systemInstruction: dialectPersonaPrompt(params.dialectId, params.showGermanHints),
+        systemInstruction: dialectPersonaPrompt(params.dialectId),
         temperature: 0.35,
         maxOutputTokens: 450,
         responseMimeType: "application/json",
@@ -1356,7 +1348,6 @@ export async function evaluateFreeTranslation(params: {
   referenceAr: string;
   referenceTr: string;
   userAnswer: string;
-  showGermanHints?: boolean;
   apiKey?: string | null;
   keySource?: AiUsageKeySource;
 }): Promise<FreeTranslationEval> {
@@ -1414,7 +1405,6 @@ export async function evaluateFreeTranslation(params: {
     expectedTranslit: params.referenceTr,
     meaningEn: params.promptEn,
     errorTag: decision.verdict,
-    showGermanHints: params.showGermanHints,
     apiKey: params.apiKey,
     keySource: params.keySource,
   });
@@ -1443,7 +1433,6 @@ export async function evaluateFreeTranslation(params: {
 
 export type AdaptiveLessonDrill = {
   englishPrompt: string;
-  germanHint?: string;
   expectedArabic: string;
   expectedPlain: string;
   expectedTranslit: string;
@@ -1461,7 +1450,6 @@ export async function generateAdaptiveReinforcementLesson(params: {
   dialectId: TrackId;
   weakWords: string[];
   activeErrorTags: string[];
-  showGermanHints?: boolean;
   apiKey?: string | null;
   keySource?: AiUsageKeySource;
 }): Promise<{
@@ -1527,7 +1515,7 @@ export async function generateAdaptiveReinforcementLesson(params: {
           : `For EACH of the 6 drills: write a crisp English prompt, the natural spoken ${meta.shortName} sentence (\`expectedArabic\` and \`expectedPlain\`), ${pack.features.hasTranslitMode ? "streamlined Latin transliteration" : "the target sentence"} (\`expectedTranslit\`), a 1-sentence \`grammarNote\`, \`tiles\` (words split from expectedArabic), and 2 realistic trap \`distractors\` (wrong word order, case/gender, or verb ending).`,
       ].join("\n"),
       config: {
-        systemInstruction: dialectPersonaPrompt(params.dialectId, params.showGermanHints),
+        systemInstruction: dialectPersonaPrompt(params.dialectId),
         temperature: 0.5,
         maxOutputTokens: 2800,
         responseMimeType: "application/json",

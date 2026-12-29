@@ -148,7 +148,7 @@ export const userPreferences = pgTable("user_preferences", {
   arabicFont: text("arabic_font").notNull().default("modern"),
   arabicSize: text("arabic_size").notNull().default("M"),
   harakatMode: text("harakat_mode").notNull().default("adaptive"),
-  /** @deprecated Kept for safe additive migration; UI no longer exposes German hints. */
+  /** @deprecated Legacy column retained to avoid destructive DROP COLUMN; ignored by app and preferences API. */
   showGermanHints: boolean("show_german_hints").notNull().default(false),
   showArabiziHint: boolean("show_arabizi_hint").notNull().default(false),
   soundEffects: boolean("sound_effects").notNull().default(true),
@@ -675,7 +675,7 @@ export const morphologyDrills = pgTable(
     drillKind: text("drill_kind").notNull(), // suffix_snap | negation_wrap | root_family | prefix_conjugate
     root: text("root"),
     promptEn: text("prompt_en").notNull(),
-    /** @deprecated Kept nullable for safe additive migration; prefer memoryTip. */
+    /** @deprecated Legacy column retained to avoid destructive DROP COLUMN; use memoryTip instead. */
     germanTip: text("german_tip"),
     memoryTip: text("memory_tip"),
     stemAr: text("stem_ar").notNull(),

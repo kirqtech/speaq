@@ -384,17 +384,13 @@ interface PassageCoverageStat {
 interface MorphTipTelemetry {
   total: number;
   withMemoryTip: number;
-  withGermanTipOnly: number;
-  withBoth: number;
-  withNeither: number;
+  withoutMemoryTip: number;
   byDialect: Record<
     string,
     {
       total: number;
       withMemoryTip: number;
-      withGermanTipOnly: number;
-      withBoth: number;
-      withNeither: number;
+      withoutMemoryTip: number;
     }
   >;
 }
@@ -947,9 +943,7 @@ function collectMorphTipTelemetry(): MorphTipTelemetry {
   const emptyBucket = () => ({
     total: 0,
     withMemoryTip: 0,
-    withGermanTipOnly: 0,
-    withBoth: 0,
-    withNeither: 0,
+    withoutMemoryTip: 0,
   });
 
   const telemetry: MorphTipTelemetry = {
@@ -959,7 +953,6 @@ function collectMorphTipTelemetry(): MorphTipTelemetry {
 
   for (const d of MORPHOLOGY_DRILLS) {
     const hasMemory = isNonEmpty(d.memoryTip);
-    const hasGerman = isNonEmpty(d.germanTip);
     const bucket = (telemetry.byDialect[d.dialectId] ??= emptyBucket());
 
     telemetry.total += 1;
@@ -967,16 +960,9 @@ function collectMorphTipTelemetry(): MorphTipTelemetry {
     if (hasMemory) {
       telemetry.withMemoryTip += 1;
       bucket.withMemoryTip += 1;
-    }
-    if (hasMemory && hasGerman) {
-      telemetry.withBoth += 1;
-      bucket.withBoth += 1;
-    } else if (!hasMemory && hasGerman) {
-      telemetry.withGermanTipOnly += 1;
-      bucket.withGermanTipOnly += 1;
-    } else if (!hasMemory && !hasGerman) {
-      telemetry.withNeither += 1;
-      bucket.withNeither += 1;
+    } else {
+      telemetry.withoutMemoryTip += 1;
+      bucket.withoutMemoryTip += 1;
     }
   }
 
@@ -1996,7 +1982,7 @@ async function main(): Promise<void> {
     .join(" ");
   console.log(`CONTRAST  | pairs=${CONTRAST_PAIRS.length} (${catSummary})`);
   console.log(
-    `MORPH TIP | total=${morphTips.total} memoryTip=${morphTips.withMemoryTip} germanTipOnly=${morphTips.withGermanTipOnly} both=${morphTips.withBoth} neither=${morphTips.withNeither}`
+    `MORPH TIP | total=${morphTips.total} memoryTip=${morphTips.withMemoryTip} missing=${morphTips.withoutMemoryTip}`
   );
   console.log("\nSCENARIO PEDAGOGY BALANCE (strict-longest <=50%, mean-ratio <=1.25x, '!' diff <=±12pp):");
   for (const dBal of scenarioBalance) {

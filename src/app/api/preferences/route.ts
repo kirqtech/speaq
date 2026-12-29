@@ -16,7 +16,6 @@ const prefsSchema = z.object({
   arabicFont: z.enum(["modern", "classical", "display"]).optional(),
   arabicSize: z.string().min(1).max(16).optional(),
   harakatMode: z.enum(["adaptive", "full", "plain"]).optional(),
-  showGermanHints: z.boolean().optional(),
   showArabiziHint: z.boolean().optional(),
   soundEffects: z.boolean().optional(),
   reducedMotion: z.boolean().optional(),
