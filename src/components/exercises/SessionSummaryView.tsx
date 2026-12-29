@@ -3,13 +3,9 @@
 import { ArrowRight, RotateCcw } from "lucide-react";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
+import { SegmentedControl } from "@/components/ui";
 import type { ReviewEntry, WaveInfoDTO } from "./helpers";
 import { BidiText } from "../BidiText";
-
-const ACTIVE_TAB_STYLE = {
-  background: "var(--raised-surface)",
-  boxShadow: "var(--raised-shadow)",
-} as const;
 
 export function SessionSummaryView({
   dialectId,
@@ -206,40 +202,17 @@ export function SessionSummaryView({
 
       {/* Round Review Card */}
       <section className="surface-card flex flex-col gap-2.5 rounded-[18px] p-3 sm:gap-3.5 sm:p-5">
-        <div
-          role="tablist"
-          aria-label="Round review filter"
-          className="grid w-full grid-cols-2 gap-1 rounded-[12px] bg-white/[0.035] p-1 sm:inline-grid sm:w-auto sm:self-start"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={reviewTab === "mistakes"}
-            onClick={() => onChangeReviewTab("mistakes")}
-            style={reviewTab === "mistakes" ? ACTIVE_TAB_STYLE : undefined}
-            className={`inline-flex min-h-[36px] items-center justify-center rounded-[9px] px-4 text-[0.82rem] font-medium transition-colors sm:min-h-[40px] ${
-              reviewTab === "mistakes"
-                ? "text-[var(--text)]"
-                : "text-[var(--muted)] hover:text-[var(--text-soft)]"
-            }`}
-          >
-            Missed ({firstTryMistakes.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={reviewTab === "all"}
-            onClick={() => onChangeReviewTab("all")}
-            style={reviewTab === "all" ? ACTIVE_TAB_STYLE : undefined}
-            className={`inline-flex min-h-[36px] items-center justify-center rounded-[9px] px-4 text-[0.82rem] font-medium transition-colors sm:min-h-[40px] ${
-              reviewTab === "all"
-                ? "text-[var(--text)]"
-                : "text-[var(--muted)] hover:text-[var(--text-soft)]"
-            }`}
-          >
-            All ({reviewLog.length})
-          </button>
-        </div>
+        <SegmentedControl<"mistakes" | "all">
+          items={[
+            { id: "mistakes", label: "Missed", count: firstTryMistakes.length },
+            { id: "all", label: "All", count: reviewLog.length },
+          ]}
+          value={reviewTab}
+          onChange={onChangeReviewTab}
+          ariaLabel="Round review filter"
+          fullWidth
+          className="sm:w-auto sm:self-start"
+        />
 
         {list.length === 0 ? (
           <p className="m-0 py-4 text-center text-[0.86rem] text-[var(--muted)] sm:py-6">
@@ -284,7 +257,7 @@ export function SessionSummaryView({
                     )}
                   </div>
                   <div className="mt-0.5 text-[0.8rem] text-[var(--muted)]">
-                    {entry.exercise.expectedEn}
+                    <BidiText text={entry.exercise.expectedEn} dir={dir} />
                   </div>
                   {!entry.wasCorrect && entry.explanation && (
                     <div className="mt-1 text-[0.76rem] text-[var(--error-strong)]">

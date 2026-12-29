@@ -116,14 +116,14 @@ export function TeachCardView({
           text={current.expectedArabic}
           dialectId={dialectId}
           label="Listen"
-          className="min-h-[2.5rem] px-4 sm:min-h-[2.25rem]"
+          className="min-h-[44px] px-4 sm:min-h-[2.25rem]"
         />
         <SpeakButton
           text={current.expectedArabic}
           dialectId={dialectId}
           slow
           label="Slow"
-          className="min-h-[2.5rem] px-4 sm:min-h-[2.25rem]"
+          className="min-h-[44px] px-4 sm:min-h-[2.25rem]"
         />
       </div>
 
@@ -140,13 +140,13 @@ export function TeachCardView({
               setTrPeeked(true);
               onPeekTranslit?.();
             }}
-            className="inline-flex min-h-[2rem] items-center rounded-full border border-[var(--border-strong)] bg-[var(--panel)] px-3 py-0.5 text-[0.74rem] font-medium text-[var(--muted)] transition hover:border-[var(--accent-line)] hover:text-[var(--text)]"
+            className="inline-flex min-h-[44px] items-center rounded-full border border-[var(--border-strong)] bg-[var(--panel)] px-3.5 py-0.5 text-[0.74rem] font-medium text-[var(--muted)] transition hover:border-[var(--accent-line)] hover:text-[var(--text)] sm:min-h-[2rem]"
           >
             Show tr
           </button>
         ) : null}
         <div className="text-[1.35rem] font-semibold tracking-tight text-[var(--text)] sm:text-[1.58rem]">
-          {current.promptEn}
+          {current.promptEn ? <BidiText text={current.promptEn} dir={dir} /> : null}
         </div>
       </div>
 
@@ -230,7 +230,7 @@ export function TeachCardView({
                   text={current.exampleAr}
                   dialectId={dialectId}
                   variant="icon"
-                  className="h-9 w-9 sm:h-8 sm:w-8"
+                  className="h-11 w-11 sm:h-8 sm:w-8"
                 />
               </div>
               {showExampleTranslit && (
@@ -239,7 +239,9 @@ export function TeachCardView({
                 </div>
               )}
               {current.exampleEn && (
-                <div className="text-[0.8rem] text-[var(--muted)]">{current.exampleEn}</div>
+                <div className="text-[0.8rem] text-[var(--muted)]">
+                  <BidiText text={current.exampleEn} dir={dir} />
+                </div>
               )}
             </div>
           )}

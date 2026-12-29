@@ -376,7 +376,7 @@ export function ProductionAndMorphViews({
             <div className="text-[0.76rem] font-medium uppercase tracking-[0.1em] text-[var(--accent-strong)]">
               Before you listen
             </div>
-            <h3 className="m-0 mt-1 text-[1.25rem] font-semibold tracking-tight text-[var(--text)]">
+            <h3 className="font-display-serif m-0 mt-1 text-[1.25rem] font-medium tracking-tight text-[var(--text)]">
               Key words you&apos;ll hear
             </h3>
           </div>
@@ -387,7 +387,9 @@ export function ProductionAndMorphViews({
                 className="flex min-h-[3.5rem] items-center justify-between gap-3 py-2.5"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="text-[0.9rem] font-medium text-[var(--text)]">{w.en}</div>
+                  <div className="text-[0.9rem] font-medium text-[var(--text)]">
+                    <BidiText text={w.en} dir={dir} />
+                  </div>
                   {showTranslit && w.tr && !fadeDialogueTr && (
                     <div className="mt-0.5 text-[0.76rem] text-[var(--muted)]">{w.tr}</div>
                   )}
@@ -441,7 +443,7 @@ export function ProductionAndMorphViews({
                   setDialogueTrPeeked(true);
                   onPeekTranslit?.();
                 }}
-                className="inline-flex min-h-[2rem] items-center rounded-full border border-[var(--border-strong)] bg-[var(--panel)] px-3 text-[0.74rem] font-medium text-[var(--muted)] transition hover:border-[var(--accent-line)] hover:text-[var(--text)]"
+                className="inline-flex min-h-[44px] items-center rounded-full border border-[var(--border-strong)] bg-[var(--panel)] px-3.5 text-[0.74rem] font-medium text-[var(--muted)] transition hover:border-[var(--accent-line)] hover:text-[var(--text)] sm:min-h-[2rem]"
               >
                 Show tr
               </button>
@@ -491,7 +493,10 @@ export function ProductionAndMorphViews({
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.76rem] text-[var(--muted)]">
                         {showTurnTr && <span className="text-[0.76rem]">{turn.tr}</span>}
                         {turn.en && isEnVisible && (
-                          <span>{showTurnTr ? `· ${turn.en}` : turn.en}</span>
+                          <span>
+                            {showTurnTr ? "· " : ""}
+                            <BidiText text={turn.en} dir={dir} />
+                          </span>
                         )}
                       </div>
                     )}
@@ -504,7 +509,7 @@ export function ProductionAndMorphViews({
                         setRevealedNpcEn((prev) => ({ ...prev, [idx]: !prev[idx] }));
                       }}
                       aria-expanded={Boolean(revealedNpcEn[idx])}
-                      className="px-1 text-[11px] font-medium text-[var(--muted)]/85 transition hover:text-[var(--text-soft)]"
+                      className="inline-flex min-h-[44px] items-center px-2 text-[11px] font-medium text-[var(--muted)]/85 transition hover:text-[var(--text-soft)] sm:min-h-0 sm:px-1"
                     >
                       {revealedNpcEn[idx] ? "Hide" : "Show English"}
                     </button>
@@ -687,7 +692,7 @@ export function ProductionAndMorphViews({
               <button
                 type="button"
                 onClick={onSkipCard}
-                className="inline-flex min-h-[2.4rem] items-center rounded-full border border-[var(--border-strong)] px-3 text-[0.76rem] font-medium text-[var(--text-soft)] hover:border-[var(--border-hover)] hover:text-[var(--text)]"
+                className="inline-flex min-h-[44px] items-center rounded-full border border-[var(--border-strong)] px-3.5 text-[0.76rem] font-medium text-[var(--text-soft)] hover:border-[var(--border-hover)] hover:text-[var(--text)] sm:min-h-[2.4rem]"
               >
                 Skip card
               </button>
@@ -705,7 +710,7 @@ export function ProductionAndMorphViews({
                 onPeekScript?.();
                 setPeekDictationArabic(true);
               }}
-              className="inline-flex min-h-[2.5rem] items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--panel)] px-4 py-1.5 text-[0.78rem] font-medium text-[var(--muted)] transition hover:border-[var(--voice-line)] hover:text-[var(--text)]"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--panel)] px-4 py-1.5 text-[0.78rem] font-medium text-[var(--muted)] transition hover:border-[var(--voice-line)] hover:text-[var(--text)] sm:min-h-[2.5rem]"
             >
               <Eye className="h-3.5 w-3.5" />
               <span>Peek {nativeScriptLabel}</span>
@@ -725,7 +730,7 @@ export function ProductionAndMorphViews({
                 <button
                   type="button"
                   onClick={() => setPeekDictationArabic(false)}
-                  className="inline-flex min-h-[2.5rem] items-center gap-1 text-[0.74rem] text-[var(--muted)] hover:text-[var(--text)] sm:min-h-0"
+                  className="inline-flex min-h-[44px] items-center gap-1 text-[0.74rem] text-[var(--muted)] hover:text-[var(--text)] sm:min-h-0"
                 >
                   <EyeOff className="h-3 w-3" /> Hide {nativeScriptLabel}
                 </button>
@@ -811,7 +816,7 @@ export function ProductionAndMorphViews({
       <div className="flex w-full max-w-[44rem] flex-col items-center gap-4 animate-fade-up">
         <div className="text-center">
           <div className="text-[1.35rem] font-semibold tracking-tight text-[var(--text)] sm:text-[1.7rem]">
-            {current.promptEn}
+            {current.promptEn ? <BidiText text={current.promptEn} dir={dir} /> : null}
           </div>
           {current.morphMeta?.root && (
             <div className="mt-1 text-[0.8rem] text-[var(--muted)]">
@@ -985,7 +990,7 @@ export function ProductionAndMorphViews({
         current.kind === "type_target") && (
         <div className="my-2 text-center">
           <div className="text-[1.4rem] font-semibold tracking-tight text-[var(--text)] sm:text-[1.75rem]">
-            {current.promptEn}
+            {current.promptEn ? <BidiText text={current.promptEn} dir={dir} /> : null}
           </div>
           {feedback &&
             current.kind === "free_translate" &&
@@ -1024,7 +1029,7 @@ export function ProductionAndMorphViews({
                   triggerTileFeedback();
                   for (const id of pickedTileIds) onRemoveTile(id);
                 }}
-                className="inline-flex min-h-[2rem] items-center gap-1 text-[var(--muted)] hover:text-[var(--text)]"
+                className="inline-flex min-h-[44px] items-center gap-1 text-[var(--muted)] hover:text-[var(--text)] sm:min-h-[2rem]"
               >
                 <RotateCcw className="h-3 w-3" /> Reset
               </button>

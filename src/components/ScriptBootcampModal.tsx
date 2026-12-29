@@ -165,7 +165,9 @@ function ContextualFormsExplorer({
                         </Badge>
                       ) : null}
                     </div>
-                    <p className="m-0 mt-0.5 text-[0.78rem] text-[var(--muted)]">{entry.sound}</p>
+                    <p className="m-0 mt-0.5 text-[0.78rem] text-[var(--muted)]">
+                      <BidiText text={entry.sound} dir={pack.dir} />
+                    </p>
                   </div>
                 </div>
                 {entry.ttsText ? (
@@ -264,7 +266,9 @@ function CaseItalicFormsExplorer({
         variant="quiet"
       />
 
-      <p className="m-0 text-[0.84rem] leading-relaxed text-[var(--muted)]">{pack.formsIntro}</p>
+      <p className="m-0 text-[0.84rem] leading-relaxed text-[var(--muted)]">
+        <BidiText text={pack.formsIntro} dir={pack.dir} />
+      </p>
 
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         {visibleEntries.map((entry) => (
@@ -294,7 +298,10 @@ function CaseItalicFormsExplorer({
                   ) : null}
                 </div>
                 <p className="m-0 mt-1 text-[0.84rem] font-medium text-[var(--text)]">
-                  {entry.name} · <span className="font-normal text-[var(--muted)]">{entry.sound}</span>
+                  {entry.name} ·{" "}
+                  <span className="font-normal text-[var(--muted)]">
+                    <BidiText text={entry.sound} dir={pack.dir} />
+                  </span>
                 </p>
               </div>
               {entry.ttsText ? (
@@ -319,7 +326,7 @@ function CaseItalicFormsExplorer({
                   {entry.example}
                 </span>
                 <span className="text-[var(--muted)]">
-                  {entry.exampleTr} · {entry.exampleEn}
+                  {entry.exampleTr} · <BidiText text={entry.exampleEn ?? ""} dir={pack.dir} />
                 </span>
               </div>
             ) : null}
@@ -1201,7 +1208,9 @@ export function ScriptBootcampModal({
                         ) : null}
                       </div>
 
-                      <p className="m-0 mt-1.5 text-[0.82rem] text-[var(--text)]">{entry.sound}</p>
+                      <p className="m-0 mt-1.5 text-[0.82rem] text-[var(--text)]">
+                        <BidiText text={entry.sound} dir={pack.dir} />
+                      </p>
                       {entry.hint ? (
                         <p className="m-0 mt-1 text-[0.76rem] leading-relaxed text-[var(--muted)]">
                           <BidiText text={entry.hint} dir={pack.dir} />
@@ -1225,7 +1234,7 @@ export function ScriptBootcampModal({
                             {entry.example}
                           </span>
                           {entry.exampleTr ? `${entry.exampleTr} · ` : ""}
-                          {entry.exampleEn}
+                          <BidiText text={entry.exampleEn ?? ""} dir={pack.dir} />
                         </span>
                       ) : (
                         <span />

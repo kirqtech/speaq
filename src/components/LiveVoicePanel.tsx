@@ -53,6 +53,7 @@ import { isNonLatinTrack, transliterateLiveText } from "@/lib/transliteration/li
 import { BidiText } from "./BidiText";
 import { ClickableArabic } from "./ClickableArabic";
 import { SpeakButton } from "./SpeakButton";
+import { ProgressBar, SegmentedControl, type ProgressTone } from "./ui";
 
 const LIVE_TRANSLIT_STORAGE_KEY = "speaq:live-translit";
 const VOICE_OVERRIDE_PREFIX = "speaq:voice-override:";
@@ -557,12 +558,12 @@ function ScoreBar({
   label,
   value,
   colorVar,
-  softVar,
+  tone,
 }: {
   label: string;
   value: number;
   colorVar: string;
-  softVar: string;
+  tone: ProgressTone;
 }) {
   const pct = clampScore(value);
   return (
@@ -573,20 +574,7 @@ function ScoreBar({
           {pct}%
         </span>
       </div>
-      <div
-        className="h-2.5 w-full overflow-hidden rounded-full border border-white/[0.06]"
-        style={{ background: softVar }}
-        role="progressbar"
-        aria-label={label}
-        aria-valuenow={pct}
-        aria-valuemin={0}
-        aria-valuemax={100}
-      >
-        <div
-          className="h-full rounded-full transition-all duration-500 ease-out"
-          style={{ width: `${pct}%`, background: colorVar }}
-        />
-      </div>
+      <ProgressBar value={pct} tone={tone} size="lg" ariaLabel={label} />
     </div>
   );
 }
@@ -629,7 +617,7 @@ function ScorecardView({
     <div className="space-y-4 text-left">
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--border)] pb-3">
         <div className="min-w-0">
-          <h3 className="m-0 break-words text-[1.05rem] font-semibold text-[var(--text)]">
+          <h3 className="font-display-serif m-0 break-words text-[1.15rem] font-medium text-[var(--text)]">
             {scenarioTitle}
           </h3>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] tabular-nums text-[var(--muted)]">
@@ -662,19 +650,19 @@ function ScorecardView({
           label="Fluency"
           value={scorecard.fluencyScore}
           colorVar="var(--voice)"
-          softVar="var(--voice-soft)"
+          tone="voice"
         />
         <ScoreBar
           label={purityLabel}
           value={scorecard.purityScore}
           colorVar="var(--correct)"
-          softVar="var(--correct-soft)"
+          tone="correct"
         />
         <ScoreBar
           label="Vocab Reuse"
           value={scorecard.vocabReuseScore}
           colorVar="var(--accent)"
-          softVar="var(--accent-soft)"
+          tone="accent"
         />
       </div>
 
@@ -1686,9 +1674,13 @@ export function LiveVoicePanel({
       }
       if (coreOrbRef.current) {
         coreOrbRef.current.style.transform = `scale(${coreScale.toFixed(3)})`;
-        const glowPx = Math.round(24 + smoothLevel * 44);
-        const glowAlpha = (0.24 + smoothLevel * 0.42).toFixed(2);
-        coreOrbRef.current.style.boxShadow = `0 0 ${glowPx}px rgba(var(--voice-rgb), ${glowAlpha}), inset 0 1px 0 rgba(255, 255, 255, 0.18)`;
+        if (smoothLevel > 0.08) {
+          const glowPx = Math.round(10 + smoothLevel * 18);
+          const glowAlpha = (0.14 + smoothLevel * 0.24).toFixed(2);
+          coreOrbRef.current.style.boxShadow = `0 0 ${glowPx}px rgba(var(--voice-rgb), ${glowAlpha}), inset 0 1px 0 rgba(245, 241, 234, 0.16)`;
+        } else {
+          coreOrbRef.current.style.boxShadow = "inset 0 1px 0 rgba(245, 241, 234, 0.14)";
+        }
       }
 
       let candidate: "idle" | "you" | "partner" = "idle";
@@ -2760,10 +2752,9 @@ export function LiveVoicePanel({
                     }}
                   />
                   <div
-                    className="relative grid h-12 w-12 place-items-center rounded-full bg-[var(--voice-soft)] text-[var(--voice)] sm:h-16 sm:w-16"
+                    className="relative grid h-12 w-12 place-items-center rounded-full border border-[var(--voice-line)] bg-[var(--voice-soft)] text-[var(--voice)] sm:h-16 sm:w-16"
                     style={{
-                      boxShadow:
-                        "0 0 32px -4px rgba(var(--voice-rgb), 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.14)",
+                      boxShadow: "inset 0 1px 0 rgba(245, 241, 234, 0.16)",
                     }}
                   >
                     {phase === "error" ? (
@@ -2857,53 +2848,35 @@ export function LiveVoicePanel({
                   <span className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
                     Register
                   </span>
-                  <div className="grid grid-cols-3 gap-1 rounded-[12px] bg-white/[0.035] p-1">
-                    {REGISTER_OPTIONS.map((opt) => {
-                      const active = registerMode === opt.value;
-                      return (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          onClick={() => setRegisterMode(opt.value)}
-                          className={`min-h-[40px] rounded-[9px] px-2 text-[0.81rem] font-medium transition sm:min-h-[42px] ${
-                            active
-                              ? "bg-[var(--panel-raised)] text-[var(--text)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)]"
-                              : "bg-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <SegmentedControl<RegisterMode>
+                    items={REGISTER_OPTIONS.map((opt) => ({
+                      id: opt.value,
+                      label: opt.label,
+                    }))}
+                    value={registerMode}
+                    onChange={setRegisterMode}
+                    ariaLabel="Speaking register"
+                    fullWidth
+                  />
                 </div>
 
                 <div className="space-y-1.5">
                   <span className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
                     Pace
                   </span>
-                  <div className="grid grid-cols-3 gap-1 rounded-[12px] bg-white/[0.035] p-1">
-                    {PACE_OPTIONS.map((opt) => {
-                      const active = pace === opt.value;
-                      return (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          onClick={() => {
-                            paceTouchedRef.current = true;
-                            setPace(opt.value);
-                          }}
-                          className={`min-h-[40px] rounded-[9px] px-2 text-[0.81rem] font-medium transition sm:min-h-[42px] ${
-                            active
-                              ? "bg-[var(--panel-raised)] text-[var(--text)] shadow-[0_1px_4px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.08)]"
-                              : "bg-transparent text-[var(--muted)] hover:text-[var(--text-soft)]"
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <SegmentedControl<PaceMode>
+                    items={PACE_OPTIONS.map((opt) => ({
+                      id: opt.value,
+                      label: opt.label,
+                    }))}
+                    value={pace}
+                    onChange={(nextPace) => {
+                      paceTouchedRef.current = true;
+                      setPace(nextPace);
+                    }}
+                    ariaLabel="Speaking pace"
+                    fullWidth
+                  />
                 </div>
               </div>
 
@@ -2991,7 +2964,7 @@ export function LiveVoicePanel({
                             text={phrase.target}
                             dialectId={dialectId}
                             variant="icon"
-                            className="h-10 w-10 shrink-0"
+                            className="h-11 w-11 shrink-0 sm:h-10 sm:w-10"
                           />
                         </div>
                       ))}
@@ -3027,7 +3000,7 @@ export function LiveVoicePanel({
                     <button
                       type="button"
                       onClick={openByokSettings}
-                      className="inline-flex min-h-[40px] w-full items-center justify-center rounded-[10px] border border-[var(--error-line)] bg-white/[0.03] px-3.5 text-[0.8rem] font-semibold text-[var(--text)] transition hover:bg-white/[0.07] sm:w-auto sm:self-start"
+                      className="inline-flex min-h-[44px] w-full items-center justify-center rounded-[10px] border border-[var(--error-line)] bg-white/[0.03] px-3.5 text-[0.8rem] font-semibold text-[var(--text)] transition hover:bg-white/[0.07] sm:min-h-[40px] sm:w-auto sm:self-start"
                     >
                       Open Gemini key settings
                     </button>
@@ -3060,7 +3033,7 @@ export function LiveVoicePanel({
             {/* Compact Top Bar */}
             <div className="flex shrink-0 items-start justify-between gap-2 border-b border-[var(--border)] pb-2.5">
               <div className="min-w-0 flex-1">
-                <h2 className="m-0 truncate text-[1rem] font-semibold leading-tight text-[var(--text)]">
+                <h2 className="font-display-serif m-0 truncate text-[1.1rem] font-medium leading-tight text-[var(--text)]">
                   {callMeta?.scenarioTitle ??
                     SCENARIO_PRESETS.find((p) => p.key === selectedPreset)?.label ??
                     "Live Voice Call"}
@@ -3079,7 +3052,7 @@ export function LiveVoicePanel({
                     aria-pressed={translitOn}
                     onClick={toggleTranslit}
                     title={translitOn ? "Hide Latin transliteration" : "Show Latin transliteration"}
-                    className={`inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold tracking-wide transition ${
+                    className={`inline-flex h-11 min-w-[44px] items-center justify-center gap-1 rounded-full px-3 text-[11px] font-semibold tracking-wide transition sm:h-8 sm:min-w-0 sm:px-2.5 ${
                       translitOn
                         ? "border border-[var(--accent-line)] bg-[var(--panel-raised)] text-[var(--text)] shadow-[0_1px_4px_rgba(0,0,0,0.45)]"
                         : "bg-white/[0.05] text-[var(--muted)] hover:text-[var(--text-soft)]"
@@ -3094,7 +3067,7 @@ export function LiveVoicePanel({
                     type="button"
                     aria-expanded={targetStripOpen}
                     onClick={() => setTargetStripOpen((v) => !v)}
-                    className={`inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold tabular-nums transition ${
+                    className={`inline-flex h-11 min-w-[44px] items-center justify-center gap-1 rounded-full px-3 text-[11px] font-semibold tabular-nums transition sm:h-8 sm:min-w-0 sm:px-2.5 ${
                       targetStripOpen
                         ? "border border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
                         : "bg-white/[0.05] text-[var(--text-soft)] hover:bg-white/[0.09]"
@@ -3105,7 +3078,7 @@ export function LiveVoicePanel({
                   </button>
                 )}
 
-                <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--voice-line)] bg-white/[0.03] px-2.5 text-[12px] font-semibold tabular-nums text-[var(--voice)]">
+                <span className="inline-flex h-11 items-center gap-1.5 rounded-full border border-[var(--voice-line)] bg-white/[0.03] px-2.5 text-[12px] font-semibold tabular-nums text-[var(--voice)] sm:h-8">
                   <span
                     className={`h-1.5 w-1.5 rounded-full bg-[var(--voice)] ${
                       phase === "active" ? "motion-safe:animate-pulse" : "opacity-60"
@@ -3128,9 +3101,9 @@ export function LiveVoicePanel({
                     type="button"
                     aria-label="Close targets"
                     onClick={() => setTargetStripOpen(false)}
-                    className="grid h-7 w-7 place-items-center rounded-full bg-white/[0.06] text-[var(--muted)] hover:text-[var(--text)]"
+                    className="grid h-11 w-11 place-items-center rounded-full bg-white/[0.06] text-[var(--muted)] hover:text-[var(--text)] sm:h-7 sm:w-7"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                   </button>
                 </div>
                 <div className="space-y-2.5">
@@ -3199,7 +3172,7 @@ export function LiveVoicePanel({
                           ? "border-[var(--voice)] bg-[var(--voice-soft)] text-[var(--voice)]"
                           : "border-[var(--voice-line)] bg-[var(--voice-soft)] text-[var(--text)]"
                   }`}
-                  style={{ boxShadow: "0 0 24px rgba(var(--voice-rgb), 0.24)" }}
+                  style={{ boxShadow: "inset 0 1px 0 rgba(245, 241, 234, 0.14)" }}
                 >
                   {phase === "connecting" ? (
                     <Loader2 className="h-6 w-6 animate-spin" />
@@ -3374,7 +3347,7 @@ export function LiveVoicePanel({
                     type="button"
                     aria-expanded={rescueOpen}
                     onClick={() => setRescueOpen((v) => !v)}
-                    className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                    className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 text-left sm:min-h-0"
                   >
                     <LifeBuoy className="h-3.5 w-3.5 shrink-0 text-[var(--note)]" />
                     <span className="truncate font-medium text-[var(--text)]">
@@ -3384,7 +3357,7 @@ export function LiveVoicePanel({
                   <button
                     type="button"
                     onClick={sendSlowerHintCue}
-                    className="shrink-0 rounded-full border border-[var(--note-line)] bg-white/[0.06] px-2.5 py-1 text-[11px] font-semibold text-[var(--text)] transition hover:bg-white/[0.12]"
+                    className="inline-flex min-h-[44px] shrink-0 items-center rounded-full border border-[var(--note-line)] bg-white/[0.06] px-3 text-[11px] font-semibold text-[var(--text)] transition hover:bg-white/[0.12] sm:min-h-0 sm:px-2.5 sm:py-1"
                   >
                     Say slower / Hint
                   </button>
@@ -3392,9 +3365,9 @@ export function LiveVoicePanel({
                     type="button"
                     aria-label="Dismiss tip"
                     onClick={() => setRescueDismissed(true)}
-                    className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[var(--muted)] hover:bg-white/[0.08] hover:text-[var(--text)]"
+                    className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-[var(--muted)] hover:bg-white/[0.08] hover:text-[var(--text)] sm:h-6 sm:w-6"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
                   </button>
                 </div>
                 {rescueOpen && (
@@ -3487,7 +3460,7 @@ export function LiveVoicePanel({
                   <Loader2 className="h-6 w-6 animate-spin" />
                 </div>
                 <div>
-                  <h3 className="m-0 text-[1.05rem] font-semibold text-[var(--text)]">
+                  <h3 className="font-display-serif m-0 text-[1.15rem] font-medium text-[var(--text)]">
                     Scoring your call…
                   </h3>
                   <p className="m-0 mt-1 text-[0.82rem] text-[var(--muted)]">
@@ -3497,7 +3470,7 @@ export function LiveVoicePanel({
               </div>
             ) : debrief.shortCall ? (
               <div className="space-y-3 py-4 text-center">
-                <h3 className="m-0 text-[1.08rem] font-semibold text-[var(--text)]">
+                <h3 className="font-display-serif m-0 text-[1.18rem] font-medium text-[var(--text)]">
                   Quick call ({formatDuration(debrief.durationSec)})
                 </h3>
                 <p className="mx-auto m-0 max-w-[26rem] text-[0.84rem] leading-relaxed text-[var(--muted)]">
@@ -3652,16 +3625,14 @@ export function LiveVoicePanel({
                           )}
                         </div>
                       </div>
-                      <div className="flex shrink-0 items-center gap-1.5 text-[11px] font-medium tabular-nums">
-                        <span className="rounded-md bg-[var(--voice-soft)] px-1.5 py-0.5 text-[var(--voice)]">
-                          F {clampScore(sess.fluencyScore)}
-                        </span>
-                        <span className="rounded-md bg-[var(--correct-soft)] px-1.5 py-0.5 text-[var(--correct-strong)]">
+                      <div className="shrink-0 text-[12px] font-medium tabular-nums text-[var(--text-soft)]">
+                        <span className="text-[var(--voice)]">F {clampScore(sess.fluencyScore)}</span>
+                        <span className="mx-1.5 text-[var(--faint)]">·</span>
+                        <span className="text-[var(--correct-strong)]">
                           {activePack.features.hasDialectContrast ? "P" : "N"} {clampScore(sess.purityScore)}
                         </span>
-                        <span className="rounded-md bg-[var(--accent-soft)] px-1.5 py-0.5 text-[var(--accent-strong)]">
-                          V {clampScore(sess.vocabReuseScore)}
-                        </span>
+                        <span className="mx-1.5 text-[var(--faint)]">·</span>
+                        <span className="text-[var(--accent-strong)]">V {clampScore(sess.vocabReuseScore)}</span>
                       </div>
                     </button>
                     {isExpanded && sess.scorecardJson && (
