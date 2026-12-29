@@ -1,13 +1,44 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { createPortal } from "react-dom";
-import { Check, RotateCcw, Sparkles, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Check, Eye, RotateCcw, Sparkles } from "lucide-react";
+import { BidiText } from "@/components/BidiText";
 import { SpeakButton } from "@/components/SpeakButton";
-import { useFocusTrap } from "@/hooks/useFocusTrap";
-import { useSheetDragDismiss } from "@/hooks/useSheetDragDismiss";
-import { getScriptBootcamp, type ScriptBootcampCard } from "@/data/script-bootcamps";
+import {
+  Badge,
+  Button,
+  DialogShell,
+  Eyebrow,
+  ProgressBar,
+  SegmentedControl,
+  TonalCell,
+  type SegmentedItem,
+} from "@/components/ui";
 import type { TrackId } from "@/lib/languages/types";
+import {
+  createEmptyStorage,
+  generateScriptDrills,
+  getDecodeWordsForTrack,
+  getEntriesByFamily,
+  getFormExplorerEntries,
+  getScriptMasterySummary,
+  getScriptProgress,
+  getScriptTrainerPack,
+  loadScriptTrainerStorage,
+  markWordDecoded,
+  recordDrillResult,
+  resetScriptProgress,
+  saveScriptTrainerStorage,
+  setLastStage,
+  toggleEntrySeen,
+  type ScriptDecodeWord,
+  type ScriptDrillQuestion,
+  type ScriptEntry,
+  type ScriptFormSlot,
+  type ScriptStageId,
+  type ScriptTrainerPack,
+  type ScriptTrainerStorage,
+} from "@/lib/script-trainer";
 
 export interface ScriptBootcampModalProps {
   open: boolean;
@@ -16,83 +47,668 @@ export interface ScriptBootcampModalProps {
   dialectId: TrackId;
 }
 
-function LetterFormGrid({
-  forms,
-  lang,
+const FORM_SLOTS: ReadonlyArray<{ id: ScriptFormSlot; label: string }> = [
+  { id: "isolated", label: "Alone" },
+  { id: "initial", label: "Initial" },
+  { id: "medial", label: "Medial" },
+  { id: "final", label: "Final" },
+];
+
+function getEntryBadgeTone(entry: ScriptEntry): "accent" | "note" | "neutral" {
+  if (entry.isNonConnector || entry.isFalseFriend) return "note";
+  if (entry.isSunLetter || entry.badge === "Signature" || entry.badge?.startsWith("Arabizi")) {
+    return "accent";
+  }
+  return "neutral";
+}
+
+function getEntryGlyphClass(glyph: string, isRtl: boolean): string {
+  const isMulti = glyph.trim().length >= 8 || glyph.trim().split(/\s+/).length >= 3;
+  if (isRtl) {
+    return isMulti
+      ? "arabic-inline text-[1.15rem] leading-[1.8]"
+      : "arabic-inline text-[1.75rem] leading-relaxed";
+  }
+  return isMulti
+    ? "text-[1.15rem] font-semibold leading-snug"
+    : "text-[1.5rem] font-semibold leading-snug";
+}
+
+function ContextualFormsExplorer({
+  pack,
+  entries,
+  dialectId,
 }: {
-  forms: NonNullable<ScriptBootcampCard["forms"]>;
-  lang: string;
+  pack: ScriptTrainerPack;
+  entries: ScriptEntry[];
+  dialectId: TrackId;
 }) {
-  const isArabic = lang === "ar";
-  const entries = [
-    { label: "Alone", glyph: forms.isolated },
-    { label: "Initial", glyph: forms.initial },
-    { label: "Medial", glyph: forms.medial },
-    { label: "Final", glyph: forms.final },
-  ];
+  const isRtl = pack.dir === "rtl";
+  const [slot, setSlot] = useState<ScriptFormSlot>("isolated");
+  const [onlyNonConn, setOnlyNonConn] = useState(false);
+
+  const visibleEntries = useMemo(
+    () => (onlyNonConn ? entries.filter((e) => e.isNonConnector) : entries),
+    [entries, onlyNonConn]
+  );
+
+  const nonConnCount = useMemo(
+    () => entries.filter((e) => e.isNonConnector).length,
+    [entries]
+  );
 
   return (
-    <div className="mt-3 rounded-[10px] bg-[var(--panel)] px-2.5 py-2">
-      <div className="mb-1.5 flex items-center justify-between gap-2 text-[0.65rem] font-medium tracking-wide text-[var(--faint)] uppercase">
-        <span>Letter shapes</span>
-        {isArabic ? <span className="normal-case tracking-normal">Read right to left ←</span> : null}
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <SegmentedControl<ScriptFormSlot>
+          items={FORM_SLOTS}
+          value={slot}
+          onChange={setSlot}
+          ariaLabel="Letter position form"
+          variant="quiet"
+        />
+        {nonConnCount > 0 ? (
+          <Button
+            variant={onlyNonConn ? "accent" : "ghost"}
+            size="sm"
+            onClick={() => setOnlyNonConn((v) => !v)}
+          >
+            Non-connectors ({nonConnCount})
+          </Button>
+        ) : null}
       </div>
-      <div
-        dir={isArabic ? "rtl" : "ltr"}
-        className="grid grid-cols-4 divide-x divide-[var(--border)] rtl:divide-x-reverse"
-      >
-        {entries.map((entry) => (
-          <div key={entry.label} className="flex flex-col items-center gap-0.5 px-1 text-center">
-            <span
-              lang={lang}
-              dir={isArabic ? "rtl" : "ltr"}
-              className={`${
-                isArabic ? "arabic-inline text-[1.25rem]" : "text-[1.08rem]"
-              } leading-relaxed text-[var(--text)]`}
+
+      <p className="m-0 text-[0.84rem] leading-relaxed text-[var(--muted)]">
+        <BidiText text={pack.formsIntro} dir={pack.dir} />
+      </p>
+
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        {visibleEntries.map((entry) => {
+          const forms = entry.forms;
+          if (!forms) return null;
+          const activeGlyph = forms[slot];
+          const dialectNote = entry.dialectNotes?.[dialectId];
+
+          return (
+            <TonalCell
+              key={entry.id}
+              tone={entry.isNonConnector ? "note" : "default"}
+              className="flex flex-col gap-2.5 p-3.5"
             >
-              {entry.glyph}
-            </span>
-            <span className="text-[0.64rem] text-[var(--faint)]">{entry.label}</span>
-          </div>
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span
+                    lang={pack.htmlLang}
+                    dir={pack.dir}
+                    className={`${
+                      isRtl ? "arabic-inline text-[1.9rem] leading-relaxed" : "text-[1.6rem] font-semibold"
+                    } min-w-[2.75rem] text-center text-[var(--accent-strong)]`}
+                  >
+                    {activeGlyph}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[0.9rem] font-medium text-[var(--text)]">
+                        {entry.name}
+                      </span>
+                      {entry.isNonConnector ? (
+                        <Badge tone="note" size="xs">
+                          Gap left
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <p className="m-0 mt-0.5 text-[0.78rem] text-[var(--muted)]">{entry.sound}</p>
+                  </div>
+                </div>
+                {entry.ttsText ? (
+                  <SpeakButton
+                    text={entry.ttsText}
+                    dialectId={dialectId}
+                    variant="icon"
+                    label={`Listen to ${entry.name}`}
+                  />
+                ) : null}
+              </div>
+
+              <div
+                dir={pack.dir}
+                className="grid grid-cols-4 divide-x divide-[var(--border)] rounded-lg bg-[var(--panel)] py-1.5 rtl:divide-x-reverse"
+              >
+                {FORM_SLOTS.map((s) => {
+                  const selected = s.id === slot;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setSlot(s.id)}
+                      className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 px-1 text-center transition-colors ${
+                        selected
+                          ? "bg-[var(--accent-soft)] text-[var(--accent-strong)]"
+                          : "text-[var(--text-soft)] hover:bg-white/[0.04]"
+                      }`}
+                    >
+                      <span
+                        lang={pack.htmlLang}
+                        dir={pack.dir}
+                        className={
+                          isRtl
+                            ? "arabic-inline text-[1.25rem] leading-tight"
+                            : "text-[1.1rem] font-medium"
+                        }
+                      >
+                        {forms[s.id]}
+                      </span>
+                      <span className="text-[0.62rem] text-[var(--faint)]">{s.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {dialectNote ? (
+                <p className="m-0 text-[0.76rem] leading-relaxed text-[var(--text-soft)]">
+                  <BidiText text={dialectNote} dir={pack.dir} />
+                </p>
+              ) : null}
+            </TonalCell>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function CaseItalicFormsExplorer({
+  pack,
+  entries,
+  dialectId,
+}: {
+  pack: ScriptTrainerPack;
+  entries: ScriptEntry[];
+  dialectId: TrackId;
+}) {
+  const [filter, setFilter] = useState<"all" | "false-friends" | "italics">("all");
+
+  const visibleEntries = useMemo(() => {
+    if (filter === "false-friends") return entries.filter((e) => e.isFalseFriend);
+    if (filter === "italics") return entries.filter((e) => Boolean(e.variant));
+    return entries;
+  }, [entries, filter]);
+
+  return (
+    <div className="space-y-4">
+      <SegmentedControl<"all" | "false-friends" | "italics">
+        items={[
+          { id: "all", label: "Key shapes", count: entries.length },
+          {
+            id: "false-friends",
+            label: "False friends",
+            count: entries.filter((e) => e.isFalseFriend).length,
+          },
+          {
+            id: "italics",
+            label: "Italic forms",
+            count: entries.filter((e) => Boolean(e.variant)).length,
+          },
+        ]}
+        value={filter}
+        onChange={setFilter}
+        ariaLabel="Filter shape focus"
+        variant="quiet"
+      />
+
+      <p className="m-0 text-[0.84rem] leading-relaxed text-[var(--muted)]">{pack.formsIntro}</p>
+
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        {visibleEntries.map((entry) => (
+          <TonalCell
+            key={entry.id}
+            tone={entry.isFalseFriend ? "note" : "default"}
+            className="flex flex-col gap-2.5 p-3.5"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span lang={pack.htmlLang} className="text-[1.4rem] font-semibold text-[var(--accent-strong)]">
+                    {entry.glyph}
+                  </span>
+                  {entry.variant ? (
+                    <span
+                      lang={pack.htmlLang}
+                      className="rounded-lg bg-[var(--panel)] px-2.5 py-0.5 text-[1.4rem] italic text-[var(--text)]"
+                    >
+                      {entry.variant.glyph}
+                    </span>
+                  ) : null}
+                  {entry.badge ? (
+                    <Badge tone={getEntryBadgeTone(entry)} size="xs">
+                      {entry.badge}
+                    </Badge>
+                  ) : null}
+                </div>
+                <p className="m-0 mt-1 text-[0.84rem] font-medium text-[var(--text)]">
+                  {entry.name} · <span className="font-normal text-[var(--muted)]">{entry.sound}</span>
+                </p>
+              </div>
+              {entry.ttsText ? (
+                <SpeakButton
+                  text={entry.ttsText}
+                  dialectId={dialectId}
+                  variant="icon"
+                  label={`Listen to ${entry.name}`}
+                />
+              ) : null}
+            </div>
+
+            {entry.variant?.note ? (
+              <p className="m-0 text-[0.76rem] leading-relaxed text-[var(--text-soft)]">
+                {entry.variant.label}: {entry.variant.note}
+              </p>
+            ) : null}
+
+            {entry.example ? (
+              <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-[var(--border)] pt-2 text-[0.78rem]">
+                <span lang={pack.htmlLang} className="font-medium text-[var(--text)]">
+                  {entry.example}
+                </span>
+                <span className="text-[var(--muted)]">
+                  {entry.exampleTr} · {entry.exampleEn}
+                </span>
+              </div>
+            ) : null}
+          </TonalCell>
         ))}
       </div>
     </div>
   );
 }
 
-function getGlyphTypographyClass(glyph: string, isArabic: boolean): string {
-  const trimmed = glyph.trim();
-  const isLongGroup = trimmed.length >= 10 || trimmed.split(/\s+/).length >= 4;
-  if (isArabic) {
-    return isLongGroup
-      ? "arabic-inline text-[1.15rem] sm:text-[1.25rem] leading-[1.85]"
-      : "arabic-inline text-[1.6rem] leading-relaxed";
+function DrillStage({
+  pack,
+  dialectId,
+  missedEntryIds,
+  onRecordResult,
+}: {
+  pack: ScriptTrainerPack;
+  dialectId: TrackId;
+  missedEntryIds: string[];
+  onRecordResult: (entryId: string, correct: boolean) => void;
+}) {
+  const [seed, setSeed] = useState(1);
+  const [retryMode, setRetryMode] = useState(false);
+  const [index, setIndex] = useState(0);
+  const [chosen, setChosen] = useState<number | null>(null);
+  const [sessionMissed, setSessionMissed] = useState<string[]>([]);
+  const [sessionCorrect, setSessionCorrect] = useState(0);
+
+  const questions: ScriptDrillQuestion[] = useMemo(
+    () =>
+      generateScriptDrills(pack, {
+        count: retryMode ? Math.max(4, missedEntryIds.length) : 6,
+        seed,
+        focusEntryIds: retryMode ? missedEntryIds : undefined,
+        trackId: dialectId,
+      }),
+    [pack, seed, retryMode, missedEntryIds, dialectId]
+  );
+
+  const current = questions[index];
+  const isComplete = questions.length > 0 && index >= questions.length;
+  const isRtl = pack.dir === "rtl";
+
+  const handleRestart = (useMissedOnly: boolean) => {
+    setRetryMode(useMissedOnly);
+    setSeed((s) => s + 17);
+    setIndex(0);
+    setChosen(null);
+    setSessionMissed([]);
+    setSessionCorrect(0);
+  };
+
+  if (questions.length === 0) {
+    return (
+      <TonalCell tone="quiet" className="text-center text-[0.86rem] text-[var(--muted)]">
+        No drill items configured for this script yet.
+      </TonalCell>
+    );
   }
-  return isLongGroup
-    ? "text-[1.18rem] font-semibold leading-snug"
-    : "text-[1.4rem] font-semibold leading-snug";
+
+  if (isComplete) {
+    const pct = Math.round((sessionCorrect / questions.length) * 100);
+    return (
+      <TonalCell tone={pct >= 80 ? "correct" : "default"} className="space-y-4 p-5 text-center">
+        <div>
+          <Eyebrow>{retryMode ? "Retry round complete" : "Drill round complete"}</Eyebrow>
+          <p className="font-display-serif m-0 mt-1 text-[2rem] tabular-nums text-[var(--text)]">
+            {sessionCorrect}/{questions.length}
+          </p>
+          <p className="m-0 mt-1 text-[0.84rem] text-[var(--muted)]">
+            {pct === 100
+              ? "Clean sweep! Try Decode next to read real words."
+              : sessionMissed.length > 0
+                ? `${sessionMissed.length} missed item${sessionMissed.length === 1 ? "" : "s"} saved to your retry queue.`
+                : "Solid recognition. Run a fresh mix anytime."}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {missedEntryIds.length > 0 ? (
+            <Button variant="accent" onClick={() => handleRestart(true)}>
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              Retry missed ({missedEntryIds.length})
+            </Button>
+          ) : null}
+          <Button variant="primary" onClick={() => handleRestart(false)}>
+            New drill round
+          </Button>
+        </div>
+      </TonalCell>
+    );
+  }
+
+  if (!current) return null;
+  const isAnswered = chosen !== null;
+  const isCorrect = chosen === current.answerIndex;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[0.78rem] font-medium text-[var(--muted)] tabular-nums">
+          Question {index + 1} of {questions.length} · {sessionCorrect} right
+        </span>
+        {missedEntryIds.length > 0 && !retryMode ? (
+          <Button variant="quiet" size="sm" onClick={() => handleRestart(true)}>
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            Drill missed ({missedEntryIds.length})
+          </Button>
+        ) : null}
+      </div>
+
+      <ProgressBar
+        value={((index + (isAnswered ? 1 : 0)) / questions.length) * 100}
+        tone="accent"
+        size="sm"
+        ariaLabel="Drill progress"
+      />
+
+      <TonalCell tone="default" className="space-y-4 p-4 sm:p-5">
+        <div className="flex items-start justify-between gap-3">
+          <p className="m-0 text-[0.96rem] font-medium text-[var(--text)]">
+            <BidiText text={current.prompt} dir={pack.dir} />
+          </p>
+          {current.ttsText ? (
+            <SpeakButton
+              text={current.ttsText}
+              dialectId={dialectId}
+              variant="icon"
+              label="Listen to character"
+            />
+          ) : null}
+        </div>
+
+        {current.glyph ? (
+          <div className="flex justify-center rounded-xl bg-[var(--panel)] py-5">
+            <span
+              lang={current.glyphLang}
+              dir={current.glyphDir}
+              className={
+                isRtl
+                  ? "arabic-inline text-[2.8rem] leading-relaxed text-[var(--accent-strong)]"
+                  : "text-[2.5rem] font-semibold text-[var(--accent-strong)]"
+              }
+            >
+              {current.glyph}
+            </span>
+          </div>
+        ) : null}
+
+        <div className="grid grid-cols-2 gap-2.5">
+          {current.options.map((opt, optIdx) => {
+            const selected = chosen === optIdx;
+            const right = optIdx === current.answerIndex;
+            let stateCls =
+              "border-[var(--border-strong)] bg-[var(--panel-soft)] text-[var(--text)] hover:bg-[var(--panel-raised)]";
+            if (isAnswered) {
+              if (right) {
+                stateCls =
+                  "border-[var(--correct-line)] bg-[var(--correct-soft)] text-[var(--correct-strong)]";
+              } else if (selected && !right) {
+                stateCls =
+                  "border-[var(--error-line)] bg-[var(--error-soft)] text-[var(--error-strong)]";
+              } else {
+                stateCls = "border-[var(--border)] bg-transparent text-[var(--faint)] opacity-70";
+              }
+            }
+
+            return (
+              <button
+                key={`${current.id}-${optIdx}`}
+                type="button"
+                disabled={isAnswered}
+                aria-pressed={selected}
+                onClick={() => {
+                  setChosen(optIdx);
+                  const ok = optIdx === current.answerIndex;
+                  onRecordResult(current.entryId, ok);
+                  if (ok) {
+                    setSessionCorrect((c) => c + 1);
+                  } else {
+                    setSessionMissed((prev) =>
+                      prev.includes(current.entryId) ? prev : [...prev, current.entryId]
+                    );
+                  }
+                }}
+                className={`flex min-h-[54px] items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left transition-colors disabled:cursor-default ${stateCls}`}
+              >
+                <span
+                  lang={current.optionsAreGlyph ? current.glyphLang : undefined}
+                  dir={current.optionsAreGlyph ? current.glyphDir : "ltr"}
+                  className={
+                    current.optionsAreGlyph
+                      ? isRtl
+                        ? "arabic-inline w-full text-center text-[1.7rem] leading-relaxed"
+                        : "w-full text-center text-[1.45rem] font-semibold"
+                      : "min-w-0 text-[0.84rem] leading-snug"
+                  }
+                >
+                  {opt}
+                </span>
+                {isAnswered && right ? (
+                  <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+
+        <div aria-live="polite">
+          {isAnswered ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-3.5">
+              <p
+                className={`m-0 min-w-0 flex-1 text-[0.82rem] leading-relaxed ${
+                  isCorrect ? "text-[var(--correct-strong)]" : "text-[var(--text-soft)]"
+                }`}
+              >
+                <BidiText
+                  text={`${isCorrect ? "Nice! " : "Keep practicing — "}${current.explanation}`}
+                  dir={pack.dir}
+                />
+              </p>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  setChosen(null);
+                  setIndex((i) => i + 1);
+                }}
+              >
+                {index + 1 < questions.length ? "Next" : "See results"}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      </TonalCell>
+    </div>
+  );
 }
 
-function getCardBadge(card: ScriptBootcampCard): { label: string; tone: "accent" | "note" | "neutral" } | null {
-  if (card.isNonConnector) {
-    return { label: "Non-connector", tone: "note" };
+function DecodeStage({
+  pack,
+  words,
+  dialectId,
+  decodedWordIds,
+  onMarkDecoded,
+}: {
+  pack: ScriptTrainerPack;
+  words: ScriptDecodeWord[];
+  dialectId: TrackId;
+  decodedWordIds: string[];
+  onMarkDecoded: (wordId: string) => void;
+}) {
+  const isRtl = pack.dir === "rtl";
+  const [idx, setIdx] = useState(0);
+  const [hintLevel, setHintLevel] = useState(0);
+  const [showPlain, setShowPlain] = useState(false);
+
+  const safeIdx = words.length > 0 ? Math.min(idx, words.length - 1) : 0;
+  const word = words[safeIdx];
+  if (!word) {
+    return (
+      <TonalCell tone="quiet" className="text-center text-[0.86rem] text-[var(--muted)]">
+        No decode words configured for this track yet.
+      </TonalCell>
+    );
   }
-  if (card.isSunLetter) {
-    return { label: "Sun letter", tone: "accent" };
-  }
-  if (card.tag === "moon letters") {
-    return { label: "Moon letters", tone: "neutral" };
-  }
-  if (card.tag === "signature") {
-    return { label: "Signature", tone: "accent" };
-  }
-  if (card.tag === "false friend") {
-    return { label: "False friend", tone: "note" };
-  }
-  if (card.tag === "ligature" || card.tag === "special") {
-    return { label: card.tag === "ligature" ? "Ligature" : "Special form", tone: "neutral" };
-  }
-  return null;
+
+  const isDecoded = decodedWordIds.includes(word.id);
+  const hasPlain = Boolean(word.plain && word.plain !== word.word);
+  const displayWord = showPlain && word.plain ? word.plain : word.word;
+
+  const goTo = (nextIdx: number) => {
+    setIdx(nextIdx);
+    setHintLevel(0);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[0.78rem] font-medium text-[var(--muted)] tabular-nums">
+          Word {safeIdx + 1} of {words.length} · {decodedWordIds.filter((id) => words.some((w) => w.id === id)).length} decoded
+        </span>
+        {hasPlain ? (
+          <Button
+            variant={showPlain ? "accent" : "ghost"}
+            size="sm"
+            onClick={() => setShowPlain((v) => !v)}
+          >
+            {showPlain ? "Plain script" : "With marks"}
+          </Button>
+        ) : null}
+      </div>
+
+      <TonalCell tone={isDecoded ? "correct" : "default"} className="space-y-4 p-5 text-center">
+        <div className="flex items-center justify-between gap-2">
+          <Badge tone={isDecoded ? "correct" : "neutral"} size="xs">
+            {isDecoded ? "Decoded" : "Unit 00–01"}
+          </Badge>
+          <SpeakButton
+            text={word.ttsText}
+            dialectId={dialectId}
+            variant="icon"
+            label={`Listen to ${word.translit}`}
+          />
+        </div>
+
+        <div className="py-3">
+          <span
+            lang={pack.htmlLang}
+            dir={pack.dir}
+            className={
+              isRtl
+                ? "arabic-inline text-[2.6rem] leading-[1.7] text-[var(--text)]"
+                : "text-[2.1rem] font-semibold leading-tight text-[var(--text)]"
+            }
+          >
+            {displayWord}
+          </span>
+        </div>
+
+        <div className="space-y-2 text-left">
+          {hintLevel >= 1 ? (
+            <div className="rounded-lg bg-[var(--panel)] px-3.5 py-2.5 text-[0.82rem] text-[var(--text-soft)]">
+              <span className="mr-1.5 text-[0.72rem] font-medium uppercase tracking-wide text-[var(--faint)]">
+                Breakdown
+              </span>
+              <BidiText text={word.breakdown} dir={pack.dir} />
+            </div>
+          ) : null}
+
+          {hintLevel >= 2 ? (
+            <div className="rounded-lg bg-[var(--panel)] px-3.5 py-2.5 text-[0.84rem] text-[var(--accent-strong)]">
+              <span className="mr-1.5 text-[0.72rem] font-medium uppercase tracking-wide text-[var(--faint)]">
+                {pack.translitLabel}
+              </span>
+              {word.translit}
+            </div>
+          ) : null}
+
+          {hintLevel >= 3 ? (
+            <div className="rounded-lg bg-[var(--correct-soft)] px-3.5 py-3 text-[0.86rem] text-[var(--text)]">
+              <div className="font-medium text-[var(--correct-strong)]">{word.meaningEn}</div>
+              {word.note ? (
+                <p className="m-0 mt-1 text-[0.78rem] leading-relaxed text-[var(--text-soft)]">
+                  <BidiText text={word.note} dir={pack.dir} />
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+          {hintLevel < 3 ? (
+            <Button variant="ghost" size="sm" onClick={() => setHintLevel((h) => h + 1)}>
+              <Eye className="h-4 w-4" aria-hidden="true" />
+              {hintLevel === 0
+                ? "Show breakdown"
+                : hintLevel === 1
+                  ? `Show ${pack.translitLabel}`
+                  : "Reveal meaning"}
+            </Button>
+          ) : null}
+          {!isDecoded ? (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                onMarkDecoded(word.id);
+                setHintLevel(3);
+              }}
+            >
+              <Check className="h-4 w-4" aria-hidden="true" />
+              Got it
+            </Button>
+          ) : null}
+        </div>
+      </TonalCell>
+
+      <div className="flex items-center justify-between gap-2">
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={safeIdx === 0}
+          onClick={() => goTo(Math.max(0, safeIdx - 1))}
+        >
+          Previous word
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={safeIdx >= words.length - 1}
+          onClick={() => goTo(Math.min(words.length - 1, safeIdx + 1))}
+        >
+          Next word
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 export function ScriptBootcampModal({
@@ -101,480 +717,324 @@ export function ScriptBootcampModal({
   scriptKey,
   dialectId,
 }: ScriptBootcampModalProps) {
-  const bootcamp = getScriptBootcamp(scriptKey);
-  const [mounted, setMounted] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, number>>({});
-  const dialogRef = useRef<HTMLDivElement | null>(null);
-  const scrollRef = useRef<HTMLDivElement | null>(null);
-  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
-
-  const isVisible = mounted && open && Boolean(bootcamp);
-  useFocusTrap(dialogRef, isVisible);
-  const drag = useSheetDragDismiss({
-    open: isVisible,
-    onClose,
-    scrollRef,
-  });
+  const pack = getScriptTrainerPack(scriptKey);
+  const [storage, setStorage] = useState<ScriptTrainerStorage>(() => createEmptyStorage());
+  const [stage, setStage] = useState<ScriptStageId>("learn");
+  const [familyId, setFamilyId] = useState<string>("");
 
   useEffect(() => {
-    setMounted(true);
+    if (!open || !pack) return;
+    const loaded = loadScriptTrainerStorage();
+    setStorage(loaded);
+    const prog = getScriptProgress(loaded, pack.key);
+    setStage(prog.lastStage);
+    setFamilyId(pack.families[0]?.id ?? "");
+  }, [open, pack]);
+
+  const persist = useCallback((next: ScriptTrainerStorage) => {
+    setStorage(next);
+    saveScriptTrainerStorage(next);
   }, []);
 
-  useEffect(() => {
-    if (!open) return;
-    setActiveIndex(0);
-    setAnswers({});
-  }, [open, scriptKey]);
-
-  useEffect(() => {
-    if (!isVisible) return;
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = 0;
-    }
-  }, [isVisible, activeIndex, scriptKey]);
-
-  useEffect(() => {
-    if (!isVisible || typeof document === "undefined") return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [isVisible]);
-
-  useEffect(() => {
-    if (!isVisible) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [isVisible, onClose]);
-
-  const handleTabKeyDown = useCallback(
-    (e: ReactKeyboardEvent<HTMLButtonElement>, idx: number, count: number) => {
-      let nextIdx: number | null = null;
-      if (e.key === "ArrowRight") nextIdx = (idx + 1) % count;
-      else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + count) % count;
-      else if (e.key === "Home") nextIdx = 0;
-      else if (e.key === "End") nextIdx = count - 1;
-      if (nextIdx === null) return;
-      e.preventDefault();
-      setActiveIndex(nextIdx);
-      tabRefs.current[nextIdx]?.focus();
+  const handleStageChange = useCallback(
+    (nextStage: ScriptStageId) => {
+      setStage(nextStage);
+      if (pack) {
+        persist(setLastStage(storage, pack.key, nextStage));
+      }
     },
-    []
+    [pack, storage, persist]
   );
 
-  if (!isVisible || !bootcamp) return null;
+  const handleToggleSeen = useCallback(
+    (entryId: string) => {
+      if (!pack) return;
+      persist(toggleEntrySeen(storage, pack.key, entryId));
+    },
+    [pack, storage, persist]
+  );
 
-  const isArabic = bootcamp.dir === "rtl";
-  const translitLabel = bootcamp.translitLabel ?? (bootcamp.key === "arabic" ? "Arabizi" : "Translit");
-  const currentModule = bootcamp.modules[activeIndex] ?? bootcamp.modules[0];
-  if (!currentModule) return null;
-  const quizItems = currentModule.quiz ?? [];
-  const answeredCount = quizItems.filter((q) => answers[q.id] !== undefined).length;
-  const correctCount = quizItems.filter((q) => answers[q.id] === q.answerIndex).length;
-  const quizComplete = quizItems.length > 0 && answeredCount === quizItems.length;
+  const handleRecordResult = useCallback(
+    (entryId: string, correct: boolean) => {
+      if (!pack) return;
+      persist(recordDrillResult(storage, pack.key, entryId, correct));
+    },
+    [pack, storage, persist]
+  );
 
-  const modal = (
-    <div
-      className="overlay-backdrop fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
-      style={drag.backdropStyle}
-      onClick={onClose}
-    >
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-label={bootcamp.title}
-        style={drag.sheetStyle}
-        {...drag.sheetProps}
-        onClick={(e) => e.stopPropagation()}
-        className="overlay-surface animate-sheet-up sm:animate-fade-up flex max-h-[90dvh] w-full max-w-[46rem] flex-col overflow-hidden rounded-t-[24px] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:max-h-[min(88dvh,46rem)] sm:rounded-[18px] sm:p-6"
+  const handleMarkDecoded = useCallback(
+    (wordId: string) => {
+      if (!pack) return;
+      persist(markWordDecoded(storage, pack.key, wordId));
+    },
+    [pack, storage, persist]
+  );
+
+  const handleReset = useCallback(() => {
+    if (!pack) return;
+    persist(resetScriptProgress(storage, pack.key));
+  }, [pack, storage, persist]);
+
+  if (!pack) return null;
+
+  const progress = getScriptProgress(storage, pack.key);
+  const summary = getScriptMasterySummary(pack, progress, dialectId);
+  const activeFamily = pack.families.find((f) => f.id === familyId) ?? pack.families[0];
+  const familyEntries = activeFamily ? getEntriesByFamily(pack, activeFamily.id) : [];
+  const formEntries = getFormExplorerEntries(pack);
+  const decodeWords = getDecodeWordsForTrack(pack, dialectId);
+  const isRtl = pack.dir === "rtl";
+
+  const stageItems: SegmentedItem<ScriptStageId>[] = [
+    { id: "learn", label: "Learn" },
+    { id: "forms", label: pack.formsLabel },
+    { id: "drill", label: "Drill", count: progress.missedEntryIds.length || undefined },
+    { id: "decode", label: "Decode", count: decodeWords.length },
+  ];
+
+  const footer = (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <button
+        type="button"
+        onClick={handleReset}
+        className="min-h-[44px] px-1 text-[0.78rem] text-[var(--faint)] transition-colors hover:text-[var(--text-soft)]"
       >
-        {/* Mobile sheet drag handle */}
-        <div
-          {...drag.handleProps}
-          className="-mt-2 mb-2 flex cursor-grab items-center justify-center py-2 active:cursor-grabbing sm:hidden"
-          aria-hidden="true"
-        >
-          <div className="h-1 w-10 rounded-full bg-[var(--border-strong)]" />
-        </div>
-
-        {/* Header */}
-        <div
-          {...drag.handleProps}
-          className="mb-3 flex shrink-0 items-start justify-between gap-4"
-        >
-          <div className="min-w-0">
-            <div className="mb-1.5 flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[0.7rem] font-medium text-[var(--accent-strong)]">
-                <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
-                Optional · Skip anytime
-              </span>
-              <span className="text-[0.72rem] text-[var(--faint)]">
-                ~{bootcamp.estimatedMinutes} min
-              </span>
-            </div>
-            <h2 className="font-display-serif m-0 text-[1.45rem] font-normal text-[var(--text)] sm:text-[1.6rem]">
-              {bootcamp.title}
-            </h2>
-            <p className="mt-1 mb-0 max-w-[38rem] text-[0.84rem] leading-relaxed text-[var(--muted)]">
-              {bootcamp.subtitle}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close script bootcamp"
-            className="icon-button h-11 w-11 min-h-[44px] min-w-[44px] shrink-0"
+        Reset progress
+      </button>
+      <div className="flex items-center gap-2">
+        {stage !== "decode" ? (
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => {
+              const order: ScriptStageId[] = ["learn", "forms", "drill", "decode"];
+              const next = order[order.indexOf(stage) + 1];
+              if (next) handleStageChange(next);
+            }}
           >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        {/* Module tabs */}
-        <div
-          className="mb-4 flex shrink-0 gap-1.5 overflow-x-auto pb-1"
-          role="tablist"
-          aria-label="Script bootcamp modules"
-        >
-          {bootcamp.modules.map((mod, idx) => {
-            const active = idx === activeIndex;
-            return (
-              <button
-                key={mod.id}
-                ref={(el) => {
-                  tabRefs.current[idx] = el;
-                }}
-                id={`bootcamp-tab-${mod.id}`}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                aria-controls={`bootcamp-panel-${mod.id}`}
-                tabIndex={active ? 0 : -1}
-                onClick={() => setActiveIndex(idx)}
-                onKeyDown={(e) => handleTabKeyDown(e, idx, bootcamp.modules.length)}
-                className={`shrink-0 rounded-full border px-3.5 py-1.5 text-[0.78rem] font-medium transition ${
-                  active
-                    ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
-                    : "border-transparent bg-[var(--panel-soft)] text-[var(--muted)] hover:bg-[var(--panel-raised)] hover:text-[var(--text)]"
-                }`}
-              >
-                {mod.shortLabel}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Scrollable body */}
-        <div
-          ref={scrollRef}
-          id={`bootcamp-panel-${currentModule.id}`}
-          role="tabpanel"
-          aria-labelledby={`bootcamp-tab-${currentModule.id}`}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1"
-        >
-          <div className="mb-4">
-            <h3 className="m-0 text-[1.05rem] font-medium text-[var(--text)]">
-              {currentModule.title}
-            </h3>
-            <p className="mt-1 mb-0 text-[0.84rem] leading-relaxed text-[var(--muted)]">
-              {currentModule.intro}
-            </p>
-            {currentModule.callout ? (
-              <div className="mt-3 rounded-[12px] bg-[var(--accent-soft)] px-3.5 py-2.5 text-[0.8rem] leading-relaxed text-[var(--text-soft)]">
-                {currentModule.callout}
-              </div>
-            ) : null}
-          </div>
-
-          {currentModule.cards.length > 0 ? (
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {currentModule.cards.map((card) => {
-                const badge = getCardBadge(card);
-                const glyphClass = getGlyphTypographyClass(card.glyph, isArabic);
-                return (
-                  <div
-                    key={card.id}
-                    className="flex flex-col justify-between rounded-[14px] bg-[var(--panel-soft)] p-3.5 transition hover:bg-[var(--panel-raised)]"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                          <span
-                            lang={bootcamp.htmlLang}
-                            dir={isArabic ? "rtl" : "ltr"}
-                            className={`${glyphClass} text-[var(--accent-strong)]`}
-                          >
-                            {card.glyph}
-                          </span>
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-[0.88rem] font-medium text-[var(--text)]">
-                                {card.name}
-                              </span>
-                              {badge ? (
-                                <span
-                                  className={`rounded-full px-2 py-0.5 text-[0.65rem] font-medium ${
-                                    badge.tone === "accent"
-                                      ? "bg-[var(--accent-soft)] text-[var(--accent-strong)]"
-                                      : badge.tone === "note"
-                                        ? "bg-[var(--note-soft)] text-[var(--note)]"
-                                        : "bg-[var(--panel)] text-[var(--muted)]"
-                                  }`}
-                                >
-                                  {badge.label}
-                                </span>
-                              ) : null}
-                            </div>
-                            {card.translit ? (
-                              <span className="text-[0.72rem] font-medium text-[var(--accent)]">
-                                {translitLabel}: {card.translit}
-                              </span>
-                            ) : null}
-                          </div>
-                        </div>
-                        {card.ttsText ? (
-                          <SpeakButton
-                            text={card.ttsText}
-                            dialectId={dialectId}
-                            variant="icon"
-                            label={`Listen to ${card.name}`}
-                            className="shrink-0"
-                          />
-                        ) : null}
-                      </div>
-
-                      <div className="mt-2 text-[0.82rem] text-[var(--text)]">{card.sound}</div>
-                      {card.hint ? (
-                        <p className="mt-1 mb-0 text-[0.76rem] leading-relaxed text-[var(--muted)]">
-                          {card.hint}
-                        </p>
-                      ) : null}
-
-                      {card.forms ? (
-                        <LetterFormGrid forms={card.forms} lang={bootcamp.htmlLang} />
-                      ) : null}
-                    </div>
-
-                    {card.example ? (
-                      <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t border-[var(--border)] pt-2.5 text-[0.78rem]">
-                        <span
-                          lang={bootcamp.htmlLang}
-                          dir={isArabic ? "rtl" : "ltr"}
-                          className={`${
-                            isArabic ? "arabic-inline text-[1.08rem] leading-relaxed" : "font-medium"
-                          } min-w-0 text-[var(--text)]`}
-                        >
-                          {card.example}
-                        </span>
-                        <span className="min-w-0 text-[var(--muted)]">
-                          {card.exampleTr ? card.exampleTr : ""}
-                          {card.exampleTr && card.exampleEn ? " · " : ""}
-                          {card.exampleEn ? card.exampleEn : ""}
-                        </span>
-                      </div>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
-          ) : null}
-
-          {quizItems.length > 0 ? (
-            <div className={currentModule.cards.length > 0 ? "mt-6 border-t border-[var(--border)] pt-4" : ""}>
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[0.76rem] font-medium tracking-wide text-[var(--muted)] uppercase">
-                  Mini Check · {answeredCount}/{quizItems.length} answered
-                  {answeredCount > 0 ? ` · ${correctCount} right` : ""}
-                </span>
-                {answeredCount > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => setAnswers({})}
-                    className="button button--ghost inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3 py-1 text-[0.74rem]"
-                  >
-                    <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                    Retry quiz
-                  </button>
-                ) : null}
-              </div>
-
-              {quizComplete ? (
-                <div
-                  role="status"
-                  aria-live="polite"
-                  className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-[var(--correct-soft)] px-4 py-3"
-                >
-                  <div className="min-w-0">
-                    <div className="text-[0.9rem] font-medium text-[var(--correct-strong)]">
-                      {correctCount === quizItems.length
-                        ? `Perfect score — ${correctCount}/${quizItems.length}`
-                        : `You got ${correctCount} of ${quizItems.length} right`}
-                    </div>
-                    <p className="mt-0.5 mb-0 text-[0.78rem] text-[var(--text-soft)]">
-                      {correctCount === quizItems.length
-                        ? "You're ready to jump into practice cards whenever you like."
-                        : "Review the notes below or retry to lock in the tricky ones."}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setAnswers({})}
-                    className="button button--ghost inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[0.78rem]"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                    Retry
-                  </button>
-                </div>
-              ) : null}
-
-              <div className="divide-y divide-[var(--border)]">
-                {quizItems.map((item, qIdx) => {
-                  const chosen = answers[item.id];
-                  const isAnswered = chosen !== undefined;
-                  const isCorrect = chosen === item.answerIndex;
-                  const isGlyphRtl = (item.glyphDir ?? bootcamp.dir) === "rtl";
-
-                  return (
-                    <div key={item.id} className="py-4 first:pt-2 last:pb-2">
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <p className="m-0 min-w-0 flex-1 text-[0.88rem] font-medium text-[var(--text)]">
-                          {qIdx + 1}. {item.prompt}
-                        </p>
-                        {item.glyph ? (
-                          <div className="flex shrink-0 items-center gap-1.5">
-                            <span
-                              lang={item.glyphLang ?? bootcamp.htmlLang}
-                              dir={isGlyphRtl ? "rtl" : "ltr"}
-                              className={`${
-                                isGlyphRtl
-                                  ? "arabic-inline text-[1.28rem] leading-relaxed"
-                                  : "text-[1.05rem] font-semibold"
-                              } rounded-[8px] bg-[var(--panel-raised)] px-2.5 py-0.5 text-[var(--accent-strong)]`}
-                            >
-                              {item.glyph}
-                            </span>
-                            {item.ttsText ? (
-                              <SpeakButton
-                                text={item.ttsText}
-                                dialectId={dialectId}
-                                variant="icon"
-                                label="Play example"
-                              />
-                            ) : null}
-                          </div>
-                        ) : null}
-                      </div>
-
-                      <div className="mt-3 grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
-                        {item.options.map((opt, optIdx) => {
-                          const selected = chosen === optIdx;
-                          const right = optIdx === item.answerIndex;
-                          let cls =
-                            "border-[var(--border-strong)] bg-[var(--panel-soft)] text-[var(--text)] hover:bg-[var(--panel-raised)]";
-                          if (isAnswered) {
-                            if (right) {
-                              cls =
-                                "border-[var(--correct-line)] bg-[var(--correct-soft)] text-[var(--correct-strong)]";
-                            } else if (selected && !right) {
-                              cls =
-                                "border-[var(--error-line)] bg-[var(--error-soft)] text-[var(--error-strong)]";
-                            } else {
-                              cls =
-                                "border-[var(--border)] bg-transparent text-[var(--faint)] opacity-70";
-                            }
-                          }
-                          return (
-                            <button
-                              key={opt}
-                              type="button"
-                              disabled={isAnswered}
-                              aria-pressed={selected}
-                              onClick={() =>
-                                setAnswers((prev) =>
-                                  prev[item.id] !== undefined ? prev : { ...prev, [item.id]: optIdx }
-                                )
-                              }
-                              className={`flex min-h-[42px] items-center justify-between gap-2 rounded-[10px] border px-3 py-2 text-left text-[0.82rem] transition disabled:cursor-default ${cls}`}
-                            >
-                              <span className="min-w-0">{opt}</span>
-                              {isAnswered && right ? (
-                                <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                              ) : null}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      <div aria-live="polite" className="min-h-0">
-                        {isAnswered ? (
-                          <p
-                            className={`mt-2.5 mb-0 text-[0.78rem] leading-relaxed ${
-                              isCorrect ? "text-[var(--correct-strong)]" : "text-[var(--muted)]"
-                            }`}
-                          >
-                            {isCorrect ? "Nice! " : "Good try — "}
-                            {item.explanation}
-                          </p>
-                        ) : null}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ) : null}
-        </div>
-
-        {/* Footer */}
-        <div className="mt-4 flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-[0.8rem] text-[var(--muted)] transition hover:text-[var(--text)]"
-          >
-            Already know this script? Close
-          </button>
-
-          <div className="flex items-center gap-2">
-            {activeIndex > 0 ? (
-              <button
-                type="button"
-                onClick={() => setActiveIndex((i) => Math.max(0, i - 1))}
-                className="button button--ghost min-h-[38px] rounded-full px-4 py-1.5 text-[0.8rem]"
-              >
-                Back
-              </button>
-            ) : null}
-            {activeIndex < bootcamp.modules.length - 1 ? (
-              <button
-                type="button"
-                onClick={() =>
-                  setActiveIndex((i) => Math.min(bootcamp.modules.length - 1, i + 1))
-                }
-                className="button button--primary min-h-[38px] rounded-full px-4 py-1.5 text-[0.8rem]"
-              >
-                Next module
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={onClose}
-                className="button button--primary min-h-[38px] rounded-full px-4 py-1.5 text-[0.8rem]"
-              >
-                Done
-              </button>
-            )}
-          </div>
-        </div>
+            Next stage
+          </Button>
+        ) : (
+          <Button variant="primary" size="sm" onClick={onClose}>
+            Done
+          </Button>
+        )}
       </div>
     </div>
   );
 
-  return createPortal(modal, document.body);
+  return (
+    <DialogShell
+      open={open}
+      onClose={onClose}
+      size="lg"
+      eyebrow={
+        <span className="inline-flex items-center gap-1.5">
+          <Sparkles className="h-3 w-3" aria-hidden="true" />
+          Optional · ~{pack.estimatedMinutes} min
+        </span>
+      }
+      title={pack.title}
+      subtitle={pack.subtitle}
+      closeLabel="Close script trainer"
+      footer={footer}
+    >
+      <div className="space-y-4">
+        {/* Progress bar */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2 text-[0.76rem] text-[var(--muted)] tabular-nums">
+            <span>
+              {summary.seenCount}/{summary.totalEntries} seen · {summary.decodedCount}/{summary.totalWords} decoded
+            </span>
+            <span>
+              {summary.accuracyPct > 0 ? `${summary.accuracyPct}% drill accuracy` : `${summary.completionPct}% explored`}
+            </span>
+          </div>
+          <ProgressBar
+            value={summary.completionPct}
+            tone={summary.completionPct >= 80 ? "correct" : "accent"}
+            size="sm"
+            ariaLabel="Script trainer progress"
+          />
+        </div>
+
+        {/* Stage switcher */}
+        <SegmentedControl<ScriptStageId>
+          items={stageItems}
+          value={stage}
+          onChange={handleStageChange}
+          ariaLabel="Script trainer stages"
+          fullWidth
+        />
+
+        {/* Stage 1: Learn */}
+        {stage === "learn" ? (
+          <div className="space-y-4">
+            <div className="flex gap-1.5 overflow-x-auto pb-1">
+              {pack.families.map((fam) => {
+                const active = fam.id === activeFamily?.id;
+                return (
+                  <button
+                    key={fam.id}
+                    type="button"
+                    onClick={() => setFamilyId(fam.id)}
+                    className={`min-h-[44px] shrink-0 rounded-full border px-3.5 text-[0.8rem] font-medium transition-colors sm:min-h-[38px] ${
+                      active
+                        ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--accent-strong)]"
+                        : "border-[var(--border)] bg-transparent text-[var(--muted)] hover:bg-white/[0.04] hover:text-[var(--text)]"
+                    }`}
+                  >
+                    {fam.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
+
+            {activeFamily ? (
+              <div className="space-y-2">
+                <h3 className="m-0 text-[1rem] font-medium text-[var(--text)]">
+                  <BidiText text={activeFamily.label} dir={pack.dir} />
+                </h3>
+                <p className="m-0 text-[0.84rem] leading-relaxed text-[var(--muted)]">
+                  <BidiText text={activeFamily.description} dir={pack.dir} />
+                </p>
+                {activeFamily.callout ? (
+                  <TonalCell tone="accent" className="text-[0.8rem] leading-relaxed text-[var(--text-soft)]">
+                    <BidiText text={activeFamily.callout} dir={pack.dir} />
+                  </TonalCell>
+                ) : null}
+              </div>
+            ) : null}
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {familyEntries.map((entry) => {
+                const isSeen = progress.seenEntryIds.includes(entry.id);
+                const dialectNote = entry.dialectNotes?.[dialectId];
+
+                return (
+                  <TonalCell
+                    key={entry.id}
+                    tone={isSeen ? "correct" : "default"}
+                    className="flex flex-col justify-between gap-2.5 p-3.5"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex min-w-0 items-baseline gap-2.5">
+                          <span
+                            lang={pack.htmlLang}
+                            dir={pack.dir}
+                            className={`${getEntryGlyphClass(entry.glyph, isRtl)} text-[var(--accent-strong)]`}
+                          >
+                            {entry.glyph}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-[0.9rem] font-medium text-[var(--text)]">
+                                {entry.name}
+                              </span>
+                              {entry.badge ? (
+                                <Badge tone={getEntryBadgeTone(entry)} size="xs">
+                                  {entry.badge}
+                                </Badge>
+                              ) : null}
+                            </div>
+                            {entry.translit ? (
+                              <div className="text-[0.74rem] font-medium text-[var(--accent)]">
+                                {pack.translitLabel}: {entry.translit}
+                              </div>
+                            ) : null}
+                          </div>
+                        </div>
+                        {entry.ttsText ? (
+                          <SpeakButton
+                            text={entry.ttsText}
+                            dialectId={dialectId}
+                            variant="icon"
+                            label={`Listen to ${entry.name}`}
+                          />
+                        ) : null}
+                      </div>
+
+                      <p className="m-0 mt-1.5 text-[0.82rem] text-[var(--text)]">{entry.sound}</p>
+                      {entry.hint ? (
+                        <p className="m-0 mt-1 text-[0.76rem] leading-relaxed text-[var(--muted)]">
+                          <BidiText text={entry.hint} dir={pack.dir} />
+                        </p>
+                      ) : null}
+                      {dialectNote ? (
+                        <p className="m-0 mt-1 text-[0.76rem] leading-relaxed text-[var(--text-soft)]">
+                          <BidiText text={dialectNote} dir={pack.dir} />
+                        </p>
+                      ) : null}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] pt-2">
+                      {entry.example ? (
+                        <span className="min-w-0 text-[0.78rem] text-[var(--muted)]">
+                          <span
+                            lang={pack.htmlLang}
+                            dir={pack.dir}
+                            className={`${isRtl ? "arabic-inline text-[1.05rem]" : "font-medium"} mr-1.5 text-[var(--text)]`}
+                          >
+                            {entry.example}
+                          </span>
+                          {entry.exampleTr ? `${entry.exampleTr} · ` : ""}
+                          {entry.exampleEn}
+                        </span>
+                      ) : (
+                        <span />
+                      )}
+                      <button
+                        type="button"
+                        aria-pressed={isSeen}
+                        onClick={() => handleToggleSeen(entry.id)}
+                        className={`inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-full px-2.5 text-[0.74rem] font-medium transition-colors sm:min-h-[34px] ${
+                          isSeen
+                            ? "text-[var(--correct-strong)]"
+                            : "text-[var(--faint)] hover:text-[var(--text-soft)]"
+                        }`}
+                      >
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        {isSeen ? "Seen" : "Mark"}
+                      </button>
+                    </div>
+                  </TonalCell>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+
+        {/* Stage 2: Forms / Shapes */}
+        {stage === "forms" ? (
+          pack.formMode === "contextual" ? (
+            <ContextualFormsExplorer pack={pack} entries={formEntries} dialectId={dialectId} />
+          ) : (
+            <CaseItalicFormsExplorer pack={pack} entries={formEntries} dialectId={dialectId} />
+          )
+        ) : null}
+
+        {/* Stage 3: Drill */}
+        {stage === "drill" ? (
+          <DrillStage
+            pack={pack}
+            dialectId={dialectId}
+            missedEntryIds={progress.missedEntryIds}
+            onRecordResult={handleRecordResult}
+          />
+        ) : null}
+
+        {/* Stage 4: Decode */}
+        {stage === "decode" ? (
+          <DecodeStage
+            pack={pack}
+            words={decodeWords}
+            dialectId={dialectId}
+            decodedWordIds={progress.decodedWordIds}
+            onMarkDecoded={handleMarkDecoded}
+          />
+        ) : null}
+      </div>
+    </DialogShell>
+  );
 }
