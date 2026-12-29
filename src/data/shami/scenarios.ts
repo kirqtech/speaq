@@ -711,13 +711,13 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
       ),
       userTurn(
         "t4",
-        "آه، السَّيَّارَة تَبَعِي. عَايِش هُون قَرِيب مِن شُغْلِي.",
+        "آهْ، السَّيَّارَة تَبَعِي. عَايِش هُون قَرِيب مِن شُغْلِي.",
         "aah, is-sayyaara taba3i. 3aayish hoon 2areeb min shughli.",
         "Yeah, my car. I live here near work.",
         [
           choice(
             "t4a",
-            "آه، السَّيَّارَة تَبَعِي. عَايِش هُون قَرِيب مِن شُغْلِي.",
+            "آهْ، السَّيَّارَة تَبَعِي. عَايِش هُون قَرِيب مِن شُغْلِي.",
             "aah, is-sayyaara taba3i. 3aayish hoon 2areeb min shughli.",
             "Yeah, my car. I live here near work.",
             true,
@@ -733,7 +733,7 @@ export const SHAMI_SCENARIOS: ScenarioInsert[] = [
           ),
           choice(
             "t4c",
-            "آه، سَيَّارَة تَبَعِي! بَسّ أَنَا مِش قَرِيب كْتِير مِن شُغْلِي.",
+            "آهْ، سَيَّارَة تَبَعِي! بَسّ أَنَا مِش قَرِيب كْتِير مِن شُغْلِي.",
             "aah, sayyaara taba3i! bas ana mish 2areeb kteer min shughli.",
             "Yeah, car of mine! But I'm not very close to my work.",
             false,

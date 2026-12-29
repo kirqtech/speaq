@@ -42,7 +42,7 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u01", kind: "word", ar: "تْعَيِّش", tr: ["t3ayyech", "t3ayech", "t3ayich"],
     en: "please / do me a favor (warm)", de: "bitte / sei so lieb (herzlich)", pos: "interj", root: "ع-ي-ش",
-    exAr: "تْعَيِّش خْتِي، خَلِّيلِي الْبَاب مَفْتُوح شُوَيَّة.", exTr: "t3ayyech khti, khallili lbab meftou7 chwiya.", exEn: "Please sis, leave the door open a little.",
+    exAr: "تْعَيِّش، عَاوَدْلِي بْشْوِيَّة!", exTr: "t3ayyech, 3awedli bchwiya!", exEn: "Please, repeat slowly for me!",
     notes: "Lit. 'may you live' — one of the warmest Algiers ways to say please or thanks."
   },
   {
@@ -100,13 +100,13 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u01", kind: "word", ar: "دَاكُور", tr: ["dakour", "d'accord", "dacor"],
     en: "okay / agreed (Fr. d'accord)", de: "einverstanden / alles klar (frz. d'accord)", pos: "interj",
-    exAr: "دَاكُور خُويَا، نْتْلَاقَاو عْلَى السَّتَّة.", exTr: "dakour khouya, ntla9aw 3la ssetta.", exEn: "Agreed bro, we'll meet at six.",
+    exAr: "دَاكُور، مَاكَايْنْش مُشْكِل!", exTr: "dakour, makaynch mouchkil!", exEn: "Okay, no problem!",
     notes: "Direct Algiers borrowing from French d'accord."
   },
   {
     unit: "algerian-u01", kind: "word", ar: "مْنَوَّر", tr: ["mnawwar", "mnowar", "mnawar"],
     en: "shining / welcome (you light the place up)", de: "strahlend / schön dass du da bist", pos: "adj", root: "ن-و-ر", gender: "m",
-    exAr: "رَاك مْنَوَّر الْقَهْوَة الْيُوم يَا صَاحْبِي!", exTr: "rak mnawwar l9ahwa lyoum ya sa7bi!", exEn: "You're lighting up the café today, my friend!"
+    exAr: "مَرْحْبَا بْك، مْنَوَّر فِي دْزَايَر!", exTr: "mar7ba bik, mnawwar f dzayer!", exEn: "Welcome, you light up Algiers!"
   },
   {
     unit: "algerian-u01", kind: "phrase", ar: "رَبِّي يْسَتَّر", tr: ["rabbi ysettar", "rabi yseter", "rabbi yester"],
@@ -151,7 +151,7 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u01", kind: "phrase", ar: "تْفَكَّرْتَك", tr: ["tfakkartek", "tfakartek", "tfekkertak"],
     en: "I thought of you / you crossed my mind", de: "ich habe an dich gedacht", pos: "verb", root: "ف-ك-ر", register: "whatsapp",
-    exAr: "كِي شَفْت الْكِتَاب تْفَكَّرْتَك دِيرِيكْت.", exTr: "ki cheft lkitab tfakkartek dirikt.", exEn: "When I saw the book I immediately thought of you."
+    exAr: "وَلَّه تْفَكَّرْتَك، وَاش رَاك؟", exTr: "wellah tfakkartek, wach rak?", exEn: "Honestly I thought of you, how are you?"
   },
   {
     unit: "algerian-u01", kind: "phrase", ar: "لَابَاس عْلِيكُم", tr: ["labas 3likoum", "la bas 3likoum", "labess 3likom"],
@@ -166,7 +166,7 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u01", kind: "word", ar: "سْلَامَات", tr: ["slamat", "salamet", "salamaat"],
     en: "hi / cheers / get well soon (casual)", de: "hey / alles Gute (lockerer Gruß)", pos: "interj", root: "س-ل-م", register: "whatsapp",
-    exAr: "سْلَامَات خُويَا، كُلّ شِي مْرِيقَل؟", exTr: "slamat khouya, koul chi mrigel?", exEn: "Hey bro, everything good?"
+    exAr: "سْلَامَات، لَابَاس الْحَمْدُ لِلَّه؟", exTr: "slamat, labas l7amdoullah?", exEn: "Hey, all good thank God?"
   },
   {
     unit: "algerian-u01", kind: "phrase", ar: "اللهْ يْخَلِّي لَكْ وَالْدِيك", tr: ["allah ykhalli lek waldik", "llah y5alli lek waldik", "rabbi ykhalli waldik"],
@@ -176,7 +176,7 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u01", kind: "word", ar: "أَهْلًا", tr: ["ahlan", "ahlen", "ahla"],
     en: "hey / welcome (warm)", de: "hallo / herzlich willkommen", pos: "interj", root: "أ-ه-ل",
-    exAr: "أَهْلًا بْصَاحْبِي! ادْخُل تْفَضَّل.", exTr: "ahlan b sa7bi! odkhol tfaddal.", exEn: "Hey my friend! Come on in."
+    exAr: "أَهْلًا، مَرْحْبَا بْك فِي دْزَايَر!", exTr: "ahlan, mar7ba bik f dzayer!", exEn: "Hey, welcome to Algiers!"
   },
   {
     unit: "algerian-u01", kind: "phrase", ar: "كُلْشِي مْرِيقَل", tr: ["koulchi mrigel", "koul chi mrigl", "kolchi mriguel"],
@@ -187,12 +187,12 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u01", kind: "word", ar: "مْرِيقَل", tr: ["mrigel", "mriguel", "mrigl"],
     en: "sorted / legit / reliable (Fr. réglé)", de: "geregelt / korrekt / verlässlich", pos: "adj", gender: "m",
-    exAr: "صَاحْبِي رَاجَل مْرِيقَل، عَمْرُو مَا يْخْلِف.", exTr: "sa7bi rajel mrigel, 3amrou ma yekhlef.", exEn: "My friend's a stand-up guy, he never lets you down."
+    exAr: "وَلَّه كُلْشِي مْرِيقَل الْحَمْدُ لِلَّه!", exTr: "wellah koulchi mrigel l7amdoullah!", exEn: "Honestly everything's sorted thank God!"
   },
   {
     unit: "algerian-u01", kind: "phrase", ar: "بْنِيَّتِي", tr: ["b niyyti", "bniyeti", "bniyyti"],
     en: "honestly / in good faith", de: "ehrlich gemeint / in bester Absicht", pos: "adv", root: "ن-و-ي",
-    exAr: "بْنِيَّتِي رَاهُو الْوَقْت دْرُوك بَاشْ نَمْشُو.", exTr: "b niyyti rahou lwa9t drouk bach nemchou.", exEn: "Honestly it's time to head out now."
+    exAr: "بْنِيَّتِي، نَهْدَر شْوِيَّة دَارْجَة!", exTr: "b niyyti, nehder chwiya darja!", exEn: "Honestly, I speak a little Darja!"
   },
   {
     unit: "algerian-u01", kind: "phrase", ar: "مَا تْعَبْش رُوحَك", tr: ["ma t3abch rou7ek", "ma t3ebch rouhek", "mat3abch rou7ek"],
@@ -308,27 +308,27 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u02", kind: "word", ar: "دْرَاهَم", tr: ["drahem", "draham", "drahm"],
     en: "money", de: "Geld", pos: "noun", root: "د-ر-ه-م", gender: "pl",
-    exAr: "مَا بْقَاوْلِيش دْرَاهَم قَاع فِي الْجِيب.", exTr: "ma b9awlich drahem ga3 f ljib.", exEn: "I have zero money left in my pocket."
+    exAr: "سْمَحْلِي، مَا عَنْدِيش دْرَاهَم هْنَا.", exTr: "sma7li, ma 3andich drahem hna.", exEn: "Sorry, I don't have money here."
   },
   {
     unit: "algerian-u02", kind: "word", ar: "خَاصْنِي", tr: ["khaSSni", "5assni", "khasni"],
     en: "I need / I'm missing", de: "mir fehlt / ich brauche", pos: "verb", root: "خ-ص-ص",
-    exAr: "خَاصْنِي شُوَيَّة نُوم، مَا رْقَدْتْش مْلِيح.", exTr: "khaSSni chwiya noum, ma r9edtch mli7.", exEn: "I need some sleep, I didn't sleep well."
+    exAr: "خَاصْنِي الْوَقْت، رَانِي مْزَرُّوب.", exTr: "khaSSni lwa9t, rani mzarrub.", exEn: "I need time, I'm in a rush."
   },
   {
     unit: "algerian-u02", kind: "word", ar: "نَتْمَنَّى", tr: ["netmanna", "natmana", "netmena"],
     en: "I wish / I hope", de: "ich wünsche mir / ich hoffe", pos: "verb", root: "م-ن-ي",
-    exAr: "نَتْمَنَّى تْكُون الْعْطْلَة تَاعَك هَايْلَة.", exTr: "netmanna tkoun l3oTla ta3ek hayla.", exEn: "I hope your vacation is awesome."
+    exAr: "نَتْمَنَّى لَابَاس، مَاكَايْنْش مُشْكِل.", exTr: "netmanna labas, makaynch mouchkil.", exEn: "I hope all is good, no problem."
   },
   {
     unit: "algerian-u02", kind: "word", ar: "نْفَضَّل", tr: ["nfaDDal", "nfaddel", "nfedel"],
     en: "I prefer", de: "ich bevorzuge / mir ist lieber", pos: "verb", root: "ف-ض-ل",
-    exAr: "نْفَضَّل نْمْشِي عْلَى رَجْلَيَّا كِي يْكُون الْحَال شَاب.", exTr: "nfaDDal nemchi 3la rejliya ki ykoun l7al chab.", exEn: "I prefer walking when the weather is nice."
+    exAr: "نْفَضَّل الطَّاكْسِي فِي اللِّيل.", exTr: "nfaDDal TTaksi f llil.", exEn: "I prefer the taxi at night."
   },
   {
     unit: "algerian-u02", kind: "chunk", ar: "لَازَمْلِي", tr: ["lazemli", "lazmli", "lazemly"],
     en: "I really need to / I have to", de: "ich muss unbedingt", pos: "chunk", root: "ل-ز-م",
-    exAr: "لَازَمْلِي نْرُوح لَلْبَانْك قْبَل مَا تْسَكَّر.", exTr: "lazemli nrou7 l lbank 9bel ma tsakker.", exEn: "I have to get to the bank before it closes."
+    exAr: "لَازَمْلِي الْوَقْت، رَانِي مْزَرُّوب.", exTr: "lazemli lwa9t, rani mzarrub.", exEn: "I really need time, I'm in a rush."
   },
   {
     unit: "algerian-u02", kind: "chunk", ar: "بَزَّاف عْلِيَّا", tr: ["bezzaf 3liya", "bezaf 3liya", "bezzaf 3liyya"],
@@ -344,7 +344,7 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u02", kind: "word", ar: "بَرْك", tr: ["bark", "berk", "barek"],
     en: "just / only (Algiers staple)", de: "nur / bloß", pos: "adv",
-    exAr: "خَمْس دْقَايَق بَرْك وْنْكُون عَنْدَك.", exTr: "khams d9aye9 bark w nkoun 3andek.", exEn: "Just five minutes and I'll be with you."
+    exAr: "شُوَيَّة بَرْك، مَاكَايْنْش مُشْكِل.", exTr: "chwiya bark, makaynch mouchkil.", exEn: "Just a little, no problem."
   },
   {
     unit: "algerian-u02", kind: "phrase", ar: "مَازَال الْحَال", tr: ["mazal l7al", "mazel lhal", "mazal lhal"],
@@ -383,67 +383,67 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u03", kind: "word", ar: "نْطَيَّب", tr: ["nTayyeb", "ntayeb", "nTayeb"],
     en: "I cook", de: "ich koche", pos: "verb", root: "ط-ي-ب",
-    exAr: "الْيُوم فِي الْعْشِيَّة رَاح نْطَيَّب شُورْبَة وْبُورَاك.", exTr: "lyoum f l3chiya ra7 nTayyeb chourba w bourak.", exEn: "This evening I'm going to cook chorba and bourek."
+    exAr: "الْيُوم فِي اللِّيل رَانِي نْطَيَّب هْنَا.", exTr: "lyoum f llil rani nTayyeb hna.", exEn: "Tonight I'm cooking here."
   },
   {
     unit: "algerian-u03", kind: "word", ar: "نْغْسَل", tr: ["nghsel", "n8sel", "neghsel"],
     en: "I wash (dishes/hands/clothes)", de: "ich wasche / spüle", pos: "verb", root: "غ-س-ل",
-    exAr: "نْغْسَل الْمَاعَن كِي نْكَمَّلُو الْمَاكْلَة.", exTr: "nghsel lma3en ki nkamlou lmakla.", exEn: "I'll wash the dishes when we finish eating."
+    exAr: "نْغْسَل كُلّ يُوم فِي الصَّبَاح.", exTr: "nghsel koul youm f sba7.", exEn: "I wash every day in the morning."
   },
   {
     unit: "algerian-u03", kind: "word", ar: "نْمْسَح", tr: ["nemsa7", "nmsa7", "nemsah"],
     en: "I wipe / clean / mop", de: "ich wische / putze", pos: "verb", root: "م-س-ح",
-    exAr: "نْمْسَح الطَّابْلَة قْبَل مَا تْحُطّ الْقَهْوَة.", exTr: "nemsa7 TTabla 9bel ma t7uTT l9ahwa.", exEn: "I'll wipe the table before you put the coffee down."
+    exAr: "نْمْسَح هْنَا بْشْوِيَّة الْيُوم.", exTr: "nemsa7 hna bchwiya lyoum.", exEn: "I'll wipe here gently today."
   },
   {
     unit: "algerian-u03", kind: "word", ar: "نْسَقَّم", tr: ["nsa99am", "nsaggam", "nsa9em"],
     en: "I fix / tidy up / arrange", de: "ich bringe in Ordnung / repariere", pos: "verb", root: "س-ق-م",
-    exAr: "قَعْدَت سَاعَة بَاشْ نْسَقَّم الشُّومْبْرَة تَاعِي.", exTr: "ga3det sa3a bach nsa99am chchoumbra ta3i.", exEn: "I spent an hour tidying up my room."
+    exAr: "لَازَم نْسَقَّم كُلّ شِي الْيُوم.", exTr: "lazem nsa99am koul chi lyoum.", exEn: "I need to tidy everything up today."
   },
   {
     unit: "algerian-u03", kind: "word", ar: "نْخَمَّل", tr: ["nkhammel", "n5ammel", "nkhamal"],
     en: "I clean out / organize the house", de: "ich räume auf / mache sauber", pos: "verb", root: "خ-م-ل",
-    exAr: "كُلّ سَبْت الصَّبَاح نْخَمَّل الدَّار كَامْلَة.", exTr: "koul sabt ssba7 nkhammel ddar kamla.", exEn: "Every Saturday morning I clean the whole house."
+    exAr: "كُلّ يُوم فِي الصَّبَاح نْخَمَّل هْنَا.", exTr: "koul youm f sba7 nkhammel hna.", exEn: "Every morning I clean up here."
   },
   {
     unit: "algerian-u03", kind: "word", ar: "نْطَفِّي", tr: ["nTaffi", "ntaffi", "nTefi"],
     en: "I turn off / switch off", de: "ich schalte aus / mache aus", pos: "verb", root: "ط-ف-أ",
-    exAr: "نْطَفِّي الضُّو قْبَل مَا نْرُوح نَرْقَد.", exTr: "nTaffi DDou 9bel ma nrou7 ner9od.", exEn: "I turn off the light before going to bed."
+    exAr: "نْطَفِّي هْنَا فِي اللِّيل، مَاكَايْنْش مُشْكِل.", exTr: "nTaffi hna f llil, makaynch mouchkil.", exEn: "I turn it off here at night, no problem."
   },
   {
     unit: "algerian-u03", kind: "word", ar: "نْشَعَّل", tr: ["ncha33el", "ncha3el", "nshaa3el"],
     en: "I turn on / light up", de: "ich schalte ein / mache an", pos: "verb", root: "ش-ع-ل",
-    exAr: "الْبَرْد دْخَل، نْشَعَّل الشُّوفَاج شُوَيَّة.", exTr: "lbard dkhal, ncha33el chchoufaj chwiya.", exEn: "The cold crept in, I'll turn the heater on a bit."
+    exAr: "رَانِي نْشَعَّل هْنَا فِي اللِّيل.", exTr: "rani ncha33el hna f llil.", exEn: "I'm turning it on here at night."
   },
   {
     unit: "algerian-u03", kind: "word", ar: "نْسَكَّر", tr: ["nsakker", "nsekker", "nsaker"],
     en: "I close / lock", de: "ich schließe / mache zu", pos: "verb", root: "س-ك-ر",
-    exAr: "نْسَكَّر الطَّاقَة خَاطَر كَايْن الرِّيح.", exTr: "nsakker TTa9a khaTer kayn rri7.", exEn: "I'm closing the window because it's windy."
+    exAr: "نْسَكَّر بْكَرِي الْيُوم، سْمَحْلِي.", exTr: "nsakker bekri lyoum, sma7li.", exEn: "I'm closing early today, sorry."
   },
   {
     unit: "algerian-u03", kind: "word", ar: "نْفْتَح", tr: ["nefta7", "nfta7", "neftah"],
     en: "I open", de: "ich öffne / mache auf", pos: "verb", root: "ف-ت-ح",
-    exAr: "نْفْتَح الْبَالْكُون كُلّ صْبَاح يَدْخُل الْهْوَا.", exTr: "nefta7 lbalkoun koul sba7 yedkhol lhwa.", exEn: "I open the balcony every morning so air gets in."
+    exAr: "نْفْتَح كُلّ يُوم فِي الصَّبَاح.", exTr: "nefta7 koul youm f sba7.", exEn: "I open every day in the morning."
   },
   {
     unit: "algerian-u03", kind: "word", ar: "نْحُطّ", tr: ["n7uTT", "nhot", "n7ott"],
     en: "I put / place down", de: "ich stelle ab / lege hin", pos: "verb", root: "ح-ط-ط",
-    exAr: "وِينْ نْحُطّ الْمَفَاتِيح تَاع الطُّومُوبِيل؟", exTr: "win n7uTT lmefati7 ta3 TToumoubil?", exEn: "Where should I put the car keys?"
+    exAr: "نْحُطّ الْكْتَاب هْنَا، مَاكَايْنْش مُشْكِل.", exTr: "n7uTT lktab hna, makaynch mouchkil.", exEn: "I'll put the book here, no problem."
   },
   {
     unit: "algerian-u03", kind: "word", ar: "نْرْفَد", tr: ["nerfed", "narfad", "nerfad"],
     en: "I lift / pick up / carry", de: "ich hebe auf / trage hoch", pos: "verb", root: "ر-ف-د",
-    exAr: "عَاوِنِّي نْرْفَد هَذِي الْبَالِيزَة، تْقِيلَة بَزَّاف!", exTr: "3awenni nerfed hadi lbaliza, t9ila bezzaf!", exEn: "Help me lift this suitcase, it's really heavy!"
+    exAr: "نْرْفَد كْتَاب وَاحَد بَرْك.", exTr: "nerfed ktab wa7ed bark.", exEn: "I'm carrying just one book."
   },
   {
     unit: "algerian-u03", kind: "word", ar: "نْسَرْبِي", tr: ["nserbi", "nsarbi", "nsirbi"],
     en: "I serve (food/drink, Fr. servir)", de: "ich serviere / schenke ein", pos: "verb",
-    exAr: "قْعُدُو، دْرُوك نْسَرْبِي لْكُم أَتَاي بَالنَّعْنَاع.", exTr: "g3odou, drouk nserbi lkoum atay b nna3na3.", exEn: "Sit down, I'll serve you mint tea right away."
+    exAr: "دُرْك نْسَرْبِي هْنَا، مَرْحْبَا بْك!", exTr: "dourk nserbi hna, mar7ba bik!", exEn: "I'll serve here right now, welcome!"
   },
   {
     unit: "algerian-u03", kind: "word", ar: "نْبَدَّل", tr: ["nbeddel", "nbaddel", "nbadel"],
     en: "I change (clothes/plans/money)", de: "ich wechsle / ziehe mich um", pos: "verb", root: "ب-د-ل",
-    exAr: "دْخَلْت لَلدَّار، نْبَدَّل حْوَايْجِي وْنْجِي.", exTr: "dkhalt l ddar, nbeddel 7wayji w nji.", exEn: "I got home, I'll change clothes and come."
+    exAr: "لَازَم نْبَدَّل الْيُوم فِي الصَّبَاح.", exTr: "lazem nbeddel lyoum f sba7.", exEn: "I have to change this morning."
   },
   {
     unit: "algerian-u03", kind: "word", ar: "نْرَجَّع", tr: ["nrajja3", "nreja3", "nraj3"],
@@ -458,7 +458,7 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u03", kind: "word", ar: "نْسَقْسِي", tr: ["nsa9si", "nsagsi", "nsa9ssi"],
     en: "I ask (a question)", de: "ich frage", pos: "verb", root: "ق-ص-ي",
-    exAr: "خَلِّينِي نْسَقْسِي الطَّبِيب قْبَل مَا نَشْرِي الدَّوَا.", exTr: "khallini nsa9si TTabib 9bel ma nechri ddwa.", exEn: "Let me ask the doctor before I buy the medicine.",
+    exAr: "خَلِّينِي نْسَقْسِي، مَا عْلَابَالِيش.", exTr: "khallini nsa9si, ma 3labalich.", exEn: "Let me ask, I have no idea.",
     regionNote: "Classic Maghrebi verb (from classical استقصى); Algiers says nsa9si, Oran often nsa9si/nsaksi."
   },
   {
@@ -479,7 +479,7 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u03", kind: "word", ar: "نْتَعَلَّم", tr: ["net3allem", "nta3lam", "net3alem"],
     en: "I learn", de: "ich lerne", pos: "verb", root: "ع-ل-م",
-    exAr: "كُلّ يُوم نْتَعَلَّم كْلْمَات جْدَد فِي الدَّارْجَة.", exTr: "koul youm net3allem kelmat jded f ddarja.", exEn: "Every day I learn new words in Darja."
+    exAr: "كُلّ يُوم نْتَعَلَّم شْوِيَّة دَارْجَة.", exTr: "koul youm net3allem chwiya darja.", exEn: "Every day I learn a little Darja."
   },
   {
     unit: "algerian-u03", kind: "word", ar: "نْفَرَّغ", tr: ["nfarregh", "nfaragh", "nfarre8"],
@@ -489,47 +489,47 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u03", kind: "word", ar: "نْعَمَّر", tr: ["n3ammar", "n3amer", "n3ammer"],
     en: "I fill up / top up", de: "ich fülle auf / mache voll", pos: "verb", root: "ع-م-ر",
-    exAr: "رُوح نْعَمَّر الْقَرْعَة مَا مْن السَّقَّايَة.", exTr: "rou7 n3ammar l9ar3a ma men ssa99aya.", exEn: "I'm going to fill the water bottle up."
+    exAr: "دُرْك نْعَمَّر هْنَا، مَاكَايْنْش مُشْكِل.", exTr: "dourk n3ammar hna, makaynch mouchkil.", exEn: "I'll fill it up here right now, no problem."
   },
   {
     unit: "algerian-u03", kind: "word", ar: "نْقَصّ", tr: ["n9uSS", "ngoss", "n9oss"],
     en: "I cut / slice", de: "ich schneide (ab/auf)", pos: "verb", root: "ق-ص-ص",
-    exAr: "نْقَصّ الْبْصَل وْالطُّمَاطِيش بَالْخَف.", exTr: "n9uSS lbSal w TTomatich b lkhaf.", exEn: "I'll chop the onion and tomato quickly."
+    exAr: "نْقَصّ شْوِيَّة بْشْوِيَّة هْنَا.", exTr: "n9uSS chwiya bchwiya hna.", exEn: "I'm cutting slowly here."
   },
   {
     unit: "algerian-u03", kind: "word", ar: "نْشَدّ", tr: ["nchedd", "nched", "nshed"],
     en: "I hold / grab / catch (also take a road/bus)", de: "ich halte fest / nehme (z.B. Bus)", pos: "verb", root: "ش-د-د",
-    exAr: "كُلّ صْبَاح نْشَدّ الْمِيتْرُو مْن تَافُورَة.", exTr: "koul sba7 nchedd lmitrou men tafoura.", exEn: "Every morning I catch the metro from Tafoura."
+    exAr: "كُلّ يُوم نْشَدّ الطَّاكْسِي فِي الصَّبَاح.", exTr: "koul youm nchedd TTaksi f sba7.", exEn: "Every day I take the taxi in the morning."
   },
   {
     unit: "algerian-u03", kind: "word", ar: "نْطْلَق", tr: ["neTla9", "ntleg", "naTla9"],
     en: "I let go / release", de: "ich lasse los", pos: "verb", root: "ط-ل-ق",
-    exAr: "نْطْلَق رُوحِي شُوَيَّة فِي الْوِيكَانْد بَعْد الْخَدْمَة.", exTr: "neTla9 rou7i chwiya f lwikand ba3d lkhedma.", exEn: "I unwind a bit on the weekend after work."
+    exAr: "نْطْلَق شْوِيَّة بَعْد الْيُوم.", exTr: "neTla9 chwiya ba3d lyoum.", exEn: "I unwind a bit after today."
   },
   {
     unit: "algerian-u03", kind: "word", ar: "نْتَحَرَّك", tr: ["net7arrek", "nt7arek", "netharek"],
     en: "I move / get going", de: "ich bewege mich / mache mich auf den Weg", pos: "verb", root: "ح-ر-ك",
-    exAr: "الْوَقْت رَاهُو يْجْرِي، لَازَم نْتَحَرَّك دْرُوك.", exTr: "lwa9t rahou yejri, lazem net7arrek drouk.", exEn: "Time is flying, I need to get moving now."
+    exAr: "لَازَم نْتَحَرَّك دُرْك، رَانِي مْزَرُّوب.", exTr: "lazem net7arrek dourk, rani mzarrub.", exEn: "I have to get moving now, I'm in a rush."
   },
   {
     unit: "algerian-u03", kind: "word", ar: "نْدُوَّش", tr: ["ndawwach", "ndouche", "ndawech"],
     en: "I take a shower (from Fr. douche)", de: "ich dusche", pos: "verb",
-    exAr: "نْرْجَع مْن الْبْلَاج، نْدُوَّش وْنْرِيَّح.", exTr: "narja3 men lblaj, ndawwach w nrayya7.", exEn: "I get back from the beach, shower and chill."
+    exAr: "نْدُوَّش كُلّ يُوم فِي الصَّبَاح.", exTr: "ndawwach koul youm f sba7.", exEn: "I shower every day in the morning."
   },
   {
     unit: "algerian-u03", kind: "word", ar: "نْحَسَّن", tr: ["n7assen", "nhasen", "n7assan"],
     en: "I get a haircut / shave", de: "ich lass mir die Haare schneiden / rasiere mich", pos: "verb", root: "ح-س-ن",
-    exAr: "غُدْوَا نْرُوح عَنْد الْحَلَّاق نْحَسَّن شُوَيَّة.", exTr: "ghodwa nrou7 3and l7alla9 n7assen chwiya.", exEn: "Tomorrow I'm going to the barber for a trim."
+    exAr: "غُدْوَا نْحَسَّن شْوِيَّة فِي الصَّبَاح.", exTr: "ghodwa n7assen chwiya f sba7.", exEn: "Tomorrow I'll get a trim in the morning."
   },
   {
     unit: "algerian-u03", kind: "word", ar: "نْرْتَاح", tr: ["nerta7", "nartah", "nirta7"],
     en: "I rest / relax", de: "ich ruhe mich aus / entspanne", pos: "verb", root: "ر-و-ح",
-    exAr: "مَا نْدِير وَالُو الْعْشِيَّة، حَاب بَرْك نْرْتَاح.", exTr: "ma ndir walou l3chiya, 7ab bark nerta7.", exEn: "I'm doing nothing this evening, just want to rest."
+    exAr: "الْيُوم نَحَبّ بَرْك نْرْتَاح هْنَا.", exTr: "lyoum n7ebb bark nerta7 hna.", exEn: "Today I just want to rest here."
   },
   {
     unit: "algerian-u03", kind: "word", ar: "نْتْمَشَّى", tr: ["netmachcha", "netmacha", "natmacha"],
     en: "I stroll / walk around", de: "ich spaziere / gehe zu Fuß", pos: "verb", root: "م-ش-ي",
-    exAr: "نْحَب نْتْمَشَّى عْلَى الْبَحْر كِي تْبْرَد الشَّمْس.", exTr: "n7ebb netmachcha 3la lba7r ki tebred chchams.", exEn: "I love strolling along the sea when the sun cools down."
+    exAr: "نَحَبّ نْتْمَشَّى كُلّ يُوم فِي الصَّبَاح.", exTr: "n7ebb netmachcha koul youm f sba7.", exEn: "I like strolling every day in the morning."
   },
   {
     unit: "algerian-u03", kind: "phrase", ar: "بَعْد غُدْوَا", tr: ["ba3d ghodwa", "ba3d 8odwa", "ba3d ghedwa"],
@@ -549,7 +549,7 @@ export const ALGERIAN_EXPANSION_PART1: RawExpansionLexeme[] = [
   {
     unit: "algerian-u03", kind: "word", ar: "دِيمَا", tr: ["dima", "diima", "dyma"],
     en: "always", de: "immer", pos: "adv", root: "د-و-م",
-    exAr: "هُوَ دِيمَا يْجِي مْعَطَّل بْرُبْع سَاعَة.", exTr: "houwa dima yji m3aTTal b rob3 sa3a.", exEn: "He always arrives a quarter-hour late."
+    exAr: "هُوَ دِيمَا مْعَطَّل شْوِيَّة.", exTr: "houwa dima m3aTTal chwiya.", exEn: "He is always a little late."
   },
 
   // =========================================================================

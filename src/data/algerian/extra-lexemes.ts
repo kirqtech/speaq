@@ -240,14 +240,14 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     id: "alg-l512", skill: "algerian-u13-s1", kind: "word", ar: "زُوج", tr: ["zouj", "zoj", "djouj"],
     en: "two", de: "zwei", pos: "noun", root: "ز-و-ج", gender: "pl",
     literalGloss: "a pair / two",
-    exAr: "أَعْطِينِي زُوج كِيلُو بَطَاطَا.", exTr: "a3Tini zouj kilou baTaTa.", exEn: "Give me two kilos of potatoes.",
+    exAr: "عَنْدِي زُوج كِيلُو هْنَا.", exTr: "3andi zouj kilou hna.", exEn: "I have two kilos here.",
     notes: "Signature Maghrebi word for 'two' (from 'pair'). Never use stiff formal duals in speech."
   },
   {
     id: "alg-l513", skill: "algerian-u13-s1", kind: "word", ar: "تْلَاتَة", tr: ["tlata", "telata", "tlatha"],
     en: "three", de: "drei", pos: "noun", root: "ث-ل-ث",
     literalGloss: "three",
-    exAr: "عَنْدْنَا تْلَاتَة قَهَاوِي هْنَا.", exTr: "3andna tlata 9hawi hna.", exEn: "We have three cafes here.",
+    exAr: "عَنْدْنَا تْلَاتَة بَرْك هْنَا.", exTr: "3andna tlata bark hna.", exEn: "We only have three here.",
     notes: "Algiers softens classical ث into clean plain `t` (`tlata`)."
   },
   {
@@ -261,7 +261,7 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     id: "alg-l515", skill: "algerian-u13-s1", kind: "word", ar: "خَمْسَة", tr: ["khamsa", "5amsa", "khmsa"],
     en: "five", de: "fünf", pos: "noun", root: "خ-م-س",
     literalGloss: "five",
-    exAr: "بْقَات خَمْسَة دْقَايْق بَرْك.", exTr: "b9at khamsa d9aye9 bark.", exEn: "Only five minutes left.",
+    exAr: "خَمْسَة كِيلُو بَرْك، مَاكَايْنْش مُشْكِل.", exTr: "khamsa kilou bark, makaynch mouchkil.", exEn: "Just five kilos, no problem.",
     notes: "Also used in the protective greeting/charm `khamsa w khmis`."
   },
 
@@ -276,7 +276,7 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     id: "alg-l517", skill: "algerian-u13-s2", kind: "word", ar: "سَبْعَة", tr: ["sab3a", "seb3a", "sb3a"],
     en: "seven", de: "sieben", pos: "noun", root: "س-ب-ع",
     literalGloss: "seven",
-    exAr: "فِي الْأُسْبُوع كَايْن سَبْعَة أَيَّام.", exTr: "f lousbou3 kayen sab3a ayyam.", exEn: "There are seven days in a week."
+    exAr: "هْنَا كَايْن سَبْعَة بَرْك.", exTr: "hna kayen sab3a bark.", exEn: "There are only seven here."
   },
   {
     id: "alg-l518", skill: "algerian-u13-s2", kind: "word", ar: "تْمَنِيَّة", tr: ["tmenya", "temnya", "tmanya"],
@@ -295,7 +295,7 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     id: "alg-l520", skill: "algerian-u13-s2", kind: "word", ar: "عَشْرَة", tr: ["3achra", "achra", "3chra"],
     en: "ten", de: "zehn", pos: "noun", root: "ع-ش-ر",
     literalGloss: "ten",
-    exAr: "نْجِيك فِي عَشْرَة دْقَايْق.", exTr: "njik f 3achra d9aye9.", exEn: "I'll be with you in ten minutes."
+    exAr: "عَنْدِي عَشْرَة كِيلُو هْنَا.", exTr: "3andi 3achra kilou hna.", exEn: "I have ten kilos here."
   },
   {
     id: "alg-l521", skill: "algerian-u13-s2", kind: "word", ar: "مِيَّة", tr: ["mya", "miya", "meyya"],
@@ -316,33 +316,33 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     id: "alg-l523", skill: "algerian-u13-s3", kind: "word", ar: "خَمْسِين", tr: ["khamsin", "5amsin", "khmsin"],
     en: "fifty (50)", de: "fünfzig (50)", pos: "noun", root: "خ-م-س",
     literalGloss: "fifty",
-    exAr: "خَمْسِين أَلْف سَنْتِيم يَعْنِي خَمْسْمِيَّة دِينَار.", exTr: "khamsin alf santim ya3ni khamsmyat dinar.", exEn: "Fifty thousand centimes equals five hundred dinars."
+    exAr: "خَمْسِين أَلْف سَنْتِيم، مَاشِي غَالِي.", exTr: "khamsin alf santim, machi ghali.", exEn: "Fifty thousand centimes, not expensive."
   },
   {
     id: "alg-l524", skill: "algerian-u13-s3", kind: "word", ar: "أَلْف", tr: ["alf", "elf", "alef"],
     en: "thousand (1,000)", de: "tausend (1.000)", pos: "noun", root: "أ-ل-ف",
     literalGloss: "a thousand",
-    exAr: "هَذَا السَّانْدْوِيتْش بْتْلَاتِين أَلْف.", exTr: "hada ssandwitch b tlatin alf.", exEn: "This sandwich is 30,000 centimes (300 DA).",
+    exAr: "عَنْدِي عَشْرَة أَلْف سَنْتِيم بَرْك.", exTr: "3andi 3achra alf santim bark.", exEn: "I only have ten thousand centimes.",
     notes: "On Algerian streets, `alf` almost always counts centimes — divide by 100 for dinars!"
   },
   {
     id: "alg-l525", skill: "algerian-u13-s3", kind: "word", ar: "دِينَار", tr: ["dinar", "dinarr", "dyinar"],
     en: "dinar (DA, Algerian currency)", de: "Dinar (algerische Währung)", pos: "noun", gender: "m",
     literalGloss: "dinar",
-    exAr: "مِيَّة دِينَار تْسَاوِي عَشْرَة آلَاف سَنْتِيم.", exTr: "myat dinar tsawi 3achra alaf santim.", exEn: "100 dinars equals 10,000 centimes."
+    exAr: "مِيَّة دِينَار بَرْك، مَاشِي غَالِي.", exTr: "myat dinar bark, machi ghali.", exEn: "Just a hundred dinars, not expensive."
   },
   {
     id: "alg-l526", skill: "algerian-u13-s3", kind: "word", ar: "سَنْتِيم", tr: ["santim", "centime", "sontim"],
     en: "centime (street pricing unit)", de: "Centime (Alltags-Preiseinheit)", pos: "noun", gender: "m",
     literalGloss: "centime (1/100 dinar)",
-    exAr: "مَلْيُون سَنْتِيم هِيَ عَشْرَة آلَاف دِينَار.", exTr: "melyoun santim hiya 3achra alaf dinar.", exEn: "One million centimes is 10,000 dinars.",
+    exAr: "مِيَّة سَنْتِيم هِيَ وَاحَد دِينَار.", exTr: "myat santim hiya wa7ed dinar.", exEn: "A hundred centimes is one dinar.",
     notes: "Crucial Algeria unlock! 100 centimes = 1 DA, so 'melyoun' (1,000,000 centimes) = 10,000 DA."
   },
   {
     id: "alg-l527", skill: "algerian-u13-s3", kind: "word", ar: "نُصّ", tr: ["nouSS", "nous", "noss"],
     en: "half", de: "Hälfte / halb", pos: "noun", root: "ن-ص-ف", gender: "m",
     literalGloss: "half",
-    exAr: "أَعْطِينِي نُصّ كِيلُو حُوت تْعَيِّش.", exTr: "a3Tini nouSS kilou 7out t3ayyech.", exEn: "Give me half a kilo of fish please."
+    exAr: "نَحَبّ نُصّ كِيلُو تْعَيِّش.", exTr: "n7ebb nouSS kilou t3ayyech.", exEn: "I'd like half a kilo please."
   },
 
   // s4: Asking & Telling Time (6)
@@ -350,20 +350,20 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     id: "alg-l528", skill: "algerian-u13-s4", kind: "word", ar: "سَاعَة", tr: ["sa3a", "saa3a", "s3a"],
     en: "hour / o'clock / watch", de: "Stunde / Uhr", pos: "noun", root: "س-و-ع", gender: "f",
     literalGloss: "hour / timepiece",
-    exAr: "نَتْلَاقَاو بَعْد سَاعَة فِي السُّونْتْر.", exTr: "netla9aw ba3d sa3a f ssountr.", exEn: "We'll meet in an hour downtown."
+    exAr: "نَتْلَاقَاو بَعْد سَاعَة هْنَا.", exTr: "netla9aw ba3d sa3a hna.", exEn: "We'll meet here after an hour."
   },
   {
     id: "alg-l529", skill: "algerian-u13-s4", kind: "word", ar: "دْقِيقَة", tr: ["d9i9a", "dqiqa", "dgiga"],
     en: "minute", de: "Minute", pos: "noun", root: "د-ق-ق", gender: "f",
     literalGloss: "a minute",
-    exAr: "اصْبَر دْقِيقَة، رَانِي جَاي!", exTr: "Sbar d9i9a, rani jay!", exEn: "Wait a minute, I'm coming!",
+    exAr: "دْقِيقَة بَرْك، رَانِي وَاجَد!", exTr: "d9i9a bark, rani wajed!", exEn: "Just a minute, I'm ready!",
     notes: "Plural: دْقَايْق (`d9aye9`)."
   },
   {
     id: "alg-l530", skill: "algerian-u13-s4", kind: "word", ar: "رُبْع", tr: ["rbou3", "rob3", "rbo3"],
     en: "quarter (1/4 / 15 min)", de: "Viertel (15 Min.)", pos: "noun", root: "ر-ب-ع", gender: "m",
     literalGloss: "a quarter",
-    exAr: "الطَّاكْسِي يَجِي فِي رُبْع سَاعَة.", exTr: "TTaksi yji f rbou3 sa3a.", exEn: "The taxi arrives in a quarter of an hour."
+    exAr: "الطَّاكْسِي هْنَا فِي رُبْع سَاعَة.", exTr: "TTaksi hna f rbou3 sa3a.", exEn: "The taxi is here in a quarter hour."
   },
   {
     id: "alg-l531", skill: "algerian-u13-s4", kind: "chunk", ar: "غِير رُبْع", tr: ["ghir rbou3", "ghir rob3", "5ir rbou3"],
@@ -376,7 +376,7 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     id: "alg-l532", skill: "algerian-u13-s4", kind: "chunk", ar: "وَنُصّ", tr: ["w nouSS", "ou nouSS", "w noss"],
     en: "half past (lit. and a half)", de: "und halb (halb nach)", pos: "chunk",
     literalGloss: "and a half",
-    exAr: "الرَّانْدِيفُو عْلَى التَّسْعَة وَنُصّ.", exTr: "rrandivou 3la ttes3a w nouSS.", exEn: "The appointment is at nine-thirty."
+    exAr: "السَّاعَة دُرْك تَسْعَة وَنُصّ.", exTr: "ssa3a dourk tes3a w nouSS.", exEn: "It's half past nine right now."
   },
   {
     id: "alg-l533", skill: "algerian-u13-s4", kind: "phrase", ar: "شْحَال السَّاعَة", tr: ["ch7al ssa3a", "sh7al ssa3a", "chhal ssa3a"],
@@ -396,33 +396,33 @@ export const ALGERIAN_EXTRA_LEXEMES: RawLexeme[] = [
     id: "alg-l535", skill: "algerian-u13-s5", kind: "word", ar: "لِيتْر", tr: ["litr", "litra", "liter"],
     en: "liter", de: "Liter", pos: "noun", gender: "m",
     literalGloss: "liter",
-    exAr: "جِيبْلِي لِيتْر حْلِيب مِن الْحَانُوت.", exTr: "jibli litr 7lib mel 7anout.", exEn: "Bring me a liter of milk from the corner shop."
+    exAr: "نَحَبّ وَاحَد لِيتْر تْعَيِّش.", exTr: "n7ebb wa7ed litr t3ayyech.", exEn: "I'd like one liter please."
   },
   {
     id: "alg-l536", skill: "algerian-u13-s5", kind: "word", ar: "بْشْحَال", tr: ["bch7al", "bsh7al", "bchhal"],
     en: "how much does it cost?", de: "wie viel kostet es?", pos: "question",
     literalGloss: "for how much?",
-    exAr: "بْشْحَال هَذَا الْبَاكِي خُويَا؟", exTr: "bch7al hada lbaki khouya?", exEn: "How much is this pack, brother?",
+    exAr: "بْشْحَال بَاكِي وَاحَد تْعَيِّش؟", exTr: "bch7al baki wa7ed t3ayyech?", exEn: "How much is one pack please?",
     notes: "Prefix بـ ('for/with') makes شْحَال explicitly about price."
   },
   {
     id: "alg-l537", skill: "algerian-u13-s5", kind: "word", ar: "غَالِي", tr: ["ghali", "8ali", "ghalii"],
     en: "expensive", de: "teuer", pos: "adj", root: "غ-ل-و", gender: "m",
     literalGloss: "expensive / pricey",
-    exAr: "هَذَا الْحَانُوت غَالِي شْوِيَّة.", exTr: "hada l7anout ghali chwiya.", exEn: "This shop is a bit expensive.",
+    exAr: "سْمَحْلِي، غَالِي شْوِيَّة الْيُوم.", exTr: "sma7li, ghali chwiya lyoum.", exEn: "Sorry, a bit expensive today.",
     notes: "Feminine: غَالْيَة (`ghalya`). Opposite of رْخِيص (`rkhiS`)."
   },
   {
     id: "alg-l538", skill: "algerian-u13-s5", kind: "word", ar: "بَاكِي", tr: ["baki", "paquet", "paki"],
     en: "pack / packet / box (Fr. paquet)", de: "Packung / Paket", pos: "noun", gender: "m",
     literalGloss: "packet",
-    exAr: "أَعْطِينِي بَاكِي قَهْوَة تْعَيِّش.", exTr: "a3Tini baki 9ahwa t3ayyech.", exEn: "Give me a pack of coffee please."
+    exAr: "نَحَبّ بَاكِي وَاحَد تْعَيِّش.", exTr: "n7ebb baki wa7ed t3ayyech.", exEn: "I'd like one pack please."
   },
   {
     id: "alg-l539", skill: "algerian-u13-s5", kind: "word", ar: "سَاشِي", tr: ["sachi", "sachet", "sashi"],
     en: "plastic bag / pouch (Fr. sachet)", de: "Tüte / Beutel", pos: "noun", gender: "m",
     literalGloss: "small bag / sachet",
-    exAr: "دِيرْهُمْلِي فِي سَاشِي يْعَيِّشَك.", exTr: "dirhoumli f sachi y3aychek.", exEn: "Put them in a bag for me please."
+    exAr: "نَحَبّ سَاشِي وَاحَد يْعَيِّشَك.", exTr: "n7ebb sachi wa7ed y3aychek.", exEn: "I'd like one bag please."
   },
 
   // =========================================================================

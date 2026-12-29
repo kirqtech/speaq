@@ -77,7 +77,7 @@ export const ALGERIAN_LEXEMES_PART1: RawLexeme[] = [
   {
     skill: "algerian-u01-s2", kind: "word", ar: "نْتَا", tr: ["nta", "enta", "nt"],
     en: "you (m. sg.)", de: "du (m.)", pos: "pronoun", gender: "m",
-    exAr: "نْتَا تَهْدَر شْوِيَّة دَارْجَة.", exTr: "nta tehder chwiya darja.", exEn: "You (m.) speak a little Darja."
+    exAr: "نْتَا مِن دْزَايَر، مَرْحْبَا بْك!", exTr: "nta men dzayer, mar7ba bik!", exEn: "You (m.) are from Algiers, welcome!"
   },
   {
     skill: "algerian-u01-s2", kind: "word", ar: "نْتِي", tr: ["nti", "enti", "ntiya"],
@@ -338,7 +338,7 @@ export const ALGERIAN_LEXEMES_PART1: RawLexeme[] = [
   {
     skill: "algerian-u02-s2", kind: "word", ar: "مَاكَايْنْش", tr: ["makaynch", "ma kaynch", "makanch"],
     en: "there isn't / none", de: "es gibt kein / nicht vorhanden", pos: "particle", grammarTag: "negation_mash",
-    exAr: "هْنَا مَاكَايْنْش طَاكْسِي فِي اللِّيل.", exTr: "hna makaynch taksi f llil.", exEn: "Here there's no taxi at night."
+    exAr: "هْنَا مَاكَايْنْش الطَّاكْسِي فِي اللِّيل.", exTr: "hna makaynch TTaksi f llil.", exEn: "Here there's no taxi at night."
   },
   {
     skill: "algerian-u02-s2", kind: "word", ar: "لَازَم", tr: ["lazem", "lazm", "laazem"],
@@ -348,24 +348,24 @@ export const ALGERIAN_LEXEMES_PART1: RawLexeme[] = [
   {
     skill: "algerian-u02-s2", kind: "word", ar: "يَلْزَم", tr: ["yelzem", "yelzm", "ilzem"],
     en: "it takes / one needs to", de: "es braucht / man muss", pos: "verb", root: "ل-ز-م", tier: 2,
-    exAr: "يَلْزَم تَاخُد الدْوَا بَاش تَبْرَا.", exTr: "yelzem takhoud ddwa bach tebra.", exEn: "You need to take the medicine so you heal."
+    exAr: "يَلْزَم نَهْدَر شْوِيَّة دَارْجَة هْنَا.", exTr: "yelzem nehder chwiya darja hna.", exEn: "One needs to speak a little Darja here."
   },
 
   // s3: Wants & Likes
   {
     id: "alg-v-hebb", skill: "algerian-u02-s3", kind: "word", ar: "حَبّ", tr: ["7ebb", "hebb", "7abb"],
     en: "to want / like / love", de: "wollen / mögen / lieben", pos: "verb", root: "ح-ب-ب",
-    exAr: "حَبّ الْبْلَاصَة هَذِي مِنْ أَوَّل يُوم.", exTr: "7abb lblaSa hadi men awwel youm.", exEn: "He loved this place from day one."
+    exAr: "حَبّ النَّاس فِي دْزَايَر.", exTr: "7abb nnas f dzayer.", exEn: "He loved the people in Algiers."
   },
   {
     skill: "algerian-u02-s3", kind: "word", ar: "نَحَبّ", tr: ["n7ebb", "nhebb", "n7abb"],
     en: "I want / I like / I love", de: "ich möchte / ich mag", pos: "verb", root: "ح-ب-ب", grammarTag: "present_n",
-    exAr: "نَحَبّ نْشْرَب قَهْوَة بْلَا سُكَّر.", exTr: "n7ebb nchreb 9ahwa bla soukker.", exEn: "I like to drink coffee without sugar."
+    exAr: "أَنَا نَحَبّ النَّاس فِي دْزَايَر.", exTr: "ana n7ebb nnas f dzayer.", exEn: "I like the people in Algiers."
   },
   {
     skill: "algerian-u02-s3", kind: "word", ar: "حَبِّيت", tr: ["7abbit", "habbit", "7abit"],
     en: "I'd like / I wanted", de: "ich hätte gern / ich wollte", pos: "verb", root: "ح-ب-ب",
-    exAr: "حَبِّيت نْشُوفَك قْبَل مَا تْسَافَر.", exTr: "7abbit nchoufek 9bel ma tsafer.", exEn: "I wanted to see you before you travel.",
+    exAr: "حَبِّيت نَهْدَر شْوِيَّة دَارْجَة هْنَا.", exTr: "7abbit nehder chwiya darja hna.", exEn: "I wanted to speak a little Darja here.",
     notes: "Polite softened 'I'd like' in Algiers — much warmer than plain commands!"
   },
   {
@@ -376,18 +376,18 @@ export const ALGERIAN_LEXEMES_PART1: RawLexeme[] = [
   {
     skill: "algerian-u02-s3", kind: "word", ar: "تَحَبّ", tr: ["t7ebb", "thebb", "t7abb"],
     en: "do you want? / you like", de: "möchtest du? / du magst", pos: "verb", root: "ح-ب-ب",
-    exAr: "تَحَبّ تَخْرُج مْعَانَا الْيُوم؟", exTr: "t7ebb takhrouj m3ana lyoum?", exEn: "Do you want to go out with us today?"
+    exAr: "نْتَا تَحَبّ الْوَقْت هْنَا؟", exTr: "nta t7ebb lwa9t hna?", exEn: "Do you like the time here?"
   },
   {
     skill: "algerian-u02-s3", kind: "word", ar: "نَحَوَّس", tr: ["n7awwes", "nhawwes", "n7awes"],
     en: "I look for / I stroll around", de: "ich suche / ich schlendere", pos: "verb", root: "ح-و-س", tier: 2,
-    exAr: "رَانِي نَحَوَّس عْلَى فَارْمَاسِي قْرِيبَة.", exTr: "rani n7awwes 3la farmasi 9riba.", exEn: "I'm looking for a nearby pharmacy.",
+    exAr: "رَانِي نَحَوَّس عْلَى الطَّاكْسِي هْنَا.", exTr: "rani n7awwes 3la TTaksi hna.", exEn: "I'm looking for the taxi here.",
     notes: "Super Algerian! حَوَّس + عْلَى = look for; alone = go for a walk/hang out."
   },
   {
     skill: "algerian-u02-s3", kind: "word", ar: "نَسْحَق", tr: ["nes7a9", "neshaq", "nes7aq"],
     en: "I need", de: "ich brauche", pos: "verb", root: "س-ح-ق",
-    exAr: "نَسْحَق نَرْقَد شْوِيَّة، رَانِي عَيَّان.", exTr: "nes7a9 nerged chwiya, rani 3ayyan.", exEn: "I need to sleep a bit, I'm tired."
+    exAr: "أَنَا نَسْحَق الْوَقْت شْوِيَّة، رَانِي مْزَرُّوب.", exTr: "ana nes7a9 lwa9t chwiya, rani mzarrub.", exEn: "I need a little time, I'm in a rush."
   },
   {
     skill: "algerian-u02-s3", kind: "chunk", ar: "مَا نَسْحَقْش", tr: ["ma nes7a9ch", "ma neshaqch", "ma nes7agch"],
@@ -398,12 +398,12 @@ export const ALGERIAN_LEXEMES_PART1: RawLexeme[] = [
     skill: "algerian-u02-s3", kind: "word", ar: "عَجَبْنِي", tr: ["3jebni", "3ajebni", "ajebni"],
     en: "I liked it (lit. it pleased me)", de: "es hat mir gefallen", pos: "verb", root: "ع-ج-ب",
     literalGloss: "it pleased me",
-    exAr: "وَلَّه عَجَبْنِي الْبْرُوقْرَام تَاع الْيُوم!", exTr: "wellah 3jebni lprogram ta3 lyoum!", exEn: "Honestly I loved today's plan!"
+    exAr: "وَلَّه عَجَبْنِي كْتَاب هْنَا!", exTr: "wellah 3jebni ktab hna!", exEn: "Honestly I liked a book here!"
   },
   {
     skill: "algerian-u02-s3", kind: "word", ar: "تْوَاحَّشْتَك", tr: ["twa7achtek", "twahachtek", "twa7echtek"],
     en: "I missed you", de: "ich habe dich vermisst", pos: "verb", root: "و-ح-ش", tier: 2,
-    exAr: "آه خُويَا، تْوَاحَّشْتَك بَزَّاف!", exTr: "ah khouya, twa7achtek bezzaf!", exEn: "Oh brother, I missed you so much!"
+    exAr: "وَلَّه، تْوَاحَّشْتَك بَزَّاف!", exTr: "wellah, twa7achtek bezzaf!", exEn: "Honestly, I missed you so much!"
   },
 
   // s4: Negation مَا...ش & مَاشِي
@@ -569,7 +569,7 @@ export const ALGERIAN_LEXEMES_PART1: RawLexeme[] = [
   {
     skill: "algerian-u03-s2", kind: "word", ar: "نَخْدَم", tr: ["nakhdem", "nekhdem", "na5dem"],
     en: "I work", de: "ich arbeite", pos: "verb", root: "خ-د-م", grammarTag: "present_n",
-    exAr: "نَخْدَم فِي شَرِيكَة حْدَا السُّونْتْر.", exTr: "nakhdem f charika 7da ssountr.", exEn: "I work at a company near downtown."
+    exAr: "أَنَا نَخْدَم كُلّ يُوم فِي الصَّبَاح.", exTr: "ana nakhdem koul youm f sba7.", exEn: "I work every day in the morning."
   },
   {
     skill: "algerian-u03-s2", kind: "word", ar: "نَعَاوَن", tr: ["n3awen", "na3awen", "n3awn"],
@@ -586,32 +586,32 @@ export const ALGERIAN_LEXEMES_PART1: RawLexeme[] = [
   {
     skill: "algerian-u03-s3", kind: "word", ar: "نَرُوحُو", tr: ["nrou7ou", "nrouho", "nrou7o"],
     en: "we go / let's go", de: "wir gehen / lass uns gehen", pos: "verb", root: "ر-و-ح", grammarTag: "present_n_ou",
-    exAr: "نَرُوحُو نْشْرْبُو قَهْوَة بَرَّا؟", exTr: "nrou7ou ncherbou 9ahwa barra?", exEn: "Shall we go grab coffee outside?"
+    exAr: "نَرُوحُو هْنَا الْيُوم؟", exTr: "nrou7ou hna lyoum?", exEn: "Shall we go here today?"
   },
   {
     skill: "algerian-u03-s3", kind: "word", ar: "نَاكْلُو", tr: ["naklou", "naklo", "naklu"],
     en: "we eat / let's eat", de: "wir essen", pos: "verb", root: "أ-ك-ل", grammarTag: "present_n_ou",
-    exAr: "وِين نَاكْلُو الْيُوم؟ كَايْن رِيسْتُورُون بْنِين.", exTr: "win naklou lyoum? kayen ristouroun bnin.", exEn: "Where are we eating today? There's a tasty restaurant."
+    exAr: "وِين نَاكْلُو الْيُوم فِي اللِّيل؟", exTr: "win naklou lyoum f llil?", exEn: "Where are we eating tonight?"
   },
   {
     skill: "algerian-u03-s3", kind: "word", ar: "نْشْرْبُو", tr: ["ncherbou", "nchrbou", "nshrbou"],
     en: "we drink / let's drink", de: "wir trinken", pos: "verb", root: "ش-ر-ب", grammarTag: "present_n_ou",
-    exAr: "نْشْرْبُو أَتَاي فِي الْبَالْكُون.", exTr: "ncherbou atay f lbalkoun.", exEn: "We drink tea on the balcony."
+    exAr: "نْشْرْبُو هْنَا فِي الصَّبَاح.", exTr: "ncherbou hna f sba7.", exEn: "We drink here in the morning."
   },
   {
     skill: "algerian-u03-s3", kind: "word", ar: "نَهَدْرُو", tr: ["nehdrou", "nhdrou", "nehdro"],
     en: "we talk / let's talk", de: "wir reden / sprechen", pos: "verb", root: "ه-د-ر", grammarTag: "present_n_ou",
-    exAr: "نَهَدْرُو فِي اللِّيل بَعْد الْخْدْمَة.", exTr: "nehdrou f llil ba3d lkhedma.", exEn: "We'll talk tonight after work."
+    exAr: "نَهَدْرُو فِي اللِّيل كُلّ يُوم.", exTr: "nehdrou f llil koul youm.", exEn: "We talk at night every day."
   },
   {
     skill: "algerian-u03-s3", kind: "word", ar: "نَتْلَاقَاو", tr: ["netla9aw", "ntla9aw", "netlaqaw"],
     en: "we meet up / let's meet", de: "wir treffen uns", pos: "verb", root: "ل-ق-ي", grammarTag: "present_n_ou",
-    exAr: "نَتْلَاقَاو قُدَّام لَابُوسْت غُدْوَا!", exTr: "netla9aw 9oudam lapost ghoudwa!", exEn: "Let's meet in front of the post office tomorrow!"
+    exAr: "نَتْلَاقَاو هْنَا غُدْوَا فِي الصَّبَاح!", exTr: "netla9aw hna ghoudwa f sba7!", exEn: "Let's meet here tomorrow morning!"
   },
   {
     skill: "algerian-u03-s3", kind: "word", ar: "نَخَرْجُو", tr: ["nakherjou", "nakhroujou", "na5erjou"],
     en: "we go out", de: "wir gehen raus", pos: "verb", root: "خ-ر-ج", grammarTag: "present_n_ou",
-    exAr: "فِي الْوِيكَاند نَخَرْجُو مْعَا الْجْمَاعَة.", exTr: "f lweekend nakherjou m3a ljma3a.", exEn: "On the weekend we go out with the crew."
+    exAr: "حْنَا نَخَرْجُو الْيُوم فِي اللِّيل.", exTr: "7na nakherjou lyoum f llil.", exEn: "We go out tonight."
   },
   {
     skill: "algerian-u03-s3", kind: "word", ar: "نَرَجْعُو", tr: ["neraj3ou", "nerj3ou", "narj3ou"],
@@ -621,35 +621,35 @@ export const ALGERIAN_LEXEMES_PART1: RawLexeme[] = [
   {
     skill: "algerian-u03-s3", kind: "word", ar: "نْحَوَّسُو", tr: ["n7awwsou", "nhawwsou", "n7awesou"],
     en: "we stroll / hang out / look around", de: "wir spazieren / schauen uns um", pos: "verb", root: "ح-و-س", grammarTag: "present_n_ou", tier: 2,
-    exAr: "نْحَوَّسُو شْوِيَّة فِي السُّونْتْر.", exTr: "n7awwsou chwiya f ssountr.", exEn: "Let's stroll around downtown a bit."
+    exAr: "نْحَوَّسُو شْوِيَّة هْنَا الْيُوم.", exTr: "n7awwsou chwiya hna lyoum.", exEn: "Let's stroll around here a bit today."
   },
   {
     skill: "algerian-u03-s3", kind: "word", ar: "نَكَمْلُو", tr: ["nkemlou", "nkemmlou", "nekemlou"],
     en: "we finish", de: "wir beenden / machen fertig", pos: "verb", root: "ك-م-ل", grammarTag: "present_n_ou",
-    exAr: "نَكَمْلُو الْخْدْمَة وَمِنْ بَعْد نَتْعَشَّاو.", exTr: "nkemlou lkhedma w men ba3d net3achaw.", exEn: "We finish work and then have dinner."
+    exAr: "نَكَمْلُو بْكَرِي الْيُوم، مَاكَايْنْش مُشْكِل.", exTr: "nkemlou bekri lyoum, makaynch mouchkil.", exEn: "We finish early today, no problem."
   },
 
   // s4: Daily Time Words
   {
     skill: "algerian-u03-s4", kind: "word", ar: "دُرْك", tr: ["dourk", "derk", "drok"],
     en: "now / right now", de: "jetzt / sofort", pos: "adv",
-    exAr: "رَانِي طَالَع لَلدَّار دُرْك.", exTr: "rani Tale3 l ddar dourk.", exEn: "I'm heading up home right now.",
+    exAr: "رَانِي وَاجَد دُرْك، لَابَاس!", exTr: "rani wajed dourk, labas!", exEn: "I'm ready right now, all good!",
     regionNote: "Algiers also says دُورْكَا (dourka) / دْرُوك (drouk). Morocco uses دَابَا."
   },
   {
     skill: "algerian-u03-s4", kind: "word", ar: "الْيُوم", tr: ["lyoum", "elyoum", "lyom"],
     en: "today", de: "heute", pos: "adv",
-    exAr: "الْيُوم الْحَال هَايْل بَزَّاف.", exTr: "lyoum l7al hayel bezzaf.", exEn: "Today the weather is super nice."
+    exAr: "الْيُوم أَنَا رَانِي وَاجَد بْكَرِي.", exTr: "lyoum ana rani wajed bekri.", exEn: "Today I'm ready early."
   },
   {
     skill: "algerian-u03-s4", kind: "word", ar: "غُدْوَا", tr: ["ghoudwa", "8oudwa", "ghodwa"],
     en: "tomorrow", de: "morgen", pos: "adv",
-    exAr: "نْشُوفَك غُدْوَا الصَّبَاح إِنْ شَاءَ اللَّه.", exTr: "nchoufek ghoudwa sba7 nchallah.", exEn: "See you tomorrow morning God willing."
+    exAr: "غُدْوَا فِي الصَّبَاح، لَابَاس.", exTr: "ghoudwa f sba7, labas.", exEn: "Tomorrow morning, all good."
   },
   {
     skill: "algerian-u03-s4", kind: "word", ar: "الْبَارَح", tr: ["lbare7", "lbareh", "elbare7"],
     en: "yesterday", de: "gestern", pos: "adv",
-    exAr: "الْبَارَح رْقَدْت مْعَطَّل بَزَّاف.", exTr: "lbare7 rgedt m3aTTel bezzaf.", exEn: "Yesterday I slept super late."
+    exAr: "الْبَارَح رَانِي مْعَطَّل بَزَّاف.", exTr: "lbare7 rani m3aTTel bezzaf.", exEn: "Yesterday I was really late."
   },
   {
     skill: "algerian-u03-s4", kind: "chunk", ar: "كُلّ يُوم", tr: ["koul youm", "kol youm", "koul yom"],
@@ -660,7 +660,7 @@ export const ALGERIAN_LEXEMES_PART1: RawLexeme[] = [
   {
     skill: "algerian-u03-s4", kind: "word", ar: "بْكَرِي", tr: ["bekri", "bkri", "bakri"],
     en: "early", de: "früh", pos: "adv",
-    exAr: "لَازَم نْنُوض بْكَرِي غُدْوَا.", exTr: "lazem nnouD bekri ghoudwa.", exEn: "I need to wake up early tomorrow."
+    exAr: "لَازَم نَكَمْلُو بْكَرِي غُدْوَا.", exTr: "lazem nkemlou bekri ghoudwa.", exEn: "We need to finish early tomorrow."
   },
   {
     skill: "algerian-u03-s4", kind: "word", ar: "مْعَطَّل", tr: ["m3aTTel", "ma3aTTel", "m3atel"],
