@@ -512,6 +512,19 @@ export function SpeaqApp() {
     }
   };
 
+  const clearLocalSessionState = () => {
+    try {
+      navigator.serviceWorker?.controller?.postMessage({ type: "CLEAR_TTS_CACHE" });
+    } catch {
+      // ignore service worker messaging errors
+    }
+    clearStoredByokKey();
+    setUser(null);
+    setPrefsSynced(false);
+    setCurriculum(null);
+    setSheetOpen(false);
+  };
+
   const handleLogout = async () => {
     try {
       const res = await fetch("/api/auth/logout", { method: "POST" });
@@ -523,16 +536,7 @@ export function SpeaqApp() {
       showToast("Network error signing out — try again.");
       return;
     }
-    try {
-      navigator.serviceWorker?.controller?.postMessage({ type: "CLEAR_TTS_CACHE" });
-    } catch {
-      // ignore service worker messaging errors
-    }
-    clearStoredByokKey();
-    setUser(null);
-    setPrefsSynced(false);
-    setCurriculum(null);
-    setSheetOpen(false);
+    clearLocalSessionState();
     setBossCallIntent(null);
     setActiveSession(null);
     setActiveScenarioId(null);
@@ -949,6 +953,10 @@ export function SpeaqApp() {
           onUpdatePrefs={updatePrefs}
           onUpdateDisplayName={updateDisplayName}
           onLogout={handleLogout}
+          onAccountDeleted={() => {
+            clearLocalSessionState();
+            showToast("Account deleted.");
+          }}
           onClose={() => {
             setSheetOpen(false);
             setSheetSection(undefined);
