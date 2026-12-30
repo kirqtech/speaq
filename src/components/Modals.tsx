@@ -34,7 +34,7 @@ import {
   maskApiKey,
   setStoredByokKey,
 } from "@/lib/ai/client";
-import { getPackForTrack, getTrackMeta, listLanguages } from "@/lib/languages/registry";
+import { getLanguageMetaForTrack, getTrackMeta, listLanguageMetas } from "@/lib/languages/meta-registry";
 import type { LanguageId, TrackId } from "@/lib/languages/types";
 import {
   DAILY_GOAL_PRESETS,
@@ -104,19 +104,19 @@ export function DialectModal({
   onSelect: (d: TrackId) => void;
   onClose: () => void;
 }) {
-  const languages = listLanguages();
+  const languages = listLanguageMetas();
   const hasMultipleLanguages = languages.length > 1;
-  const activePack = getPackForTrack(activeDialect);
-  const [focusedLangId, setFocusedLangId] = useState<LanguageId>(activePack.id);
+  const activeLang = getLanguageMetaForTrack(activeDialect);
+  const [focusedLangId, setFocusedLangId] = useState<LanguageId>(activeLang.id);
 
   useEffect(() => {
     if (open) {
-      setFocusedLangId(getPackForTrack(activeDialect).id);
+      setFocusedLangId(getLanguageMetaForTrack(activeDialect).id);
     }
   }, [open, activeDialect]);
 
-  const focusedLang = languages.find((l) => l.id === focusedLangId) ?? activePack;
-  const focusedHasDialects = focusedLang.tracks.length > 1;
+  const focusedLang = languages.find((l) => l.id === focusedLangId) ?? activeLang;
+  const focusedHasDialects = focusedLang.trackIds.length > 1;
   const showSplit = hasMultipleLanguages;
 
   return (
@@ -144,9 +144,10 @@ export function DialectModal({
             </div>
             {languages.map((lang) => {
               const isFocused = lang.id === focusedLang.id;
-              const isActiveLang = lang.id === activePack.id;
-              const dotMeta =
-                lang.tracks.find((t) => t.id === activeDialect) ?? lang.tracks[0]!;
+              const isActiveLang = lang.id === activeLang.id;
+              const dotMeta = getTrackMeta(
+                lang.trackIds.includes(activeDialect) ? activeDialect : lang.trackIds[0]!
+              );
               const isRtl = lang.dir === "rtl";
               return (
                 <button
@@ -181,10 +182,10 @@ export function DialectModal({
                     </span>
                   </span>
                   <span className="flex shrink-0 items-center gap-1 text-[var(--muted)]">
-                    {lang.tracks.length > 1 && (
+                    {lang.trackIds.length > 1 && (
                       <ChevronRight className="h-3.5 w-3.5 opacity-70" />
                     )}
-                    {lang.tracks.length === 1 && isActiveLang && (
+                    {lang.trackIds.length === 1 && isActiveLang && (
                       <Check className="h-3.5 w-3.5" style={{ color: dotMeta.accent }} />
                     )}
                   </span>
@@ -198,24 +199,24 @@ export function DialectModal({
           {showSplit && (
             <div className="px-0.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--muted)]">
               {focusedHasDialects
-                ? `${focusedLang.name} · ${focusedLang.tracks.length} dialects`
+                ? `${focusedLang.name} · ${focusedLang.trackIds.length} dialects`
                 : focusedLang.name}
             </div>
           )}
 
           {focusedHasDialects ? (
-            focusedLang.tracks.map((track) => {
-              const m = getTrackMeta(track.id);
-              const markers = TRACK_MARKERS[track.id] ?? [];
-              const active = track.id === activeDialect;
+            focusedLang.trackIds.map((trackId) => {
+              const m = getTrackMeta(trackId);
+              const markers = TRACK_MARKERS[trackId] ?? [];
+              const active = trackId === activeDialect;
               const isRtl = focusedLang.dir === "rtl";
               return (
                 <button
-                  key={track.id}
+                  key={trackId}
                   type="button"
                   aria-pressed={active}
                   onClick={() => {
-                    onSelect(track.id);
+                    onSelect(trackId);
                     onClose();
                   }}
                   className={`flex flex-col gap-1.5 rounded-[var(--radius-md)] border p-3.5 text-left transition-all active:scale-[0.99] ${
@@ -283,10 +284,10 @@ export function DialectModal({
             })
           ) : (
             (() => {
-              const track = focusedLang.tracks[0]!;
-              const m = getTrackMeta(track.id);
-              const markers = TRACK_MARKERS[track.id] ?? [];
-              const active = track.id === activeDialect;
+              const trackId = focusedLang.trackIds[0]!;
+              const m = getTrackMeta(trackId);
+              const markers = TRACK_MARKERS[trackId] ?? [];
+              const active = trackId === activeDialect;
               const isRtl = focusedLang.dir === "rtl";
               return (
                 <div
@@ -352,7 +353,7 @@ export function DialectModal({
                   <button
                     type="button"
                     onClick={() => {
-                      if (!active) onSelect(track.id);
+                      if (!active) onSelect(trackId);
                       onClose();
                     }}
                     className="mt-1 inline-flex min-h-[44px] w-full items-center justify-center rounded-[var(--radius-sm)] px-4 text-[0.84rem] font-semibold transition-opacity hover:opacity-90"
@@ -604,12 +605,11 @@ export function ReferenceSheet({
 
   if (!open) return null;
 
-  const activePack = getPackForTrack(prefs.activeDialect);
   const activeMeta = getTrackMeta(prefs.activeDialect);
   const isAlgerian = prefs.activeDialect === "algerian";
-  const hasDisplayFading = activePack.features.hasHarakatFading;
-  const hasArabizi = activePack.features.hasArabizi;
-  const hasNateqSync = activePack.features.hasNateqSync;
+  const hasDisplayFading = activeMeta.features.hasHarakatFading;
+  const hasArabizi = activeMeta.features.hasArabizi;
+  const hasNateqSync = activeMeta.features.hasNateqSync;
 
   const fetchQuota = () => {
     setQuotaLoading(true);
@@ -1050,7 +1050,7 @@ export function ReferenceSheet({
               <p className="m-0 leading-relaxed text-[var(--muted)]">
                 Shortcuts for {activeMeta.name}. Type answers directly with your keyboard and listen out loud as you go.
               </p>
-              {activePack.id === "bulgarian" && (
+              {activeMeta.id === "bulgarian" && (
                 <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)] p-3.5">
                   <h3 className="m-0 mb-2.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--accent)]">
                     2009 Latin Transliteration
@@ -1076,7 +1076,7 @@ export function ReferenceSheet({
                   </div>
                 </div>
               )}
-              {activePack.id === "german" && (
+              {activeMeta.id === "german" && (
                 <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)] p-3.5">
                   <h3 className="m-0 mb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--accent)]">
                     Spoken German Quick Notes
@@ -1096,7 +1096,7 @@ export function ReferenceSheet({
                   </ul>
                 </div>
               )}
-              {activePack.id === "lithuanian" && (
+              {activeMeta.id === "lithuanian" && (
                 <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--panel-soft)] p-3.5">
                   <h3 className="m-0 mb-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--accent)]">
                     Lithuanian Diacritics &amp; Cases
