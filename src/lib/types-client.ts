@@ -1,5 +1,5 @@
 import type { ArabiziSettings } from "@/db/schema";
-import { getTrackMeta, listTracks } from "@/lib/languages/registry";
+import { getTrackMeta, listTrackMetas } from "@/lib/languages/meta-registry";
 import type { TrackId } from "@/lib/languages/types";
 
 export type ArabicFont = "modern" | "classical" | "display";
@@ -140,7 +140,7 @@ export interface DialectMetaEntry {
 }
 
 export const DIALECT_META: Record<TrackId, DialectMetaEntry> = Object.fromEntries(
-  listTracks().map((meta) => [
+  listTrackMetas().map((meta) => [
     meta.id,
     {
       id: meta.id,

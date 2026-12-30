@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { withClientTzHeaders } from "@/lib/date";
-import { getPackForTrack, getTrackMeta, listLanguages } from "@/lib/languages/registry";
+import { getTrackMeta, listLanguageMetas } from "@/lib/languages/meta-registry";
 import type { TrackId } from "@/lib/languages/types";
 import type { ExerciseItem } from "@/lib/engine/types";
 import type { ContrastInterleavingDTO } from "@/lib/types-curriculum";
@@ -720,11 +720,10 @@ export function SpeaqApp() {
     );
   }
 
-  const activePack = getPackForTrack(prefs.activeDialect);
   const meta = getTrackMeta(prefs.activeDialect);
-  const hasMultipleLanguages = listLanguages().length > 1;
-  const hasDisplayFading = activePack.features.hasHarakatFading;
-  const hasNateqSync = activePack.features.hasNateqSync;
+  const hasMultipleLanguages = listLanguageMetas().length > 1;
+  const hasDisplayFading = meta.features.hasHarakatFading;
+  const hasNateqSync = meta.features.hasNateqSync;
   const summary = curriculum?.summary;
   const dueCount = summary?.dueCount ?? 0;
   const dueBadgeText = dueCount > 99 ? "99+" : String(dueCount);

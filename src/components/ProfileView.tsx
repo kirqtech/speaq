@@ -11,7 +11,7 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
-import { getTrackMeta } from "@/lib/languages/registry";
+import { getTrackMeta } from "@/lib/languages/meta-registry";
 import {
   BIO_MAX_LENGTH,
   PROFILE_DISPLAY_NAME_MAX_LENGTH,

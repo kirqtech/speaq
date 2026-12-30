@@ -1,4 +1,4 @@
-import { getTrackMeta } from "@/lib/languages/registry";
+import { getTrackMeta } from "@/lib/languages/meta-registry";
 import type { TrackId } from "@/lib/languages/types";
 
 export type TtsFallbackReason = "quota" | "unconfigured" | "error";

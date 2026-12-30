@@ -1,7 +1,7 @@
 "use client";
 
 import { aiFetch } from "@/lib/ai/client";
-import { getTrackMeta } from "@/lib/languages/registry";
+import { getTrackMeta } from "@/lib/languages/meta-registry";
 import type { TrackId } from "@/lib/languages/types";
 import {
   classifyTtsFailure,
