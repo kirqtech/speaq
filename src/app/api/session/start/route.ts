@@ -17,6 +17,7 @@ import {
   buildDictationExercise,
   buildFreeTranslateExercise,
   buildGuidedZeroStage1Sequence,
+  buildInterleavedStagePlan,
   buildLexemeExercise,
   buildMinimalPairExercise,
   buildMorphologyExercise,
@@ -49,6 +50,7 @@ import { extractRequestTimeZone, resolveLocalIsoDate } from "@/lib/date";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { extractHintLevelFromLog, parseCardKey } from "@/lib/fsrs/scheduler";
 import type { ExerciseItem, LexemeRow, MorphologyRow, VerbRow } from "@/lib/engine/types";
+import type { ContrastInterleavingDTO } from "@/lib/types-curriculum";
 
 const PHONOLOGICAL_ERROR_TAGS = new Set([
   "guttural_mix",
@@ -585,6 +587,7 @@ export async function POST(req: Request) {
       totalInSkill: number;
       completesSkillStage1: boolean;
     } | null = null;
+    let contrastInterleaving: ContrastInterleavingDTO = { active: false, groups: [] };
 
     if (mode === "morphology") {
       const drills = (await db
@@ -1266,8 +1269,8 @@ export async function POST(req: Request) {
         // STRICT: spiral review ONLY pulls lexemes the learner has actually reviewed before,
         // ranked by lowest stability and oldest review timestamp first!
         const stage3Exclude = new Set(skillLexemes.map((sl) => sl.id));
-        const reviewedOtherIds = getPriorSpiralIds(stage3Exclude, 120);
-        const otherUnitLex = reviewedOtherIds.length
+        const reviewedOtherIds = getPriorSpiralIds(stage3Exclude, 160);
+        const reviewedOtherLex = reviewedOtherIds.length
           ? rankByAdaptivePriority(
               (await db
                 .select()
@@ -1279,8 +1282,18 @@ export async function POST(req: Request) {
                     parsed.data.skillId ? ne(schema.lexemes.skillId, parsed.data.skillId) : undefined
                   )
                 )) as LexemeRow[]
-            ).slice(0, weakCount)
+            )
           : [];
+        const otherUnitLex = reviewedOtherLex.slice(0, weakCount);
+
+        const stage3Plan = buildInterleavedStagePlan({
+          stageNumber: 3,
+          primaryItems: skillLexemes,
+          seenPriorItems: reviewedOtherLex,
+          totalTarget: Math.max(4, targetCount - exploreCount),
+          minCompetingRatio: 0.4,
+        });
+        contrastInterleaving = stage3Plan.contrastInterleaving;
 
         // Prefer Tier-2 items belonging to THIS unit/skill before broader pool, and ALWAYS teach first!
         const tier2Candidates = (await db
@@ -1302,40 +1315,64 @@ export async function POST(req: Request) {
           .slice(0, Math.min(2, exploreCount));
 
         const stage3Items: ExerciseItem[] = [];
-        for (let idx = 0; idx < currentSlice.length; idx += 1) {
-          const item = currentSlice[idx]!;
-          if (!seenLexIds.has(item.id)) {
-            stage3Items.push(buildTeachCard({ item, dialectId, index: idx }));
+        if (stage3Plan.contrastInterleaving.active) {
+          for (let idx = 0; idx < stage3Plan.slots.length; idx += 1) {
+            const slot = stage3Plan.slots[idx]!;
+            const item = slot.item;
+            if (!slot.isCompeting && !seenLexIds.has(item.id)) {
+              stage3Items.push(buildTeachCard({ item, dialectId, index: idx }));
+            }
+            stage3Items.push({
+              ...buildLexemeExercise({
+                item,
+                pool: safePool,
+                dialectId,
+                stageNumber: 3,
+                harakatStage: harakatMap.get(item.id) ?? 1,
+                harakatMode,
+                index: idx,
+                cardStates: cardsByLex.get(item.id),
+                interleaveDistractors: true,
+              }),
+              reinforcementSource: slot.isCompeting ? ("spiral_weak" as const) : ("current" as const),
+            });
           }
-          stage3Items.push({
-            ...buildLexemeExercise({
-              item,
-              pool: safePool,
-              dialectId,
-              stageNumber: 3,
-              harakatStage: harakatMap.get(item.id) ?? 1,
-              harakatMode,
-              index: idx,
-              cardStates: cardsByLex.get(item.id),
-            }),
-            reinforcementSource: "current" as const,
-          });
-        }
-        for (let idx = 0; idx < otherUnitLex.length; idx += 1) {
-          const item = otherUnitLex[idx]!;
-          stage3Items.push({
-            ...buildLexemeExercise({
-              item,
-              pool: safePool,
-              dialectId,
-              stageNumber: 3,
-              harakatStage: harakatMap.get(item.id) ?? 1,
-              harakatMode,
-              index: idx + 10,
-              cardStates: cardsByLex.get(item.id),
-            }),
-            reinforcementSource: "spiral_weak" as const,
-          });
+        } else {
+          for (let idx = 0; idx < currentSlice.length; idx += 1) {
+            const item = currentSlice[idx]!;
+            if (!seenLexIds.has(item.id)) {
+              stage3Items.push(buildTeachCard({ item, dialectId, index: idx }));
+            }
+            stage3Items.push({
+              ...buildLexemeExercise({
+                item,
+                pool: safePool,
+                dialectId,
+                stageNumber: 3,
+                harakatStage: harakatMap.get(item.id) ?? 1,
+                harakatMode,
+                index: idx,
+                cardStates: cardsByLex.get(item.id),
+              }),
+              reinforcementSource: "current" as const,
+            });
+          }
+          for (let idx = 0; idx < otherUnitLex.length; idx += 1) {
+            const item = otherUnitLex[idx]!;
+            stage3Items.push({
+              ...buildLexemeExercise({
+                item,
+                pool: safePool,
+                dialectId,
+                stageNumber: 3,
+                harakatStage: harakatMap.get(item.id) ?? 1,
+                harakatMode,
+                index: idx + 10,
+                cardStates: cardsByLex.get(item.id),
+              }),
+              reinforcementSource: "spiral_weak" as const,
+            });
+          }
         }
         for (let idx = 0; idx < tier2Slice.length; idx += 1) {
           const item = tier2Slice[idx]!;
@@ -1518,7 +1555,8 @@ export async function POST(req: Request) {
         exercises = stage4Items;
       } else {
         // Stage 5 — Real Production: cover ALL skill words (no silent cap at 6!),
-        // prioritizing un-translated/lowest-stability words first.
+        // prioritizing un-translated/lowest-stability words first, and interleave
+        // competing already-seen grammar contrasts when >= 2 contrast groups are seen.
         const src =
           currentUnitNumber <= 3
             ? skillLexemes
@@ -1527,14 +1565,44 @@ export async function POST(req: Request) {
                 const withoutEx = skillLexemes.filter((l) => !(l.exampleAr && l.exampleEn));
                 return [...withEx, ...withoutEx];
               })();
-        exercises = src.flatMap((item, idx) => {
-          const drill = buildFreeTranslateExercise({
-            item,
-            dialectId,
-            index: idx,
-            unitNumber: currentUnitNumber,
-          });
-          return seenLexIds.has(item.id)
+        const stage5Exclude = new Set(skillLexemes.map((sl) => sl.id));
+        const stage5PriorIds = getPriorSpiralIds(stage5Exclude, 160);
+        const stage5PriorLex = stage5PriorIds.length
+          ? rankByAdaptivePriority(
+              (await db
+                .select()
+                .from(schema.lexemes)
+                .where(
+                  and(
+                    eq(schema.lexemes.dialectId, dialectId),
+                    inArray(schema.lexemes.id, stage5PriorIds),
+                    parsed.data.skillId ? ne(schema.lexemes.skillId, parsed.data.skillId) : undefined
+                  )
+                )) as LexemeRow[]
+            )
+          : [];
+        const stage5Plan = buildInterleavedStagePlan({
+          stageNumber: 5,
+          primaryItems: src,
+          seenPriorItems: stage5PriorLex,
+          totalTarget: src.length,
+          minCompetingRatio: 0.4,
+          preserveAllPrimary: true,
+        });
+        contrastInterleaving = stage5Plan.contrastInterleaving;
+
+        exercises = stage5Plan.slots.flatMap((slot, idx) => {
+          const item = slot.item;
+          const drill: ExerciseItem = {
+            ...buildFreeTranslateExercise({
+              item,
+              dialectId,
+              index: idx,
+              unitNumber: currentUnitNumber,
+            }),
+            reinforcementSource: slot.isCompeting ? ("spiral_weak" as const) : ("current" as const),
+          };
+          return slot.isCompeting || seenLexIds.has(item.id)
             ? [drill]
             : [buildTeachCard({ item, dialectId, index: idx }), drill];
         });
@@ -2580,6 +2648,8 @@ export async function POST(req: Request) {
       dailyBudget,
       grammarNote,
       waveInfo,
+      interleaved: contrastInterleaving.active,
+      contrastInterleaving,
       exercises,
       dueNonLexemeDrills,
     });

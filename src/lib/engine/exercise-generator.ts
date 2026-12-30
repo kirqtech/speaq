@@ -29,6 +29,19 @@ import type {
   MorphologyRow,
   VerbRow,
 } from "./types";
+import {
+  buildInterleavedStagePlan,
+  isInterleavingEnabledForStage,
+  prioritizeCompetingContrastDistractors,
+  resolveContrastGroupId,
+} from "./interleaving";
+
+export {
+  buildInterleavedStagePlan,
+  isInterleavingEnabledForStage,
+  prioritizeCompetingContrastDistractors,
+  resolveContrastGroupId,
+};
 
 export interface ScenarioRow {
   id: string;
@@ -907,6 +920,7 @@ export function buildLexemeExercise(params: {
   forceKind?: ExerciseKind;
   index: number;
   cardStates?: Array<{ skill: string; stability: number; reps: number }>;
+  interleaveDistractors?: boolean;
 }): ExerciseItem {
   const {
     item,
@@ -917,7 +931,9 @@ export function buildLexemeExercise(params: {
     harakatMode,
     index,
     cardStates,
+    interleaveDistractors = false,
   } = params;
+  const itemContrastGroupId = resolveContrastGroupId(item);
   const pack = getPackForTrack(dialectId);
   const effectiveStage =
     pack.features.hasHarakatFading && stageNumber >= 4 ? Math.max(2, harakatStage) : harakatStage;
@@ -1044,7 +1060,12 @@ export function buildLexemeExercise(params: {
       (c) => c.pos === item.pos,
       dedupeFn,
       new Set(dedupeFn(item)),
-      (cands) => orderByEnglishLengthProximity(cands, targetLen)
+      (cands) =>
+        interleaveDistractors
+          ? prioritizeCompetingContrastDistractors(cands, itemContrastGroupId, (items) =>
+              orderByEnglishLengthProximity(items, targetLen)
+            )
+          : orderByEnglishLengthProximity(cands, targetLen)
     );
     const options: ExerciseOption[] = shuffle([item, ...distractors]).map((c, optIdx) => ({
       id: `${baseId}:opt:${optIdx}:${c.id}`,
@@ -1059,6 +1080,7 @@ export function buildLexemeExercise(params: {
       skill: isPlainReading ? "reading_plain" : "recognition",
       dialectId,
       lexemeId: item.id,
+      contrastGroupId: itemContrastGroupId,
       promptBadge: isPlainReading ? "Plain Reading" : "Meaning",
       promptQuestion: pack.features.hasHarakatFading
         ? "What does this mean in spoken speech?"
@@ -1096,7 +1118,12 @@ export function buildLexemeExercise(params: {
       (c) => c.pos === item.pos,
       dedupeFn,
       new Set(dedupeFn(item)),
-      (cands) => orderByTargetLengthProximity(cands, targetLen, normalizeLen)
+      (cands) =>
+        interleaveDistractors
+          ? prioritizeCompetingContrastDistractors(cands, itemContrastGroupId, (items) =>
+              orderByTargetLengthProximity(items, targetLen, normalizeLen)
+            )
+          : orderByTargetLengthProximity(cands, targetLen, normalizeLen)
     );
     const options: ExerciseOption[] = shuffle([item, ...distractors]).map((c, optIdx) => ({
       id: `${baseId}:opt:${optIdx}:${c.id}`,
@@ -1112,6 +1139,7 @@ export function buildLexemeExercise(params: {
       skill: "recognition",
       dialectId,
       lexemeId: item.id,
+      contrastGroupId: itemContrastGroupId,
       promptBadge: `Pick ${targetLabel}`,
       promptQuestion: `Which one means "${item.translationEn}"?`,
       promptEn: item.translationEn,
@@ -1708,6 +1736,7 @@ export function buildFreeTranslateExercise(params: {
     skill: "production",
     dialectId,
     lexemeId: item.id,
+    contrastGroupId: resolveContrastGroupId(item),
     promptBadge: unitNumber <= 2 ? "Free Recall" : "Production",
     promptQuestion: useExample
       ? `Say this in natural ${dialectLabel}${scriptHint}:`
@@ -2026,6 +2055,7 @@ export function buildAudioFirstExercise(params: {
   harakatMode?: "adaptive" | "full" | "plain";
   index: number;
   reinforcementSource?: ExerciseItem["reinforcementSource"];
+  interleaveDistractors?: boolean;
 }): ExerciseItem {
   const {
     item,
@@ -2035,10 +2065,12 @@ export function buildAudioFirstExercise(params: {
     harakatMode = "full",
     index,
     reinforcementSource = "current",
+    interleaveDistractors = false,
   } = params;
   const baseId = `audio:${item.id}:${index}:${Date.now().toString(36).slice(-4)}`;
   const pack = getPackForTrack(dialectId);
   const dedupeFn = makeDedupeKeys(dialectId);
+  const itemContrastGroupId = resolveContrastGroupId(item);
   const targetLen = item.translationEn.trim().length;
   const distractors = pickDistractors(
     pool,
@@ -2047,7 +2079,12 @@ export function buildAudioFirstExercise(params: {
     (c) => c.pos === item.pos,
     dedupeFn,
     new Set(dedupeFn(item)),
-    (cands) => orderByEnglishLengthProximity(cands, targetLen)
+    (cands) =>
+      interleaveDistractors
+        ? prioritizeCompetingContrastDistractors(cands, itemContrastGroupId, (items) =>
+            orderByEnglishLengthProximity(items, targetLen)
+          )
+        : orderByEnglishLengthProximity(cands, targetLen)
   );
   const options: ExerciseOption[] = shuffle([item, ...distractors]).map((c, optIdx) => ({
     id: `${baseId}:opt:${optIdx}:${c.id}`,
@@ -2069,6 +2106,7 @@ export function buildAudioFirstExercise(params: {
     skill: "listening",
     dialectId,
     lexemeId: item.id,
+    contrastGroupId: itemContrastGroupId,
     promptBadge: "Ear Pick",
     promptQuestion: "Listen first, then choose the meaning:",
     promptArabic: item.arabicVoweled,

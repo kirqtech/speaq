@@ -17,6 +17,7 @@ import { withClientTzHeaders } from "@/lib/date";
 import { getPackForTrack, getTrackMeta, listLanguages } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 import type { ExerciseItem } from "@/lib/engine/types";
+import type { ContrastInterleavingDTO } from "@/lib/types-curriculum";
 import {
   ARABIC_SIZE_MAP,
   DEFAULT_PREFS,
@@ -106,6 +107,8 @@ interface ActiveSession {
   maxUnitNumber?: number;
   exercises: ExerciseItem[];
   grammarNote?: GrammarNoteDTO | null;
+  interleaved?: boolean;
+  contrastInterleaving?: ContrastInterleavingDTO | null;
   waveInfo?: {
     batch: number;
     totalBatches: number;
@@ -901,6 +904,8 @@ export function SpeaqApp() {
               exercises={activeSession.exercises}
               grammarNote={activeSession.grammarNote}
               waveInfo={activeSession.waveInfo}
+              interleaved={activeSession.interleaved}
+              contrastInterleaving={activeSession.contrastInterleaving}
               prefs={prefs}
               onExit={() => setActiveSession(null)}
               onCompleted={() => void loadCurriculum(prefs.activeDialect)}
