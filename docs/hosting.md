@@ -19,14 +19,30 @@ Speaq uses **Neon Serverless Postgres** (`@neondatabase/serverless` over `drizzl
    - `NEXT_PUBLIC_SITE_URL` *(recommended for production)* — canonical origin for OpenGraph / Twitter cards (`metadataBase`; defaults to `https://speaq.czett.tech`)
    - `GEMINI_TTS_DAILY_CAP` *(optional)* — per-user daily cap for `TTS_LITE` / `TTS_FLASH` before auto-falling back to `gemini-4-live` (default `10`)
    - `GEMINI_API_KEY` *(CLI-only)* — ignored by the web server; used only by `npx tsx scripts/prewarm-tts.ts --run`
-3. Push the schema and seed the full curriculum (idempotent upsert; preserves all user progress):
+3. Push the schema, baseline migrations, and seed the full curriculum (idempotent upsert; preserves all user progress):
    ```bash
    npm install
-   npx drizzle-kit push --force
+   npx drizzle-kit push --force && npm run db:migrate:baseline
    npm run curriculum:validate
    npm run curriculum:seed
    ```
    *(Note: `src/data/generated/nateq-levantine.json` is already committed in the repo, so you only need `npm run curriculum:import-nateq` when regenerating from a sibling `kirqtech/nateq` checkout via `NATEQ_REPO_PATH`.)*
+
+### SQL Migrations (`src/db/migrations/`)
+
+Incremental schema changes live as numbered `NNNN_slug.sql` files under `src/db/migrations/` and are tracked in `schema_migrations`:
+
+```bash
+npm run db:migrate:status    # Read-only: list applied vs pending migrations
+npm run db:migrate:dry-run   # Read-only: show what would run
+npm run db:migrate           # Apply all pending migrations
+npm run db:migrate:baseline  # Mark existing files applied (blank/pushed DBs only)
+```
+
+- **Vercel production builds** automatically run `node scripts/migrate.mjs --vercel-prod-only` before `next build`, so `VERCEL_ENV=production` applies pending migrations and fails loudly on SQL errors. Preview and local builds skip automatically.
+- **Initial blank DBs:** Always run `npx drizzle-kit push --force && npm run db:migrate:baseline` once (the numbered SQL files are incremental, not a full blank-DB bootstrap).
+- **Never edit an already-applied migration file** — always add a new `NNNN_slug.sql` file.
+- **Write idempotent SQL:** Statements execute sequentially over Neon HTTP (non-transactional, which also supports `CONCURRENTLY` and `ALTER TYPE ... ADD VALUE`). Use `IF NOT EXISTS` / `IF EXISTS` so partial failures are safe to re-run.
 
 ## 2. Optional Self-Host Signup Controls
 
