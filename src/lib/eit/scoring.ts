@@ -140,7 +140,17 @@ export function extractEitTrendPoints(
       milestoneNumber:
         typeof sum.milestoneNumber === "number" ? sum.milestoneNumber : null,
       cefrBand: typeof sum.cefrBand === "string" ? sum.cefrBand : null,
-      scorePct: Math.max(0, Math.min(100, Math.round(Number(s.accuracyPct) || 0))),
+      scorePct: Math.max(
+        0,
+        Math.min(
+          100,
+          Math.round(
+            typeof sum.scorePct === "number" && Number.isFinite(sum.scorePct)
+              ? sum.scorePct
+              : Number(s.accuracyPct) || 0
+          )
+        )
+      ),
       cleanCount: typeof sum.cleanCount === "number" ? sum.cleanCount : 0,
       partialCount: typeof sum.partialCount === "number" ? sum.partialCount : 0,
       missedCount: typeof sum.missedCount === "number" ? sum.missedCount : 0,

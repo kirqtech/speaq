@@ -677,6 +677,7 @@ export function SpeaqApp() {
     fontModalOpen ||
     sheetOpen ||
     profileModalOpen ||
+    activeEit !== null ||
     inspectWord !== null;
   const pullToRefreshEnabled = Boolean(
     user && !activeSession && !activeScenarioId && !hasOpenModal
