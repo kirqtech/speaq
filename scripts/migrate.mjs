@@ -68,12 +68,20 @@ export function splitSqlStatements(sqlText) {
       continue;
     }
 
-    // Single-quoted string literal: '...' with '' escape
+    // Single-quoted string literal: '...' with '' escape (plus backslash escapes for E'...' / e'...')
     if (ch === "'") {
+      const prev = i > 0 ? sqlText[i - 1] : "";
+      const prevPrev = i > 1 ? sqlText[i - 2] : "";
+      const isEscapeString =
+        (prev === "E" || prev === "e") && !/[A-Za-z0-9_$]/.test(prevPrev);
       hasCode = true;
       i += 1;
       let closed = false;
       while (i < len) {
+        if (isEscapeString && sqlText[i] === "\\") {
+          i += 2;
+          continue;
+        }
         if (sqlText[i] === "'") {
           if (sqlText[i + 1] === "'") {
             i += 2;
@@ -257,6 +265,18 @@ export function parseArgs(argv) {
     }
   }
 
+  const modes = [
+    flags.status && "--status",
+    flags.dryRun && "--dry-run",
+    flags.baseline && "--baseline",
+    flags.validateOnly && "--validate-only",
+  ].filter(Boolean);
+  if (modes.length > 1) {
+    throw new Error(
+      `Conflicting mode flags: ${modes.join(", ")}. Pass at most one mode flag.`
+    );
+  }
+
   return flags;
 }
 
@@ -398,7 +418,9 @@ async function main() {
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         console.error(
-          `ERROR applying ${m.filename} (statement ${idx + 1}/${m.statements.length}): ${message}`
+          `ERROR applying ${m.filename} (statement ${idx + 1}/${m.statements.length}): ${message}\n` +
+            `Note: statements execute sequentially over Neon HTTP (non-transactional). ` +
+            `Earlier statements in this file may already be applied; ensure migrations are idempotent (IF NOT EXISTS / IF EXISTS) before re-running.`
         );
         process.exit(1);
       }
@@ -412,9 +434,15 @@ async function main() {
   console.log(`Successfully applied ${pending.length} migration(s).`);
 }
 
-const isDirectExecution =
-  Boolean(process.argv[1]) &&
-  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+let isDirectExecution = false;
+if (process.argv[1]) {
+  try {
+    isDirectExecution =
+      import.meta.url === pathToFileURL(fs.realpathSync(path.resolve(process.argv[1]))).href;
+  } catch {
+    isDirectExecution = false;
+  }
+}
 
 if (isDirectExecution) {
   main().catch((err) => {

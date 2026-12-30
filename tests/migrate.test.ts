@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   DEFAULT_MIGRATIONS_DIR,
+  parseArgs,
   shouldSkipMigration,
   splitSqlStatements,
   validateMigrationFiles,
@@ -61,6 +62,19 @@ describe("splitSqlStatements", () => {
     expect(splitSqlStatements(sql)).toEqual([
       "INSERT INTO notes (body) VALUES ('it''s a; test')",
       'CREATE TABLE "weird;name" (id int)',
+    ]);
+  });
+
+  it("handles E'...' / e'...' backslash escapes without splitting prematurely", () => {
+    const sql = String.raw`
+      INSERT INTO notes (body) VALUES (E'it\'s; ok\\');
+      INSERT INTO notes (body) VALUES (e'semi\;colon');
+      SELECT 'not_e' FROM foo;
+    `;
+    expect(splitSqlStatements(sql)).toEqual([
+      String.raw`INSERT INTO notes (body) VALUES (E'it\'s; ok\\')`,
+      String.raw`INSERT INTO notes (body) VALUES (e'semi\;colon')`,
+      "SELECT 'not_e' FROM foo",
     ]);
   });
 
@@ -159,6 +173,15 @@ describe("shouldSkipMigration", () => {
     ).toBe(true);
   });
 
+  it("does not skip on Vercel production even when DATABASE_URL is missing (fail loud)", () => {
+    expect(
+      shouldSkipMigration({
+        flags: { vercelProdOnly: true },
+        env: { VERCEL_ENV: "production" },
+      })
+    ).toEqual({ skip: false });
+  });
+
   it("handles --if-configured with and without DATABASE_URL", () => {
     expect(
       shouldSkipMigration({
@@ -173,5 +196,27 @@ describe("shouldSkipMigration", () => {
         env: { DATABASE_URL: "postgresql://example" },
       })
     ).toEqual({ skip: false });
+  });
+});
+
+describe("parseArgs", () => {
+  it("parses valid flags", () => {
+    expect(parseArgs(["--dry-run", "--if-configured"])).toEqual({
+      status: false,
+      dryRun: true,
+      baseline: false,
+      ifConfigured: true,
+      vercelProdOnly: false,
+      validateOnly: false,
+    });
+  });
+
+  it("rejects unknown flags", () => {
+    expect(() => parseArgs(["--bogus"])).toThrow(/Unknown flag/i);
+  });
+
+  it("rejects mutually exclusive mode flags", () => {
+    expect(() => parseArgs(["--status", "--baseline"])).toThrow(/Conflicting mode flags/i);
+    expect(() => parseArgs(["--dry-run", "--validate-only"])).toThrow(/Conflicting mode flags/i);
   });
 });

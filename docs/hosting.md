@@ -42,6 +42,7 @@ npm run db:migrate:baseline  # Mark existing files applied (blank/pushed DBs onl
 - **Vercel production builds** automatically run `node scripts/migrate.mjs --vercel-prod-only` before `next build`, so `VERCEL_ENV=production` applies pending migrations and fails loudly on SQL errors. Preview and local builds skip automatically.
 - **Initial blank DBs:** Always run `npx drizzle-kit push --force && npm run db:migrate:baseline` once (the numbered SQL files are incremental, not a full blank-DB bootstrap).
 - **Never edit an already-applied migration file** — always add a new `NNNN_slug.sql` file.
+- **Write idempotent SQL:** Statements execute sequentially over Neon HTTP (non-transactional, which also supports `CONCURRENTLY` and `ALTER TYPE ... ADD VALUE`). Use `IF NOT EXISTS` / `IF EXISTS` so partial failures are safe to re-run.
 
 ## 2. Optional Self-Host Signup Controls
 
