@@ -15,7 +15,8 @@ import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 import { friendlyErrorTag, friendlyErrorTip } from "@/lib/copy";
 import { BidiText } from "./BidiText";
-import { TonalCell } from "@/components/ui/Surface";
+import { Badge, Eyebrow, GroupedList, ListRow, MetricValue, SurfaceCard, TonalCell } from "@/components/ui";
+import type { EitTrendPointDTO } from "@/lib/types-curriculum";
 
 export interface SkillBreakdownItem {
   skill: "recognition" | "production" | "reading_plain" | "listening";
@@ -172,6 +173,7 @@ interface StatsPayload {
     wpm: number | null;
     startedAt: string;
   }>;
+  eitTrend?: EitTrendPointDTO[];
 }
 
 function clampPct(value: number): number {
@@ -1662,6 +1664,62 @@ export function StatsView({
           )}
         </div>
       </section>
+        );
+      })()}
+
+      {/* Optional EIT Checkpoint Trend */}
+      {stats.eitTrend && stats.eitTrend.length > 0 && (() => {
+        const trend = stats.eitTrend;
+        const latest = trend[trend.length - 1]!;
+        return (
+          <SurfaceCard className="p-5 sm:p-6">
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <Eyebrow tone="accent">Elicited imitation</Eyebrow>
+                <h3 className="font-display-serif m-0 mt-1 text-[1.3rem] font-medium text-[var(--text)]">
+                  Speaking Checkpoints
+                </h3>
+                <p className="m-0 mt-0.5 text-[0.82rem] text-[var(--muted)]">
+                  Optional 6-item recall checks every 4 units. Self-checked unless AI review was opted into.
+                </p>
+              </div>
+              <div className="text-right">
+                <MetricValue size="lg" tone={latest.scorePct >= 80 ? "correct" : "default"}>
+                  {latest.scorePct}%
+                </MetricValue>
+                <div className="mt-0.5 text-[11.5px] tabular-nums text-[var(--muted)]">
+                  Latest · {trend.length} {trend.length === 1 ? "check" : "checks"}
+                </div>
+              </div>
+            </div>
+
+            <GroupedList>
+              {[...trend].reverse().slice(0, 6).map((pt) => {
+                const label = pt.milestoneNumber
+                  ? `Checkpoint ${String(pt.milestoneNumber).padStart(2, "0")}${pt.cefrBand ? ` · ${pt.cefrBand}` : ""}`
+                  : "EIT Checkpoint";
+                const reviewNote =
+                  pt.aiReviewedCount > 0
+                    ? `${pt.aiReviewedCount} AI reviewed`
+                    : "Self-checked";
+                return (
+                  <ListRow
+                    key={pt.sessionId}
+                    title={label}
+                    subtitle={`${pt.cleanCount} clean · ${pt.partialCount} partial · ${pt.missedCount} missed · ${reviewNote}`}
+                    trailing={
+                      <Badge
+                        tone={pt.scorePct >= 80 ? "correct" : pt.scorePct >= 50 ? "warn" : "neutral"}
+                        size="sm"
+                      >
+                        <span className="tabular-nums">{pt.scorePct}%</span>
+                      </Badge>
+                    }
+                  />
+                );
+              })}
+            </GroupedList>
+          </SurfaceCard>
         );
       })()}
 

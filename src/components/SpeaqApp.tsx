@@ -17,7 +17,7 @@ import { withClientTzHeaders } from "@/lib/date";
 import { getTrackMeta, listLanguageMetas } from "@/lib/languages/meta-registry";
 import type { TrackId } from "@/lib/languages/types";
 import type { ExerciseItem } from "@/lib/engine/types";
-import type { ContrastInterleavingDTO } from "@/lib/types-curriculum";
+import type { ContrastInterleavingDTO, EitCheckpointDTO } from "@/lib/types-curriculum";
 import {
   ARABIC_SIZE_MAP,
   DEFAULT_PREFS,
@@ -94,6 +94,10 @@ const ReferenceSheet = dynamic(
 );
 const ProfileModal = dynamic(
   () => import("./ProfileView").then((m) => m.ProfileModal),
+  { ssr: false, loading: () => null }
+);
+const EitCheckpointView = dynamic(
+  () => import("./EitCheckpointView").then((m) => m.EitCheckpointView),
   { ssr: false, loading: () => null }
 );
 
@@ -179,6 +183,10 @@ export function SpeaqApp() {
   const [bossCallIntent, setBossCallIntent] = useState<BossCallIntent | null>(null);
   const [activeSession, setActiveSession] = useState<ActiveSession | null>(null);
   const [activeScenarioId, setActiveScenarioId] = useState<string | null>(null);
+  const [activeEit, setActiveEit] = useState<{
+    checkpoint: EitCheckpointDTO;
+    isPlacementShortcut: boolean;
+  } | null>(null);
   const [startingMode, setStartingMode] = useState<string | null>(null);
   const [inspectWord, setInspectWord] = useState<string | null>(null);
 
@@ -219,6 +227,11 @@ export function SpeaqApp() {
       id: "scenario",
       active: activeScenarioId !== null,
       onClose: () => setActiveScenarioId(null),
+    },
+    {
+      id: "eit",
+      active: activeEit !== null,
+      onClose: () => setActiveEit(null),
     },
     {
       id: "dialect",
@@ -991,6 +1004,12 @@ export function SpeaqApp() {
             onStartSession={(p) => void startSession(p)}
             onStartAiAdaptiveLesson={() => void startAiAdaptiveLesson()}
             onStartBossCall={handleStartBossCall}
+            onOpenEitCheckpoint={(checkpoint, opts) =>
+              setActiveEit({
+                checkpoint,
+                isPlacementShortcut: Boolean(opts?.isPlacementShortcut),
+              })
+            }
           />
         ) : activeTab === "converse" ? (
           <ChatView
@@ -1109,6 +1128,16 @@ export function SpeaqApp() {
           onDisplayNameSynced={(nextName) =>
             setUser((prev) => (prev ? { ...prev, displayName: nextName } : prev))
           }
+        />
+      )}
+      {activeEit && (
+        <EitCheckpointView
+          open={Boolean(activeEit)}
+          checkpoint={activeEit.checkpoint}
+          isPlacementShortcut={activeEit.isPlacementShortcut}
+          reducedMotion={prefs.reducedMotion}
+          onClose={() => setActiveEit(null)}
+          onCompleted={() => void loadCurriculum(prefs.activeDialect)}
         />
       )}
 

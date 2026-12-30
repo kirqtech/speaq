@@ -18,6 +18,7 @@ import {
   type FsrsSnapshot,
 } from "@/lib/engine/adaptive-policy";
 import { formatErrorMasteryStatus } from "@/lib/engine/error-mastery";
+import { extractEitTrendPoints } from "@/lib/eit/scoring";
 
 const CANONICAL_SKILLS = [
   "recognition",
@@ -244,6 +245,7 @@ export async function GET(req: Request) {
       passageTotalRows,
       morphTotalRows,
       recentSessions,
+      eitSessionRows,
       syncHistory,
       quota,
     ] = await Promise.all([
@@ -510,6 +512,25 @@ export async function GET(req: Request) {
         )
         .orderBy(desc(schema.learningSessions.startedAt))
         .limit(12),
+      db
+        .select({
+          id: schema.learningSessions.id,
+          mode: schema.learningSessions.mode,
+          accuracyPct: schema.learningSessions.accuracyPct,
+          completedAt: schema.learningSessions.completedAt,
+          startedAt: schema.learningSessions.startedAt,
+          summary: schema.learningSessions.summary,
+        })
+        .from(schema.learningSessions)
+        .where(
+          and(
+            eq(schema.learningSessions.userId, user.id),
+            eq(schema.learningSessions.dialectId, dialectId),
+            eq(schema.learningSessions.mode, "eit_checkpoint")
+          )
+        )
+        .orderBy(desc(schema.learningSessions.startedAt))
+        .limit(24),
       db
         .select()
         .from(schema.nateqSyncLog)
@@ -1000,6 +1021,7 @@ export async function GET(req: Request) {
       heatmap: heatmapRows,
       errorBreakdown,
       recentSessions,
+      eitTrend: extractEitTrendPoints(eitSessionRows),
       syncHistory,
       aiQuota: {
         ...quota,
