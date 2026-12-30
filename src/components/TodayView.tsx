@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import {
   ArrowLeftRight,
+  Check,
   ChevronRight,
   Flame,
   Headphones,
@@ -281,6 +282,31 @@ export function TodayView({
 
   const isHeroLoading = startingMode === hero.loadingKey;
   const unitComplete = (activeUnit?.progressPct ?? 0) === 100;
+  const goalReached = summary.todayGoal > 0 && summary.todayCards >= summary.todayGoal;
+
+  const handleKeepGoing = () => {
+    if (summary.dueCount > 0) {
+      onStartSession({ mode: "review", count: Math.min(10, summary.dueCount) });
+      return;
+    }
+    if (nextIncompleteSkill) {
+      const nextStage = Math.min(
+        nextIncompleteSkill.stageCount,
+        nextIncompleteSkill.stageCompleted + 1
+      );
+      onStartSession({
+        mode: "lesson",
+        skillId: nextIncompleteSkill.id,
+        stageNumber: nextStage,
+        count: nextStage === 5 ? 6 : 10,
+      });
+      return;
+    }
+    onStartSession({
+      mode: activePack.features.hasHarakatFading ? "reading_plain" : "review",
+      count: 10,
+    });
+  };
 
   const quickModes = [
     {
@@ -451,6 +477,23 @@ export function TodayView({
                 </button>
               )}
             </div>
+
+            {goalReached && (
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-[var(--correct-line)] pt-2.5 text-[12.5px]">
+                <span className="inline-flex items-center gap-1.5 font-medium text-[var(--correct-strong)] tabular-nums">
+                  <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} aria-hidden="true" />
+                  Daily goal reached · {summary.todayCards} / {summary.todayGoal}
+                </span>
+                <button
+                  type="button"
+                  disabled={Boolean(startingMode)}
+                  onClick={handleKeepGoing}
+                  className="-my-2 inline-flex min-h-[44px] items-center bg-transparent px-1 text-[12.5px] font-medium text-[var(--text-soft)] underline-offset-4 transition-colors hover:text-[var(--text)] hover:underline disabled:opacity-50"
+                >
+                  Keep going (+1 wave)
+                </button>
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-[var(--border)] pt-3.5 text-[11.5px] tabular-nums text-[var(--muted)]">
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
