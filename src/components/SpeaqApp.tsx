@@ -35,6 +35,8 @@ import { unlockTactileAudio } from "@/lib/audio/tactile";
 import { DailyRing } from "./DailyRing";
 import { useBackGestureStack } from "@/hooks/useBackGestureStack";
 import { useKeyboardOffset } from "@/hooks/useKeyboardOffset";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
+import { PullToRefreshIndicator } from "@/components/ui";
 import {
   PathView,
   type CurriculumPayload,
@@ -186,6 +188,7 @@ export function SpeaqApp() {
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [sheetTab, setSheetTab] = useState<"legend" | "settings">("legend");
   const [sheetSection, setSheetSection] = useState<"byok" | undefined>(undefined);
+  const [progressRefreshNonce, setProgressRefreshNonce] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const curriculumAbortRef = useRef<AbortController | null>(null);
@@ -656,6 +659,28 @@ export function SpeaqApp() {
     [navigateTab]
   );
 
+  const hasOpenModal =
+    dialectModalOpen ||
+    fontModalOpen ||
+    sheetOpen ||
+    profileModalOpen ||
+    inspectWord !== null;
+  const pullToRefreshEnabled = Boolean(
+    user && !activeSession && !activeScenarioId && !hasOpenModal
+  );
+
+  const handlePullRefresh = useCallback(async () => {
+    if (activeTab === "progress") {
+      setProgressRefreshNonce((n) => n + 1);
+    }
+    await loadCurriculum(prefs.activeDialect);
+  }, [activeTab, loadCurriculum, prefs.activeDialect]);
+
+  const pullToRefresh = usePullToRefresh({
+    onRefresh: handlePullRefresh,
+    enabled: pullToRefreshEnabled,
+  });
+
   if (!authChecked) {
     return (
       <div className="flex min-h-[100dvh] items-center justify-center bg-[var(--bg)]">
@@ -735,6 +760,12 @@ export function SpeaqApp() {
 
   return (
     <div className="app-shell">
+      <PullToRefreshIndicator
+        state={pullToRefresh.state}
+        pullDistance={pullToRefresh.pullDistance}
+        progress={pullToRefresh.progress}
+        reducedMotion={pullToRefresh.reducedMotion}
+      />
       {/* Header — calm 52px bar on mobile, balanced segmented tabs on desktop */}
       <header className="site-header h-[52px] py-0 md:h-auto md:py-[1.15rem] md:pb-[0.9rem]">
         <button
@@ -989,6 +1020,7 @@ export function SpeaqApp() {
         ) : (
           <StatsView
             dialectId={prefs.activeDialect}
+            refreshNonce={progressRefreshNonce}
             onStartMistakes={() => void startSession({ mode: "mistakes", count: 12 })}
           />
         )}

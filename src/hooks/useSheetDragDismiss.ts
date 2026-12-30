@@ -50,6 +50,53 @@ function isMobileViewport(): boolean {
   return window.matchMedia?.("(max-width: 639px)")?.matches ?? true;
 }
 
+function findScrolledAncestor(
+  target: Element | null,
+  boundary: HTMLElement | null
+): boolean {
+  let node: HTMLElement | null =
+    target instanceof HTMLElement ? target : target?.parentElement ?? null;
+  while (node && node !== boundary) {
+    if (node.scrollTop > 0 && node.scrollHeight > node.clientHeight) {
+      const style = window.getComputedStyle(node);
+      if (
+        style.overflowY === "auto" ||
+        style.overflowY === "scroll" ||
+        style.overflowY === "overlay"
+      ) {
+        return true;
+      }
+    }
+    node = node.parentElement;
+  }
+  return false;
+}
+
+function isDragExcludedTarget(target: HTMLElement | null): boolean {
+  if (!target) return false;
+  return Boolean(
+    target.closest(
+      'button, a, input, textarea, select, [contenteditable="true"], [contenteditable=""], [role="slider"], [data-no-sheet-drag]'
+    )
+  );
+}
+
+/**
+ * Resolves whether a sheet drag gesture should engage, cancel (horizontal swipe or scrolled), or wait.
+ */
+export function resolveSheetDragIntent(
+  dx: number,
+  dy: number,
+  scrollTop: number,
+  slop = 6
+): "engage" | "cancel" | "wait" {
+  if (scrollTop > 0 || dy < -slop) return "cancel";
+  const absX = Math.abs(dx);
+  if (absX > slop + 4 && absX >= Math.abs(dy)) return "cancel";
+  if (dy > slop && dy > absX * 1.15) return "engage";
+  return "wait";
+}
+
 export interface UseSheetDragDismissOptions {
   open: boolean;
   onClose: () => void;
@@ -79,6 +126,7 @@ export function useSheetDragDismiss({
     engaged: boolean;
     fromHandle: boolean;
     pointerId: number;
+    startX: number;
     startY: number;
     lastY: number;
     lastTime: number;
@@ -88,6 +136,7 @@ export function useSheetDragDismiss({
     engaged: false,
     fromHandle: false,
     pointerId: -1,
+    startX: 0,
     startY: 0,
     lastY: 0,
     lastTime: 0,
@@ -125,15 +174,17 @@ export function useSheetDragDismiss({
       if (mobileOnly && !isMobileViewport()) return;
       if (e.pointerType === "mouse" && e.button !== 0) return;
 
-      // Never hijack pointer interactions starting on buttons, links, or form controls
+      // Never hijack pointer interactions starting on buttons, links, sliders, or form controls
       const target = e.target as HTMLElement | null;
-      if (target?.closest("button, a, input, textarea, select, [data-no-sheet-drag]")) {
+      if (isDragExcludedTarget(target)) {
         return;
       }
 
       if (!fromHandle) {
         const scrollTop = scrollRef?.current?.scrollTop ?? 0;
-        if (scrollTop > 0) return;
+        if (scrollTop > 0 || findScrolledAncestor(target, scrollRef?.current ?? e.currentTarget)) {
+          return;
+        }
       }
 
       const now = performance.now();
@@ -142,6 +193,7 @@ export function useSheetDragDismiss({
         engaged: fromHandle,
         fromHandle,
         pointerId: e.pointerId,
+        startX: e.clientX,
         startY: e.clientY,
         lastY: e.clientY,
         lastTime: now,
@@ -164,16 +216,18 @@ export function useSheetDragDismiss({
       const state = dragRef.current;
       if (!state.active || state.pointerId !== e.pointerId) return;
 
+      const rawDeltaX = e.clientX - state.startX;
       const rawDeltaY = e.clientY - state.startY;
 
       if (!state.engaged) {
         const scrollTop = scrollRef?.current?.scrollTop ?? 0;
-        if (scrollTop > 0 || rawDeltaY < -6) {
-          // User is scrolling content normally
+        const intent = resolveSheetDragIntent(rawDeltaX, rawDeltaY, scrollTop);
+        if (intent === "cancel") {
+          // User is scrolling content normally or swiping horizontally
           state.active = false;
           return;
         }
-        if (rawDeltaY > 6) {
+        if (intent === "engage") {
           state.engaged = true;
           setIsDragging(true);
           try {
@@ -246,6 +300,7 @@ export function useSheetDragDismiss({
 
   const sheetStyle: CSSProperties | undefined = hasOffset
     ? {
+        animation: "none",
         transform: `translate3d(0, ${offsetY}px, 0)`,
         transition:
           isDragging || reduced

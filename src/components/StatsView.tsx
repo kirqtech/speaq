@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -905,18 +905,27 @@ function DailyPracticeTimeChart({
 
 export function StatsView({
   dialectId,
+  refreshNonce = 0,
   onStartMistakes,
 }: {
   dialectId: TrackId;
+  refreshNonce?: number;
   onStartMistakes: () => void;
 }) {
   const [stats, setStats] = useState<StatsPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const hasStatsRef = useRef(false);
+
+  useEffect(() => {
+    hasStatsRef.current = stats !== null;
+  }, [stats]);
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
+    if (!hasStatsRef.current) {
+      setLoading(true);
+    }
     setError(null);
     fetch(`/api/stats?dialect=${dialectId}`, {
       headers: withClientTzHeaders(),
@@ -939,7 +948,7 @@ export function StatsView({
       });
 
     return () => controller.abort();
-  }, [dialectId]);
+  }, [dialectId, refreshNonce]);
 
   if (loading) {
     return (

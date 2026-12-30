@@ -126,6 +126,7 @@ export function DialogShell({
         zIndexClass
       )}
       role="presentation"
+      data-overlay="true"
     >
       <div
         aria-hidden="true"
