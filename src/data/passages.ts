@@ -1,9 +1,12 @@
 import type { PassageLine, PassageQuestion, readingPassages } from "@/db/schema";
 import { stripArabicDiacritics } from "@/lib/arabic/translit";
+import type { PassageStrand } from "@/lib/types-curriculum";
 import { ALGERIAN_A2_PASSAGES } from "./algerian/a2-passages";
 import { SHAMI_A2_PASSAGES } from "./shami/a2-passages";
 
-type PassageInsert = typeof readingPassages.$inferInsert;
+export type PassageInsert = typeof readingPassages.$inferInsert & {
+  strand?: PassageStrand;
+};
 
 const L = (
   ar: string,
@@ -1536,6 +1539,7 @@ export const READING_PASSAGES: PassageInsert[] = [
     slug: "hosting-german-friend-algiers",
     title: "Welcome to Algiers, Jonas!",
     format: "dialogue",
+    strand: "fluency",
     cefrBand: "A0+",
     difficulty: 1,
     culturalNote:

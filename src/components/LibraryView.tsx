@@ -7,15 +7,19 @@ import { applyHarakatStage } from "@/lib/arabic/translit";
 import { friendlyPassageFormat, friendlyVerbTense, splitCulturalNote } from "@/lib/copy";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
+import type { PassageStrand } from "@/lib/types-curriculum";
 import { BidiText } from "./BidiText";
 import { ClickableArabic } from "./ClickableArabic";
 import { SpeakButton } from "./SpeakButton";
-import { SegmentedControl } from "./ui";
+import { Badge, SegmentedControl } from "./ui";
 
 export type LibrarySubTab = "passages" | "verbs" | "roots" | "contrast";
 
 interface PassageDTO {
   id: string;
+  unitId?: string | null;
+  strand?: PassageStrand;
+  fluencyEligible?: boolean;
   title: string;
   format: string;
   cefrBand: string;
@@ -385,6 +389,7 @@ export function LibraryView({
           <header className="mb-6 border-b border-[var(--border)] pb-5">
             <div className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
               {friendlyPassageFormat(activePassage.format)} · {activePassage.cefrBand}
+              {activePassage.fluencyEligible ? " · Fluency reread" : ""}
             </div>
             <h2 className="font-display-serif m-0 text-[1.75rem] font-medium leading-[1.15] text-[var(--text)] sm:text-[2.1rem]">
               {activePassage.title}
@@ -649,11 +654,15 @@ export function LibraryView({
                   <span className="text-[var(--muted)]">
                     {friendlyPassageFormat(p.format)} · {p.cefrBand}
                   </span>
-                  {p.progress?.completedPlain && (
+                  {p.progress?.completedPlain ? (
                     <span className="inline-flex items-center gap-1 text-[var(--correct-strong)]">
                       <CheckCircle2 className="h-3.5 w-3.5" /> Plain
                     </span>
-                  )}
+                  ) : p.fluencyEligible ? (
+                    <Badge tone="accent" size="sm">
+                      Fluency reread
+                    </Badge>
+                  ) : null}
                 </div>
                 <h3 className="font-display-serif m-0 text-[1.12rem] font-medium leading-snug text-[var(--text)]">
                   {p.title}

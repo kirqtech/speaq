@@ -4,6 +4,7 @@ import type { UserPrefsDTO } from "@/lib/types-client";
 
 export type TabId = "today" | "path" | "converse" | "lab" | "progress";
 export type LabToolId = "typing" | "scenarios" | "passages" | "verbs" | "roots" | "contrast";
+export type PassageStrand = "input" | "fluency";
 
 export interface GrammarNoteDTO {
   id: string;
