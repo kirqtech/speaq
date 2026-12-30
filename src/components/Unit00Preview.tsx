@@ -8,7 +8,11 @@ import {
   UNIT00_PREVIEW_DATA,
   type Unit00PreviewPhrase,
 } from "@/data/unit00-preview";
-import { getPackForTrack, getTrackMeta, listLanguages } from "@/lib/languages/registry";
+import {
+  getLanguageMetaForTrack,
+  getTrackMeta,
+  listLanguageMetas,
+} from "@/lib/languages/meta-registry";
 import type { TrackId } from "@/lib/languages/types";
 import {
   canUseWebSpeech,
@@ -39,13 +43,13 @@ export function Unit00Preview({
   const backButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const meta = UNIT00_PREVIEW_DATA[dialect];
-  const activePack = getPackForTrack(dialect);
   const activeTrackMeta = getTrackMeta(dialect);
-  const languages = listLanguages();
-  const hasDisplayFading = activePack.features.hasHarakatFading;
+  const activeLangMeta = getLanguageMetaForTrack(dialect);
+  const languages = listLanguageMetas();
+  const hasDisplayFading = activeTrackMeta.features.hasHarakatFading;
   const showTranslit =
-    activePack.features.hasArabizi || Boolean(activePack.features.hasTranslitMode);
-  const isArabic = activePack.script === "arabic";
+    activeTrackMeta.features.hasArabizi || Boolean(activeTrackMeta.features.hasTranslitMode);
+  const isArabic = activeTrackMeta.script === "arabic";
 
   const stopAudio = useCallback(() => {
     playbackIdRef.current += 1;
@@ -184,15 +188,15 @@ export function Unit00Preview({
                 aria-label="Preview language"
               >
                 {languages.map((lang) => {
-                  const active = activePack.id === lang.id;
-                  const firstTrack = lang.tracks[0];
-                  if (!firstTrack) return null;
+                  const active = activeLangMeta.id === lang.id;
+                  const firstTrackId = lang.trackIds[0];
+                  if (!firstTrackId) return null;
                   return (
                     <button
                       key={lang.id}
                       type="button"
                       aria-pressed={active}
-                      onClick={() => handleDialectChange(firstTrack.id)}
+                      onClick={() => handleDialectChange(firstTrackId)}
                       className={`inline-flex min-h-[44px] touch-manipulation items-center gap-1.5 rounded-full border px-3 text-[0.74rem] font-medium transition-all duration-200 ${
                         active
                           ? "border-[var(--border-strong)] bg-[var(--panel-raised)] text-[var(--text)]"
@@ -206,21 +210,21 @@ export function Unit00Preview({
               </div>
             )}
 
-            {activePack.tracks.length > 1 && (
+            {activeLangMeta.trackIds.length > 1 && (
               <div
                 className="inline-flex flex-wrap items-center gap-2"
                 role="group"
                 aria-label="Preview dialect"
               >
-                {activePack.tracks.map((track) => {
-                  const option = UNIT00_PREVIEW_DATA[track.id];
-                  const active = dialect === track.id;
+                {activeLangMeta.trackIds.map((trackId) => {
+                  const option = UNIT00_PREVIEW_DATA[trackId];
+                  const active = dialect === trackId;
                   return (
                     <button
-                      key={track.id}
+                      key={trackId}
                       type="button"
                       aria-pressed={active}
-                      onClick={() => handleDialectChange(track.id)}
+                      onClick={() => handleDialectChange(trackId)}
                       className={`inline-flex min-h-[44px] touch-manipulation items-center gap-2 rounded-full border px-3.5 text-[0.78rem] font-medium transition-all duration-200 ${
                         active
                           ? "border-[var(--accent-line)] bg-[var(--accent-soft)] text-[var(--text)] shadow-sm"
@@ -313,9 +317,9 @@ export function Unit00Preview({
                         <span
                           className="text-[clamp(1.18rem,3.4vw,1.45rem)] font-semibold leading-[1.35] text-[var(--text)]"
                           lang={activeTrackMeta.tts.htmlLang}
-                          dir={activePack.dir}
+                          dir={activeTrackMeta.dir}
                         >
-                          <bdi dir={activePack.dir}>{phrase.arabicVoweled}</bdi>
+                          <bdi dir={activeTrackMeta.dir}>{phrase.arabicVoweled}</bdi>
                         </span>
                       )}
                       <span className="inline-flex items-center gap-1.5 text-[0.72rem] text-[var(--faint)]">
@@ -335,10 +339,10 @@ export function Unit00Preview({
                             ? "arabic-inline text-[clamp(1.45rem,4.5vw,1.9rem)] leading-[1.5]"
                             : "text-[clamp(1.18rem,3.6vw,1.45rem)] leading-[1.35]"
                         } shrink-0 font-semibold text-[var(--text)]`}
-                        dir={activePack.dir}
+                        dir={activeTrackMeta.dir}
                         lang={activeTrackMeta.tts.htmlLang}
                       >
-                        <bdi dir={activePack.dir}>
+                        <bdi dir={activeTrackMeta.dir}>
                           {isArabic ? arabicText : phrase.arabicVoweled}
                         </bdi>
                       </div>
@@ -364,7 +368,7 @@ export function Unit00Preview({
                       <p className="mt-1.5 mb-0 text-[0.8rem] text-[var(--muted)]">
                         Literally:{" "}
                         <span className="text-[var(--text-soft)]">
-                          <BidiText text={phrase.literalGloss} dir={activePack.dir} />
+                          <BidiText text={phrase.literalGloss} dir={activeTrackMeta.dir} />
                         </span>
                       </p>
                     )}
@@ -374,7 +378,7 @@ export function Unit00Preview({
                         <span className="font-medium text-[var(--text-soft)]">
                           {phrase.noteLabel}:
                         </span>{" "}
-                        <BidiText text={formatPreviewNote(phrase.note)} dir={activePack.dir} />
+                        <BidiText text={formatPreviewNote(phrase.note)} dir={activeTrackMeta.dir} />
                       </p>
                     )}
                   </div>

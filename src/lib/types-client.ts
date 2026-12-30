@@ -1,5 +1,5 @@
 import type { ArabiziSettings } from "@/db/schema";
-import { getTrackMeta, listTracks } from "@/lib/languages/registry";
+import { getTrackMeta, listTrackMetas } from "@/lib/languages/meta-registry";
 import type { TrackId } from "@/lib/languages/types";
 
 export type ArabicFont = "modern" | "classical" | "display";
@@ -91,6 +91,29 @@ export const ARABIC_SIZE_MAP: Record<string, string> = {
   XL: "clamp(2.6rem, 6.6vw, 3.85rem)",
 };
 
+export const DAILY_GOAL_DEFAULT_CARDS = 20;
+
+export interface DailyGoalPreset {
+  id: "light" | "steady" | "deep";
+  label: string;
+  cards: number;
+}
+
+export const DAILY_GOAL_PRESETS: ReadonlyArray<DailyGoalPreset> = [
+  { id: "light", label: "Light", cards: 10 },
+  { id: "steady", label: "Steady", cards: DAILY_GOAL_DEFAULT_CARDS },
+  { id: "deep", label: "Deep", cards: 40 },
+];
+
+/**
+ * Estimates daily study minutes honestly from a card goal (~22 sec/card).
+ * 10 -> 4 min, 20 -> 7 min, 40 -> 15 min.
+ */
+export function estimateDailyGoalMinutes(cards: number): number {
+  const safeCards = Number.isFinite(cards) && cards > 0 ? cards : DAILY_GOAL_DEFAULT_CARDS;
+  return Math.max(1, Math.round((safeCards * 22) / 60));
+}
+
 export const DEFAULT_PREFS: UserPrefsDTO = {
   activeDialect: "algerian",
   arabicFont: "modern",
@@ -100,7 +123,7 @@ export const DEFAULT_PREFS: UserPrefsDTO = {
   soundEffects: true,
   reducedMotion: false,
   targetCefr: "A2",
-  dailyGoalCards: 40,
+  dailyGoalCards: DAILY_GOAL_DEFAULT_CARDS,
   invisibleInkDefault: false,
   scriptMode: "latin",
   arabiziSettings: { gh: "gh", kh: "kh", qaf: "q", haa: "7" },
@@ -117,7 +140,7 @@ export interface DialectMetaEntry {
 }
 
 export const DIALECT_META: Record<TrackId, DialectMetaEntry> = Object.fromEntries(
-  listTracks().map((meta) => [
+  listTrackMetas().map((meta) => [
     meta.id,
     {
       id: meta.id,

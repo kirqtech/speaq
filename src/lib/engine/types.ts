@@ -111,6 +111,8 @@ export interface ExerciseItem {
     explanation: string;
     errorTagTarget?: string | null;
   };
+  /** Optional contrast group identifier for interleaving confusable grammar forms */
+  contrastGroupId?: string;
   /** Flags whether this card was injected by spiral review or a remedial rule burst */
   reinforcementSource?: "current" | "spiral_weak" | "tier2_explore" | "remedial_burst" | "ai_custom";
   literalGloss?: string | null;
@@ -176,6 +178,7 @@ export interface LexemeRow {
   register: string;
   regionNote: string | null;
   grammarTag: string | null;
+  contrastGroupId?: string;
   exampleAr: string | null;
   examplePlain: string | null;
   exampleTr: string | null;

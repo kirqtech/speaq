@@ -26,8 +26,8 @@ import {
   SectionTitle,
   SegmentedControl,
 } from "@/components/ui";
-import { getScriptBootcampForTrack } from "@/data/script-bootcamps";
-import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
+import { getScriptBootcampMetaForTrack } from "@/lib/script-trainer/meta";
+import { getTrackMeta } from "@/lib/languages/meta-registry";
 import type { TextDirection, TrackId } from "@/lib/languages/types";
 import { LibraryView } from "./LibraryView";
 import { ScriptBootcampModal } from "./ScriptBootcampModal";
@@ -141,9 +141,8 @@ export function LabView({
     }
   }, [section]);
 
-  const activePack = getPackForTrack(dialectId);
   const activeMeta = getTrackMeta(dialectId);
-  const scriptBootcamp = getScriptBootcampForTrack(dialectId, activePack.script);
+  const scriptBootcamp = getScriptBootcampMetaForTrack(dialectId, activeMeta.script);
   const unlockedUnitIds = new Set(
     curriculum.units.filter((u) => u.unlocked).map((u) => u.id)
   );
@@ -155,7 +154,7 @@ export function LabView({
     hasNateqSync,
     hasVerbLab,
     hasHarakatFading,
-  } = activePack.features;
+  } = activeMeta.features;
   const summary = curriculum.summary;
   const activeErrorCount = summary.activeErrorTagsCount ?? curriculum.activeErrors?.length ?? 0;
 
@@ -452,13 +451,13 @@ export function LabView({
               heading="Build Fluency"
               items={buildFluencyItems}
               startingMode={startingMode}
-              packDir={activePack.dir}
+              packDir={activeMeta.dir}
             />
             <LabSectionList
               heading="Ear & Repair"
               items={earAndRepairItems}
               startingMode={startingMode}
-              packDir={activePack.dir}
+              packDir={activeMeta.dir}
             />
           </div>
         </div>
@@ -498,7 +497,7 @@ export function LabView({
                       </>
                     }
                     title={sc.title}
-                    subtitle={<BidiText text={sc.objective || sc.setting} dir={activePack.dir} />}
+                    subtitle={<BidiText text={sc.objective || sc.setting} dir={activeMeta.dir} />}
                   />
                 );
               })}

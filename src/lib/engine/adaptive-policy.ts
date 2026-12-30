@@ -866,7 +866,7 @@ export function computeDailySessionBudget(params: {
   dueReviewCount: number;
   maxNewPerDay?: number;
 }): DailySessionBudget {
-  const dailyGoalCards = Math.max(10, Math.min(200, Math.round(params.dailyGoalCards || 40)));
+  const dailyGoalCards = Math.max(10, Math.min(200, Math.round(params.dailyGoalCards || 20)));
   const maxNewPerDay = Math.max(
     5,
     Math.round(params.maxNewPerDay ?? Math.min(20, Math.max(6, dailyGoalCards * 0.4)))

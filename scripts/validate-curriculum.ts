@@ -26,8 +26,15 @@ import { READING_PASSAGES } from "../src/data/passages";
 import {
   buildKnownLexicon,
   matchKnownToken,
+  tokenizeArabicForMatch,
   type KnownLexicon,
 } from "../src/lib/curriculum/morph-match";
+import {
+  INPUT_PASSAGE_MIN_COVERAGE_PCT,
+  INPUT_PASSAGE_TARGET_MAX_COVERAGE_PCT,
+  evaluatePassageCoverage,
+} from "../src/lib/curriculum/passage-coverage";
+import type { PassageStrand } from "../src/lib/types-curriculum";
 
 // ---------------------------------------------------------------------------
 // Structural types (decoupled from local seed type names in data modules)
@@ -421,6 +428,7 @@ interface PassageCoverageStat {
   dialectId: string;
   unitId: string | null;
   unitNumber: number | null;
+  strand: PassageStrand;
   totalTokens: number;
   knownTokens: number;
   glossedTokens: number;
@@ -428,6 +436,7 @@ interface PassageCoverageStat {
   coveragePct: number;
   untaughtPct: number;
   sampleUntaught: string[];
+  severity: "ok" | "warning" | "error";
 }
 
 interface MorphTipTelemetry {
@@ -1046,9 +1055,7 @@ function auditScenarioPedagogyBalance(bundles: DialectBundle[]): DialectPedagogy
 }
 
 function tokenizeNormalizedArabic(text: string): string[] {
-  return normalizeArabicForComparison(text)
-    .split(/[^\u0621-\u064A]+/)
-    .filter((tok) => HAS_ARABIC_LETTER_RE.test(tok));
+  return tokenizeArabicForMatch(text);
 }
 
 function extractInlineGlossedTokens(passage: {
@@ -1100,89 +1107,45 @@ function auditPassageCoverage(bundles: DialectBundle[]): PassageCoverageStat[] {
   const stats: PassageCoverageStat[] = [];
 
   for (const bundle of bundles) {
-    const unitNumberById = new Map<string, number>();
-    const vocabByUnit = new Map<number, Set<string>>();
-
-    for (const unit of bundle.units) {
-      unitNumberById.set(unit.id, unit.unitNumber);
-      vocabByUnit.set(unit.unitNumber, new Set<string>());
-    }
-
-    for (const lex of bundle.lexemes) {
-      if (!lex.unitId) continue;
-      const uNum = unitNumberById.get(lex.unitId);
-      if (uNum === undefined) continue;
-      const bucket = vocabByUnit.get(uNum);
-      if (!bucket) continue;
-      for (const tok of tokenizeNormalizedArabic(lex.arabicPlain)) {
-        bucket.add(tok);
-      }
-    }
-
-    const cumulativeByUnit = new Map<number, Set<string>>();
-    const running = new Set<string>();
-    const sortedUnitNumbers = [...vocabByUnit.keys()].sort((a, b) => a - b);
-    for (const uNum of sortedUnitNumbers) {
-      for (const tok of vocabByUnit.get(uNum)!) {
-        running.add(tok);
-      }
-      cumulativeByUnit.set(uNum, new Set<string>(running));
-    }
+    const dialectOpt = bundle.dialectId === "shami" ? "shami" : "algerian";
+    const { unitNumberById, cumulativeLexiconByUnit } = buildCumulativeVocabByUnit(bundle);
 
     const passages = READING_PASSAGES.filter((p) => p.dialectId === bundle.dialectId);
     for (const p of passages) {
       const uNum = p.unitId ? (unitNumberById.get(p.unitId) ?? null) : null;
-      const knownSet = uNum !== null ? (cumulativeByUnit.get(uNum) ?? new Set<string>()) : new Set<string>();
+      const knownLexicon =
+        uNum !== null
+          ? (cumulativeLexiconByUnit.get(uNum) ?? buildKnownLexicon([], [], "arabic"))
+          : buildKnownLexicon([], [], "arabic");
       const glossedSet = extractInlineGlossedTokens(
         p as Parameters<typeof extractInlineGlossedTokens>[0]
       );
 
-      let totalTokens = 0;
-      let knownTokens = 0;
-      let glossedTokens = 0;
-      const untaughtSet = new Set<string>();
-
-      for (const line of p.lines) {
-        const tokens = tokenizeNormalizedArabic(line.plain);
-        for (const tok of tokens) {
-          totalTokens += 1;
-          if (knownSet.has(tok)) {
-            knownTokens += 1;
-          } else if (glossedSet.has(tok)) {
-            glossedTokens += 1;
-          } else {
-            untaughtSet.add(tok);
-          }
-        }
-      }
-
-      const untaughtTokens = totalTokens - knownTokens - glossedTokens;
-      const coveragePct =
-        totalTokens > 0 ? Number((((knownTokens + glossedTokens) / totalTokens) * 100).toFixed(1)) : 0;
-      const untaughtPct = totalTokens > 0 ? Number(((untaughtTokens / totalTokens) * 100).toFixed(1)) : 0;
-      const sampleUntaught = [...untaughtSet].slice(0, 8);
-
-      stats.push({
-        id: p.id,
-        dialectId: p.dialectId,
-        unitId: p.unitId ?? null,
+      const evaluation = evaluatePassageCoverage(p, knownLexicon, glossedSet, {
         unitNumber: uNum,
-        totalTokens,
-        knownTokens,
-        glossedTokens,
-        untaughtTokens,
-        coveragePct,
-        untaughtPct,
-        sampleUntaught,
+        matchOptions: { dialect: dialectOpt },
       });
 
-      if (untaughtPct > 25) {
-        addWarning(
-          "passages",
-          "i_plus_1_coverage",
-          p.id,
-          `Unit ${uNum ?? "?"} passage has ${untaughtPct}% untaught tokens (${knownTokens} known + ${glossedTokens} glossed / ${totalTokens} total, ${coveragePct}% covered). Sample: ${sampleUntaught.slice(0, 5).join(", ")}`
-        );
+      stats.push({
+        id: evaluation.id,
+        dialectId: evaluation.dialectId,
+        unitId: evaluation.unitId,
+        unitNumber: evaluation.unitNumber,
+        strand: evaluation.strand,
+        totalTokens: evaluation.totalTokens,
+        knownTokens: evaluation.knownTokens,
+        glossedTokens: evaluation.glossedTokens,
+        untaughtTokens: evaluation.unseenTokens,
+        coveragePct: evaluation.coveragePct,
+        untaughtPct: evaluation.unseenPct,
+        sampleUntaught: evaluation.sampleUnseen,
+        severity: evaluation.severity,
+      });
+
+      if (evaluation.severity === "error" && evaluation.rule && evaluation.message) {
+        addError("passages", evaluation.rule, p.id, evaluation.message);
+      } else if (evaluation.severity === "warning" && evaluation.rule && evaluation.message) {
+        addWarning("passages", evaluation.rule, p.id, evaluation.message);
       }
     }
   }
@@ -2191,7 +2154,12 @@ async function main(): Promise<void> {
       scenarios: d.scenarios.length,
       morphologyDrills: morphN,
       passages: pStats.length,
+      fluencyPassages: pStats.filter((p) => p.strand === "fluency").length,
+      fluencyFailures: pStats.filter((p) => p.strand === "fluency" && p.severity === "error").length,
       passageAvgCoveragePct: avgCoveragePct,
+      passagesBelow95PctCoverage: pStats.filter(
+        (p) => p.strand === "input" && p.coveragePct < INPUT_PASSAGE_MIN_COVERAGE_PCT
+      ).length,
       passagesAbove25PctUntaught: pStats.filter((p) => p.untaughtPct > 25).length,
     };
   });
@@ -2303,15 +2271,18 @@ async function main(): Promise<void> {
     );
   }
 
-  console.log("\nPASSAGE i+1 CUMULATIVE VOCAB AUDIT:");
+  console.log(
+    `\nPASSAGE CUMULATIVE VOCAB AUDIT (input target: ${INPUT_PASSAGE_MIN_COVERAGE_PCT}-${INPUT_PASSAGE_TARGET_MAX_COVERAGE_PCT}%, fluency: 100% hard gate):`
+  );
   for (const d of bundles) {
     const rows = passageCoverage
       .filter((p) => p.dialectId === d.dialectId)
       .sort((a, b) => (a.unitNumber ?? 999) - (b.unitNumber ?? 999) || a.id.localeCompare(b.id));
     for (const r of rows) {
-      const flag = r.untaughtPct > 25 ? "WARN" : "OK  ";
+      const flag = r.severity === "error" ? "FAIL" : r.severity === "warning" ? "WARN" : "OK  ";
+      const tier = r.strand === "fluency" ? "fluency" : "input  ";
       console.log(
-        `  [${flag}] ${r.id.padEnd(14)} u${String(r.unitNumber ?? "?").padStart(2, "0")} | known=${String(r.knownTokens).padStart(2)} glossed=${String(r.glossedTokens).padStart(2)} untaught=${String(r.untaughtTokens).padStart(2)} / ${String(r.totalTokens).padStart(3)} | covered=${r.coveragePct.toFixed(1)}% untaught=${r.untaughtPct.toFixed(1)}%`
+        `  [${flag}] ${r.id.padEnd(14)} u${String(r.unitNumber ?? "?").padStart(2, "0")} ${tier} | known=${String(r.knownTokens).padStart(2)} glossed=${String(r.glossedTokens).padStart(2)} untaught=${String(r.untaughtTokens).padStart(2)} / ${String(r.totalTokens).padStart(3)} | covered=${r.coveragePct.toFixed(1)}% untaught=${r.untaughtPct.toFixed(1)}%`
       );
     }
   }

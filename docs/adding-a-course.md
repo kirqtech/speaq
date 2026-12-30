@@ -111,7 +111,7 @@ export const LANGUAGE_PACKS: readonly LanguagePack[] = [
 ];
 ```
 
-`REGISTERED_TRACK_IDS` and `trackIdSchema` derive automatically from `LANGUAGE_PACKS`, so Zod validation in API routes picks up the new track immediately.
+`REGISTERED_TRACK_IDS` and `trackIdSchema` derive automatically from `LANGUAGE_PACKS`, so Zod validation in API routes picks up the new track immediately. Also add the track's client-safe metadata entry to `LANGUAGE_METAS` / `TRACK_METAS` in `src/lib/languages/meta-registry.ts` (zero `zod`, zero server prompts, zero curriculum data imports) so client views and shell components stay decoupled from server packs.
 
 ### 1.2 Add dialect theme tokens in `src/app/globals.css`
 Add a `html[data-dialect="<trackId>"]` block matching the token structure of existing dialects in `src/app/globals.css` (warm obsidian neutrals + WCAG AA contrast on `--panel-raised`):
@@ -171,6 +171,7 @@ If your course uses a non-Latin script without an existing trainer pack (Arabic 
 
 1. Create `src/lib/script-trainer/packs/<script>.ts` exporting a `ScriptTrainerPack` (see `src/lib/script-trainer/types.ts`).
 2. Register it in `SCRIPT_TRAINER_PACKS` and add a `case` for your `trackId` in `getScriptTrainerPackForTrack()` inside `src/lib/script-trainer/index.ts`.
+3. Add its client-safe card metadata entry to `SCRIPT_BOOTCAMP_METAS` (and a `case` in `getScriptBootcampMetaForTrack()`) inside `src/lib/script-trainer/meta.ts` so entry cards in `TodayView`, `PathView`, and `LabView` never pull the full script pack into their initial bundle.
 
 No UI or engine changes are needed — Latin-script tracks return `null` from `getScriptTrainerPackForTrack()`.
 

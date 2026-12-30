@@ -154,7 +154,7 @@ export const userPreferences = pgTable("user_preferences", {
   soundEffects: boolean("sound_effects").notNull().default(true),
   reducedMotion: boolean("reduced_motion").notNull().default(false),
   targetCefr: text("target_cefr").notNull().default("A2"),
-  dailyGoalCards: integer("daily_goal_cards").notNull().default(40),
+  dailyGoalCards: integer("daily_goal_cards").notNull().default(20),
   invisibleInkDefault: boolean("invisible_ink_default").notNull().default(false),
   scriptMode: text("script_mode").notNull().default("latin"),
   arabiziSettings: jsonb("arabizi_settings")

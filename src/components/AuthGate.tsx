@@ -16,7 +16,7 @@ import {
   readHasSignedIn,
   type AuthMode,
 } from "@/lib/auth-client";
-import { DEFAULT_TRACK_ID } from "@/lib/languages/registry";
+import { DEFAULT_TRACK_ID } from "@/lib/languages/meta-registry";
 import type { TrackId } from "@/lib/languages/types";
 import type { AuthUserDTO } from "@/lib/types-client";
 

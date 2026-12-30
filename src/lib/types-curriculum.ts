@@ -4,6 +4,16 @@ import type { UserPrefsDTO } from "@/lib/types-client";
 
 export type TabId = "today" | "path" | "converse" | "lab" | "progress";
 export type LabToolId = "typing" | "scenarios" | "passages" | "verbs" | "roots" | "contrast";
+export type PassageStrand = "input" | "fluency";
+
+export interface ContrastGroupMeta {
+  contrastGroupId?: string;
+}
+
+export interface ContrastInterleavingDTO {
+  active: boolean;
+  groups: string[];
+}
 
 export interface GrammarNoteDTO {
   id: string;

@@ -13,7 +13,7 @@ import {
   Zap,
 } from "lucide-react";
 import type { DialectId } from "@/db/schema";
-import { getTrackMeta } from "@/lib/languages/registry";
+import { getTrackMeta } from "@/lib/languages/meta-registry";
 import type { TrackId } from "@/lib/languages/types";
 import {
   buildAcceptedArabizi,

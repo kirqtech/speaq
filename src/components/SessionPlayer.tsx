@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, BookOpen, Eye, EyeOff, Flame, Loader2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Eye, EyeOff, Flame, Loader2, Shuffle } from "lucide-react";
 import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 import { aiFetch } from "@/lib/ai/client";
@@ -18,6 +18,7 @@ import {
 } from "@/lib/engine/grading";
 import type { ExerciseItem, ExerciseOption } from "@/lib/engine/types";
 import type { UserPrefsDTO } from "@/lib/types-client";
+import type { ContrastInterleavingDTO } from "@/lib/types-curriculum";
 import { SpeakButton } from "./SpeakButton";
 import { ChoiceAndListenViews } from "./exercises/ChoiceAndListenViews";
 import { ProductionAndMorphViews } from "./exercises/ProductionAndMorphViews";
@@ -58,6 +59,8 @@ export function SessionPlayer({
   exercises: initialExercises,
   grammarNote,
   waveInfo,
+  interleaved,
+  contrastInterleaving,
   prefs,
   onExit,
   onCompleted,
@@ -75,6 +78,8 @@ export function SessionPlayer({
   exercises: ExerciseItem[];
   grammarNote?: GrammarNoteDTO | null;
   waveInfo?: WaveInfoDTO | null;
+  interleaved?: boolean;
+  contrastInterleaving?: ContrastInterleavingDTO | null;
   prefs: UserPrefsDTO;
   onExit: () => void;
   onCompleted: () => void;
@@ -1282,6 +1287,16 @@ export function SessionPlayer({
           >
             Dismiss
           </button>
+        </div>
+      )}
+
+      {(interleaved || contrastInterleaving?.active) && (
+        <div
+          role="note"
+          className="kb-hide flex items-center gap-2 border-b border-[var(--border)] px-1 pb-2 text-[0.76rem] text-[var(--muted)]"
+        >
+          <Shuffle className="h-3.5 w-3.5 shrink-0 text-[var(--note)]" aria-hidden="true" />
+          <span className="min-w-0">Mixing similar forms helps them stick long-term</span>
         </div>
       )}
 

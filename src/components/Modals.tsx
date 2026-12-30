@@ -37,7 +37,9 @@ import {
 import { getPackForTrack, getTrackMeta, listLanguages } from "@/lib/languages/registry";
 import type { LanguageId, TrackId } from "@/lib/languages/types";
 import {
+  DAILY_GOAL_PRESETS,
   DISPLAY_NAME_MAX_LENGTH,
+  estimateDailyGoalMinutes,
   formatGreetingName,
   type ArabicFont,
   type HarakatMode,
@@ -1185,17 +1187,28 @@ export function ReferenceSheet({
                   </p>
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <Eyebrow variant="sentence">Daily goal (cards)</Eyebrow>
+                  <Eyebrow variant="sentence">Daily goal</Eyebrow>
                   <SegmentedControl<string>
                     ariaLabel="Daily goal in cards"
                     fullWidth
                     value={String(prefs.dailyGoalCards)}
                     onChange={(val) => void onUpdatePrefs({ dailyGoalCards: Number(val) })}
-                    items={[25, 40, 60, 100].map((g) => ({
-                      id: String(g),
-                      label: <span className="tabular-nums">{g}</span>,
+                    items={DAILY_GOAL_PRESETS.map((preset) => ({
+                      id: String(preset.cards),
+                      label: (
+                        <span className="flex flex-col items-center py-0.5 leading-tight">
+                          <span>{preset.label}</span>
+                          <span className="text-[10.5px] font-normal tabular-nums opacity-75">
+                            {preset.cards} · ~{estimateDailyGoalMinutes(preset.cards)}m
+                          </span>
+                        </span>
+                      ),
                     }))}
                   />
+                  <p className="m-0 text-[11.5px] tabular-nums text-[var(--muted)]">
+                    {prefs.dailyGoalCards} cards · ~{estimateDailyGoalMinutes(prefs.dailyGoalCards)}{" "}
+                    min a day
+                  </p>
                 </div>
               </section>
 
