@@ -17,7 +17,7 @@ import { withClientTzHeaders } from "@/lib/date";
 import { getTrackMeta, listLanguageMetas } from "@/lib/languages/meta-registry";
 import type { TrackId } from "@/lib/languages/types";
 import type { ExerciseItem } from "@/lib/engine/types";
-import type { ContrastInterleavingDTO } from "@/lib/types-curriculum";
+import type { ContrastInterleavingDTO, EitCheckpointDTO } from "@/lib/types-curriculum";
 import {
   ARABIC_SIZE_MAP,
   DEFAULT_PREFS,
@@ -35,6 +35,8 @@ import { unlockTactileAudio } from "@/lib/audio/tactile";
 import { DailyRing } from "./DailyRing";
 import { useBackGestureStack } from "@/hooks/useBackGestureStack";
 import { useKeyboardOffset } from "@/hooks/useKeyboardOffset";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
+import { PullToRefreshIndicator } from "@/components/ui";
 import {
   PathView,
   type CurriculumPayload,
@@ -92,6 +94,10 @@ const ReferenceSheet = dynamic(
 );
 const ProfileModal = dynamic(
   () => import("./ProfileView").then((m) => m.ProfileModal),
+  { ssr: false, loading: () => null }
+);
+const EitCheckpointView = dynamic(
+  () => import("./EitCheckpointView").then((m) => m.EitCheckpointView),
   { ssr: false, loading: () => null }
 );
 
@@ -177,6 +183,10 @@ export function SpeaqApp() {
   const [bossCallIntent, setBossCallIntent] = useState<BossCallIntent | null>(null);
   const [activeSession, setActiveSession] = useState<ActiveSession | null>(null);
   const [activeScenarioId, setActiveScenarioId] = useState<string | null>(null);
+  const [activeEit, setActiveEit] = useState<{
+    checkpoint: EitCheckpointDTO;
+    isPlacementShortcut: boolean;
+  } | null>(null);
   const [startingMode, setStartingMode] = useState<string | null>(null);
   const [inspectWord, setInspectWord] = useState<string | null>(null);
 
@@ -186,6 +196,7 @@ export function SpeaqApp() {
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [sheetTab, setSheetTab] = useState<"legend" | "settings">("legend");
   const [sheetSection, setSheetSection] = useState<"byok" | undefined>(undefined);
+  const [progressRefreshNonce, setProgressRefreshNonce] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const curriculumAbortRef = useRef<AbortController | null>(null);
@@ -216,6 +227,11 @@ export function SpeaqApp() {
       id: "scenario",
       active: activeScenarioId !== null,
       onClose: () => setActiveScenarioId(null),
+    },
+    {
+      id: "eit",
+      active: activeEit !== null,
+      onClose: () => setActiveEit(null),
     },
     {
       id: "dialect",
@@ -656,6 +672,29 @@ export function SpeaqApp() {
     [navigateTab]
   );
 
+  const hasOpenModal =
+    dialectModalOpen ||
+    fontModalOpen ||
+    sheetOpen ||
+    profileModalOpen ||
+    activeEit !== null ||
+    inspectWord !== null;
+  const pullToRefreshEnabled = Boolean(
+    user && !activeSession && !activeScenarioId && !hasOpenModal
+  );
+
+  const handlePullRefresh = useCallback(async () => {
+    if (activeTab === "progress") {
+      setProgressRefreshNonce((n) => n + 1);
+    }
+    await loadCurriculum(prefs.activeDialect);
+  }, [activeTab, loadCurriculum, prefs.activeDialect]);
+
+  const pullToRefresh = usePullToRefresh({
+    onRefresh: handlePullRefresh,
+    enabled: pullToRefreshEnabled,
+  });
+
   if (!authChecked) {
     return (
       <div className="flex min-h-[100dvh] items-center justify-center bg-[var(--bg)]">
@@ -735,6 +774,12 @@ export function SpeaqApp() {
 
   return (
     <div className="app-shell">
+      <PullToRefreshIndicator
+        state={pullToRefresh.state}
+        pullDistance={pullToRefresh.pullDistance}
+        progress={pullToRefresh.progress}
+        reducedMotion={pullToRefresh.reducedMotion}
+      />
       {/* Header — calm 52px bar on mobile, balanced segmented tabs on desktop */}
       <header className="site-header h-[52px] py-0 md:h-auto md:py-[1.15rem] md:pb-[0.9rem]">
         <button
@@ -960,6 +1005,12 @@ export function SpeaqApp() {
             onStartSession={(p) => void startSession(p)}
             onStartAiAdaptiveLesson={() => void startAiAdaptiveLesson()}
             onStartBossCall={handleStartBossCall}
+            onOpenEitCheckpoint={(checkpoint, opts) =>
+              setActiveEit({
+                checkpoint,
+                isPlacementShortcut: Boolean(opts?.isPlacementShortcut),
+              })
+            }
           />
         ) : activeTab === "converse" ? (
           <ChatView
@@ -989,6 +1040,7 @@ export function SpeaqApp() {
         ) : (
           <StatsView
             dialectId={prefs.activeDialect}
+            refreshNonce={progressRefreshNonce}
             onStartMistakes={() => void startSession({ mode: "mistakes", count: 12 })}
           />
         )}
@@ -1077,6 +1129,16 @@ export function SpeaqApp() {
           onDisplayNameSynced={(nextName) =>
             setUser((prev) => (prev ? { ...prev, displayName: nextName } : prev))
           }
+        />
+      )}
+      {activeEit && (
+        <EitCheckpointView
+          open={Boolean(activeEit)}
+          checkpoint={activeEit.checkpoint}
+          isPlacementShortcut={activeEit.isPlacementShortcut}
+          reducedMotion={prefs.reducedMotion}
+          onClose={() => setActiveEit(null)}
+          onCompleted={() => void loadCurriculum(prefs.activeDialect)}
         />
       )}
 

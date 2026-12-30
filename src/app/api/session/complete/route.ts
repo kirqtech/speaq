@@ -756,13 +756,14 @@ export async function POST(req: Request) {
       });
     }
 
+    const countsAsLesson = finalPassed && effectiveMode !== "eit_checkpoint";
     await db
       .insert(schema.dailyActivity)
       .values({
         userId: user.id,
         dialectId: effectiveDialectId,
         date: resolveRequestIsoDate(req),
-        lessonsCompleted: finalPassed ? 1 : 0,
+        lessonsCompleted: countsAsLesson ? 1 : 0,
       })
       .onConflictDoUpdate({
         target: [
@@ -771,7 +772,7 @@ export async function POST(req: Request) {
           schema.dailyActivity.date,
         ],
         set: {
-          lessonsCompleted: sql`${schema.dailyActivity.lessonsCompleted} + ${finalPassed ? 1 : 0}`,
+          lessonsCompleted: sql`${schema.dailyActivity.lessonsCompleted} + ${countsAsLesson ? 1 : 0}`,
         },
       });
 

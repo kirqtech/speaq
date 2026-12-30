@@ -133,9 +133,79 @@ export interface StartSessionParams {
     | "morphology"
     | "listening"
     | "ear_pairs"
-    | "dialogue_sprint";
+    | "dialogue_sprint"
+    | "eit_checkpoint";
   skillId?: string;
   unitId?: string;
   stageNumber?: number;
   count?: number;
+}
+
+export type EitSelfScore = "clean" | "partial" | "missed" | "skipped";
+
+export interface EitItemDTO {
+  id: string;
+  trackId: TrackId;
+  /** The milestone unit ID (e.g. "algerian-u03", "shami-u06") this item belongs to. */
+  unitId: string;
+  /** Source curriculum unit ID where the utterance originated (e.g. "algerian-u01"). */
+  sourceUnitId: string;
+  /** Optional source lexeme ID for traceability/audio reuse. */
+  sourceLexemeId?: string;
+  /** Target script utterance (vocalized for Arabic). */
+  targetText: string;
+  /** Plain unvoweled target text (same as targetText for non-Arabic). */
+  plainText: string;
+  /** Romanized transliteration / Arabizi for self-check reference. */
+  translit: string;
+  /** English meaning gloss. */
+  meaningEn: string;
+  /** 1–3 key target words to highlight during self-check. */
+  keyWords: string[];
+  /** Estimated syllable count (strictly <= 14). */
+  syllables: number;
+  /** Brief focus note (grammar/function tested). */
+  focusNote?: string;
+}
+
+export interface EitCheckpointDTO {
+  id: string;
+  trackId: TrackId;
+  /** 1-indexed milestone number (4, 8, 12, 16, 20, 24). */
+  milestoneNumber: number;
+  /** The unit ID where this checkpoint sits on the Path. */
+  unitId: string;
+  /** 0-indexed unitNumber matching UnitDTO.unitNumber. */
+  unitNumber: number;
+  cefrBand: string;
+  title: string;
+  description: string;
+  /** Curated 5–6 utterances (strictly <= 14 syllables each). */
+  items: EitItemDTO[];
+}
+
+export interface EitAiEvaluationDTO {
+  verdict: "clean" | "partial" | "missed";
+  score: number;
+  heardOrRead: string;
+  keyWordsHit: string[];
+  keyWordsMissed: string[];
+  feedback: string;
+}
+
+export interface EitTrendPointDTO {
+  sessionId: string;
+  checkpointId: string | null;
+  unitId: string | null;
+  milestoneNumber: number | null;
+  cefrBand: string | null;
+  scorePct: number;
+  cleanCount: number;
+  partialCount: number;
+  missedCount: number;
+  skippedCount: number;
+  scoredCount: number;
+  aiReviewedCount: number;
+  isPlacementShortcut: boolean;
+  completedAt: string;
 }

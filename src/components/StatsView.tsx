@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -15,7 +15,8 @@ import { getPackForTrack, getTrackMeta } from "@/lib/languages/registry";
 import type { TrackId } from "@/lib/languages/types";
 import { friendlyErrorTag, friendlyErrorTip } from "@/lib/copy";
 import { BidiText } from "./BidiText";
-import { TonalCell } from "@/components/ui/Surface";
+import { Badge, Eyebrow, GroupedList, ListRow, MetricValue, SurfaceCard, TonalCell } from "@/components/ui";
+import type { EitTrendPointDTO } from "@/lib/types-curriculum";
 
 export interface SkillBreakdownItem {
   skill: "recognition" | "production" | "reading_plain" | "listening";
@@ -172,6 +173,7 @@ interface StatsPayload {
     wpm: number | null;
     startedAt: string;
   }>;
+  eitTrend?: EitTrendPointDTO[];
 }
 
 function clampPct(value: number): number {
@@ -905,18 +907,27 @@ function DailyPracticeTimeChart({
 
 export function StatsView({
   dialectId,
+  refreshNonce = 0,
   onStartMistakes,
 }: {
   dialectId: TrackId;
+  refreshNonce?: number;
   onStartMistakes: () => void;
 }) {
   const [stats, setStats] = useState<StatsPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const hasStatsRef = useRef(false);
+
+  useEffect(() => {
+    hasStatsRef.current = stats !== null;
+  }, [stats]);
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
+    if (!hasStatsRef.current) {
+      setLoading(true);
+    }
     setError(null);
     fetch(`/api/stats?dialect=${dialectId}`, {
       headers: withClientTzHeaders(),
@@ -939,7 +950,7 @@ export function StatsView({
       });
 
     return () => controller.abort();
-  }, [dialectId]);
+  }, [dialectId, refreshNonce]);
 
   if (loading) {
     return (
@@ -1653,6 +1664,77 @@ export function StatsView({
           )}
         </div>
       </section>
+        );
+      })()}
+
+      {/* Optional EIT Checkpoint Trend */}
+      {stats.eitTrend && stats.eitTrend.length > 0 && (() => {
+        const trend = stats.eitTrend;
+        const latestScored = [...trend].reverse().find((pt) => pt.scoredCount > 0) ?? null;
+        return (
+          <SurfaceCard className="p-5 sm:p-6">
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <Eyebrow tone="accent">Elicited imitation</Eyebrow>
+                <h3 className="font-display-serif m-0 mt-1 text-[1.3rem] font-medium text-[var(--text)]">
+                  Speaking Checkpoints
+                </h3>
+                <p className="m-0 mt-0.5 text-[0.82rem] text-[var(--muted)]">
+                  Optional 6-item recall checks every 4 units. Self-checked unless AI review was opted into.
+                </p>
+              </div>
+              <div className="text-right">
+                <MetricValue
+                  size="lg"
+                  tone={latestScored && latestScored.scorePct >= 80 ? "correct" : "default"}
+                >
+                  {latestScored ? `${latestScored.scorePct}%` : "—"}
+                </MetricValue>
+                <div className="mt-0.5 text-[11.5px] tabular-nums text-[var(--muted)]">
+                  {latestScored ? "Latest · " : ""}
+                  {trend.length} {trend.length === 1 ? "check" : "checks"}
+                </div>
+              </div>
+            </div>
+
+            <GroupedList>
+              {[...trend].reverse().slice(0, 6).map((pt) => {
+                const label = pt.milestoneNumber
+                  ? `Checkpoint ${String(pt.milestoneNumber).padStart(2, "0")}${pt.cefrBand ? ` · ${pt.cefrBand}` : ""}`
+                  : "EIT Checkpoint";
+                const reviewNote =
+                  pt.aiReviewedCount > 0
+                    ? `${pt.aiReviewedCount} AI reviewed`
+                    : "Self-checked";
+                const isSkippedOnly = pt.scoredCount === 0;
+                return (
+                  <ListRow
+                    key={pt.sessionId}
+                    title={label}
+                    subtitle={
+                      isSkippedOnly
+                        ? "All items skipped · no score recorded"
+                        : `${pt.cleanCount} clean · ${pt.partialCount} partial · ${pt.missedCount} missed · ${reviewNote}`
+                    }
+                    trailing={
+                      isSkippedOnly ? (
+                        <Badge tone="neutral" size="sm">
+                          Skipped
+                        </Badge>
+                      ) : (
+                        <Badge
+                          tone={pt.scorePct >= 80 ? "correct" : pt.scorePct >= 50 ? "warn" : "neutral"}
+                          size="sm"
+                        >
+                          <span className="tabular-nums">{pt.scorePct}%</span>
+                        </Badge>
+                      )
+                    }
+                  />
+                );
+              })}
+            </GroupedList>
+          </SurfaceCard>
         );
       })()}
 

@@ -2707,6 +2707,8 @@ export function LiveVoicePanel({
       {(() => {
         const studioStage = (
       <div
+        data-no-pull-refresh={isInCallStage ? "true" : undefined}
+        data-overlay={isInCallStage ? "true" : undefined}
         className={
           isInCallStage
             ? "fixed inset-0 z-50 flex h-[100dvh] w-full flex-col overflow-hidden bg-[var(--bg)] sm:static sm:inset-auto sm:z-auto sm:h-[min(78dvh,720px)] sm:min-h-[540px] sm:rounded-[22px]"

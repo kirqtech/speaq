@@ -19,6 +19,8 @@ import { Badge } from "@/components/ui/Badge";
 import { getScriptBootcampMetaForTrack } from "@/lib/script-trainer/meta";
 import { friendlyErrorTag } from "@/lib/copy";
 import { getStageLabel } from "@/lib/engine/adaptive-policy";
+import { getEitCheckpointForUnit, getEitCheckpointsForTrack } from "@/lib/eit/checkpoints";
+import { selectPlacementCheckpoint } from "@/lib/eit/scoring";
 import { getLanguageMetaForTrack, getTrackMeta } from "@/lib/languages/meta-registry";
 import type { TextDirection } from "@/lib/languages/types";
 
@@ -29,6 +31,7 @@ const ScriptBootcampModal = dynamic(
 import { resolveReadinessMilestone } from "@/lib/types-client";
 import type {
   CurriculumPayload,
+  EitCheckpointDTO,
   GrammarNoteDTO,
   LabToolId,
   ScenarioSummaryDTO,
@@ -185,6 +188,7 @@ export function PathView({
   onStartSession,
   onStartAiAdaptiveLesson,
   onStartBossCall,
+  onOpenEitCheckpoint,
 }: {
   curriculum: CurriculumPayload;
   expandedUnitId: string | null;
@@ -194,6 +198,10 @@ export function PathView({
   onStartSession: (params: StartSessionParams) => void;
   onStartAiAdaptiveLesson: () => void;
   onStartBossCall: (unitId: string) => void;
+  onOpenEitCheckpoint?: (
+    checkpoint: EitCheckpointDTO,
+    options?: { isPlacementShortcut?: boolean }
+  ) => void;
 }) {
   const [cefrFilter, setCefrFilter] = useState<CefrFilter>("ALL");
   const [openGrammarUnitIds, setOpenGrammarUnitIds] = useState<Record<string, boolean>>({});
@@ -203,6 +211,16 @@ export function PathView({
   const activePack = getLanguageMetaForTrack(curriculum.dialectId);
   const activeMeta = getTrackMeta(curriculum.dialectId);
   const scriptBootcamp = getScriptBootcampMetaForTrack(curriculum.dialectId, activePack.script);
+  const trackEitCheckpoints = useMemo(
+    () => getEitCheckpointsForTrack(curriculum.dialectId),
+    [curriculum.dialectId]
+  );
+  const placementEitCheckpoint = useMemo(() => {
+    const completedUnitNumbers = curriculum.units
+      .filter((u) => u.progressPct >= 70)
+      .map((u) => u.unitNumber);
+    return selectPlacementCheckpoint(trackEitCheckpoints, completedUnitNumbers);
+  }, [curriculum.units, trackEitCheckpoints]);
   const summary = curriculum.summary;
   const milestone = resolveReadinessMilestone(targetCefr, summary);
   const readinessPct = milestone.pct;
@@ -292,7 +310,28 @@ export function PathView({
           })}
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {placementEitCheckpoint && onOpenEitCheckpoint && (
+            <button
+              type="button"
+              onClick={() =>
+                onOpenEitCheckpoint(placementEitCheckpoint, { isPlacementShortcut: true })
+              }
+              className="group -my-1 inline-flex min-h-[44px] items-center bg-transparent p-0 focus-visible:outline-none"
+            >
+              <span className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[var(--border)] bg-white/[0.025] px-3 text-[12px] font-medium text-[var(--text-soft)] transition-colors group-hover:bg-white/[0.06] group-hover:text-[var(--text)] group-focus-visible:ring-2 group-focus-visible:ring-[var(--accent)]">
+                <Mic className="h-3.5 w-3.5 text-[var(--accent-strong)]" />
+                <span>Placement check</span>
+                <Badge
+                  tone="neutral"
+                  size="xs"
+                  className="border-transparent bg-black/25 px-1.5 text-[var(--muted)]"
+                >
+                  Optional
+                </Badge>
+              </span>
+            </button>
+          )}
           {scriptBootcamp && (
             <button
               type="button"
@@ -389,6 +428,7 @@ export function PathView({
             const prevComplete = idx > 0 && filteredUnits[idx - 1]?.progressPct === 100;
             const isLast = idx === filteredUnits.length - 1;
             const grammarOpen = Boolean(openGrammarUnitIds[unit.id]);
+            const eitCheckpoint = getEitCheckpointForUnit(curriculum.dialectId, unit.id);
 
             return (
               <section
@@ -581,6 +621,22 @@ export function PathView({
                                 >
                                   <BookOpen className="h-3.5 w-3.5" />
                                   Grammar
+                                </span>
+                              </button>
+                            )}
+
+                            {eitCheckpoint && onOpenEitCheckpoint && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenEitCheckpoint(eitCheckpoint)}
+                                className="group -my-[3px] inline-flex min-h-[44px] items-center justify-center bg-transparent p-0 focus-visible:outline-none"
+                              >
+                                <span
+                                  className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full border border-[var(--accent-line)] bg-[var(--accent-soft)] px-3.5 text-[12.5px] font-medium transition-colors group-hover:opacity-90 group-focus-visible:ring-2 group-focus-visible:ring-[var(--accent)]"
+                                  style={{ color: "var(--accent-strong)" }}
+                                >
+                                  <Mic className="h-3.5 w-3.5" />
+                                  Optional EIT check
                                 </span>
                               </button>
                             )}
