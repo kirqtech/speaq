@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, ne, sql } from "drizzle-orm";
 import { READING_PASSAGES } from "@/data/passages";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
@@ -74,7 +74,12 @@ export async function GET(req: Request) {
           })
           .from(schema.lexemes)
           .where(
-            and(eq(schema.lexemes.dialectId, dialectId), isNotNull(schema.lexemes.unitId))
+            and(
+              eq(schema.lexemes.dialectId, dialectId),
+              isNotNull(schema.lexemes.unitId),
+              eq(schema.lexemes.a1Tier, 1),
+              ne(schema.lexemes.source, "ai_saved")
+            )
           )
           .groupBy(schema.lexemes.unitId),
         db
@@ -88,8 +93,11 @@ export async function GET(req: Request) {
             and(
               eq(schema.userFsrsCards.userId, user.id),
               eq(schema.userFsrsCards.dialectId, dialectId),
+              eq(schema.lexemes.dialectId, dialectId),
               isNotNull(schema.userFsrsCards.lexemeId),
-              isNotNull(schema.lexemes.unitId)
+              isNotNull(schema.lexemes.unitId),
+              eq(schema.lexemes.a1Tier, 1),
+              ne(schema.lexemes.source, "ai_saved")
             )
           )
           .groupBy(schema.lexemes.unitId),
