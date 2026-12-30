@@ -88,9 +88,16 @@ export async function POST(req: Request) {
     const data = parsed.data;
     const hasAudio = Boolean(data.audioBase64?.trim() && data.audioMimeType?.trim());
     const cleanMime = data.audioMimeType?.toLowerCase().split(";")[0]?.trim() ?? "";
+    const strippedAudioBase64 = data.audioBase64?.replace(/\s+/g, "") ?? "";
     if (hasAudio && !isAllowedAudioMime(cleanMime)) {
       return NextResponse.json(
         { error: "Unsupported audio format for evaluation." },
+        { status: 400 }
+      );
+    }
+    if (hasAudio && !/^[A-Za-z0-9+/=]+$/.test(strippedAudioBase64)) {
+      return NextResponse.json(
+        { error: "Malformed audio payload for evaluation." },
         { status: 400 }
       );
     }
@@ -146,11 +153,11 @@ export async function POST(req: Request) {
       | { inlineData: { mimeType: string; data: string } }
     > = [{ text: promptText }];
 
-    if (hasAudio && data.audioBase64) {
+    if (hasAudio && strippedAudioBase64) {
       parts.push({
         inlineData: {
           mimeType: cleanMime,
-          data: data.audioBase64.trim(),
+          data: strippedAudioBase64,
         },
       });
     }

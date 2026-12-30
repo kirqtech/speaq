@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Poin
 
 export const DEFAULT_DISMISS_DISTANCE = 96;
 export const DEFAULT_DISMISS_VELOCITY = 0.5; // px/ms
+export const SHEET_SNAP_BACK_MS = 240;
 
 /**
  * Computes the visual translateY offset for a sheet drag gesture.
@@ -119,8 +120,11 @@ export function useSheetDragDismiss({
   const [offsetY, setOffsetY] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const [isDismissing, setIsDismissing] = useState(false);
+  const [isSnapping, setIsSnapping] = useState(false);
+  const [hasDragged, setHasDragged] = useState(false);
 
   const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const snapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dragRef = useRef<{
     active: boolean;
     engaged: boolean;
@@ -148,6 +152,10 @@ export function useSheetDragDismiss({
       clearTimeout(dismissTimerRef.current);
       dismissTimerRef.current = null;
     }
+    if (snapTimerRef.current) {
+      clearTimeout(snapTimerRef.current);
+      snapTimerRef.current = null;
+    }
     dragRef.current.active = false;
     dragRef.current.engaged = false;
     dragRef.current.fromHandle = false;
@@ -155,6 +163,8 @@ export function useSheetDragDismiss({
     dragRef.current.velocityY = 0;
     setIsDragging(false);
     setIsDismissing(false);
+    setIsSnapping(false);
+    setHasDragged(false);
     setOffsetY(0);
   }, []);
 
@@ -165,6 +175,7 @@ export function useSheetDragDismiss({
   useEffect(() => {
     return () => {
       if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
+      if (snapTimerRef.current) clearTimeout(snapTimerRef.current);
     };
   }, []);
 
@@ -199,8 +210,15 @@ export function useSheetDragDismiss({
         lastTime: now,
         velocityY: 0,
       };
+      if (snapTimerRef.current) {
+        clearTimeout(snapTimerRef.current);
+        snapTimerRef.current = null;
+        setIsSnapping(false);
+      }
+
       if (fromHandle) {
         setIsDragging(true);
+        setHasDragged(true);
         try {
           e.currentTarget.setPointerCapture(e.pointerId);
         } catch {
@@ -230,6 +248,7 @@ export function useSheetDragDismiss({
         if (intent === "engage") {
           state.engaged = true;
           setIsDragging(true);
+          setHasDragged(true);
           try {
             e.currentTarget.setPointerCapture(e.pointerId);
           } catch {
@@ -290,27 +309,40 @@ export function useSheetDragDismiss({
       } else {
         setIsDragging(false);
         setOffsetY(0);
+        if (!prefersReducedMotion()) {
+          if (snapTimerRef.current) clearTimeout(snapTimerRef.current);
+          setIsSnapping(true);
+          snapTimerRef.current = setTimeout(() => {
+            snapTimerRef.current = null;
+            setIsSnapping(false);
+          }, SHEET_SNAP_BACK_MS);
+        }
       }
     },
     [distanceThreshold, onClose, velocityThreshold]
   );
 
   const reduced = prefersReducedMotion();
-  const hasOffset = offsetY !== 0 || isDragging || isDismissing;
+  const hasOffset = offsetY !== 0 || isDragging || isDismissing || isSnapping;
 
-  const sheetStyle: CSSProperties | undefined = hasOffset
-    ? {
-        animation: "none",
-        transform: `translate3d(0, ${offsetY}px, 0)`,
-        transition:
-          isDragging || reduced
-            ? "none"
-            : isDismissing
-              ? "transform 190ms cubic-bezier(0.32, 0.72, 0, 1)"
-              : "transform 240ms cubic-bezier(0.16, 1, 0.3, 1)",
-        willChange: "transform",
-      }
-    : undefined;
+  const sheetStyle: CSSProperties | undefined =
+    hasOffset || hasDragged
+      ? {
+          animation: "none",
+          ...(hasOffset
+            ? {
+                transform: `translate3d(0, ${offsetY}px, 0)`,
+                transition:
+                  isDragging || reduced
+                    ? "none"
+                    : isDismissing
+                      ? "transform 190ms cubic-bezier(0.32, 0.72, 0, 1)"
+                      : `transform ${SHEET_SNAP_BACK_MS}ms cubic-bezier(0.16, 1, 0.3, 1)`,
+                willChange: "transform",
+              }
+            : {}),
+        }
+      : undefined;
 
   const backdropStyle: CSSProperties | undefined = hasOffset
     ? {
@@ -318,7 +350,7 @@ export function useSheetDragDismiss({
         transition:
           isDragging || reduced
             ? "none"
-            : "opacity 200ms cubic-bezier(0.16, 1, 0.3, 1)",
+            : `opacity ${SHEET_SNAP_BACK_MS}ms cubic-bezier(0.16, 1, 0.3, 1)`,
       }
     : undefined;
 
@@ -326,6 +358,7 @@ export function useSheetDragDismiss({
     offsetY,
     isDragging,
     isDismissing,
+    isSnapping,
     sheetStyle,
     backdropStyle,
     handleProps: {

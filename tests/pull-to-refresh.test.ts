@@ -132,4 +132,10 @@ describe("useSheetDragDismiss helpers", () => {
     expect(resolveSheetDragIntent(0, 4, 0)).toBe("wait");
     expect(resolveSheetDragIntent(2, 16, 0)).toBe("engage");
   });
+
+  it("exports a positive snap-back transition duration", async () => {
+    const { SHEET_SNAP_BACK_MS } = await import("@/hooks/useSheetDragDismiss");
+    expect(SHEET_SNAP_BACK_MS).toBeGreaterThanOrEqual(180);
+    expect(SHEET_SNAP_BACK_MS).toBeLessThanOrEqual(350);
+  });
 });

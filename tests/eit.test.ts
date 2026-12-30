@@ -266,6 +266,24 @@ describe("POST /api/eit/evaluate contract", () => {
     expect(res.status).toBe(400);
   });
 
+  it("returns 400 for malformed audioBase64 payload", async () => {
+    mockGetSessionUser.mockResolvedValueOnce({ id: "user-2b" });
+    const { POST } = await import("@/app/api/eit/evaluate/route");
+    const req = new Request("http://localhost/api/eit/evaluate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        dialectId: "shami",
+        targetText: "بُكْرَا رَح نِحْكِي أَكْتَر.",
+        meaningEn: "Tomorrow we'll talk more.",
+        audioBase64: "not-valid-base64!@#$%",
+        audioMimeType: "audio/webm",
+      }),
+    });
+    const res = await POST(req);
+    expect(res.status).toBe(400);
+  });
+
   it("returns 403 BYOK_REQUIRED when no BYOK Gemini key is provided", async () => {
     mockGetSessionUser.mockResolvedValueOnce({ id: "user-3" });
     mockResolveGeminiKey.mockResolvedValueOnce({
@@ -289,5 +307,55 @@ describe("POST /api/eit/evaluate contract", () => {
     expect(res.status).toBe(403);
     const data = (await res.json()) as { code?: string };
     expect(data.code).toBe("BYOK_REQUIRED");
+  });
+
+  it("prefers weighted summary.scorePct and preserves scoredCount=0 in extractEitTrendPoints", async () => {
+    const { extractEitTrendPoints } = await import("@/lib/eit/scoring");
+    const points = extractEitTrendPoints([
+      {
+        id: "s-weighted",
+        mode: "eit_checkpoint",
+        accuracyPct: 50,
+        completedAt: "2026-12-30T10:00:00.000Z",
+        startedAt: "2026-12-30T09:58:00.000Z",
+        summary: {
+          checkpointId: "dz-eit-04",
+          unitId: "algerian-u03",
+          milestoneNumber: 4,
+          cefrBand: "A0+",
+          scorePct: 75,
+          cleanCount: 3,
+          partialCount: 3,
+          missedCount: 0,
+          skippedCount: 0,
+          scoredCount: 6,
+          aiReviewedCount: 0,
+        },
+      },
+      {
+        id: "s-skipped",
+        mode: "eit_checkpoint",
+        accuracyPct: 0,
+        completedAt: "2026-12-30T11:00:00.000Z",
+        startedAt: "2026-12-30T10:59:00.000Z",
+        summary: {
+          checkpointId: "dz-eit-08",
+          unitId: "algerian-u06",
+          milestoneNumber: 8,
+          cefrBand: "A1.1",
+          scorePct: 0,
+          cleanCount: 0,
+          partialCount: 0,
+          missedCount: 0,
+          skippedCount: 6,
+          scoredCount: 0,
+          aiReviewedCount: 0,
+        },
+      },
+    ]);
+    expect(points).toHaveLength(2);
+    expect(points[0]?.scorePct).toBe(75);
+    expect(points[0]?.scoredCount).toBe(6);
+    expect(points[1]?.scoredCount).toBe(0);
   });
 });

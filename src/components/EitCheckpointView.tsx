@@ -125,10 +125,12 @@ export function EitCheckpointView({
 
   const mountedRef = useRef(true);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recorderMimeTypeRef = useRef<string | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const recordTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pauseIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pauseTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const localAudioElRef = useRef<HTMLAudioElement | null>(null);
   const localUrlRef = useRef<string | null>(null);
   const savedOnceRef = useRef(false);
@@ -143,11 +145,15 @@ export function EitCheckpointView({
     }
     const rec = mediaRecorderRef.current;
     mediaRecorderRef.current = null;
-    if (rec && rec.state !== "inactive") {
-      try {
-        rec.stop();
-      } catch {
-        // Ignore stop errors on detached recorder.
+    if (rec) {
+      rec.onstop = null;
+      rec.ondataavailable = null;
+      if (rec.state !== "inactive") {
+        try {
+          rec.stop();
+        } catch {
+          // Ignore stop errors on detached recorder.
+        }
       }
     }
     const stream = mediaStreamRef.current;
@@ -196,6 +202,10 @@ export function EitCheckpointView({
       clearInterval(pauseIntervalRef.current);
       pauseIntervalRef.current = null;
     }
+    if (pauseTimeoutRef.current) {
+      clearTimeout(pauseTimeoutRef.current);
+      pauseTimeoutRef.current = null;
+    }
   }, []);
 
   // Reset per-item transient state cleanly when moving between items
@@ -221,9 +231,12 @@ export function EitCheckpointView({
     setAiNeedsByok(false);
   }, [clearPauseTimer, revokeLocalUrl, stopLocalPlayback, stopMediaTracks]);
 
-  // Reset everything when checkpoint changes or modal opens
+  // Reset everything when checkpoint changes or modal opens/closes
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      resetItemState();
+      return;
+    }
     resetItemState();
     setItemIndex(0);
     setFinished(false);
@@ -252,9 +265,10 @@ export function EitCheckpointView({
     setPhase("pause");
     if (reducedMotion) {
       setPauseProgress(100);
-      pauseIntervalRef.current = setTimeout(() => {
+      pauseTimeoutRef.current = setTimeout(() => {
+        pauseTimeoutRef.current = null;
         if (mountedRef.current) setPhase("respond");
-      }, PAUSE_DURATION_MS) as unknown as ReturnType<typeof setInterval>;
+      }, PAUSE_DURATION_MS);
       return;
     }
     const start = Date.now();
@@ -369,6 +383,7 @@ export function EitCheckpointView({
       mediaStreamRef.current = stream;
       chunksRef.current = [];
       const mimeType = chooseRecorderMimeType();
+      recorderMimeTypeRef.current = mimeType || null;
       const recorder = mimeType
         ? new MediaRecorder(stream, { mimeType })
         : new MediaRecorder(stream);
@@ -382,6 +397,8 @@ export function EitCheckpointView({
       };
 
       recorder.onstop = () => {
+        if (mediaRecorderRef.current !== recorder) return;
+        mediaRecorderRef.current = null;
         const currentStream = mediaStreamRef.current;
         mediaStreamRef.current = null;
         if (currentStream) {
@@ -487,7 +504,8 @@ export function EitCheckpointView({
       };
       if (hasAudio && localAudioBlob) {
         payload.audioBase64 = await blobToBase64(localAudioBlob);
-        payload.audioMimeType = localAudioBlob.type || "audio/webm";
+        payload.audioMimeType =
+          localAudioBlob.type || recorderMimeTypeRef.current || "audio/webm";
       } else {
         payload.typedResponse = typedText.trim();
       }

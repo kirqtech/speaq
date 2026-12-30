@@ -1670,7 +1670,7 @@ export function StatsView({
       {/* Optional EIT Checkpoint Trend */}
       {stats.eitTrend && stats.eitTrend.length > 0 && (() => {
         const trend = stats.eitTrend;
-        const latest = trend[trend.length - 1]!;
+        const latestScored = [...trend].reverse().find((pt) => pt.scoredCount > 0) ?? null;
         return (
           <SurfaceCard className="p-5 sm:p-6">
             <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -1684,11 +1684,15 @@ export function StatsView({
                 </p>
               </div>
               <div className="text-right">
-                <MetricValue size="lg" tone={latest.scorePct >= 80 ? "correct" : "default"}>
-                  {latest.scorePct}%
+                <MetricValue
+                  size="lg"
+                  tone={latestScored && latestScored.scorePct >= 80 ? "correct" : "default"}
+                >
+                  {latestScored ? `${latestScored.scorePct}%` : "—"}
                 </MetricValue>
                 <div className="mt-0.5 text-[11.5px] tabular-nums text-[var(--muted)]">
-                  Latest · {trend.length} {trend.length === 1 ? "check" : "checks"}
+                  {latestScored ? "Latest · " : ""}
+                  {trend.length} {trend.length === 1 ? "check" : "checks"}
                 </div>
               </div>
             </div>
@@ -1702,18 +1706,29 @@ export function StatsView({
                   pt.aiReviewedCount > 0
                     ? `${pt.aiReviewedCount} AI reviewed`
                     : "Self-checked";
+                const isSkippedOnly = pt.scoredCount === 0;
                 return (
                   <ListRow
                     key={pt.sessionId}
                     title={label}
-                    subtitle={`${pt.cleanCount} clean · ${pt.partialCount} partial · ${pt.missedCount} missed · ${reviewNote}`}
+                    subtitle={
+                      isSkippedOnly
+                        ? "All items skipped · no score recorded"
+                        : `${pt.cleanCount} clean · ${pt.partialCount} partial · ${pt.missedCount} missed · ${reviewNote}`
+                    }
                     trailing={
-                      <Badge
-                        tone={pt.scorePct >= 80 ? "correct" : pt.scorePct >= 50 ? "warn" : "neutral"}
-                        size="sm"
-                      >
-                        <span className="tabular-nums">{pt.scorePct}%</span>
-                      </Badge>
+                      isSkippedOnly ? (
+                        <Badge tone="neutral" size="sm">
+                          Skipped
+                        </Badge>
+                      ) : (
+                        <Badge
+                          tone={pt.scorePct >= 80 ? "correct" : pt.scorePct >= 50 ? "warn" : "neutral"}
+                          size="sm"
+                        >
+                          <span className="tabular-nums">{pt.scorePct}%</span>
+                        </Badge>
+                      )
                     }
                   />
                 );

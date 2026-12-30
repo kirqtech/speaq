@@ -163,6 +163,7 @@ export function usePullToRefresh({
   enabledRef.current = enabled;
 
   const refreshingRef = useRef(false);
+  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
   const gestureRef = useRef<{
     active: boolean;
@@ -185,6 +186,10 @@ export function usePullToRefresh({
     setReducedMotion(prefersReducedMotion());
     return () => {
       mountedRef.current = false;
+      if (resetTimerRef.current) {
+        clearTimeout(resetTimerRef.current);
+        resetTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -302,7 +307,9 @@ export function usePullToRefresh({
           .finally(() => {
             const elapsed = Date.now() - startedAt;
             const remaining = reduced ? 0 : Math.max(0, minSpinnerMs - elapsed);
-            setTimeout(() => {
+            if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+            resetTimerRef.current = setTimeout(() => {
+              resetTimerRef.current = null;
               refreshingRef.current = false;
               if (!mountedRef.current) return;
               setPullDistance(0);
