@@ -2295,16 +2295,19 @@ export async function POST(req: Request) {
         : `Unit Test-Out Exam (85% ${getTrackMeta(dialectId).shortName} Gate)`;
     } else {
       // Adaptive mixed practice — only reviewed items cold, unseen items get teach_card within daily cap!
+      // When overdue backlog guard is active (due > 2× dailyGoalCards), pause auto-introducing new words.
       const basePool =
-        seenTier1Pool.length >= 6
+        seenTier1Pool.length >= 6 || (dailyBudget.backlogPaused && seenTier1Pool.length > 0)
           ? rankByAdaptivePriority(seenTier1Pool).slice(0, targetCount)
-          : allTier1
-              .sort((a, b) => {
-                const au = a.unitId ? unitNumberMap.get(a.unitId) ?? 99 : 99;
-                const bu = b.unitId ? unitNumberMap.get(b.unitId) ?? 99 : 99;
-                return au - bu || a.frequencyRank - b.frequencyRank;
-              })
-              .slice(0, Math.min(Math.max(2, dailyBudget.remainingNewBudget), 6, targetCount));
+          : dailyBudget.backlogPaused
+            ? []
+            : allTier1
+                .sort((a, b) => {
+                  const au = a.unitId ? unitNumberMap.get(a.unitId) ?? 99 : 99;
+                  const bu = b.unitId ? unitNumberMap.get(b.unitId) ?? 99 : 99;
+                  return au - bu || a.frequencyRank - b.frequencyRank;
+                })
+                .slice(0, Math.min(Math.max(2, dailyBudget.remainingNewBudget), 6, targetCount));
       const safePool = buildSafePool(basePool);
       exercises = basePool.flatMap((item, idx) => {
         const ex = buildLexemeExercise({

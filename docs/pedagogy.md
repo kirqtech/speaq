@@ -31,6 +31,8 @@ Speaq teaches **spoken Levantine (Shami)** and **Algerian Darja** from absolute 
 
 5. **Clean FSRS v6 Lifecycle (No Poisoned Difficulty):**
    - Viewing a `teach_card` creates a **neutral unreviewed card** (`state: 0, reps: 0, stability: 0, difficulty: 0, lastReviewAt: null`) via `createIntroducedCardSnapshot()`. It never records a fake `Rating.Hard` rep before the first real recall test.
+   - **Per-track desired retention (`DESIRED_RETENTION_BY_SKILL` in `src/lib/fsrs/scheduler.ts`):** Uses `ts-fsrs` v6 `desiredRetention: 0.85` for receptive `recognition` and `reading_plain` (lower maintenance burden), and `0.90` for active `production` and `listening`. Cached `DefaultScheduler` instances are keyed by retention bucket while keeping `enableFuzz: true` and `maximumInterval: 180`. Any future per-user FSRS parameter optimization is gated behind `200–1,000` logged reviews (`FSRS_OPTIMIZATION_MIN_REVIEWS` / `FSRS_OPTIMIZATION_TARGET_REVIEWS`).
+   - **Overdue backlog guard (`computeDailySessionBudget` in `src/lib/engine/adaptive-policy.ts`):** Automatically pauses introducing *new* lexemes (`backlogPaused: true`, `newCapReached: true`, `remainingNewBudget: 0`) whenever `dueReviewCount > 2 * dailyGoalCards`. Today surfaces a calm Catch-up mode prioritizing lowest-retrievability items first, while keeping explicit manual unit lessons reachable.
    - Fast multiple-choice recognition clicks cap at `Rating.Good`; `Rating.Easy` is reserved for fast unhinted **production** or plain-script reading.
    - `review` mode is **track-aware**: it generates exercises matching the exact overdue track (`recognition`, `production`, `reading_plain`, or `listening`).
    - **Leech detection (`computeLeechStatus` in `src/lib/engine/adaptive-policy.ts`):** Flags repeatedly forgotten cards (`lapses >= 4` or `>= 3` misses within the last `6` reviews) so sessions shift toward contrast, mnemonic, or morphology reinforcement instead of spamming retries.
@@ -38,11 +40,21 @@ Speaq teaches **spoken Levantine (Shami)** and **Algerian Darja** from absolute 
    - **Multi-track exercise coverage (19 kinds):** Non-Arabic tracks use `type_target` and `dictation` instead of `type_arabizi` / `type_arabic` / `dictation_arabizi`, while keeping Arabic phonology/morphology drills isolated inside `arabicPack`.
    - Adaptive harakat fading moves `Full (0) → Partial (1) → Plain (2)` as stability rises; Stage 4 uses gentle partial fading in Units 0–2 and true plain unvoweled reading from Unit 3 onward, with a working `vowels` peek toggle on every card (including `cloze`).
 
-6. **Live Adaptive Weakness Loop:**
+6. **Live Adaptive Weakness Loop (Spaced Multi-Day + Productive Curing):**
    - `src/lib/arabic/diagnostics.ts` maps curriculum `grammarTag` values (`b-present`, `negation_mash`, `pseudo-verb`, `copula_rani`, etc.) directly to diagnostic `ErrorTag`s (`prefix_verb`, `negation_sh_drop`, `suffix_pronoun`, `gender_flip`, `guttural_mix`, `emphatic_mix`, `fusha_leak`, `dialect_leak`, `word_order`, `shadda_miss`, `vowel_length`).
    - `session/start` feeds real average latency from `review_logs` into `computeAdaptivePriority`.
-   - Active errors cure (`recoveryStreak === 3`) across **any** matching exercise (not only `morphology_snap`).
+   - Active errors cure (`src/lib/engine/error-mastery.ts`) across **any** matching exercise (not only `morphology_snap`), **only after** `>= 3` unhinted first-try correct answers across `>= 2` distinct calendar days including `>= 1` productive/build item (not solely multiple-choice recognition). A miss resets all three counters. Progress/Stats displays honest status copy (e.g. `"Practicing · 2/3 (needs 1 more day)"`).
    - Dropped shaddas or lowercase emphatics remain accepted in beginner mode while surfacing a gentle `softNote` coaching tip so learners build accurate phonological habits without false-red frustration.
+
+7. **Fluency Replay — Optional "Second Take (no hints)" (`ScenarioPlayer.tsx`):**
+   - Completing any branching scenario offers a single optional **Second Take (no hints)** replay (`mode: "fluency_replay"`), inspired by task-repetition fluency research (Nation's Fluency strand; Liu & Tang 2025).
+   - Hints, glosses, transliteration, and inline turn hints are suppressed by default with a light non-stressful elapsed timer (no countdown punishment).
+   - On completion, displays a calm Take 1 vs. Take 2 delta summary (completion time, hints used, clean turns) using `@/components/ui` primitives and persists `take`, `durationMs`, `hintCount`, `cleanTurns`, and `totalTurns` in `learning_sessions.summary`. Strictly capped at 1 suggested replay per run.
+
+8. **Forgiving "Never Miss Twice" Streak (`computeForgivingStreak` in `src/lib/date.ts`):**
+   - Deterministically derived from `daily_activity` dates (zero DB drift, zero monetized streak-freeze patterns).
+   - Automatically banks **1 Grace Pass per 5 active days** (capped at `2` banked max) and silently bridges a **single** missed day with calm acknowledgment (`"Rest day covered — welcome back"`).
+   - On a `2+` day gap, replaces punitive streak-loss messaging with a calm fresh-start welcome (`"Pick up where you left off — X reviews ready"`).
 
 ## 5-Stage Mastery Ladder (Per Skill)
 

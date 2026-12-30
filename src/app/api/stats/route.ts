@@ -7,7 +7,7 @@ import { getQuotaStatus } from "@/lib/ai/models";
 import { friendlyErrorTag } from "@/lib/copy";
 import {
   addIsoDays,
-  computeCurrentStreak,
+  computeForgivingStreak,
   extractRequestTimeZone,
   resolveLocalIsoDate,
 } from "@/lib/date";
@@ -17,6 +17,7 @@ import {
   getLexemeTrackStatus,
   type FsrsSnapshot,
 } from "@/lib/engine/adaptive-policy";
+import { formatErrorMasteryStatus } from "@/lib/engine/error-mastery";
 
 const CANONICAL_SKILLS = [
   "recognition",
@@ -63,6 +64,7 @@ function computeFocusRecommendations(params: {
     label: string;
     totalMisses: number;
     recoveryStreak: number;
+    statusLabel?: string;
   } | null;
   hasHarakatFading: boolean;
   completedPlain: number;
@@ -110,12 +112,14 @@ function computeFocusRecommendations(params: {
   }
 
   if (params.topActiveRule) {
-    const left = Math.max(1, 3 - Math.min(3, params.topActiveRule.recoveryStreak));
+    const statusText =
+      params.topActiveRule.statusLabel ??
+      `${Math.max(1, 3 - Math.min(3, params.topActiveRule.recoveryStreak))} clean checks left`;
     recs.push({
       id: `rule-${params.topActiveRule.errorTag}`,
       kind: "rule",
       title: `Drill "${params.topActiveRule.label}"`,
-      detail: `${params.topActiveRule.totalMisses} ${params.topActiveRule.totalMisses === 1 ? "miss" : "misses"} logged. ${left} clean ${left === 1 ? "check" : "checks"} left to clear this pattern.`,
+      detail: `${params.topActiveRule.totalMisses} ${params.topActiveRule.totalMisses === 1 ? "miss" : "misses"} logged · ${statusText}.`,
       actionLabel: "Practice weak spots",
       target: "mistakes",
     });
@@ -351,6 +355,9 @@ export async function GET(req: Request) {
           errorTag: schema.userErrorMastery.errorTag,
           totalMisses: schema.userErrorMastery.totalMisses,
           recoveryStreak: schema.userErrorMastery.recoveryStreak,
+          distinctDaysCorrect: schema.userErrorMastery.distinctDaysCorrect,
+          lastCorrectDate: schema.userErrorMastery.lastCorrectDate,
+          productiveCorrectCount: schema.userErrorMastery.productiveCorrectCount,
           cured: schema.userErrorMastery.cured,
           lastSeenAt: schema.userErrorMastery.lastSeenAt,
         })
@@ -648,9 +655,10 @@ export async function GET(req: Request) {
       };
     });
 
-    // Compute active streak across all recorded activity dates (no 84-day cap)
+    // Compute forgiving "never miss twice" streak across all recorded activity dates (no 84-day cap)
     const activeDates = new Set(streakDateRows.map((r) => r.date));
-    const streak = computeCurrentStreak(activeDates, todayIso);
+    const streakMeta = computeForgivingStreak(activeDates, todayIso);
+    const streak = streakMeta.streak;
 
     // Honest A1 / A2 forecast from last 14 days
     const recent14 = heatmapRows.filter((r) => r.date >= start14 && r.cards > 0);
@@ -707,24 +715,37 @@ export async function GET(req: Request) {
         const eventMeta = eventMetaByTag.get(errorTag);
         const totalMisses = mastery?.totalMisses ?? eventMeta?.count ?? 0;
         const recoveryStreak = mastery?.recoveryStreak ?? 0;
+        const distinctDaysCorrect = mastery?.distinctDaysCorrect ?? 0;
+        const lastCorrectDate = mastery?.lastCorrectDate ?? null;
+        const productiveCorrectCount = mastery?.productiveCorrectCount ?? 0;
         const cured = mastery?.cured ?? false;
         const status: "cured" | "shaky" | "active" = cured
           ? "cured"
           : recoveryStreak > 0
             ? "shaky"
             : "active";
+        const statusLabel = formatErrorMasteryStatus({
+          cured,
+          recoveryStreak,
+          distinctDaysCorrect,
+          productiveCorrectCount,
+        });
         const lastSeenDate = mastery?.lastSeenAt ?? eventMeta?.lastSeenAt ?? null;
         return {
           errorTag,
           label: friendlyErrorTag(errorTag, dialectId),
           totalMisses,
           recoveryStreak,
+          distinctDaysCorrect,
+          lastCorrectDate,
+          productiveCorrectCount,
           cured,
           status,
+          statusLabel,
           lastSeenAt: lastSeenDate ? new Date(lastSeenDate).toISOString() : null,
           sampleExplanation:
             eventMeta?.sampleExplanation ??
-            "Tracked automatically during drills — 3 clean recoveries cures this pattern.",
+            "Tracked automatically during drills — 3 clean recoveries across 2 days (including 1 build item) cures this pattern.",
         };
       })
       .sort((a, b) => {
@@ -926,6 +947,7 @@ export async function GET(req: Request) {
     return NextResponse.json({
       dialectId,
       streak,
+      streakMeta,
       cards: {
         totalCards,
         uniqueLexemes: cardsByLex.size,

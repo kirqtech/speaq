@@ -3,7 +3,7 @@ import { and, asc, desc, eq, lte, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { ensureUserPreferences, getSessionUser } from "@/lib/auth";
 import { getPackForTrack, resolveTrackId } from "@/lib/languages/registry";
-import { resolveRequestIsoDate } from "@/lib/date";
+import { computeForgivingStreak, resolveRequestIsoDate } from "@/lib/date";
 import {
   computeUnitUnlockMap,
   getLexemeTrackStatus,
@@ -39,6 +39,7 @@ export async function GET(req: Request) {
       dueRows,
       allUserCards,
       dailyRows,
+      streakDateRows,
       activeErrorRows,
       contrastCountRows,
     ] = await Promise.all([
@@ -164,6 +165,18 @@ export async function GET(req: Request) {
           )
         )
         .limit(1),
+      db
+        .select({
+          date: schema.dailyActivity.date,
+        })
+        .from(schema.dailyActivity)
+        .where(
+          and(
+            eq(schema.dailyActivity.userId, user.id),
+            eq(schema.dailyActivity.dialectId, dialectId),
+            sql`(${schema.dailyActivity.cardsReviewed} + ${schema.dailyActivity.newCardsLearned}) > 0`
+          )
+        ),
       db
         .select()
         .from(schema.userErrorMastery)
@@ -319,6 +332,10 @@ export async function GET(req: Request) {
     ).size;
     const dueCount = dueLexemeCount + dueNonLexemeCount;
     const todayStats = dailyRows[0];
+    const streakMeta = computeForgivingStreak(
+      streakDateRows.map((r) => r.date),
+      today
+    );
     const a1Tier1Total = a1Tier1Ids.size;
     const a1Readiness =
       a1TotalStages > 0 && a1Tier1Total > 0
@@ -379,6 +396,8 @@ export async function GET(req: Request) {
         a2ReadinessPct: a2Readiness,
         todayCards: (todayStats?.cardsReviewed ?? 0) + (todayStats?.newCardsLearned ?? 0),
         todayGoal: prefs.dailyGoalCards,
+        streak: streakMeta.streak,
+        streakMeta,
       },
     });
   } catch (err) {

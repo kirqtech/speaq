@@ -72,6 +72,8 @@ const completeSchema = z.object({
     )
     .max(100)
     .optional(),
+  /** Optional metadata persisted into learning_sessions.summary (e.g. scenario take 1/2 replay metrics). */
+  summary: z.record(z.string(), z.unknown()).optional(),
 });
 
 export async function POST(req: Request) {
@@ -262,6 +264,11 @@ export async function POST(req: Request) {
     // Atomically claim the session before mutating skill progress or dailyActivity.
     // Prevents concurrent completion calls from double-incrementing lessonsCompleted.
     if (p.sessionId && existingSession) {
+      const mergedSummary =
+        p.summary && typeof p.summary === "object"
+          ? { ...(existingSession.summary ?? {}), ...p.summary }
+          : existingSession.summary;
+
       const claimed = await db
         .update(schema.learningSessions)
         .set({
@@ -271,6 +278,7 @@ export async function POST(req: Request) {
           accuracyPct,
           avgResponseMs: p.avgResponseMs,
           wpm: p.wpm ?? null,
+          ...(mergedSummary ? { summary: mergedSummary } : {}),
         })
         .where(
           and(
@@ -563,7 +571,7 @@ export async function POST(req: Request) {
 
         if (validSeedIds.length > 0) {
           const now = new Date();
-          const seeded = await scheduleFsrsReview({ grade: Rating.Good, now });
+          const seeded = await scheduleFsrsReview({ grade: Rating.Good, now, skill: "recognition" });
           const seedRows = validSeedIds.flatMap((lex) => {
             const tested = testedSkillsByLexeme.get(lex.id);
             const skillsToSeed: FSRSCardSkill[] =
@@ -667,6 +675,7 @@ export async function POST(req: Request) {
             previousHarakatStage: existing?.harakatStage ?? 0,
             grade,
             now,
+            skill: drill.skill,
           });
 
           return {
@@ -727,6 +736,24 @@ export async function POST(req: Request) {
           });
         drillsScheduled = upsertRows.length;
       }
+    }
+
+    // Persist standalone session metadata (e.g. scenario take=1|2 replay summary) when no sessionId was created up front.
+    if (!p.sessionId && p.summary && typeof p.summary === "object") {
+      await db.insert(schema.learningSessions).values({
+        userId: user.id,
+        dialectId: effectiveDialectId,
+        mode: effectiveMode,
+        skillId: effectiveSkillId,
+        stageNumber: p.stageNumber ?? null,
+        completedAt: new Date(),
+        cardsSeen: effectiveCardsSeen,
+        cardsCorrect: boundedCorrect,
+        accuracyPct,
+        avgResponseMs: p.avgResponseMs,
+        wpm: p.wpm ?? null,
+        summary: p.summary,
+      });
     }
 
     await db

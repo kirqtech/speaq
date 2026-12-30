@@ -21,6 +21,12 @@ import {
   Rating,
 } from "@/lib/fsrs/scheduler";
 import { computeLexemeReinforcement } from "@/lib/engine/adaptive-policy";
+import {
+  ERROR_MASTERY_MIN_DISTINCT_DAYS,
+  ERROR_MASTERY_MIN_PRODUCTIVE,
+  ERROR_MASTERY_MIN_STREAK,
+  isProductiveExerciseKind,
+} from "@/lib/engine/error-mastery";
 import { resolveGeminiKey } from "@/lib/ai/byok";
 import { evaluateFreeTranslation, judgeAnswerWithDecisionModel } from "@/lib/ai/gemini";
 import { resolveRequestIsoDate } from "@/lib/date";
@@ -347,7 +353,9 @@ export async function POST(req: Request) {
     const isTeachIntro = p.exerciseKind === "teach_card" && !p.alreadyKnown;
     const isIntroStage = p.exerciseKind === "teach_card" || (p.stageNumber ?? 2) <= 1;
 
-    // RL Error Mastery Tracking (now cures across matching grammarTags too, not only morphology_snap!)
+    // RL Error Mastery Tracking (cures only after >=3 unhinted hits across >=2 distinct days
+    // including >=1 productive/build item, matching spaced-learning & lexeme rules).
+    const todayIso = resolveRequestIsoDate(req);
     if (!wasCorrect && diagnosis && !isIntroStage) {
       await db
         .insert(schema.userErrorMastery)
@@ -357,6 +365,9 @@ export async function POST(req: Request) {
           errorTag: diagnosis.tag,
           totalMisses: 1,
           recoveryStreak: 0,
+          distinctDaysCorrect: 0,
+          lastCorrectDate: null,
+          productiveCorrectCount: 0,
           cured: false,
           lastSeenAt: new Date(),
         })
@@ -369,6 +380,9 @@ export async function POST(req: Request) {
           set: {
             totalMisses: sql`${schema.userErrorMastery.totalMisses} + 1`,
             recoveryStreak: 0,
+            distinctDaysCorrect: 0,
+            lastCorrectDate: null,
+            productiveCorrectCount: 0,
             cured: false,
             lastSeenAt: new Date(),
           },
@@ -378,11 +392,18 @@ export async function POST(req: Request) {
       if (p.errorTagTarget) cureTags.add(p.errorTagTarget);
       for (const t of getDiagnosticsForTrack(p.dialectId).errorTagsForGrammarTag(lexRow?.grammarTag)) cureTags.add(t);
       if (cureTags.size > 0) {
+        const productiveInc = isProductiveExerciseKind(p.exerciseKind) ? 1 : 0;
+        const nextStreakExpr = sql`(${schema.userErrorMastery.recoveryStreak} + 1)`;
+        const nextDistinctDaysExpr = sql`(${schema.userErrorMastery.distinctDaysCorrect} + CASE WHEN ${schema.userErrorMastery.lastCorrectDate} IS DISTINCT FROM ${todayIso} THEN 1 ELSE 0 END)`;
+        const nextProductiveExpr = sql`(${schema.userErrorMastery.productiveCorrectCount} + ${productiveInc})`;
         await db
           .update(schema.userErrorMastery)
           .set({
-            recoveryStreak: sql`${schema.userErrorMastery.recoveryStreak} + 1`,
-            cured: sql`(${schema.userErrorMastery.recoveryStreak} + 1) >= 3`,
+            recoveryStreak: nextStreakExpr,
+            distinctDaysCorrect: nextDistinctDaysExpr,
+            lastCorrectDate: todayIso,
+            productiveCorrectCount: nextProductiveExpr,
+            cured: sql`(${nextStreakExpr} >= ${ERROR_MASTERY_MIN_STREAK} AND ${nextDistinctDaysExpr} >= ${ERROR_MASTERY_MIN_DISTINCT_DAYS} AND ${nextProductiveExpr} >= ${ERROR_MASTERY_MIN_PRODUCTIVE})`,
             lastSeenAt: new Date(),
           })
           .where(
@@ -485,7 +506,7 @@ export async function POST(req: Request) {
         // CRITICAL PEDAGOGY FIX: teach_card introduces the card with neutral state=0, reps=0!
         // It does NOT poison FSRS difficulty or stability with a fake Rating.Hard!
         if (!existing) {
-          const intro = await createIntroducedCardSnapshot(new Date());
+          const intro = await createIntroducedCardSnapshot(new Date(), p.skill);
           const [inserted] = await db
             .insert(schema.userFsrsCards)
             .values({
@@ -579,6 +600,7 @@ export async function POST(req: Request) {
           existingRawCard: existing?.reps ? existing.rawCard ?? null : null,
           previousHarakatStage: existing?.harakatStage ?? 0,
           grade,
+          skill: p.skill,
         });
 
         nextDueDays = fsrsResult.scheduledDays;
@@ -705,7 +727,7 @@ export async function POST(req: Request) {
         .values({
           userId: user.id,
           dialectId: p.dialectId,
-          date: resolveRequestIsoDate(req),
+          date: todayIso,
           cardsReviewed: isNewCard ? 0 : 1,
           newCardsLearned: isNewCard ? 1 : 0,
           minutesStudied: Math.min(2, p.responseMs / 60000),

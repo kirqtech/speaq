@@ -130,16 +130,24 @@ export function TodayView({
           .find((s) => s.stageCompleted < s.stageCount);
 
   let hero: HeroRecommendation;
+  const backlogThreshold = summary.todayGoal * 2;
+  const backlogPaused = summary.dueCount > backlogThreshold;
 
   if (summary.dueCount >= 5) {
     const waveSize = Math.min(20, summary.dueCount);
     hero = {
-      eyebrow: "Smart review · 5 min",
-      title: `Review ${summary.dueCount} cards before new words`,
-      description: activePack.features.hasHarakatFading
-        ? "A quick round locks fragile phrases into memory and gradually fades vowel marks."
-        : "A quick round locks fragile phrases into active memory.",
-      ctaLabel: `Review ${waveSize} Cards`,
+      eyebrow: backlogPaused
+        ? "Catch-up mode · new words paused"
+        : "Smart review · 5 min",
+      title: backlogPaused
+        ? `Catch up on ${summary.dueCount} due reviews`
+        : `Review ${summary.dueCount} cards before new words`,
+      description: backlogPaused
+        ? "New words are quietly paused while you clear the backlog — lowest-memory items come first."
+        : activePack.features.hasHarakatFading
+          ? "A quick round locks fragile phrases into memory and gradually fades vowel marks."
+          : "A quick round locks fragile phrases into active memory.",
+      ctaLabel: backlogPaused ? `Catch up (${waveSize})` : `Review ${waveSize} Cards`,
       progressLabel: `${summary.todayCards} / ${summary.todayGoal} cards today`,
       progressPct: Math.min(100, Math.round((summary.todayCards * 100) / Math.max(1, summary.todayGoal))),
       loadingKey: "review",
@@ -336,6 +344,18 @@ export function TodayView({
           <h1 className="font-display-serif m-0 text-balance break-words text-[clamp(1.85rem,7.5vw,2.45rem)] font-medium leading-[1.08] text-[var(--text)]">
             {greetingName ? `${heroGreeting}, ${greetingName}` : heroGreeting}
           </h1>
+          {summary.streakMeta?.missedYesterdayRepaired && (
+            <p className="m-0 mt-1 text-[13px] text-[var(--text-soft)]">
+              Rest day covered — welcome back
+            </p>
+          )}
+          {!summary.streakMeta?.missedYesterdayRepaired && summary.streakMeta?.freshStart && (
+            <p className="m-0 mt-1 text-[13px] text-[var(--text-soft)] tabular-nums">
+              {summary.dueCount > 0
+                ? `Pick up where you left off — ${summary.dueCount} ${summary.dueCount === 1 ? "review" : "reviews"} ready`
+                : "Pick up where you left off"}
+            </p>
+          )}
         </div>
 
         <div className="flex shrink-0 items-center justify-between gap-2.5 sm:justify-end sm:gap-3 sm:pb-0.5">

@@ -845,6 +845,10 @@ export interface DailySessionBudget {
   remainingGoalBudget: number;
   remainingNewBudget: number;
   newCapReached: boolean;
+  /** True when due reviews exceed 2× dailyGoalCards so auto-introducing new words is paused. */
+  backlogPaused: boolean;
+  /** Threshold (2× dailyGoalCards) above which backlogPaused triggers. */
+  backlogThreshold: number;
   /** Recommended share (0..1) of session slots to dedicate to overdue reviews first */
   reviewFirstRatio: number;
   recommendReviewFirst: boolean;
@@ -871,12 +875,22 @@ export function computeDailySessionBudget(params: {
   const todayNewCount = Math.max(0, Math.round(params.todayNewCount));
   const dueReviewCount = Math.max(0, Math.round(params.dueReviewCount));
 
+  const backlogThreshold = dailyGoalCards * 2;
+  const backlogPaused = dueReviewCount > backlogThreshold;
+
   const remainingGoalBudget = Math.max(0, dailyGoalCards - todayReviewsCount);
-  const remainingNewBudget = Math.max(0, maxNewPerDay - todayNewCount);
-  const newCapReached = remainingNewBudget === 0;
-  const recommendReviewFirst = dueReviewCount >= 5;
-  const reviewFirstRatio =
-    dueReviewCount >= 20 ? 0.85 : dueReviewCount >= 10 ? 0.75 : dueReviewCount >= 5 ? 0.65 : 0.4;
+  const remainingNewBudget = backlogPaused ? 0 : Math.max(0, maxNewPerDay - todayNewCount);
+  const newCapReached = backlogPaused || remainingNewBudget === 0;
+  const recommendReviewFirst = backlogPaused || dueReviewCount >= 5;
+  const reviewFirstRatio = backlogPaused
+    ? 1
+    : dueReviewCount >= 20
+      ? 0.85
+      : dueReviewCount >= 10
+        ? 0.75
+        : dueReviewCount >= 5
+          ? 0.65
+          : 0.4;
 
   return {
     dailyGoalCards,
@@ -886,6 +900,8 @@ export function computeDailySessionBudget(params: {
     remainingGoalBudget,
     remainingNewBudget,
     newCapReached,
+    backlogPaused,
+    backlogThreshold,
     reviewFirstRatio,
     recommendReviewFirst,
   };

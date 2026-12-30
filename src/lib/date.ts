@@ -145,3 +145,162 @@ export function computeCurrentStreak(
   }
   return streak;
 }
+
+export const GRACE_PASS_EARN_EVERY_DAYS = 5;
+export const GRACE_PASS_MAX_BANKED = 2;
+
+export interface ForgivingStreakResult {
+  streak: number;
+  /** Number of banked rest-day passes currently available (0..maxGracePasses). */
+  gracePasses: number;
+  maxGracePasses: number;
+  /** True when a single missed day (yesterday, or the most recent gap of 1 day) was auto-bridged. */
+  missedYesterdayRepaired: boolean;
+  /** True when the learner missed 2+ consecutive days (calm fresh-start welcome, no guilt copy). */
+  freshStart: boolean;
+  /** Calendar days since the most recent active date (0 = today, 1 = yesterday, 2 = missed yesterday, etc.). */
+  daysSinceLastActive: number | null;
+  activeDaysTotal: number;
+  /** Calm, non-guilt-inducing acknowledgment copy, or null for a normal active streak. */
+  recoveryMessage: string | null;
+}
+
+function diffIsoDays(fromIso: string, toIso: string): number {
+  const fromMatch = ISO_DATE_RE.exec(fromIso);
+  const toMatch = ISO_DATE_RE.exec(toIso);
+  if (!fromMatch || !toMatch) return 0;
+  const fromMs = Date.UTC(Number(fromMatch[1]), Number(fromMatch[2]) - 1, Number(fromMatch[3]));
+  const toMs = Date.UTC(Number(toMatch[1]), Number(toMatch[2]) - 1, Number(toMatch[3]));
+  return Math.round((toMs - fromMs) / 86_400_000);
+}
+
+/**
+ * Deterministically computes a forgiving "never miss twice" streak directly from
+ * recorded `daily_activity` ISO dates (zero DB drift, zero monetized streak-freeze patterns):
+ *  - Automatically banks 1 Grace Pass per 5 active days (capped at `maxBanked`, default 2).
+ *  - Silently spends 1 banked pass to bridge a single missed day.
+ *  - On a 2+ day gap, resets gently with `freshStart: true` instead of punitive copy.
+ */
+export function computeForgivingStreak(
+  activityDates: Iterable<string>,
+  todayIso: string,
+  options?: { maxBanked?: number; earnEveryDays?: number }
+): ForgivingStreakResult {
+  const earnEveryDays = Math.max(1, Math.trunc(options?.earnEveryDays ?? GRACE_PASS_EARN_EVERY_DAYS));
+  const maxGracePasses = Math.max(1, Math.min(3, Math.trunc(options?.maxBanked ?? GRACE_PASS_MAX_BANKED)));
+
+  const empty: ForgivingStreakResult = {
+    streak: 0,
+    gracePasses: 0,
+    maxGracePasses,
+    missedYesterdayRepaired: false,
+    freshStart: false,
+    daysSinceLastActive: null,
+    activeDaysTotal: 0,
+    recoveryMessage: null,
+  };
+
+  if (!ISO_DATE_RE.test(todayIso)) return empty;
+
+  const uniqueValid = new Set<string>();
+  for (const d of activityDates) {
+    if (ISO_DATE_RE.test(d) && d <= todayIso) {
+      uniqueValid.add(d);
+    }
+  }
+  if (uniqueValid.size === 0) return empty;
+
+  const sorted = Array.from(uniqueValid).sort();
+  let gracePasses = 0;
+  let activeDaysSinceEarn = 0;
+  let streak = 0;
+  let lastDate: string | null = null;
+  let lastGapBridgedDate: string | null = null;
+
+  for (const date of sorted) {
+    if (lastDate === null) {
+      streak = 1;
+      activeDaysSinceEarn = 1;
+    } else {
+      const gap = diffIsoDays(lastDate, date);
+      if (gap === 1) {
+        streak += 1;
+        activeDaysSinceEarn += 1;
+      } else if (gap === 2 && gracePasses > 0) {
+        // Single missed day between lastDate and date -> silently auto-bridge.
+        gracePasses -= 1;
+        lastGapBridgedDate = addIsoDays(lastDate, 1);
+        streak += 1;
+        activeDaysSinceEarn += 1;
+      } else {
+        // 2+ missed days (or no pass available) -> fresh start.
+        streak = 1;
+        activeDaysSinceEarn = 1;
+        lastGapBridgedDate = null;
+      }
+    }
+
+    if (activeDaysSinceEarn >= earnEveryDays) {
+      gracePasses = Math.min(maxGracePasses, gracePasses + 1);
+      activeDaysSinceEarn = 0;
+    }
+
+    lastDate = date;
+  }
+
+  const daysSinceLastActive = lastDate ? diffIsoDays(lastDate, todayIso) : null;
+  const yesterdayIso = addIsoDays(todayIso, -1);
+
+  if (daysSinceLastActive === 0) {
+    const missedYesterdayRepaired = lastGapBridgedDate === yesterdayIso;
+    return {
+      streak,
+      gracePasses,
+      maxGracePasses,
+      missedYesterdayRepaired,
+      freshStart: false,
+      daysSinceLastActive,
+      activeDaysTotal: sorted.length,
+      recoveryMessage: missedYesterdayRepaired ? "Rest day covered — welcome back" : null,
+    };
+  }
+
+  if (daysSinceLastActive === 1) {
+    return {
+      streak,
+      gracePasses,
+      maxGracePasses,
+      missedYesterdayRepaired: false,
+      freshStart: false,
+      daysSinceLastActive,
+      activeDaysTotal: sorted.length,
+      recoveryMessage: null,
+    };
+  }
+
+  if (daysSinceLastActive === 2 && gracePasses > 0) {
+    // Yesterday alone was missed and we have a banked pass to bridge it silently.
+    return {
+      streak,
+      gracePasses: gracePasses - 1,
+      maxGracePasses,
+      missedYesterdayRepaired: true,
+      freshStart: false,
+      daysSinceLastActive,
+      activeDaysTotal: sorted.length,
+      recoveryMessage: "Rest day covered — welcome back",
+    };
+  }
+
+  // 2+ missed days (or no banked pass left) -> gentle fresh-start state.
+  return {
+    streak: 0,
+    gracePasses,
+    maxGracePasses,
+    missedYesterdayRepaired: false,
+    freshStart: true,
+    daysSinceLastActive,
+    activeDaysTotal: sorted.length,
+    recoveryMessage: "Pick up where you left off",
+  };
+}

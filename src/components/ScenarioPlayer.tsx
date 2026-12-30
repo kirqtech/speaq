@@ -20,6 +20,32 @@ import type { TrackId } from "@/lib/languages/types";
 import { BidiText } from "./BidiText";
 import { ClickableArabic } from "./ClickableArabic";
 import { SpeakButton } from "./SpeakButton";
+import { Badge, MetricValue, SurfaceCard } from "@/components/ui";
+
+export type ScenarioMode = "standard" | "fluency_replay";
+
+export interface TakeSnapshot {
+  take: 1 | 2;
+  durationMs: number;
+  hintCount: number;
+  cleanTurns: number;
+  totalTurns: number;
+}
+
+export function formatElapsedSeconds(ms: number): string {
+  const safeSec = Math.max(0, Math.round(ms / 1000));
+  const mins = Math.floor(safeSec / 60);
+  const secs = safeSec % 60;
+  return mins > 0 ? `${mins}:${String(secs).padStart(2, "0")}` : `${secs}s`;
+}
+
+export function computeTakeDelta(take1: TakeSnapshot, take2: TakeSnapshot) {
+  return {
+    durationDeltaMs: take2.durationMs - take1.durationMs,
+    hintDelta: take2.hintCount - take1.hintCount,
+    cleanTurnsDelta: take2.cleanTurns - take1.cleanTurns,
+  };
+}
 
 interface ScenarioData {
   id: string;
@@ -96,8 +122,14 @@ export function ScenarioPlayer({
     Array<{ speaker: string; ar: string; plain: string; tr: string; en: string; isUser: boolean }>
   >([]);
   const [showPlain, setShowPlain] = useState(harakatMode === "plain");
+  const [mode, setMode] = useState<ScenarioMode>("standard");
+  const [take1Snapshot, setTake1Snapshot] = useState<TakeSnapshot | null>(null);
+  const [take2Snapshot, setTake2Snapshot] = useState<TakeSnapshot | null>(null);
+  const [elapsedMs, setElapsedMs] = useState(0);
   const transcriptEndRef = useRef<HTMLDivElement | null>(null);
   const userChoicesRef = useRef<{ total: number; best: number }>({ total: 0, best: 0 });
+  const runStartMsRef = useRef<number>(Date.now());
+  const hintCountRef = useRef<number>(0);
   const runCountRef = useRef(0);
   const completedRunRef = useRef<string | null>(null);
 
@@ -115,7 +147,13 @@ export function ScenarioPlayer({
     setSelectedChoice(null);
     setHistory([]);
     setPreviewDismissed(false);
+    setMode("standard");
+    setTake1Snapshot(null);
+    setTake2Snapshot(null);
+    setElapsedMs(0);
     userChoicesRef.current = { total: 0, best: 0 };
+    hintCountRef.current = 0;
+    runStartMsRef.current = Date.now();
     runCountRef.current = 0;
     completedRunRef.current = null;
 
@@ -164,6 +202,15 @@ export function ScenarioPlayer({
     }
   }, [history.length]);
 
+  // Light, non-stressful elapsed timer while in fluency_replay mode (no countdown punishment).
+  useEffect(() => {
+    if (!scenario || mode !== "fluency_replay" || turnIdx >= scenario.turns.length) return;
+    const id = window.setInterval(() => {
+      setElapsedMs(Math.max(0, Date.now() - runStartMsRef.current));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [scenario, mode, turnIdx]);
+
   // Persist standalone scenario completion into polymorphic FSRS once per run.
   useEffect(() => {
     if (!scenario || turnIdx < scenario.turns.length) return;
@@ -173,6 +220,24 @@ export function ScenarioPlayer({
 
     const total = userChoicesRef.current.total;
     const best = userChoicesRef.current.best;
+    const durationMs = Math.max(0, Date.now() - runStartMsRef.current);
+    const hintCount = hintCountRef.current;
+    const take: 1 | 2 = mode === "fluency_replay" ? 2 : 1;
+    const snapshot: TakeSnapshot = {
+      take,
+      durationMs,
+      hintCount,
+      cleanTurns: best,
+      totalTurns: total,
+    };
+    if (take === 1) {
+      setTake1Snapshot(snapshot);
+      setTake2Snapshot(null);
+    } else {
+      setTake2Snapshot(snapshot);
+    }
+    setElapsedMs(durationMs);
+
     const passedScenario = total === 0 || best / total >= 0.75;
     const drillEntry = buildDrillResultPayload({
       exerciseKind: "dialogue_sprint",
@@ -181,6 +246,7 @@ export function ScenarioPlayer({
       cardSubtype: "dialogue_sprint",
       fsrsSkill: "production",
       wasCorrect: passedScenario,
+      hintLevelUsed: hintCount > 0 ? 1 : 0,
     });
 
     void fetch("/api/session/complete", {
@@ -191,12 +257,21 @@ export function ScenarioPlayer({
         mode: "dialogue_sprint",
         cardsSeen: Math.max(1, total),
         cardsCorrect: total > 0 ? best : 1,
+        avgResponseMs: total > 0 ? Math.round(durationMs / total) : durationMs,
+        summary: {
+          scenarioId: scenario.id,
+          take,
+          durationMs,
+          hintCount,
+          cleanTurns: best,
+          totalTurns: total,
+        },
         ...(drillEntry ? { drillResults: [drillEntry] } : {}),
       }),
     }).catch(() => {
       // Non-blocking: completion screen remains usable if offline.
     });
-  }, [scenario, turnIdx, dialectId]);
+  }, [scenario, turnIdx, dialectId, mode]);
 
   if (loading) {
     return (
@@ -260,10 +335,25 @@ export function ScenarioPlayer({
     setTurnIdx(nextIdx);
   };
 
-  const restart = () => {
+  const restart = (nextMode: ScenarioMode = "standard") => {
     const first = scenario.turns[0];
     userChoicesRef.current = { total: 0, best: 0 };
+    hintCountRef.current = 0;
+    runStartMsRef.current = Date.now();
     runCountRef.current += 1;
+    setElapsedMs(0);
+    setMode(nextMode);
+    if (nextMode === "fluency_replay") {
+      setPreviewDismissed(true);
+      setShowTranslations(false);
+      setShowTr(false);
+      if (hasHarakatFading) setShowPlain(true);
+    } else {
+      setTake1Snapshot(null);
+      setTake2Snapshot(null);
+      setShowPlain(harakatMode === "plain");
+      setShowTr(!(fadeTranslitProp ?? shouldFadeTranslit({ mode: harakatMode })));
+    }
     setTurnIdx(0);
     setSelectedChoice(null);
     setHistory(
@@ -282,17 +372,50 @@ export function ScenarioPlayer({
     );
   };
 
+  const toggleTr = () => {
+    setShowTr((v) => {
+      const next = !v;
+      if (next) hintCountRef.current += 1;
+      return next;
+    });
+  };
+
+  const toggleTranslations = () => {
+    setShowTranslations((v) => {
+      const next = !v;
+      if (next) hintCountRef.current += 1;
+      return next;
+    });
+  };
+
+  const togglePlain = () => {
+    setShowPlain((v) => {
+      const next = !v;
+      if (!next) hintCountRef.current += 1;
+      return next;
+    });
+  };
+
+  const showReplayComparison = Boolean(mode === "fluency_replay" && take1Snapshot && take2Snapshot);
+  const takeDelta =
+    take1Snapshot && take2Snapshot ? computeTakeDelta(take1Snapshot, take2Snapshot) : null;
+
   return (
     <div className="mx-auto flex w-full max-w-[44rem] flex-col gap-5 pb-[max(6rem,calc(5rem+env(safe-area-inset-bottom,0px)))] sm:pb-8 animate-fade-up">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button type="button" onClick={onExit} className="glass-pill min-h-[44px] sm:min-h-[40px]">
           <ArrowLeft className="h-3.5 w-3.5" /> Scenarios
         </button>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {mode === "fluency_replay" && !done && (
+            <Badge tone="accent" size="sm" className="tabular-nums">
+              Take 2 · {formatElapsedSeconds(elapsedMs)}
+            </Badge>
+          )}
           {showTranslit && (
             <button
               type="button"
-              onClick={() => setShowTr((v) => !v)}
+              onClick={toggleTr}
               aria-pressed={showTr}
               className={`glass-pill min-h-[44px] sm:min-h-[40px] ${
                 showTr ? "border-[var(--accent-line)] text-[var(--accent-strong)]" : ""
@@ -303,7 +426,7 @@ export function ScenarioPlayer({
           )}
           <button
             type="button"
-            onClick={() => setShowTranslations((v) => !v)}
+            onClick={toggleTranslations}
             aria-pressed={showTranslations}
             className={`glass-pill min-h-[44px] sm:min-h-[40px] ${
               showTranslations ? "border-[var(--accent-line)] text-[var(--accent-strong)]" : ""
@@ -314,7 +437,7 @@ export function ScenarioPlayer({
           {hasHarakatFading && (
             <button
               type="button"
-              onClick={() => setShowPlain((v) => !v)}
+              onClick={togglePlain}
               aria-pressed={showPlain}
               className={`glass-pill min-h-[44px] sm:min-h-[40px] ${
                 showPlain ? "border-[var(--accent-line)] text-[var(--accent-strong)]" : ""
@@ -384,7 +507,10 @@ export function ScenarioPlayer({
             <div className="flex justify-end">
               <button
                 type="button"
-                onClick={() => setPreviewDismissed(true)}
+                onClick={() => {
+                  runStartMsRef.current = Date.now();
+                  setPreviewDismissed(true);
+                }}
                 className="button button--primary min-h-[44px] px-5"
               >
                 Start conversation <ArrowRight className="h-4 w-4" />
@@ -458,16 +584,80 @@ export function ScenarioPlayer({
           <div className="feedback-panel-ok animate-fade-up rounded-[20px] p-6 text-center">
             <CheckCircle2 className="mx-auto mb-2.5 h-7 w-7 text-[var(--correct)]" />
             <h3 className="font-display-serif m-0 text-[1.3rem] font-medium text-[var(--text)]">
-              Dialogue complete
+              {mode === "fluency_replay" ? "Second Take complete" : "Dialogue complete"}
             </h3>
             <p className="m-0 mt-1.5 text-[0.86rem] text-[var(--muted)]">
               You finished <BidiText text={scenario.title} dir={textDir} /> in natural {activeMeta.name}.
             </p>
-            <div className="mt-5 flex items-center justify-center gap-2.5">
-              <button type="button" onClick={restart} className="button button--ghost min-h-[44px]">
+
+            {showReplayComparison && take1Snapshot && take2Snapshot && takeDelta && (
+              <SurfaceCard as="div" className="mt-5 p-4 text-left sm:p-5">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--muted)]">
+                    Take 1 vs. Take 2
+                  </span>
+                  <Badge tone="correct" size="xs">
+                    Fluency replay
+                  </Badge>
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <div className="text-[11px] text-[var(--muted)]">Time</div>
+                    <MetricValue size="sm" as="div" className="mt-1">
+                      {formatElapsedSeconds(take2Snapshot.durationMs)}
+                    </MetricValue>
+                    <div className="mt-0.5 text-[11px] tabular-nums text-[var(--text-soft)]">
+                      vs {formatElapsedSeconds(take1Snapshot.durationMs)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-[var(--muted)]">Hints</div>
+                    <MetricValue size="sm" as="div" className="mt-1">
+                      {take2Snapshot.hintCount}
+                    </MetricValue>
+                    <div className="mt-0.5 text-[11px] tabular-nums text-[var(--text-soft)]">
+                      vs {take1Snapshot.hintCount}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-[var(--muted)]">Clean turns</div>
+                    <MetricValue size="sm" as="div" className="mt-1">
+                      {take2Snapshot.cleanTurns}/{take2Snapshot.totalTurns}
+                    </MetricValue>
+                    <div className="mt-0.5 text-[11px] tabular-nums text-[var(--text-soft)]">
+                      vs {take1Snapshot.cleanTurns}/{take1Snapshot.totalTurns}
+                    </div>
+                  </div>
+                </div>
+              </SurfaceCard>
+            )}
+
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+              {mode === "standard" && (
+                <button
+                  type="button"
+                  onClick={() => restart("fluency_replay")}
+                  className="button button--primary min-h-[44px]"
+                >
+                  <RotateCcw className="h-4 w-4" /> Second Take (no hints)
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => restart("standard")}
+                className="button button--ghost min-h-[44px]"
+              >
                 <RotateCcw className="h-4 w-4" /> Replay
               </button>
-              <button type="button" onClick={onExit} className="button button--primary min-h-[44px]">
+              <button
+                type="button"
+                onClick={onExit}
+                className={
+                  mode === "standard"
+                    ? "button button--ghost min-h-[44px]"
+                    : "button button--primary min-h-[44px]"
+                }
+              >
                 Done
               </button>
             </div>
@@ -486,7 +676,7 @@ export function ScenarioPlayer({
           <div className="animate-fade-up flex flex-col gap-2.5 border-t border-[var(--border)] pt-5">
             <div className="text-[0.84rem] font-medium text-[var(--muted)]">
               Pick the most natural reply
-              {currentTurn?.hint ? (
+              {currentTurn?.hint && mode !== "fluency_replay" ? (
                 <>
                   {" — "}
                   <BidiText text={currentTurn.hint} dir={textDir} className="text-[var(--text-soft)]" />
