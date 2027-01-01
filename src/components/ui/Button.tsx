@@ -11,7 +11,7 @@ const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   accent: "button button--accent",
   danger: "button button--danger",
   quiet:
-    "inline-flex items-center justify-center gap-1.5 rounded-full bg-transparent text-[var(--muted)] font-medium transition-colors hover:bg-white/[0.04] hover:text-[var(--text-soft)] disabled:cursor-not-allowed disabled:opacity-45 touch-manipulation",
+    "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-transparent text-[var(--muted)] font-medium transition-colors hover:bg-white/[0.04] hover:text-[var(--text-soft)] disabled:cursor-not-allowed disabled:opacity-45 touch-manipulation",
 };
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {

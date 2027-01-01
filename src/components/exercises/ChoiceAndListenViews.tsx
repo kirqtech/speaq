@@ -533,7 +533,7 @@ export function ChoiceAndListenViews({
             autoCorrect="off"
             autoCapitalize="none"
             spellCheck={false}
-            className={`w-full rounded-[14px] border bg-white/[0.03] px-4 py-3 text-center text-[1.125rem] tracking-[0.01em] focus:outline-none ${
+            className={`w-full rounded-[14px] border bg-white/[0.03] px-4 py-3 text-center text-[1.125rem] tracking-[0.01em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
               !typedInput
                 ? "border-white/[0.09] text-[var(--text)] focus:border-[var(--accent)]"
                 : liveMatch?.complete
