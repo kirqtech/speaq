@@ -788,7 +788,7 @@ export function ProductionAndMorphViews({
                 ? { fontFamily: "var(--font-arabic)" }
                 : undefined
             }
-            className={`w-full rounded-[14px] border bg-white/[0.03] px-4 py-3 text-center text-[1.125rem] focus:outline-none ${
+            className={`w-full rounded-[14px] border bg-white/[0.03] px-4 py-3 text-center text-[1.125rem] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
               isArabiziDictation ? "tracking-[0.02em]" : "tracking-normal"
             } ${
               !typedInput
@@ -1176,7 +1176,7 @@ export function ProductionAndMorphViews({
                 ? { fontFamily: "var(--font-arabic)" }
                 : undefined
             }
-            className={`w-full rounded-[14px] border bg-white/[0.03] px-4 py-3 text-center text-[1.1875rem] focus:outline-none ${
+            className={`w-full rounded-[14px] border bg-white/[0.03] px-4 py-3 text-center text-[1.1875rem] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
               current.kind === "type_arabic" && !isArabicUsingArabizi
                 ? ""
                 : current.kind === "type_target" ||

@@ -1118,6 +1118,7 @@ html[data-kb-open="true"] .thumb-dock {
   font-size: 0.86rem;
   font-weight: 500;
   line-height: 1.2;
+  white-space: nowrap;
   touch-action: manipulation;
   transition:
     background-color 150ms ease,
